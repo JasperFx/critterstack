@@ -18,14 +18,6 @@ public class MonitorToolsTests : IDisposable
 {
     private readonly string _dataPath = Path.Combine(Path.GetTempPath(), $"bobcat-mcp-{Guid.NewGuid():N}");
     private readonly MonitorRunRegistry _registry;
-    private readonly RunRows _rows = new();
-
-    // What the console's ingest feeds both: the registry, and the facts its projection drops (RunRows).
-    private void recordEvents(IReadOnlyList<MonitorEvent> events)
-    {
-        _registry.Record(events);
-        _rows.Observe(events);
-    }
 
     private static readonly Guid finishedRun = Guid.NewGuid();
     private static readonly Guid runningRun = Guid.NewGuid();
@@ -35,7 +27,7 @@ public class MonitorToolsTests : IDisposable
         _registry = new MonitorRunRegistry(_dataPath);
 
         var t0 = new DateTimeOffset(2026, 7, 31, 12, 0, 0, TimeSpan.Zero);
-        recordEvents(
+        _registry.Record(
         [
             new RunStarted(finishedRun, "Older", "/repo-a", "main", "in-process", t0, 2),
             new ScenarioStarted(finishedRun, "F/clean", "F", "clean", 1, t0),
@@ -68,7 +60,7 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public void list_runs_returns_newest_first_with_honest_counts()
     {
-        var runs = parse(MonitorTools.ListRuns(_registry, _rows)).EnumerateArray().ToArray();
+        var runs = parse(MonitorTools.ListRuns(_registry)).EnumerateArray().ToArray();
 
         runs.Length.ShouldBe(2);
         runs[0].GetProperty("suite").GetString().ShouldBe("Newer");
@@ -81,7 +73,7 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public void run_status_defaults_to_the_most_recent_run_and_shows_live_steps()
     {
-        var status = parse(MonitorTools.RunStatus(_registry, _rows));
+        var status = parse(MonitorTools.RunStatus(_registry));
 
         status.GetProperty("run").GetProperty("suite").GetString().ShouldBe("Newer");
 
@@ -98,7 +90,7 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public void failing_tests_surfaces_errors_and_failed_steps()
     {
-        var failing = parse(MonitorTools.FailingTests(_registry, _rows, runningRun.ToString()))
+        var failing = parse(MonitorTools.FailingTests(_registry, runningRun.ToString()))
             .GetProperty("failing").EnumerateArray().ToArray();
 
         var bad = failing.ShouldHaveSingleItem();
@@ -111,7 +103,7 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public void flaky_ledger_spans_runs_and_carries_retry_reasons()
     {
-        var ledger = parse(MonitorTools.FlakyLedger(_registry, _rows)).EnumerateArray().ToArray();
+        var ledger = parse(MonitorTools.FlakyLedger(_registry)).EnumerateArray().ToArray();
 
         var entry = ledger.ShouldHaveSingleItem();
         entry.GetProperty("uid").GetString().ShouldBe("F/flaky");
@@ -135,14 +127,14 @@ public class MonitorToolsTests : IDisposable
         var finishSoon = Task.Run(async () =>
         {
             await Task.Delay(300);
-            recordEvents(
+            _registry.Record(
             [
                 new ScenarioFinished(runningRun, "G/live", "CleanPass", 1, 800, null),
                 new RunFinished(runningRun, 1, 1, 1, 0, 0, DateTimeOffset.UtcNow)
             ]);
         });
 
-        var result = parse(await MonitorTools.AwaitRunCompletion(_registry, _rows, timeoutSeconds: 30));
+        var result = parse(await MonitorTools.AwaitRunCompletion(_registry, timeoutSeconds: 30));
         await finishSoon;
 
         result.GetProperty("outcome").GetString().ShouldBe("finished");
@@ -154,7 +146,7 @@ public class MonitorToolsTests : IDisposable
     public async Task await_run_completion_times_out_with_current_progress_not_an_exception()
     {
         var result = parse(await MonitorTools.AwaitRunCompletion(
-            _registry, _rows, runningRun.ToString(), timeoutSeconds: 1));
+            _registry, runningRun.ToString(), timeoutSeconds: 1));
 
         result.GetProperty("outcome").GetString().ShouldBe("timeout");
         result.GetProperty("run").GetProperty("counts").GetProperty("running").GetInt32().ShouldBe(1);
@@ -163,13 +155,13 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public async Task await_run_completion_returns_the_latest_run_when_nothing_is_in_flight()
     {
-        recordEvents(
+        _registry.Record(
         [
             new ScenarioFinished(runningRun, "G/live", "CleanPass", 1, 800, null),
             new RunFinished(runningRun, 1, 1, 1, 0, 0, DateTimeOffset.UtcNow)
         ]);
 
-        var result = parse(await MonitorTools.AwaitRunCompletion(_registry, _rows, timeoutSeconds: 5));
+        var result = parse(await MonitorTools.AwaitRunCompletion(_registry, timeoutSeconds: 5));
         result.GetProperty("outcome").GetString().ShouldBe("finished");
         result.GetProperty("run").GetProperty("suite").GetString().ShouldBe("Newer");
     }
@@ -177,7 +169,7 @@ public class MonitorToolsTests : IDisposable
     [Fact]
     public void bad_run_ids_come_back_as_error_payloads_not_exceptions()
     {
-        parse(MonitorTools.RunStatus(_registry, _rows, "not-a-guid")).GetProperty("error").GetString()
+        parse(MonitorTools.RunStatus(_registry, "not-a-guid")).GetProperty("error").GetString()
             .ShouldContain("not a run id");
         parse(MonitorTools.ExportRun(_registry, format: "yaml")).GetProperty("error").GetString()
             .ShouldContain("unknown format");

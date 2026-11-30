@@ -57,18 +57,26 @@ public static class SpecOutcomes
     }
 
     /// <summary>
-    /// A run's scenarios grouped by the specification they belong to: a row under its
-    /// <c>ParentSpecId</c> (<paramref name="parentOf"/>, which Bobcat.Ui's projection does not keep: see
-    /// <see cref="RunRows"/>), any other scenario under its own uid. In uid order, rows in uid order within their parent.
+    /// Acceptance specs not yet passing: the publisher's own count when its <c>run_finished</c> carried one, else the
+    /// scenarios the console saw (a supervisor's <c>run_finished</c> carries no count, while its workers' scenarios do).
+    /// Null when neither says anything, so an older run does not read as "0 acceptance failing".
     /// </summary>
-    public static IReadOnlyList<SpecGroup> Group(IEnumerable<ScenarioProjection> scenarios, Func<ScenarioProjection, string?> parentOf)
+    public static int? AcceptanceFailingCount(RunProjection run)
+        => run.AcceptanceFailing ?? (run.Scenarios.Count(s => IsAcceptanceFailing(s.Outcome)) is var seen and > 0 ? seen : null);
+
+    /// <summary>
+    /// A run's scenarios grouped by the specification they belong to: a row under its
+    /// <c>ParentSpecId</c>, any other scenario under its own uid. In uid order, rows in uid order
+    /// within their parent.
+    /// </summary>
+    public static IReadOnlyList<SpecGroup> Group(IEnumerable<ScenarioProjection> scenarios)
         => scenarios
-            .GroupBy(s => parentOf(s) ?? s.Uid, StringComparer.Ordinal)
+            .GroupBy(s => s.ParentSpecId ?? s.Uid, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g =>
             {
-                var rows = g.Where(s => parentOf(s) is not null).OrderBy(s => s.Uid, StringComparer.Ordinal).ToList();
-                var self = g.FirstOrDefault(s => parentOf(s) is null);
+                var rows = g.Where(s => s.ParentSpecId is not null).OrderBy(s => s.Uid, StringComparer.Ordinal).ToList();
+                var self = g.FirstOrDefault(s => s.ParentSpecId is null);
                 return new SpecGroup(g.Key, self, rows);
             })
             .ToList();

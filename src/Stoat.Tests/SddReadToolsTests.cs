@@ -21,14 +21,6 @@ public class SddReadToolsTests : IDisposable
 {
     private readonly string _dataPath = Path.Combine(Path.GetTempPath(), $"bobcat-sdd-{Guid.NewGuid():N}");
     private readonly MonitorRunRegistry _registry;
-    private readonly RunRows _rows = new();
-
-    // What the console's ingest feeds both: the registry, and the facts its projection drops (RunRows).
-    private void recordEvents(IReadOnlyList<MonitorEvent> events)
-    {
-        _registry.Record(events);
-        _rows.Observe(events);
-    }
     private readonly EventModelStore _store;
 
     private static readonly Guid run = Guid.NewGuid();
@@ -78,7 +70,7 @@ public class SddReadToolsTests : IDisposable
         _store = new EventModelStore(_dataPath);
 
         var t0 = new DateTimeOffset(2026, 8, 26, 12, 0, 0, TimeSpan.Zero);
-        recordEvents(
+        _registry.Record(
         [
             new RunStarted(run, "Wallet.Specs", "/repo", "main", "in-process", t0, 2),
             new ScenarioStarted(run, "Wallet/Crediting a wallet", "Wallet", "Crediting a wallet", 1, t0),
@@ -161,7 +153,7 @@ public class SddReadToolsTests : IDisposable
     {
         _store.TryStore(wallets).ShouldBeNull();
 
-        var coverage = parse(MonitorTools.SliceCoverage(_store, _registry, _rows));
+        var coverage = parse(MonitorTools.SliceCoverage(_store, _registry));
 
         var summary = coverage.GetProperty("summary");
         summary.GetProperty("slices").GetInt32().ShouldBe(3);
@@ -188,7 +180,7 @@ public class SddReadToolsTests : IDisposable
     [Fact]
     public void slice_coverage_requires_a_pushed_model()
     {
-        parse(MonitorTools.SliceCoverage(_store, _registry, _rows)).GetProperty("error").GetString()
+        parse(MonitorTools.SliceCoverage(_store, _registry)).GetProperty("error").GetString()
             .ShouldContain("PUT /api/event-model");
     }
 
@@ -197,7 +189,7 @@ public class SddReadToolsTests : IDisposable
     {
         _store.TryStore(wallets).ShouldBeNull();
 
-        var spec = parse(MonitorTools.FailingSpec(_registry, _rows, _store));
+        var spec = parse(MonitorTools.FailingSpec(_registry, _store));
 
         spec.GetProperty("uid").GetString().ShouldBe("Wallet/Crediting a wallet");
         spec.GetProperty("status").GetString().ShouldBe("Failed");
@@ -224,7 +216,7 @@ public class SddReadToolsTests : IDisposable
     [Fact]
     public void failing_spec_returns_a_named_scenario_even_when_it_passed()
     {
-        var spec = parse(MonitorTools.FailingSpec(_registry, _rows, _store, uid: "Wallet/Opening is idempotent"));
+        var spec = parse(MonitorTools.FailingSpec(_registry, _store, uid: "Wallet/Opening is idempotent"));
 
         spec.GetProperty("status").GetString().ShouldBe("CleanPass");
         // No model pushed: the join degrades to no slices rather than an error.
@@ -236,7 +228,7 @@ public class SddReadToolsTests : IDisposable
     {
         var green = Guid.NewGuid();
         var t0 = new DateTimeOffset(2026, 8, 27, 9, 0, 0, TimeSpan.Zero);
-        recordEvents(
+        _registry.Record(
         [
             new RunStarted(green, "Green", "/repo", "main", "in-process", t0, 1),
             new ScenarioStarted(green, "F/fine", "F", "fine", 1, t0),
@@ -244,14 +236,14 @@ public class SddReadToolsTests : IDisposable
             new RunFinished(green, 0, 1, 0, 0, 0, t0.AddSeconds(10))
         ]);
 
-        var result = parse(MonitorTools.FailingSpec(_registry, _rows, _store, runId: green.ToString()));
+        var result = parse(MonitorTools.FailingSpec(_registry, _store, runId: green.ToString()));
         result.GetProperty("message").GetString().ShouldBe("nothing failed in this run");
     }
 
     [Fact]
     public void failing_spec_reports_an_unknown_uid()
     {
-        parse(MonitorTools.FailingSpec(_registry, _rows, _store, uid: "No/Such"))
+        parse(MonitorTools.FailingSpec(_registry, _store, uid: "No/Such"))
             .GetProperty("error").GetString().ShouldContain("No/Such");
     }
 }

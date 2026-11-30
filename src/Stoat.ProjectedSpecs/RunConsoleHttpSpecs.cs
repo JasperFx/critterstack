@@ -6,7 +6,6 @@ using Bobcat;
 using Bobcat.Ui.Runs;
 using Bobcat.Xunit;
 using Microsoft.Extensions.DependencyInjection;
-using Stoat.Coordination.Runs;
 
 namespace Stoat.ProjectedSpecs;
 
@@ -57,8 +56,8 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var registry = Host.Services.GetRequiredService<MonitorRunRegistry>();
         registry.Read(runId, run => run.Scenarios.Single().Uid).ShouldBe("Discounts/applied (tier: Gold)");
 
-        // And critterstack knows which method the row belongs to, though Bobcat.Ui's projection does not keep it
-        Host.Services.GetRequiredService<RunRows>().ParentOf(runId, "Discounts/applied (tier: Gold)").ShouldBe("Discounts/applied");
+        // And the row names the method it folds under
+        registry.Read(runId, run => run.Scenarios.Single().ParentSpecId).ShouldBe("Discounts/applied");
     }
 
     [Fact]

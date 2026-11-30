@@ -21,14 +21,6 @@ public class AcceptanceVerdictTests : IDisposable
     private static readonly DateTimeOffset Noon = new(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
     private readonly string _dataPath = Path.Combine(Path.GetTempPath(), $"stoat-acceptance-{Guid.NewGuid():N}");
     private readonly MonitorRunRegistry _registry;
-    private readonly RunRows _rows = new();
-
-    // What the console's ingest feeds both: the registry, and the facts its projection drops (RunRows).
-    private void recordEvents(IReadOnlyList<MonitorEvent> events)
-    {
-        _registry.Record(events);
-        _rows.Observe(events);
-    }
     private static readonly Guid runId = Guid.NewGuid();
 
     public AcceptanceVerdictTests()
@@ -37,7 +29,7 @@ public class AcceptanceVerdictTests : IDisposable
         record(runId, "epic/suite-green");
     }
 
-    private void record(Guid id, string? tag) => recordEvents(
+    private void record(Guid id, string? tag) => _registry.Record(
     [
         new RunStarted(id, "Shop.Specs", "/repo", "main", "in-process", Noon, 3, Tag: tag),
         new ScenarioStarted(id, "Cart/Adding an item", "Cart", "Adding an item", 1, Noon),
@@ -75,7 +67,7 @@ public class AcceptanceVerdictTests : IDisposable
     private async Task<PlanStatusView> statusFromTheRegistry()
     {
         var stores = ObservationStores.Empty();
-        var poller = new BobcatPoller(new LocalRunsClient(_registry, _rows), new InMemoryObservationRecorder(stores),
+        var poller = new BobcatPoller(new LocalRunsClient(_registry), new InMemoryObservationRecorder(stores),
             NullLogger<BobcatPoller>.Instance);
         await poller.SweepAsync(CancellationToken.None);
 
@@ -121,29 +113,28 @@ public class AcceptanceVerdictTests : IDisposable
     }
 
     [Fact]
-    public void list_runs_counts_acceptance_failing_apart_from_failed()
+    public void the_run_summary_counts_acceptance_failing_apart_from_failed()
     {
-        // Bobcat.Ui's own /api/runs summary no longer carries the count (its projection keeps no AcceptanceFailing);
-        // critterstack's list_runs does, from RunRows.
-        var summary = JsonDocument.Parse(MonitorTools.ListRuns(_registry, _rows)).RootElement.EnumerateArray().Single();
+        var summary = Bobcat.Ui.RunEndpoints.All(_registry).Single();
 
-        summary.GetProperty("exitCode").GetInt32().ShouldBe(0);
-        summary.GetProperty("counts").GetProperty("failed").GetInt32().ShouldBe(0);
-        summary.GetProperty("acceptanceFailing").GetInt32().ShouldBe(2);
+        summary.ExitCode.ShouldBe(0);
+        summary.Failed.ShouldBe(0);
+        summary.AcceptanceFailing.ShouldBe(2);
     }
 
     [Fact]
     public void a_supervised_run_that_reports_no_count_still_counts_the_acceptance_failing_scenarios_it_saw()
     {
         var supervised = Guid.NewGuid();
-        recordEvents(
+        _registry.Record(
         [
             new RunStarted(supervised, "Shop.Specs", "/repo", null, "supervised", Noon.AddHours(1), 1),
             new ScenarioFinished(supervised, "Cart/Gift wrap", "AcceptanceFailing", 1, 5, "no gift wrap yet"),
             new RunFinished(supervised, 0, 0, 0, 0, 0, Noon.AddHours(1).AddMinutes(1))
         ]);
 
-        JsonDocument.Parse(MonitorTools.ListRuns(_registry, _rows)).RootElement.EnumerateArray()
+        // Bobcat.Ui's /api/runs says only what the publisher said (none here); list_runs counts what it saw.
+        JsonDocument.Parse(MonitorTools.ListRuns(_registry)).RootElement.EnumerateArray()
             .Single(x => x.GetProperty("runId").GetGuid() == supervised)
             .GetProperty("acceptanceFailing").GetInt32().ShouldBe(1);
     }
@@ -151,13 +142,13 @@ public class AcceptanceVerdictTests : IDisposable
     [Fact]
     public void the_mcp_tools_never_list_an_acceptance_spec_as_failing_and_name_it_apart()
     {
-        var failing = parse(MonitorTools.FailingTests(_registry, _rows, runId.ToString()));
+        var failing = parse(MonitorTools.FailingTests(_registry, runId.ToString()));
         failing.GetProperty("failing").GetArrayLength().ShouldBe(0);
         failing.GetProperty("acceptanceFailing").EnumerateArray()
             .Select(x => x.GetProperty("uid").GetString())
             .ShouldBe(["Cart/Applying a coupon", "Cart/Gift wrap"]);
 
-        var status = parse(MonitorTools.RunStatus(_registry, _rows, runId.ToString()));
+        var status = parse(MonitorTools.RunStatus(_registry, runId.ToString()));
         var counts = status.GetProperty("run").GetProperty("counts");
         counts.GetProperty("failed").GetInt32().ShouldBe(0);
         counts.GetProperty("acceptanceFailing").GetInt32().ShouldBe(2);
@@ -167,7 +158,7 @@ public class AcceptanceVerdictTests : IDisposable
             .GetProperty("lifecycle").GetString().ShouldBe("Acceptance");
 
         // Nothing failed, so failing_spec says so rather than handing over an Acceptance spec as red.
-        parse(MonitorTools.FailingSpec(_registry, _rows, new Bobcat.Ui.EventModel.EventModelStore(_dataPath), runId.ToString()))
+        parse(MonitorTools.FailingSpec(_registry, new Bobcat.Ui.EventModel.EventModelStore(_dataPath), runId.ToString()))
             .GetProperty("message").GetString().ShouldBe("nothing failed in this run");
     }
 }

@@ -310,10 +310,7 @@ public class GateFailureTests
             new ScenarioStarted(runId, "Orders/totals(2)", "Orders", "totals(2)", 1, Noon, ParentSpecId: "Orders/totals"),
             new ScenarioFinished(runId, "Orders/totals(2)", "Failed", 1, 30, "Expected 2", ParentSpecId: "Orders/totals")
         ];
-        var rows = new RunRows();
-        rows.Observe(events);
-
-        GateFailures.From(fold(events), rows).Single().ShouldBe(new FailingTestView("Orders/totals", "Expected 1", runId, "Orders/totals"));
+        GateFailures.From(fold(events)).Single().ShouldBe(new FailingTestView("Orders/totals", "Expected 1", runId, "Orders/totals"));
     }
 
     [Fact]

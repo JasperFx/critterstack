@@ -228,12 +228,6 @@ if (pollersEnabled) builder.Services.AddHostedService<NuGetPollingService>();
 // rather than an inference — BOBCAT_MONITOR_URL is set on plenty of boxes to tell PUBLISHERS
 // where to publish, and reading it here would silently send a folded host over the wire to
 // itself.
-// Which of a run's scenarios are theory rows of which method, and the publisher's acceptance count: the facts Bobcat.Ui's
-// run projection does not keep (RunRows). Rebuilt from the console's archives at start, before the first run sweep, and
-// fed from every ingest batch by the tap in the pipeline below.
-builder.Services.AddSingleton<RunRows>();
-builder.Services.AddHostedService<RunRowsReplay>();
-
 var remoteConsole = builder.Configuration["Stoat:BobcatUrl"];
 if (remoteConsole is { Length: > 0 })
 {
@@ -323,9 +317,6 @@ app.UseLocalRequestGuard();
 app.SayWhoCanReachIt();
 
 app.UseBobcatUiActivity();
-
-// Reads each POST /api/ingest batch for the facts Bobcat.Ui's projection drops (RunRows), then hands the same body on.
-app.UseRunRowsIngestTap();
 
 // Two pages, one origin (critterstack#5). The run console's pages (/runs, a run, a specification, /runners) are Bobcat.Ui's
 // own embedded page, reshaped under critterstack's bar and colours (ConsoleShell); everything else at the root is

@@ -52,7 +52,7 @@ public class RunObservationTests : IDisposable
         var id = Guid.NewGuid();
         reg.Record(run(id, "plan/node", ("Calc/adds", "CleanPass"), ("Calc/subtracts", null)));
 
-        var runs = await new LocalRunsClient(reg, new RunRows()).FetchAsync(CancellationToken.None);
+        var runs = await new LocalRunsClient(reg).FetchAsync(CancellationToken.None);
 
         var observed = runs.ShouldHaveSingleItem();
         observed.RunId.ShouldBe(id);
@@ -71,7 +71,7 @@ public class RunObservationTests : IDisposable
         var id = Guid.NewGuid();
         reg.Record(run(id, "plan/node", ("Calc/adds", "CleanPass"), ("Calc/fails", "Failed")));
 
-        var scenarios = await new LocalRunsClient(reg, new RunRows()).FetchScenariosAsync(id, CancellationToken.None);
+        var scenarios = await new LocalRunsClient(reg).FetchScenariosAsync(id, CancellationToken.None);
 
         scenarios.Select(s => s.Uid).OrderBy(x => x)
             .ShouldBe(["Calc/adds", "Calc/fails"]);
@@ -83,7 +83,7 @@ public class RunObservationTests : IDisposable
     {
         using var reg = registry();
 
-        var scenarios = await new LocalRunsClient(reg, new RunRows())
+        var scenarios = await new LocalRunsClient(reg)
             .FetchScenariosAsync(Guid.NewGuid(), CancellationToken.None);
 
         // Null here would fold to "this spec has no verdict" via a NullReferenceException in the
@@ -109,7 +109,7 @@ public class RunObservationTests : IDisposable
         using var reg = registry();
         var stores = ObservationStores.Empty();
         var recorder = new InMemoryObservationRecorder(stores);
-        var poller = new BobcatPoller(new LocalRunsClient(reg, new RunRows()), recorder,
+        var poller = new BobcatPoller(new LocalRunsClient(reg), recorder,
             NullLogger<BobcatPoller>.Instance);
 
         // A backstop far longer than this test can wait: anything observed below got there
