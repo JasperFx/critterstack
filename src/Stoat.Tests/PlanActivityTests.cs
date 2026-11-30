@@ -136,6 +136,40 @@ public class PlanActivityTests
     }
 
     [Fact]
+    public void a_nodes_own_activity_is_its_newest_observation_or_claim_activity_and_never_another_nodes()
+    {
+        // The table's last-activity column (critterstack#13): one card's time, never the plan's.
+        var observed = DateTimeOffset.UtcNow.AddHours(-2);
+        var renewed = DateTimeOffset.UtcNow.AddMinutes(-3);
+        var gitHub = new GitHubStatusCache();
+        gitHub.Upsert(new GitHubObservation("JasperFx/stoat#71", "issue", "OPEN", "t", [], [], [], false, observed));
+
+        var view = status(ObservationStores.Empty() with { GitHub = gitHub });
+        view.Nodes.Single(x => x.Id == "parser").ActivityAt.ShouldBe(observed);
+        view.Nodes.Single(x => x.Id == "suite").ActivityAt.ShouldBeNull();
+
+        var claimed = status(ObservationStores.Empty() with
+        {
+            GitHub = gitHub,
+            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddHours(-1), lastActivity: renewed)])
+        });
+        claimed.Nodes.Single(x => x.Id == "parser").ActivityAt.ShouldBe(renewed);
+        claimed.Nodes.Single(x => x.Id == "suite").ActivityAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public void a_released_claim_still_counts_as_a_nodes_own_activity()
+    {
+        var released = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var view = status(ObservationStores.Empty() with
+        {
+            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddHours(-1), lastActivity: released, released: true)])
+        });
+
+        view.Nodes.Single(x => x.Id == "parser").ActivityAt.ShouldBe(released);
+    }
+
+    [Fact]
     public void a_suite_run_counts_only_for_the_plan_whose_gate_it_ran_for()
     {
         // The run observation is ONE stream for every run on the box; what keeps it from making

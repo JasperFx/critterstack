@@ -236,6 +236,8 @@ export interface NodeStatus {
   assignees: string[] | null
   openPrs: number[] | null
   observedAt: string | null
+  /** When the node last moved: the newer of its observation and its latest claim's activity. Absent from older servers. */
+  activityAt?: string | null
   dependsOn: string[]
   /** Set on test-run-gate nodes — the drill-in target on the runs side. */
   runId: string | null

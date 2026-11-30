@@ -55,6 +55,8 @@ import { focusOf, type PickerCandidate } from '@/lib/nodeSearch'
 import { stillSelected, tableRows, toggled, toggledAll } from '@/lib/planTable'
 import NodePicker from '@/components/NodePicker.vue'
 import PlanTable from '@/components/PlanTable.vue'
+import { doneParam, foldedDone, foldedWords, showsDone } from '@/lib/doneFold'
+import { boardRoom } from '@/lib/boardRoom'
 
 /** `nodeId` is the zoomed-in node, from the `/plans/{slug}/nodes/{id}` deep link. */
 const props = defineProps<{ slug: string; nodeId?: string }>()
@@ -102,8 +104,18 @@ onUnmounted(() => {
 
 const status = computed(() => plans.statusOf(props.slug))
 
-/** The plan dropdown beside the title. */
+/** The plan dropdown beside the title, and the words it is narrowed to. */
 const plansOpen = ref(false)
+const planFilter = ref('')
+const plansListed = computed(() => {
+  const words = planFilter.value.trim().toLowerCase()
+  return plans.summaries
+    .filter((x) => x.valid)
+    .filter((x) => words === '' || x.title.toLowerCase().includes(words) || x.slug.toLowerCase().includes(words))
+})
+watch(plansOpen, (open) => {
+  if (!open) planFilter.value = ''
+})
 // A valid plan's summary carries `errors: []`, and an empty array is truthy: falling back to it
 // called a valid plan broken whenever its status failed to load or had not arrived yet.
 const errors = computed(() => {
@@ -175,8 +187,33 @@ function isBorrowed(id: string): boolean {
 const BAND_HEAD = 34
 const BAND_GAP = 18
 
-const bands = computed(() =>
-  bandLayout(layout.value.nodes, (id) => nodeById.value.get(id)?.repository ?? null, bandOrder(status.value)))
+/**
+ * Done switched off (`?done=off`) folds each finished card that feeds no unfinished work out of the graph and the table; a finished
+ * card something unfinished depends on stays, as context. The count is said on the board and on each band.
+ */
+const showDone = computed(() => showsDone(route.query.done))
+
+function setDone(shown: boolean): Promise<unknown> {
+  return router.replace({ query: { ...route.query, done: doneParam(shown) } })
+}
+
+const folded = computed(() => (showDone.value
+  ? new Set<string>()
+  : foldedDone(layout.value.nodes.map((n) => n.id), nodeById.value, dependenciesOnPage)))
+const doneCount = computed(() => allNodes.value.filter((n) => n.status === 'done').length)
+const foldedLine = computed(() => foldedWords(folded.value.size))
+
+function repositoryOfCard(id: string): string | null {
+  return nodeById.value.get(id)?.repository ?? null
+}
+
+const bands = computed(() => {
+  const shown = layout.value.nodes.filter((n) => !folded.value.has(n.id))
+  // A repository whose every card is folded keeps its band, as a header saying so.
+  const kept = new Set(shown.map((n) => repositoryOfCard(n.id)))
+  const empty = [...new Set([...folded.value].map(repositoryOfCard))].filter((repository) => !kept.has(repository))
+  return bandLayout(shown, repositoryOfCard, bandOrder(status.value), empty)
+})
 
 /** Which band each card is in, by the page's id. */
 const bandOfCard = computed(() => new Map(bands.value.flatMap((band) => band.cards.map((card) => [card.id, band.repository] as const))))
@@ -260,9 +297,13 @@ function placeOf(id: string): { slot: number; top: number; height: number } {
   return places.value.get(id) ?? { slot: 0, top: 0, height: CARD_H }
 }
 
-/** What a band's header says: its own cards' counts and go-aheads, and whether the repository's CI is on. */
+/**
+ * What a band's header says: its own cards' counts and go-aheads, and whether the repository's CI is on. Counted over every card of
+ * the repository, the folded ones included, so a band with finished work folded away still reads as the whole repository.
+ */
 function bandHeadOf(repository: string | null, cards: { id: string; col: number; row: number }[]) {
-  const own = cards.map((c) => c.id).filter((id) => !isBorrowed(id)).map((id) => nodeById.value.get(id)!)
+  const ids = layout.value.nodes.map((n) => n.id).filter((id) => repositoryOfCard(id) === repository)
+  const own = ids.filter((id) => !isBorrowed(id)).map((id) => nodeById.value.get(id)!)
   const withCi = own.filter((n) => n.kind === 'issue' || n.kind === 'pr')
   return {
     done: own.filter((n) => n.status === 'done').length,
@@ -271,7 +312,8 @@ function bandHeadOf(repository: string | null, cards: { id: string; col: number;
     approvals: cardApprovals(cards, nodeById.value, props.slug),
     ciApplies: withCi.length > 0,
     ciOff: withCi.find((n) => n.ciOff)?.ciOff ?? null,
-    borrowedOnly: own.length === 0,
+    borrowedOnly: own.length === 0 && ids.length > 0,
+    folded: ids.filter((id) => folded.value.has(id)).length,
   }
 }
 
@@ -327,6 +369,31 @@ watch(allNodes, (nodes) => {
 
 const dagScroll = ref<HTMLElement | null>(null)
 
+/**
+ * The board's scroller fits the window, so both its scrollbars are on screen: measured where it starts on the page, against the
+ * window's height, whenever what stands above it may have moved. The CSS cap stays for a page that has not measured yet.
+ */
+const BOARD_TOOLS_H = 32
+const PLAN_VIEWS_H = 30
+const NEEDS_BAR_H = 34
+const PAGE_BOTTOM = 20
+const boardMax = ref<number | null>(null)
+
+function measureBoard(): void {
+  const scroller = dagScroll.value
+  if (!scroller || typeof window === 'undefined' || view.value !== 'graph') return
+  const top = scroller.getBoundingClientRect().top + window.scrollY
+  const sticky = (status.value?.needs ? NEEDS_BAR_H : 0) + PLAN_VIEWS_H + BOARD_TOOLS_H
+  boardMax.value = boardRoom(window.innerHeight, top, sticky, PAGE_BOTTOM)
+}
+
+function onResize(): void {
+  measureBoard()
+}
+
+onMounted(() => window.addEventListener('resize', onResize))
+onUnmounted(() => window.removeEventListener('resize', onResize))
+
 /** The needs panel stays in the page's flow; once it has scrolled away, a one-line bar takes over. */
 const needsMark = ref<HTMLElement | null>(null)
 const needsPassed = useScrolledPast(needsMark)
@@ -353,6 +420,11 @@ async function bringIntoView(id: string): Promise<void> {
   }
   if (view.value !== 'graph') {
     await showView('graph')
+    await nextTick()
+  }
+  // A finished card folded out of the graph: show the done cards again, or there is nothing to bring into view.
+  if (folded.value.has(id)) {
+    await setDone(true)
     await nextTick()
   }
   // A card in a band a lens folded, say one the needs panel names: open its band first, or there is nothing to show.
@@ -972,11 +1044,12 @@ const navOrder = computed(() => {
 const searching = ref(false)
 const lensLabels: Record<Lens, string> = { all: 'All', you: '✋ You', stuck: '⨯ Stuck', moving: '⟳ Moving' }
 
+// The search still finds a finished card Done-off folded away; picking it shows the done cards again.
 const pickerCandidates = computed<PickerCandidate[]>(() =>
-  boardOrder.value.filter((id) => nodeById.value.has(id)).map((id) => ({
+  [...boardOrder.value, ...folded.value].filter((id) => nodeById.value.has(id)).map((id) => ({
     pageId: id,
     node: nodeById.value.get(id)!,
-    mutedBy: lens.value !== 'all' && !highlighted.value.has(id) ? lensLabels[lens.value] : null,
+    mutedBy: folded.value.has(id) ? 'Done off' : lens.value !== 'all' && !highlighted.value.has(id) ? lensLabels[lens.value] : null,
   })))
 
 function picked(id: string, open: boolean): void {
@@ -989,7 +1062,8 @@ function picked(id: string, open: boolean): void {
 // ── The table ──────────────────────────────────────────────────────────────────────────────────────────
 
 const tableRef = ref<HTMLElement | null>(null)
-const tableGroups = computed(() => tableRows(boardOrder.value, nodeById.value, (id) => lens.value === 'all' || highlighted.value.has(id)))
+// The same lens and the same Done filter as the graph: a row is a card the graph would show at full strength.
+const tableGroups = computed(() => tableRows(boardOrder.value, nodeById.value, (id) => !folded.value.has(id) && (lens.value === 'all' || highlighted.value.has(id))))
 const tableOrder = computed(() => tableGroups.value.flatMap((g) => g.ids))
 
 /** The table's selection, for bulk go-aheads. Rows that leave the table leave it, so a bulk action never reaches them. */
@@ -1022,6 +1096,12 @@ watch([view, status], () => {
   if (view.value === 'yaml') void fetchYaml()
   if (view.value === 'activity') void fetchTimeline()
 }, { immediate: true })
+
+// What stands above the board moves with the status (the needs panel, the agents strip) and with the view: measure after the page draws.
+watch([view, status, showDone], async () => {
+  await nextTick()
+  measureBoard()
+}, { immediate: true })
 </script>
 
 <template>
@@ -1032,19 +1112,34 @@ watch([view, status], () => {
         <button
           v-if="status"
           type="button"
-          class="bm-plan-rename"
+          class="bm-press is-icon bm-plan-rename"
           data-testid="plan-rename"
           title="Rename this plan (its title; the slug stays)"
           @click="rename"
         >✎</button>
-        <!-- One hop to any other plan without going back through the boards. -->
+        <!-- One hop to any other plan, in one dropdown beside the title rather than rows of plan chips. -->
         <el-popover v-model:visible="plansOpen" trigger="click" placement="bottom-start" :width="380">
           <template #reference>
-            <el-button size="small" data-testid="plan-switch" title="Go to another plan">Plans ▾</el-button>
+            <button
+              type="button"
+              class="bm-press bm-plan-switch"
+              data-testid="plan-switch"
+              :aria-expanded="plansOpen"
+              aria-haspopup="true"
+              title="Go to another plan"
+            >Plans ▾</button>
           </template>
+          <input
+            v-model="planFilter"
+            type="search"
+            class="bm-plan-filter"
+            data-testid="plan-filter"
+            placeholder="Find a plan"
+            aria-label="Find a plan by its title or slug"
+          />
           <nav class="bm-plan-list" aria-label="Plans">
             <router-link
-              v-for="p in plans.summaries.filter((x) => x.valid)"
+              v-for="p in plansListed"
               :key="p.slug"
               :to="{ name: 'plan', params: { slug: p.slug }, query: route.query }"
               class="bm-plan-option"
@@ -1055,6 +1150,7 @@ watch([view, status], () => {
             >
               <span class="bm-chip-swatch" /><span class="bm-plan-option-title">{{ p.title }}</span>
             </router-link>
+            <p v-if="plansListed.length === 0" class="bm-plan-list-empty" data-testid="plan-filter-empty">No plan matches.</p>
           </nav>
         </el-popover>
         <!-- the agent session leading this run, first responder for its workers' questions. Gone reads so:
@@ -1068,7 +1164,7 @@ watch([view, status], () => {
             : `critterstack neither sees ${status.lead.agent}'s session alive nor has heard from it lately, so every question comes to you.`"
         >
           <router-link :to="{ name: 'agent', params: { sessionId: status.lead.session } }">{{ leadLabel(status.lead) }}</router-link>
-          <button type="button" class="bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
+          <button type="button" class="bm-press is-icon bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
         </span>
       </div>
     </div>
@@ -1128,7 +1224,7 @@ watch([view, status], () => {
           v-for="option in LENSES"
           :key="option.key"
           type="button"
-          class="bm-plan-lens-option"
+          class="bm-press bm-plan-lens-option"
           :class="[`is-${option.key}`, { 'is-current': lens === option.key }]"
           :aria-pressed="lens === option.key"
           :data-test="`lens-${option.key}`"
@@ -1136,17 +1232,28 @@ watch([view, status], () => {
           @click="showLens(option.key)"
         >{{ option.label }} <span class="bm-plan-lens-count">{{ lensCount[option.key] }}</span></button>
         <span v-if="lens !== 'all'" class="bm-plan-lens-step" data-test="lens-step">
-          <button type="button" :disabled="lensOrder.length === 0" title="Previous highlighted card" @click="stepLens(-1)">‹</button>
+          <button type="button" class="bm-press is-icon" :disabled="lensOrder.length === 0" title="Previous highlighted card" @click="stepLens(-1)">‹</button>
           {{ lensPosition ?? '–' }} of {{ lensOrder.length }}
-          <button type="button" :disabled="lensOrder.length === 0" title="Next highlighted card" @click="stepLens(1)">›</button>
+          <button type="button" class="bm-press is-icon" :disabled="lensOrder.length === 0" title="Next highlighted card" @click="stepLens(1)">›</button>
         </span>
         <span v-if="trace" class="bm-plan-lens-trace" data-test="lens-trace">
           tracing {{ trace }}
-          <button type="button" title="Stop tracing" @click="trace = null">×</button>
+          <button type="button" class="bm-press is-icon" title="Stop tracing" @click="trace = null">×</button>
         </span>
+        <!-- Done off folds finished cards that feed no unfinished work out of the graph and the table. -->
         <button
           type="button"
-          class="bm-plan-lens-default"
+          class="bm-press bm-plan-done"
+          :aria-pressed="showDone"
+          data-test="done-toggle"
+          :title="showDone
+            ? 'Every card is shown, done ones included. Click to fold away the done cards that feed no unfinished work.'
+            : `${folded.size} done card${folded.size === 1 ? ' is' : 's are'} folded away; done cards that unfinished work depends on stay. Click to show every card.`"
+          @click="setDone(!showDone)"
+        >✓ Done <span class="bm-plan-lens-count">{{ showDone ? doneCount : `${folded.size} folded` }}</span></button>
+        <button
+          type="button"
+          class="bm-press bm-plan-lens-default"
           :class="{ 'is-on': stalledDefault }"
           :aria-pressed="stalledDefault"
           data-test="lens-stalled-default"
@@ -1158,9 +1265,9 @@ watch([view, status], () => {
       </div>
       <!-- The plan's own controls, where they stay in reach however far down the board a person is. -->
       <div class="bm-plan-bar-controls">
-        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="expand-all" title="Open every repository's band" @click="expandAllBands">Expand all</button>
-        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" title="Fold every repository's band to its header" @click="collapseAllBands">Collapse all</button>
-        <button type="button" class="bm-plan-bar-button" data-test="find-card" title="Find a card by id, title, or issue or PR number" @click="searching = true">⌕ find</button>
+        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-press bm-plan-bar-button" data-test="expand-all" title="Open every repository's band" @click="expandAllBands">Expand all</button>
+        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-press bm-plan-bar-button" data-test="collapse-all" title="Fold every repository's band to its header" @click="collapseAllBands">Collapse all</button>
+        <button type="button" class="bm-press bm-plan-bar-button" data-test="find-card" title="Find a card by id, title, or issue or PR number" @click="searching = true">⌕ find</button>
       </div>
       </div>
     </nav>
@@ -1169,19 +1276,24 @@ watch([view, status], () => {
     <div v-if="status" v-show="view === 'graph'" class="bm-plan-graph">
       <!-- What is ready is said per repository on each band's header; the old chip row was a third copy of the needs. -->
       <div class="bm-board-tools">
-        <el-button
-          size="small"
-          class="bm-go-worked"
+        <!-- How much finished work Done-off folded away, so a folded graph never reads as the whole plan. -->
+        <span v-if="foldedLine" class="bm-board-folded" data-test="done-folded">
+          {{ foldedLine }}
+          <button type="button" class="bm-press" data-test="done-show" title="Show every card, done ones included" @click="setDone(true)">show them</button>
+        </span>
+        <button
+          type="button"
+          class="bm-press bm-go-worked"
           :disabled="worked.size === 0"
           :title="worked.size === 0 ? 'No agent is on any card right now' : 'Bring the next card an agent is working into view'"
           @click="goToWorked"
         >
           <span v-if="worked.size > 0" class="bm-spinner" />go to running ({{ worked.size }})
-        </el-button>
-        <el-button size="small" class="bm-add-note" title="A note on this plan, as your word: it moves no status" @click="addNote(null)">+ note</el-button>
+        </button>
+        <button type="button" class="bm-press bm-add-note" title="A note on this plan, as your word: it moves no status" @click="addNote(null)">+ note</button>
       </div>
 
-      <div ref="dagScroll" class="bm-dag-scroll">
+      <div ref="dagScroll" class="bm-dag-scroll" data-test="dag-scroll" :style="boardMax !== null ? { maxHeight: `${boardMax}px` } : undefined">
         <div class="bm-dag" :style="{ width: `${boardWidth}px`, height: `${boardHeight}px` }">
           <!-- A band per repository, under the cards: its header stays at the left edge as the board scrolls. -->
           <div
@@ -1196,9 +1308,17 @@ watch([view, status], () => {
               <!-- A disclosure arrow first on the band's line: a person folds or opens any band, and under a lens a band with
                    nothing at full strength starts folded. -->
               <button
-                v-if="g.folded"
+                v-if="g.band.cards.length === 0"
                 type="button"
-                class="bm-band-fold"
+                class="bm-press is-icon bm-band-fold"
+                data-test="band-done-show"
+                :title="`Every card in ${bandName(g.band.repository)} is done and folded. Show the done cards.`"
+                @click="setDone(true)"
+              >▶</button>
+              <button
+                v-else-if="g.folded"
+                type="button"
+                class="bm-press is-icon bm-band-fold"
                 data-test="band-open"
                 :title="foldedBands.has(g.band.repository)
                   ? `Show ${bandName(g.band.repository)}'s cards again.`
@@ -1208,7 +1328,7 @@ watch([view, status], () => {
               <button
                 v-else
                 type="button"
-                class="bm-band-fold"
+                class="bm-press is-icon bm-band-fold"
                 data-test="band-fold"
                 :title="`Fold ${bandName(g.band.repository)} to this line`"
                 @click="foldBand(g.band.repository)"
@@ -1221,7 +1341,7 @@ watch([view, status], () => {
                 @approve="approveCards"
                 @withdraw="withdrawCards"
               />
-              <span v-if="g.folded" class="bm-band-folded" data-test="band-folded">{{ g.band.cards.length }} card{{ g.band.cards.length === 1 ? '' : 's' }}{{ foldedBands.has(g.band.repository) ? ', folded' : ', none in this lens' }}</span>
+              <span v-if="g.folded && g.band.cards.length > 0" class="bm-band-folded" data-test="band-folded">{{ g.band.cards.length }} card{{ g.band.cards.length === 1 ? '' : 's' }}{{ foldedBands.has(g.band.repository) ? ', folded' : ', none in this lens' }}</span>
             </div>
           </div>
           <svg
@@ -1472,6 +1592,7 @@ watch([view, status], () => {
         :cursor="cursor"
         :selected="selected"
         :lens-label="lens === 'all' ? null : lensLabels[lens]"
+        :folded-done="folded.size"
         @focus="focusCard"
         @zoom="(id: string) => zoom({ target: null }, id)"
         @toggle="(id: string) => (selected = toggled(selected, id))"
@@ -1603,14 +1724,16 @@ watch([view, status], () => {
 }
 
 /* Never wraps: a button that broke onto two lines beside a long issue link doubled the links row
-   and squeezed the card's description. The link beside it ellipsizes instead. */
+   and squeezed the card's description. The link beside it ellipsizes instead. A pressable face, like every
+   control on the page (.bm-press): square corners and a shadow, never a round status pill. */
 .bm-node-approve {
   flex-shrink: 0;
   white-space: nowrap;
   padding: 0 6px;
   border: 1px solid var(--stoat-neutral-700);
   border-radius: 4px;
-  background: none;
+  background: var(--stoat-surface);
+  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
   font-size: 11px;
   line-height: 16px;
   color: var(--stoat-neutral-400);
@@ -1618,18 +1741,24 @@ watch([view, status], () => {
 }
 
 /* How the node's PR lands (merge policy): a quiet outline when a person reviews, the running colour
-   when it merges on green, since that is the one where something happens on its own. */
+   when it merges on green, since that is the one where something happens on its own. A control, so square. */
 .bm-node-merge {
   flex-shrink: 0;
   white-space: nowrap;
   padding: 0 6px;
   border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-  background: none;
+  border-radius: 4px;
+  background: var(--stoat-surface);
+  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
   font-size: 11px;
   line-height: 16px;
   color: var(--stoat-neutral-400);
   cursor: pointer;
+}
+
+.bm-node-approve:active,
+.bm-node-merge:active {
+  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.15);
 }
 
 .bm-node-merge.is-merge-on-green {
@@ -1702,6 +1831,23 @@ watch([view, status], () => {
   margin: 0;
 }
 
+.bm-plan-filter {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--stoat-neutral-700);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.bm-plan-list-empty {
+  margin: 4px 6px;
+  color: var(--stoat-neutral-500);
+  font-size: 13px;
+}
+
 .bm-plan-list {
   display: flex;
   flex-direction: column;
@@ -1749,6 +1895,15 @@ watch([view, status], () => {
   margin-left: auto;
 }
 
+/* How many finished cards Done-off folded away: said where the graph starts, never left for a person to notice. */
+.bm-board-folded {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--stoat-neutral-400);
+  font-size: 12px;
+}
+
 /* The plan's lead agent, beside the title. */
 .bm-plan-lead {
   display: inline-flex;
@@ -1772,24 +1927,17 @@ watch([view, status], () => {
 }
 
 .bm-plan-rename {
-  border: none;
-  background: none;
-  padding: 0 4px;
-  cursor: pointer;
-  color: var(--el-text-color-secondary);
-  font-size: 15px;
+  font-size: 14px;
 }
 
-.bm-plan-rename:hover {
-  color: var(--el-text-color-primary);
+.bm-plan-switch {
+  font-size: 13px;
 }
 
+/* The lead chip is a status, so it stays a pill; only its × is pressed. */
 .bm-plan-lead-clear {
-  border: none;
-  background: none;
-  padding: 0 2px;
-  cursor: pointer;
-  color: inherit;
+  padding: 0 4px;
+  line-height: 14px;
 }
 
 .bm-activity-row.is-person .bm-activity-summary {
@@ -2275,21 +2423,6 @@ a.bm-activity-by:hover {
   flex-shrink: 0;
 }
 
-.bm-plan-bar-button {
-  padding: 1px 8px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-  background: none;
-  color: var(--stoat-neutral-300);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.bm-plan-bar-button:hover {
-  border-color: var(--stoat-accent-300);
-  color: var(--stoat-accent-300);
-}
 
 /* A repository's band: under the cards, its header pinned to the board's left edge as it scrolls sideways. */
 .bm-band {
@@ -2321,19 +2454,7 @@ a.bm-activity-by:hover {
 
 .bm-band-fold {
   flex: none;
-  width: 18px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--stoat-neutral-200);
-  font: inherit;
   font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.bm-band-fold:hover {
-  color: var(--stoat-accent-300);
 }
 
 .bm-band-folded {
@@ -2353,29 +2474,11 @@ a.bm-activity-by:hover {
   font-size: 12px;
 }
 
-.bm-plan-lens-option,
-.bm-plan-lens-default,
-.bm-plan-lens-step button,
-.bm-plan-lens-trace button {
-  padding: 1px 8px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-  background: none;
-  color: var(--stoat-neutral-300);
-  font: inherit;
-  cursor: pointer;
-}
-
-.bm-plan-lens-option:hover,
-.bm-plan-lens-default:hover {
-  border-color: var(--stoat-accent-300);
-  color: var(--stoat-accent-300);
-}
-
 .bm-plan-lens-option.is-current {
   border-color: var(--stoat-accent);
   background: color-mix(in srgb, var(--stoat-accent) 18%, transparent);
   color: var(--stoat-neutral-100);
+  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.1);
 }
 
 .bm-plan-lens-option.is-you.is-current { border-color: var(--bm-state-retrying); background: var(--bm-state-retrying-bg); }
@@ -2393,17 +2496,8 @@ a.bm-activity-by:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.bm-plan-lens-step button,
-.bm-plan-lens-trace button {
-  padding: 0 6px;
-}
-
-.bm-plan-lens-default {
-  opacity: 0.6;
-}
-
-.bm-plan-lens-default.is-on {
-  opacity: 1;
+.bm-plan-lens-default:not(.is-on) {
+  color: var(--stoat-neutral-500);
 }
 
 /* A muted card steps back without disappearing: it is still the board a person reads, only quieter. */

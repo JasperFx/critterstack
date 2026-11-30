@@ -1835,4 +1835,244 @@ describe('PlanView', () => {
       expect(page.find('[data-test="bulk-approve"]').exists()).toBe(false)
     })
   })
+
+  describe('the header (critterstack#13)', () => {
+    it('narrows the plan dropdown as a person types, and says when no plan matches', async () => {
+      const page = await render()
+
+      await page.get('[data-testid="plan-filter"]').setValue('jasper')
+      expect(page.findAll('.bm-plan-option').map((o) => o.text())).toEqual(['JasperFx core'])
+
+      await page.get('[data-testid="plan-filter"]').setValue('no such plan')
+      expect(page.findAll('.bm-plan-option')).toHaveLength(0)
+      expect(page.find('[data-testid="plan-filter-empty"]').text()).toBe('No plan matches.')
+    })
+
+    it('makes everything a person can press in the header, the views row and the board look pressable, never a status pill', async () => {
+      status = trainStatus({ lead: { session: 'sess-lead', agent: 'net11-lead', since: '2026-11-30T09:00:00Z', live: true } })
+      const page = await render()
+
+      const controls = page.findAll('.bm-plan-header button, .bm-plan-views-right button, .bm-board-tools button, .bm-band-sticky button')
+      expect(controls.length).toBeGreaterThanOrEqual(8)
+      for (const control of controls) expect(control.classes(), control.text()).toContain('bm-press')
+
+      // The dropdown is a control beside the title; the lead chip and a band's counts are statuses, and stay pills and words.
+      expect(page.get('.bm-plan-heading [data-testid="plan-switch"]').element.tagName).toBe('BUTTON')
+      expect(page.get('.bm-plan-lead').classes()).not.toContain('bm-press')
+      expect(page.get('[data-test="band-done"]').element.tagName).toBe('SPAN')
+    })
+  })
+
+  describe('finished work folded away (critterstack#13)', () => {
+    /** fix-codegen is done and feeds open work; shipped and retired are done and feed nothing; retired is a repository's only card. */
+    function foldStatus(): PlanStatus {
+      return trainStatus({
+        nodes: [
+          ...trainStatus().nodes,
+          node('shipped', { status: 'done', dependsOn: ['fix-codegen'] }),
+          node('retired', { status: 'done', repository: 'JasperFx/oakton' }),
+        ],
+        repositoryOrder: ['JasperFx/oakton'],
+      })
+    }
+
+    function titles(page: Awaited<ReturnType<typeof render>>) {
+      return page.findAll('.bm-node .bm-node-title').map((t) => t.text())
+    }
+
+    it('shows every card while Done is on, the default', async () => {
+      status = foldStatus()
+      const page = await render()
+
+      expect(titles(page)).toEqual(expect.arrayContaining(['Title of fix-codegen', 'Title of shipped', 'Title of retired']))
+      expect(page.find('[data-test="done-folded"]').exists()).toBe(false)
+      expect(page.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('true')
+      expect(page.get('[data-test="done-toggle"]').text()).toContain('3')
+    })
+
+    it('with Done off, folds each done card that feeds no unfinished work, keeps the one that does, and says how many folded', async () => {
+      status = foldStatus()
+      const page = await render({ done: 'off' })
+
+      expect(titles(page)).toContain('Title of fix-codegen')
+      expect(titles(page)).not.toContain('Title of shipped')
+      expect(titles(page)).not.toContain('Title of retired')
+      expect(titles(page)).toHaveLength(5)
+      expect(page.get('[data-test="done-folded"]').text()).toContain('2 done cards folded: none of them feeds unfinished work')
+      expect(page.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('false')
+      expect(page.get('[data-test="done-toggle"]').text()).toContain('2 folded')
+    })
+
+    it('keeps the band of a repository whose every card folded, saying so, and shows them from it', async () => {
+      status = foldStatus()
+      const page = await render({ done: 'off' })
+
+      const band = page.get('[data-test="band-head"][data-repository="JasperFx/oakton"]')
+      expect(band.get('[data-test="band-done"]').text()).toBe('1/1 done')
+      expect(band.get('[data-test="band-folded-done"]').text()).toBe('· 1 folded')
+
+      await page.get('[data-test="band-done-show"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.done).toBeUndefined()
+      expect(titles(page)).toContain('Title of retired')
+    })
+
+    it('says only that a repository\'s band folded its done cards, never that none is in the lens', async () => {
+      status = foldStatus()
+      const page = await render({ done: 'off', lens: 'stuck' })
+
+      const band = page.get('[data-test="band-head"][data-repository="JasperFx/oakton"]').element.parentElement!
+      expect(band.textContent).toContain('1 folded')
+      expect(band.textContent).not.toContain('none in this lens')
+    })
+
+    it('switches Done off from its toggle and back on from the count over the graph', async () => {
+      status = foldStatus()
+      const page = await render()
+
+      await page.get('[data-test="done-toggle"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.done).toBe('off')
+      expect(titles(page)).not.toContain('Title of shipped')
+
+      await page.get('[data-test="done-show"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.query.done).toBeUndefined()
+      expect(titles(page)).toContain('Title of shipped')
+    })
+
+    it('finds a folded card, and shows the done cards again to bring it into view', async () => {
+      status = foldStatus()
+      const page = await render({ done: 'off' })
+
+      await page.get('[data-test="find-card"]').trigger('click')
+      await page.get('input[data-test="node-picker-input"]').setValue('retired')
+      await page.get('input[data-test="node-picker-input"]').trigger('keydown', { key: 'Enter', shiftKey: true })
+      await flushPromises()
+
+      expect(router.currentRoute.value.query.done).toBeUndefined()
+      expect(page.get('.bm-node[data-cursor="true"] .bm-node-title').text()).toBe('Title of retired')
+    })
+  })
+
+  describe('the board in the window (critterstack#13)', () => {
+    // The vitest config has no DOM lib, so the page's DOM is reached through globalThis, typed as narrowly as these tests use it.
+    interface Measured { classList: { contains(name: string): boolean }; getAttribute(name: string): string | null }
+    interface Prototype { getBoundingClientRect?: (this: Measured) => unknown; scrollIntoView?: (this: Measured) => void }
+    const dom = globalThis as unknown as {
+      Element: { prototype: Prototype }
+      HTMLElement: { prototype: Prototype }
+      Event: new (type: string) => unknown
+      innerHeight: number
+      dispatchEvent(event: unknown): boolean
+    }
+    let scrolled: string[]
+
+    beforeEach(() => {
+      scrolled = []
+      dom.Element.prototype.scrollIntoView = function (this: Measured) {
+        scrolled.push(this.getAttribute('data-node-id') ?? '')
+      }
+      dom.HTMLElement.prototype.getBoundingClientRect = function (this: Measured) {
+        const top = this.classList.contains('bm-dag-scroll') ? 300 : 0
+        return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top }
+      }
+    })
+
+    afterEach(() => {
+      delete dom.Element.prototype.scrollIntoView
+      // jsdom's own lives on Element; deleting this one puts it back.
+      delete dom.HTMLElement.prototype.getBoundingClientRect
+      dom.innerHeight = 768
+    })
+
+    it('caps the board where it starts, so both its scrollbars are on screen', async () => {
+      const page = await render()
+      // jsdom's window is 768px tall; the board starts 300px down and the page keeps 20px under it.
+      expect(page.get('[data-test="dag-scroll"]').attributes('style')).toContain('max-height: 448px')
+
+      dom.innerHeight = 1200
+      dom.dispatchEvent(new dom.Event('resize'))
+      await flushPromises()
+      expect(page.get('[data-test="dag-scroll"]').attributes('style')).toContain('max-height: 880px')
+    })
+
+    it('keeps each band\'s label inside the board\'s own scroller, so it sticks to the board, not the window', async () => {
+      status = trainStatus({ nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, repository: 'JasperFx/marten' } : n)) })
+      const page = await render()
+
+      const scroller = page.get('[data-test="dag-scroll"]')
+      expect(page.findAll('[data-test="band-head"]')).toHaveLength(2)
+      expect(scroller.findAll('.bm-band-sticky [data-test="band-head"]')).toHaveLength(2)
+    })
+
+    it('still brings a card into view inside the capped board', async () => {
+      const page = await render({ focus: 'gate' })
+      expect(scrolled).toContain('gate')
+      expect(page.get('[data-test="dag-scroll"]').find('[data-node-id="gate"]').attributes('data-cursor')).toBe('true')
+    })
+  })
+
+  describe('the table (critterstack#13)', () => {
+    function tableStatus(): PlanStatus {
+      return trainStatus({
+        nodes: [
+          ...trainStatus().nodes.map((n) => {
+            if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you' as const, approvable: true, needs: ['go-ahead' as const] }
+            if (n.id === 'bump-marten') return { ...n, stance: 'broken' as const, activityAt: '2026-11-30T11:00:00Z' }
+            if (n.id === 'gate') return { ...n, stance: 'moving' as const }
+            return n
+          }),
+          node('shipped', { status: 'done', dependsOn: ['fix-codegen'] }),
+        ],
+      })
+    }
+
+    function rows(page: Awaited<ReturnType<typeof render>>) {
+      return page.findAll('tr.bm-table-row').map((r) => r.attributes('data-node-id'))
+    }
+
+    it('has a column for status, title, kind, repository, needs, PR and CI, and last activity', async () => {
+      status = tableStatus()
+      const page = await render({ view: 'table' })
+
+      const headings = page.findAll('thead th').map((th) => th.text())
+      expect(headings).toEqual(['', '', 'Status', 'Node', 'Kind', 'Repository', 'Needs', 'PR and CI', 'Last activity', 'Agent', 'Steps', 'Go-ahead'])
+
+      const marten = page.get('tr[data-node-id="bump-marten"]')
+      expect(marten.get('[data-test="row-kind"]').text()).toBe('issue')
+      expect(marten.get('[data-test="row-ci"]').text()).toBe('✕ CI')
+      expect(marten.get('[data-test="row-activity"]').attributes('title')).toBeTruthy()
+      expect(marten.text()).toContain('Title of bump-marten')
+    })
+
+    it('sorts what needs a person first, then what is stuck, then what is worked, then the rest', async () => {
+      status = tableStatus()
+      const page = await render({ view: 'table' })
+      // The rest keeps the board's reading order: column by column, so the borrowed publish (column 0) before shipped (column 1).
+      expect(rows(page)).toEqual(['docs', 'bump-marten', 'gate', 'fix-codegen', 'jasperfx/publish-core', 'shipped'])
+    })
+
+    it('opens the same node view a card does from a row', async () => {
+      status = tableStatus()
+      const page = await render({ view: 'table' })
+
+      await page.get('tr[data-node-id="bump-marten"] .bm-table-title').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.name).toBe('plan-node')
+      expect(router.currentRoute.value.params).toEqual({ slug: 'train', nodeId: 'bump-marten' })
+      expect(router.currentRoute.value.query.view).toBe('table')
+    })
+
+    it('answers to the lens and the Done filter as the graph does', async () => {
+      status = tableStatus()
+      const lensed = await render({ view: 'table', lens: 'stuck' })
+      expect(rows(lensed)).toEqual(['bump-marten'])
+
+      const folded = await render({ view: 'table', done: 'off' })
+      expect(rows(folded)).not.toContain('shipped')
+      expect(rows(folded)).toContain('fix-codegen')
+      expect(folded.get('[data-test="table-folded"]').text()).toBe('1 done card folded away: Done is off.')
+    })
+  })
 })

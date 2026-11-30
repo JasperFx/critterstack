@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stillSelected, tableGroupOf, tableRows, toggled, toggledAll } from '@/lib/planTable'
+import { activityWords, ciCell, lastActivityAt, needsPerson, stillSelected, tableGroupOf, tableRows, toggled, toggledAll } from '@/lib/planTable'
 
 type Row = Parameters<typeof tableGroupOf>[0]
 
@@ -47,6 +47,49 @@ describe('the plan as a table', () => {
       { group: 'rest', ids: ['a', 'e'] },
     ])
     expect(tableRows(['a', 'b', 'c', 'd', 'e'], nodes, (id) => id !== 'b')[0]!.ids).toEqual(['d'])
+  })
+
+  it('puts what needs a person ahead of what is only stuck, whatever the reading order', () => {
+    const nodes = new Map<string, Row>([
+      ['red', row({ stance: 'broken' })],
+      ['held', row({ stance: 'held' })],
+      ['merge', row({ stance: 'you', needs: ['merge'] })],
+      ['asks', row({ stance: 'broken', question: { id: 'q' } as never })],
+    ])
+    expect(tableRows(['red', 'held', 'merge', 'asks'], nodes)[0]).toEqual({ group: 'attention', ids: ['merge', 'asks', 'red', 'held'] })
+  })
+
+  it('a question the plan\'s lead has is not a person\'s to answer first', () => {
+    expect(needsPerson({ stance: 'broken', needs: [], question: { id: 'q' } as never, questionRoute: 'lead' })).toBe(false)
+    expect(needsPerson({ stance: 'broken', needs: [], question: { id: 'q' } as never, questionRoute: 'person' })).toBe(true)
+    expect(needsPerson({ stance: 'waiting', needs: ['go-ahead'], question: null })).toBe(true)
+  })
+
+  it('a card\'s last activity is the newest moment its status carries, and says so in words', () => {
+    const at = lastActivityAt({
+      activityAt: '2026-11-30T09:00:00Z',
+      observedAt: '2026-11-30T08:00:00Z',
+      approvedForAgents: { by: 'jeremy', at: '2026-11-30T10:00:00Z' },
+      personNote: null,
+      markedDone: null,
+      partialAccepted: null,
+      partial: null,
+    })
+    expect(at).toBe('2026-11-30T10:00:00Z')
+    expect(lastActivityAt({ activityAt: null, observedAt: null, approvedForAgents: null, personNote: null, markedDone: null, partialAccepted: null, partial: null })).toBeNull()
+
+    const now = Date.parse('2026-11-30T12:00:00Z')
+    expect(activityWords(null, now)).toBe('—')
+    expect(activityWords('2026-11-30T11:59:30Z', now)).toBe('just now')
+    expect(activityWords('2026-11-30T11:55:00Z', now)).toBe('5m ago')
+    expect(activityWords('2026-11-30T09:46:00Z', now)).toBe('2h 14m ago')
+    expect(activityWords('2026-11-27T12:00:00Z', now)).toBe('3d ago')
+  })
+
+  it('a card with checks and no PR line says its CI in the PR and CI cell; one with PRs says it on each line', () => {
+    expect(ciCell({ checks: 'failure', checkCounts: null, prs: null })).toMatchObject({ text: '✕ CI', tone: 'failed' })
+    expect(ciCell({ checks: 'success', checkCounts: null, prs: [{ state: 'open' }] as never })).toBeNull()
+    expect(ciCell({ checks: null, checkCounts: null, prs: null })).toBeNull()
   })
 
   it('selects one row, all in view, or clears when all were selected', () => {

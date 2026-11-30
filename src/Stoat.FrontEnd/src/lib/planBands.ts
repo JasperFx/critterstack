@@ -42,8 +42,15 @@ export function bandOrder(status: { repositoryOrder?: string[] } | null | undefi
  * repository alphabetically (a borrowed card's, say), and the plan-level band last. Within a band each column keeps the order
  * `layoutDag` gave it, so its barycenter sort still keeps edges short.
  */
-export function bandLayout(placed: PlacedNode[], repositoryOf: (id: string) => string | null, order: (string | null)[] = []): Band[] {
+export function bandLayout(
+  placed: PlacedNode[],
+  repositoryOf: (id: string) => string | null,
+  order: (string | null)[] = [],
+  /** Repositories that keep a band with no card in it: one whose every card is folded away as finished (critterstack#13). */
+  empty: readonly (string | null)[] = [],
+): Band[] {
   const groups = new Map<string | null, PlacedNode[]>()
+  for (const repository of empty) groups.set(repository, [])
   for (const card of placed) {
     const repository = repositoryOf(card.id)
     groups.set(repository, [...(groups.get(repository) ?? []), card])

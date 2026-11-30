@@ -7,7 +7,8 @@ import PrLines from '@/components/PrLines.vue'
 import { cardApprovals } from '@/lib/columnApproval'
 import { landingText, landingTitle, shownDetail, shownStatus, showsReady } from '@/lib/cardMotion'
 import { describeTally, stepTally } from '@/lib/gateSteps'
-import { NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
+import { activityWords, ciCell, lastActivityAt, NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
+import { historyWhen } from '@/lib/cardProgress'
 import { stanceIcons, withBlockers } from '@/lib/stances'
 import { mergeAfterLine } from '@/lib/mergeOrder'
 
@@ -26,6 +27,8 @@ const props = defineProps<{
   selected: Set<string>
   /** The lens that mutes the rest, for the empty table's words. */
   lensLabel: string | null
+  /** How many finished cards Done-off left out, for the empty table's words. */
+  foldedDone?: number
 }>()
 
 const emit = defineEmits<{
@@ -53,6 +56,17 @@ function borrowed(id: string): boolean {
 const selectedApprovals = computed(() => cardApprovals([...props.selected].map((id, row) => ({ id, col: 0, row })), props.nodeById, props.slug))
 /** The same, over every row in view, for the quick-select buttons. */
 const viewApprovals = computed(() => cardApprovals(inView.value.map((id, row) => ({ id, col: 0, row })), props.nodeById, props.slug))
+
+/** The moment the last-activity column counts back from: the render's own. */
+const now = computed(() => {
+  void props.groups
+  return Date.now()
+})
+
+function activity(n: NodeStatus): { words: string; title: string | undefined } {
+  const at = lastActivityAt(n)
+  return { words: activityWords(at, now.value), title: at ? historyWhen(at) : undefined }
+}
 
 const allSelected = computed(() => inView.value.length > 0 && inView.value.every((id) => props.selected.has(id)))
 const someSelected = computed(() => !allSelected.value && inView.value.some((id) => props.selected.has(id)))
@@ -86,7 +100,7 @@ const clearTitle = 'Clear the selection'
         <strong>{{ selected.size }} selected</strong>
         <button
           type="button"
-          class="bm-table-bulk-button is-primary"
+          class="bm-press bm-table-bulk-button is-primary"
           data-test="bulk-approve"
           :disabled="selectedApprovals.approvable.length === 0"
           :title="approveTitle"
@@ -94,7 +108,7 @@ const clearTitle = 'Clear the selection'
         >approve {{ selectedApprovals.approvable.length }}</button>
         <button
           type="button"
-          class="bm-table-bulk-button"
+          class="bm-press bm-table-bulk-button"
           data-test="bulk-withdraw"
           :disabled="selectedApprovals.approved.length === 0"
           :title="withdrawTitle"
@@ -103,14 +117,14 @@ const clearTitle = 'Clear the selection'
         <span v-if="selected.size > selectedApprovals.approvable.length + selectedApprovals.approved.length" class="bm-table-bulk-note">
           {{ selected.size - selectedApprovals.approvable.length - selectedApprovals.approved.length }} take no go-ahead (not an issue, done, a person's, or another plan's)
         </span>
-        <button type="button" class="bm-table-bulk-button" data-test="bulk-clear" :title="clearTitle" @click="emit('clear')">clear</button>
+        <button type="button" class="bm-press bm-table-bulk-button" data-test="bulk-clear" :title="clearTitle" @click="emit('clear')">clear</button>
       </template>
       <template v-else>
         <span class="bm-table-bulk-note">Select rows to give or withdraw go-aheads in one go. Select:</span>
       </template>
       <button
         type="button"
-        class="bm-table-bulk-button"
+        class="bm-press bm-table-bulk-button"
         data-test="select-approvable"
         :disabled="viewApprovals.approvable.length === 0"
         title="Select every card in view that is waiting for a go-ahead"
@@ -118,7 +132,7 @@ const clearTitle = 'Clear the selection'
       >awaiting a go-ahead ({{ viewApprovals.approvable.length }})</button>
       <button
         type="button"
-        class="bm-table-bulk-button"
+        class="bm-press bm-table-bulk-button"
         data-test="select-approved"
         :disabled="viewApprovals.approved.length === 0"
         title="Select every card in view that has a go-ahead and is not done"
@@ -143,12 +157,14 @@ const clearTitle = 'Clear the selection'
             />
           </th>
           <th class="bm-col-stance" title="Its class: ✋ needs you, ⨯ broken, ⏸ held, ⟳ moving, ⧗ waiting" />
-          <th>Node</th>
-          <th>Repository</th>
           <th>Status</th>
+          <th>Node</th>
+          <th>Kind</th>
+          <th>Repository</th>
           <th title="What a person owes on it">Needs</th>
+          <th title="Each PR with its CI, or the card's own CI">PR and CI</th>
+          <th title="When the card last moved: an observation, a claim, a report, a person's word">Last activity</th>
           <th>Agent</th>
-          <th>PR</th>
           <th title="A gate's declared steps">Steps</th>
           <th>Go-ahead</th>
         </tr>
@@ -156,7 +172,7 @@ const clearTitle = 'Clear the selection'
       <template v-for="g in groups" :key="g.group">
         <tbody v-if="g.ids.length > 0" :data-group="g.group">
           <tr class="bm-table-group">
-            <th colspan="10" :title="TABLE_GROUPS.find((x) => x.key === g.group)!.title">
+            <th colspan="12" :title="TABLE_GROUPS.find((x) => x.key === g.group)!.title">
               {{ TABLE_GROUPS.find((x) => x.key === g.group)!.label }} <span class="bm-table-count">{{ g.ids.length }}</span>
             </th>
           </tr>
@@ -184,6 +200,11 @@ const clearTitle = 'Clear the selection'
               />
             </td>
             <td class="bm-col-stance" :title="stanceTitle(node(id))">{{ node(id).stance && node(id).stance !== 'waiting' ? stanceIcons[node(id).stance!] : '' }}</td>
+            <td class="bm-col-status">
+              <span class="bm-table-status" :title="node(id).stanceWhy ?? shownDetail(node(id)) ?? undefined">{{ shownStatus(node(id)) }}</span>
+              <span v-if="landingText(node(id))" class="bm-table-landing" data-test="row-landing" :title="landingTitle(node(id))">· {{ landingText(node(id)) }}</span>
+              <span v-if="showsReady(node(id))" class="bm-table-ready">ready</span>
+            </td>
             <td class="bm-col-node">
               <div class="bm-table-id">
                 <NodeKindIcon :kind="node(id).kind" />
@@ -193,17 +214,18 @@ const clearTitle = 'Clear the selection'
               <div class="bm-table-title" :title="withBlockers(node(id), shownDetail(node(id)))">{{ node(id).title }}</div>
               <div v-if="node(id).stance === 'waiting' && node(id).blockedBy?.length" class="bm-table-detail">{{ withBlockers(node(id), '') }}</div>
             </td>
+            <td class="bm-col-kind" data-test="row-kind"><NodeKindIcon :kind="node(id).kind" /> {{ node(id).kind }}</td>
             <td class="bm-col-repo"><RepoIcon :repository="node(id).repository" :size="12" />{{ node(id).repository ?? '—' }}</td>
-            <td>
-              <span class="bm-table-status" :title="node(id).stanceWhy ?? shownDetail(node(id)) ?? undefined">{{ shownStatus(node(id)) }}</span>
-              <span v-if="landingText(node(id))" class="bm-table-landing" data-test="row-landing" :title="landingTitle(node(id))">· {{ landingText(node(id)) }}</span>
-              <span v-if="showsReady(node(id))" class="bm-table-ready">ready</span>
-            </td>
             <td class="bm-col-needs">
               <span v-for="need in node(id).needs ?? []" :key="need" class="bm-table-need" :class="`is-${need}`">{{ NEED_LABELS[need] ?? need }}</span>
               <!-- A merge that should follow an upstream PR still open, in the server's words. -->
               <div v-if="mergeAfterLine(node(id))" class="bm-table-after" data-test="row-merge-after">{{ mergeAfterLine(node(id)) }}</div>
             </td>
+            <td class="bm-col-pr" data-test="row-pr">
+              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" />
+              <span v-else-if="ciCell(node(id))" class="bm-table-ci" :class="`is-${ciCell(node(id))!.tone}`" data-test="row-ci" :title="ciCell(node(id))!.title">{{ ciCell(node(id))!.text }}</span>
+            </td>
+            <td class="bm-col-activity" data-test="row-activity" :title="activity(node(id)).title">{{ activity(node(id)).words }}</td>
             <td class="bm-col-agent">
               <template v-if="node(id).claimedBy">
                 <router-link
@@ -216,9 +238,6 @@ const clearTitle = 'Clear the selection'
               </template>
               <span v-if="node(id).question" class="bm-table-question" :title="node(id).question!.text">? {{ node(id).questionRoute === 'lead' ? 'with lead' : 'asks' }}</span>
             </td>
-            <td class="bm-col-pr">
-              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" />
-            </td>
             <td class="bm-col-steps">{{ node(id).kind === 'test-run-gate' && stepTally(node(id).steps) ? describeTally(stepTally(node(id).steps)!) : '' }}</td>
             <td class="bm-col-goahead">
               <span v-if="node(id).approvedForAgents" class="bm-table-approved" :title="`approved by ${node(id).approvedForAgents!.by}`">✓ agents</span>
@@ -229,7 +248,8 @@ const clearTitle = 'Clear the selection'
       </template>
     </table>
     </div>
-    <p v-if="inView.length === 0" class="bm-table-empty">{{ lensLabel ? `No card is in the ${lensLabel} lens.` : 'This plan has no cards.' }}</p>
+    <p v-if="inView.length === 0" class="bm-table-empty">{{ lensLabel ? `No card is in the ${lensLabel} lens.` : foldedDone ? 'Every card is done and folded away.' : 'This plan has no cards.' }}</p>
+    <p v-else-if="foldedDone" class="bm-table-folded" data-test="table-folded">{{ foldedDone }} done card{{ foldedDone === 1 ? '' : 's' }} folded away: Done is off.</p>
   </div>
 </template>
 
@@ -252,22 +272,6 @@ const clearTitle = 'Clear the selection'
 
 .bm-table-bulk-note {
   color: var(--stoat-neutral-400);
-}
-
-.bm-table-bulk-button {
-  padding: 0 8px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font-size: 12px;
-  line-height: 20px;
-  cursor: pointer;
-}
-
-.bm-table-bulk-button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .bm-table-bulk-button.is-primary:not(:disabled) {
@@ -361,6 +365,25 @@ td {
 
 .bm-table-detail {
   font-size: 11px;
+  color: var(--stoat-neutral-500);
+}
+
+.bm-col-kind,
+.bm-col-activity,
+.bm-col-status {
+  white-space: nowrap;
+}
+
+.bm-col-kind,
+.bm-col-activity {
+  color: var(--stoat-neutral-400);
+}
+
+.bm-table-ci.is-passed { color: var(--bm-state-passed); }
+.bm-table-ci.is-failed { color: var(--bm-state-failed); }
+.bm-table-ci.is-running { color: var(--bm-state-running); }
+
+.bm-table-folded {
   color: var(--stoat-neutral-500);
 }
 

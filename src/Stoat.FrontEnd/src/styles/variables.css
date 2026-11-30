@@ -104,3 +104,52 @@ h1, h2, h3, h4, h5, h6 {
   background: rgba(218, 97, 9, 0.2);
 }
 
+
+/* Anything a person can press on the plan page and its parts (critterstack#13): square corners, a white face and a shadow under
+   it, pushed in while pressed or on. A status pill is round and flat and never pressed, so the two never read alike. */
+.bm-press {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 1px 8px;
+  border: 1px solid var(--stoat-neutral-700);
+  border-radius: 4px;
+  background: var(--stoat-surface);
+  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
+  color: var(--stoat-neutral-200);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bm-press:hover:not(:disabled) {
+  border-color: var(--stoat-accent-600);
+  color: var(--stoat-accent-300);
+}
+
+.bm-press:active:not(:disabled),
+.bm-press[aria-pressed='true'] {
+  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.15);
+}
+
+.bm-press[aria-pressed='true'] {
+  border-color: var(--stoat-accent);
+  background: var(--stoat-section);
+  color: var(--stoat-neutral-100);
+}
+
+.bm-press:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* A one-glyph control: ✎, ×, ‹ ›, ▼ ▶. */
+.bm-press.is-icon {
+  min-width: 20px;
+  padding: 1px 4px;
+}

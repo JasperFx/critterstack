@@ -146,4 +146,15 @@ describe('the bands read upstream first', () => {
     expect(bandOrder({})).toEqual([])
     expect(bandOrder(null)).toEqual([])
   })
+
+  it('keeps a band for a repository whose every card is folded away, in its place in the order', () => {
+    const bands = bandLayout(
+      [{ id: 'marten-take', col: 1, row: 0 }],
+      () => 'JasperFx/marten',
+      ['JasperFx/jasperfx', 'JasperFx/marten'],
+      ['JasperFx/jasperfx'],
+    )
+    expect(bands.map((b) => b.repository)).toEqual(['JasperFx/jasperfx', 'JasperFx/marten'])
+    expect(bands[0]).toEqual({ repository: 'JasperFx/jasperfx', cards: [], rows: 0, cols: 0 })
+  })
 })

@@ -21,6 +21,8 @@ defineProps<{
   ciOff: CiOff | null
   /** Every card in the band belongs to another plan. */
   borrowedOnly: boolean
+  /** How many of the repository's finished cards Done-off folded out of the graph (critterstack#13). */
+  folded?: number
 }>()
 const emit = defineEmits<{
   ci: [repository: string, off: boolean]
@@ -34,6 +36,7 @@ const emit = defineEmits<{
     <RepoIcon :repository="repository" :size="16" />
     <strong class="bm-band-name" :title="repository ?? 'Cards that name no repository: gates, slices, publishes no repository claims'">{{ bandName(repository) }}</strong>
     <span class="bm-band-count" data-test="band-done">{{ done }}/{{ total }} done</span>
+    <span v-if="folded" class="bm-band-count" data-test="band-folded-done" title="Done cards that feed no unfinished work, folded away while Done is off">· {{ folded }} folded</span>
 
     <span v-if="borrowedOnly" class="bm-muted">other plans' cards</span>
 
@@ -41,7 +44,7 @@ const emit = defineEmits<{
     <button
       v-if="repository && ciApplies && !borrowedOnly"
       type="button"
-      class="bm-ci-toggle"
+      class="bm-press bm-ci-toggle"
       :class="{ 'is-off': !!ciOff }"
       :aria-pressed="!ciOff"
       data-test="row-ci"
@@ -57,7 +60,7 @@ const emit = defineEmits<{
     <button
       v-if="approvals.approvable.length > 0"
       type="button"
-      class="bm-band-approve"
+      class="bm-press bm-band-approve"
       data-test="band-approve"
       :title="`Give agents the go-ahead on ${approvals.approvable.join(', ')}`"
       @click="emit('approve', approvals.approvable)"
@@ -65,7 +68,7 @@ const emit = defineEmits<{
     <button
       v-if="approvals.approved.length > 0"
       type="button"
-      class="bm-band-withdraw"
+      class="bm-press bm-band-withdraw"
       data-test="band-withdraw"
       :title="`Take the go-ahead back from ${approvals.approved.join(', ')}`"
       @click="emit('withdraw', approvals.approved)"
@@ -96,21 +99,6 @@ const emit = defineEmits<{
 
 .bm-band-ready {
   color: var(--stoat-neutral-300);
-}
-
-.bm-band-head button {
-  padding: 1px 8px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-  background: none;
-  color: var(--stoat-neutral-300);
-  font: inherit;
-  cursor: pointer;
-}
-
-.bm-band-head button:hover:not(:disabled) {
-  border-color: var(--stoat-accent-300);
-  color: var(--stoat-accent-300);
 }
 
 .bm-band-head button.bm-ci-toggle.is-off {

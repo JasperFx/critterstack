@@ -131,6 +131,10 @@ public record NodeStatusView(
     /// nothing cut off. What a filter reads. <c>merge</c> is an open PR under <c>manual-review</c>, never the policy.</summary>
     public IReadOnlyList<string> Needs { get; init; } = [];
 
+    /// <summary>When this node last moved: the newer of its own <see cref="ObservedAt"/> and its latest claim's activity (a claim, a
+    /// report, a step, a release). The plan page's table shows it per card; <see cref="PlanStatusView.LastActivityAt"/> is the newest of them.</summary>
+    public DateTimeOffset? ActivityAt { get; init; }
+
     /// <summary>How many nodes, across every plan, transitively wait on this one — its LEVERAGE.
     /// The ready board sorts by it; "blocked on" is the not-done nodes with the most of it.</summary>
     public int Unblocks { get; init; }
@@ -622,6 +626,10 @@ public static class PlanStatus
                 }
             }
 
+            // When the node last moved, for the table's last-activity column: its observation or its latest claim's activity,
+            // a released claim included. Read after every rewrite above that moves ObservedAt (a person marking it done).
+            view = view with { ActivityAt = activityAt(view.ObservedAt, stores.Claims.Latest(plan.Slug, node.Id)) };
+
             if (node.Kind == PlanNodeKind.Slice) view = view with { Slice = node.Slice ?? node.Id };
 
             // A resolved review whose accepted fix nodes are not all done is still fixing. Only its fixes: like
@@ -861,6 +869,15 @@ public static class PlanStatus
         return latest;
 
         static DateTimeOffset later(DateTimeOffset? a, DateTimeOffset b) => a is { } x && x > b ? x : b;
+    }
+
+    /// <summary>A node's own last activity: the newer of its observation and its latest claim's, or null when neither says.</summary>
+    private static DateTimeOffset? activityAt(DateTimeOffset? observed, NodeClaim? claim)
+    {
+        var claimed = claim?.ActivityAt();
+        if (observed is null) return claimed;
+        if (claimed is null) return observed;
+        return observed > claimed ? observed : claimed;
     }
 
     private static HashSet<string> transitiveDependents(string key, Dictionary<string, List<string>> dependents)
