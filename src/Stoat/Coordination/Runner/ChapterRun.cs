@@ -354,11 +354,6 @@ public static class ChapterRun
     public const string MarkedForCloud = "marked for a cloud agent — this run takes no local slot for it and has no --cloud-launcher; launch one, and it claims the node itself (where: cloud)";
     public const string CloudIssuesOnly = "marked for a cloud agent — the --cloud-launcher hands issue nodes only; launch one by hand for this node, or take the mark back to run it here";
 
-    /// <summary>Why a node naming another repository is not this checkout's to run: the run-plan skip line, and what
-    /// <c>stoat gate run</c> refuses with (stoat#155). One wording, so the two never drift apart.</summary>
-    public static string NotThisCheckout(string? repository, string? checkout)
-        => $"in {repository ?? "no repository"}, not this checkout ({checkout ?? "no remote"}) — run the loop from that repository";
-
     /// <summary>The kinds the runner starts agents on. Everything else takes part through readiness alone.</summary>
     public static bool IsLaunchable(string kind) => kind is "slice" or "issue" or "test-run-gate" or "review";
 
@@ -456,7 +451,7 @@ public static class ChapterRun
             if (node.Kind == "test-run-gate" && node.Repo is { } gateRepo && !node.Cloud
                 && !string.Equals(gateRepo, config.ProjectRepository, StringComparison.OrdinalIgnoreCase))
             {
-                skip(node, NotThisCheckout(gateRepo, config.ProjectRepository));
+                skip(node, Gates.GateRunCommand.NotThisCheckout(gateRepo, config.ProjectRepository));
                 continue;
             }
 
@@ -477,7 +472,7 @@ public static class ChapterRun
                 if (!node.Cloud && (config.ProjectRepository is null
                     || !string.Equals(node.Repo, config.ProjectRepository, StringComparison.OrdinalIgnoreCase)))
                 {
-                    skip(node, NotThisCheckout(node.Repo, config.ProjectRepository));
+                    skip(node, Gates.GateRunCommand.NotThisCheckout(node.Repo, config.ProjectRepository));
                     continue;
                 }
 

@@ -8,6 +8,7 @@ using Bobcat;
 using Bobcat.Xunit;
 using Stoat.Coordination;
 using Stoat.Coordination.PlanRunners;
+using Stoat.Coordination.Plans;
 
 namespace Stoat.ProjectedSpecs;
 

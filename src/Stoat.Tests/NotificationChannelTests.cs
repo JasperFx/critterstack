@@ -5,6 +5,7 @@ using Stoat.Coordination;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.PlanRunners;
+using Stoat.Coordination.Notifications;
 
 namespace Stoat.Tests;
 

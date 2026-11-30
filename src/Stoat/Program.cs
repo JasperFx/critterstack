@@ -177,7 +177,7 @@ builder.Services.AddHostedService<ObservationRetentionService>();
 // Opt-in notifications for the callouts that need a person (stoat#116): idle, and nothing leaves the box, unless
 // Stoat:Notifications names a channel.
 builder.Services.AddHttpClient("stoat-notifications", client => client.Timeout = TimeSpan.FromSeconds(10));
-builder.Services.AddHostedService<Stoat.Coordination.PlanRunners.CalloutNotificationService>();
+builder.Services.AddHostedService<Stoat.Coordination.Notifications.CalloutNotificationService>();
 
 // Every poller hands what it saw to the recorder, which sends it through Wolverine to the
 // store-agnostic recording handlers — they decide whether it is news and append the event.

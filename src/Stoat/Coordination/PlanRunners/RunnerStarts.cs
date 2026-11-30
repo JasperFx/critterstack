@@ -1,3 +1,4 @@
+using Stoat.Coordination.Gates;
 using Stoat.Coordination.Repositories;
 using Stoat.Coordination.Runner;
 
@@ -73,7 +74,7 @@ public static class RunnerStarts
         else if (!Path.IsPathRooted(checkout)) errors.Add($"the checkout '{checkout}' must be an absolute path");
         if (string.IsNullOrWhiteSpace(launcher)) errors.Add("no launcher profile named");
         if (parallel < 1) errors.Add($"parallel must be at least 1, not {parallel}");
-        AgentArguments.Split(agentArgs, errors);
+        ShellWords.Split(agentArgs, errors);
         return errors;
     }
 

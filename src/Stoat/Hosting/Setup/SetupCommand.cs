@@ -134,7 +134,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
     {
         if (skills.Count == 0) return;
 
-        var (_, missing) = Stoat.Coordination.Runner.WorkerSkills.Installed(skills, x => Directory.Exists(Path.Combine(claudeRoot, "skills", x)));
+        var (_, missing) = Stoat.Coordination.Plans.WorkerSkills.Installed(skills, x => Directory.Exists(Path.Combine(claudeRoot, "skills", x)));
         output.WriteLine(missing.Count == 0
             ? $"Skills    all {skills.Count} that plans here use are installed"
             : $"Skills    {missing.Count} of {skills.Count} that plans here use not installed: {string.Join(", ", missing)}");
@@ -167,8 +167,8 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
 
         foreach (var note in report.Notes) output.WriteLine($"Note: {note}");
         // Without it, macOS credits Stoat's notifications to Script Editor, and a click opens Script Editor rather than the node (stoat#222).
-        if (!options.Uninstall && OperatingSystem.IsMacOS() && Coordination.PlanRunners.TerminalNotifier.Find() is null)
-            output.WriteLine($"Note: desktop notifications come from Script Editor until terminal-notifier is installed: {Coordination.PlanRunners.TerminalNotifier.Install}");
+        if (!options.Uninstall && OperatingSystem.IsMacOS() && Coordination.Notifications.TerminalNotifier.Find() is null)
+            output.WriteLine($"Note: desktop notifications come from Script Editor until terminal-notifier is installed: {Coordination.Notifications.TerminalNotifier.Install}");
         foreach (var problem in report.Problems) output.WriteLine($"Not changed: {problem}");
         if (options.DryRun) output.WriteLine("Dry run: nothing was written.");
         output.WriteLine();

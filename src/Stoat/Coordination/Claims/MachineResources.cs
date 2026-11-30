@@ -1,5 +1,6 @@
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.PlanRunners;
+using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Claims;
 

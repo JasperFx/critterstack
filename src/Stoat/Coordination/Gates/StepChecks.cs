@@ -21,7 +21,7 @@ public static class GateCommands
     public static bool Matches(string? declared, string? ran)
     {
         if (string.IsNullOrWhiteSpace(declared) || string.IsNullOrWhiteSpace(ran)) return true;
-        return string.Join(' ', AgentArguments.Split(declared, [])) == string.Join(' ', ran.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return string.Join(' ', ShellWords.Split(declared, [])) == string.Join(' ', ran.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>What the card and the detail say about a step that ran something else.</summary>
@@ -88,7 +88,7 @@ public static class StepChecks
     /// <summary>The project and framework of a <c>dotnet test</c> command, or null for any other command.</summary>
     public static (string? Project, string? Framework)? DotnetTest(string? run)
     {
-        var tokens = AgentArguments.Split(run, []);
+        var tokens = ShellWords.Split(run, []);
         if (tokens.Count < 2 || tokens[0] != "dotnet" || tokens[1] != "test") return null;
 
         string? project = null, framework = null;

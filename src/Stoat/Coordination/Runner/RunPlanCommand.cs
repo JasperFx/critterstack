@@ -1,3 +1,4 @@
+using Stoat.Coordination.Gates;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -5,6 +6,7 @@ using JasperFx.CommandLine;
 using Stoat.Console.Hosting;
 using Stoat.Console.Repositories;
 using Stoat.Coordination.Bobcat;
+using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Runner;
 
@@ -377,7 +379,7 @@ public partial class RunPlanCommand : JasperFxAsyncCommand<RunPlanInput>
         // intent, and the failure it produces looks like a hung agent rather than a missing flag.
         // A malformed --agent-args says so first, rather than reading as a missing posture (stoat#89).
         var argumentErrors = new List<string>();
-        AgentArguments.Split(input.AgentArgsFlag, argumentErrors);
+        ShellWords.Split(input.AgentArgsFlag, argumentErrors);
         if (argumentErrors.Count > 0)
         {
             foreach (var error in argumentErrors) System.Console.Error.WriteLine(error);
@@ -405,7 +407,7 @@ public partial class RunPlanCommand : JasperFxAsyncCommand<RunPlanInput>
         {
             if (operatorCommand is null) continue;
             var commandErrors = new List<string>();
-            if (AgentArguments.Split(operatorCommand, commandErrors).Count == 0 && commandErrors.Count == 0) commandErrors.Add("is empty");
+            if (ShellWords.Split(operatorCommand, commandErrors).Count == 0 && commandErrors.Count == 0) commandErrors.Add("is empty");
             renderErrors.AddRange(commandErrors.Select(x => $"{flag}: {x.Replace("--agent-args ", "")}"));
         }
         // Without --budget-usd, --max-total-usd counts what the agents REPORTED they cost (stoat#178). That needs a launcher whose
@@ -3054,7 +3056,7 @@ public partial class RunPlanCommand : JasperFxAsyncCommand<RunPlanInput>
                 BumpDue: text(x, "bumpDue"),
                 CiOff: x.TryGetProperty("ciOff", out var ciOff) && ciOff.ValueKind == JsonValueKind.Object ? ciOff.Deserialize<Repositories.CiOffView>(Json) : null,
                 Reserved: x.TryGetProperty("launch", out var launch) && launch.ValueKind == JsonValueKind.Object
-                          && text(launch, "reason") is PlanRunners.LaunchReasons.Exclusive or PlanRunners.LaunchReasons.Draining or PlanRunners.LaunchReasons.MachineResource
+                          && text(launch, "reason") is LaunchReasons.Exclusive or LaunchReasons.Draining or LaunchReasons.MachineResource
                     ? text(launch, "detail")
                     : null,
                 Package: x.TryGetProperty("pin", out var pinned) && pinned.ValueKind == JsonValueKind.Object ? text(pinned, "package")
@@ -3328,7 +3330,7 @@ public partial class RunPlanCommand : JasperFxAsyncCommand<RunPlanInput>
     private static Process? startCommand(string command, string worktree, IReadOnlyDictionary<string, string> environment,
         string plan, string nodeId, IReadOnlyList<string> specs, string logPath)
     {
-        var tokens = AgentArguments.Split(command, [])
+        var tokens = ShellWords.Split(command, [])
             .SelectMany(x => x == "{specs}" ? specs : [AgentEnvironment.Fill(x, plan, nodeId, worktree)])
             .ToList();
         if (tokens.Count == 0) return null;

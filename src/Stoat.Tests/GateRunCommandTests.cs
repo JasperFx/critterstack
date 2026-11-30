@@ -328,7 +328,7 @@ public class GateRunCommandTests
         var (exit, log, _, stoat) = await runAsync(yaml, checkout.Root);
 
         exit.ShouldBe(2);
-        log.ShouldContain($"epic/suite-green is {ChapterRun.NotThisCheckout("JasperFx/marten", "JasperFx/stoat")}");
+        log.ShouldContain($"epic/suite-green is {GateRunCommand.NotThisCheckout("JasperFx/marten", "JasperFx/stoat")}");
         log.ShouldContain("in JasperFx/marten, not this checkout (JasperFx/stoat) — run the loop from that repository");
         stoat.Posts.ShouldBeEmpty();
     }

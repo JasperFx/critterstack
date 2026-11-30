@@ -41,7 +41,7 @@ public static class MergeOrder
     /// <see cref="PlanStatus.ForAll"/> keeps them.
     /// </summary>
     /// <param name="deps">Each node's dependencies, resolved to qualified keys.</param>
-    /// <param name="plans">Each plan's own nodes' keys in document order, and its repositories upstream first (<see cref="PlanRunners.PlanRunnerRows.Order"/>).</param>
+    /// <param name="plans">Each plan's own nodes' keys in document order, and its repositories upstream first (<see cref="Plans.RepositoryOrder.For"/>).</param>
     /// <remarks>
     /// The rank is, in order: how deep the node sits under other open PRs (the longest chain of them upstream, so an upstream's PR always ranks ahead of
     /// its dependent's), the repository's place upstream first, what the node holds behind it, then the plan's own order. Depth is counted over open PRs

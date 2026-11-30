@@ -253,7 +253,7 @@ public record NodeStatusView(
     /// (stoat#176): the runner is paused (by whom, when), every slot is in use, no runner is attached. Null for a node that
     /// is not ready, is claimed, or is of a kind the runner never launches. Presentation over the runner's state; the derived
     /// status and readiness are unchanged.</summary>
-    public PlanRunners.NodeLaunch? Launch { get; init; }
+    public Plans.NodeLaunch? Launch { get; init; }
 
     /// <summary>What every reported agent attempt on this node has cost (stoat#178), across claims and runs; null when none
     /// reported one. Asserted by the runner from the launcher's own result, and a floor: a killed attempt reports nothing.</summary>
@@ -791,7 +791,7 @@ public static class PlanStatus
                 // A conflict resolution under CI off waits for the commit gate on its head (stoat#268); with CI on this changes nothing.
                 Prs = ciOff is null ? view.Prs
                     : view.Prs?.Select(pr => pr.WithResolutionTested(ciOff, head => Gates.LocalGates.PassedOn(ciOff.Gate, stores.Gates.For(plan.Slug, node.Id), head))).ToList(),
-                Skills = Runner.WorkerSkills.For(node, plan.Document!.Skills) is { Count: > 0 } skills ? skills : null,
+                Skills = Plans.WorkerSkills.For(node, plan.Document!.Skills) is { Count: > 0 } skills ? skills : null,
                 ForPerson = Plans.PersonNode.Is(node),
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
@@ -801,7 +801,7 @@ public static class PlanStatus
             var spent = attempts is { CostedAttempts: > 0 } costed ? costed.SpentUsd : (double?)null;
             var launched = stamped with
             {
-                Launch = PlanRunners.RunnerLaunch.For(plan.Slug, node, stamped, stores.PlanRunners.For(plan.Slug, node.Repo)),
+                Launch = Plans.RunnerLaunch.For(plan.Slug, node, stamped, stores.PlanRunners.For(plan.Slug, node.Repo)),
                 SpentUsd = spent,
                 Usage = attempts?.Usage is { Count: > 0 } usage ? usage : null,
                 FirstCallTokens = attempts?.FirstCallTokens
@@ -832,8 +832,8 @@ public static class PlanStatus
             if (agentCap is { Full: true })
             {
                 var refusal = new Claims.ClaimCapRefusal(agentCap.Cap, agentCap.Holders);
-                own = own.Select(x => x.Launch is { Reason: PlanRunners.LaunchReasons.Next or PlanRunners.LaunchReasons.Slot }
-                    ? x with { Launch = new PlanRunners.NodeLaunch(PlanRunners.LaunchReasons.AgentCap, $"ready, and {refusal.Reason}") }
+                own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.Slot }
+                    ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.AgentCap, $"ready, and {refusal.Reason}") }
                     : x).ToArray();
             }
 
@@ -848,9 +848,9 @@ public static class PlanStatus
                 : x).ToArray();
 
             // Stamped like the cap, needing every plan's claims. It outranks a free runner slot, and says who set it (stoat#197).
-            own = own.Select(x => x.Launch is { Reason: PlanRunners.LaunchReasons.Next or PlanRunners.LaunchReasons.Slot or PlanRunners.LaunchReasons.AgentCap }
+            own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.Slot or Plans.LaunchReasons.AgentCap }
                     && limits.FirstOrDefault(l => l.Full && LimitApplies(l, ownerOf(document.FindNode(x.Id), stores.Repositories))) is { } full
-                ? x with { Launch = new PlanRunners.NodeLaunch(PlanRunners.LaunchReasons.SessionLimit, full.Sentence) }
+                ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.SessionLimit, full.Sentence) }
                 : x).ToArray();
 
             // A resource every plan on the machine shares (stoat#191): held by another plan's or repository's node, a running gate included.
@@ -891,7 +891,7 @@ public static class PlanStatus
             .ToArray();
 
         // The order a plan's merges should land in (stoat#267), upstream first, over the stances (it reads Holds) and each plan's repository order.
-        var repositoryOrders = stampedPlans.ToDictionary(x => x.Plan.Slug, x => PlanRunners.PlanRunnerRows.Order(
+        var repositoryOrders = stampedPlans.ToDictionary(x => x.Plan.Slug, x => Plans.RepositoryOrder.For(
             x.Own.Select(o => finals[PlanRefs.Qualify(x.Plan.Slug, o.Id)]).ToArray(), borrowedOf(x.Plan.Document!), x.Plan.Slug, stores.Repositories));
         finals = Plans.MergeOrder.Stamp(finals, depsByKey, stampedPlans
             .Select(x => (x.Plan.Slug, (IReadOnlyList<string>)x.Own.Select(o => PlanRefs.Qualify(x.Plan.Slug, o.Id)).ToArray(), repositoryOrders[x.Plan.Slug]))

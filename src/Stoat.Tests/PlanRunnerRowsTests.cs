@@ -4,6 +4,7 @@ using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.PlanRunners;
+using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 

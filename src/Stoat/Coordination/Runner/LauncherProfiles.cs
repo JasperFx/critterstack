@@ -1,3 +1,4 @@
+using Stoat.Coordination.Gates;
 using System.Text.Json;
 using Stoat.Coordination.PlanRunners;
 
@@ -235,7 +236,7 @@ public static class LauncherProfiles
 
         if (profile.ResultArguments is { Count: > 0 } resultArguments) arguments.AddRange(resultArguments);
 
-        arguments.AddRange(AgentArguments.Split(extraArguments, errors));
+        arguments.AddRange(ShellWords.Split(extraArguments, errors));
 
         return new LaunchCommand(profile.Command, arguments);
     }
@@ -281,7 +282,7 @@ public static class LauncherProfiles
     {
         if (string.IsNullOrWhiteSpace(agentArgs) || profile.PostureFlags is not { Count: > 0 } flags) return false;
 
-        return AgentArguments.Split(agentArgs, [])
+        return ShellWords.Split(agentArgs, [])
             .Any(argument => flags.Any(flag =>
                 argument.Equals(flag, StringComparison.OrdinalIgnoreCase)
                 || argument.StartsWith(flag + "=", StringComparison.OrdinalIgnoreCase)));

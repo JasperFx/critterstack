@@ -10,6 +10,7 @@ using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Runner;
 using Stoat.Coordination.Sessions;
+using Stoat.Coordination.Notifications;
 
 namespace Stoat.Tests;
 

@@ -3,7 +3,6 @@ using System.Net;
 using System.Text.Json;
 using Stoat.Console.Repositories;
 using Stoat.Coordination.Bobcat;
-using Stoat.Coordination.Runner;
 using Stoat.Console.Hosting;
 using Stoat.Hosting;
 
@@ -30,7 +29,7 @@ namespace Stoat.Coordination.Gates;
 /// <para>
 /// A step's <c>cwd</c> is relative to the root of the checkout this runs in. A gate naming its <c>repo:</c> runs only
 /// from a checkout of that repository, refused otherwise with the run-plan's own words
-/// (<see cref="ChapterRun.NotThisCheckout"/>).
+/// (<see cref="NotThisCheckout"/>).
 /// </para>
 /// </remarks>
 public static class GateRunCommand
@@ -45,6 +44,10 @@ public static class GateRunCommand
     public const string Usage = "usage: stoat gate run [<plan>/<node>] [--parallel <n>] [--step <id>]... [--no-wait] [--url <stoat url>]";
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "run";
+
+    /// <summary>Why a gate naming another repository is not this checkout's to run (stoat#155).</summary>
+    public static string NotThisCheckout(string? repository, string? checkout)
+        => $"in {repository ?? "no repository"}, not this checkout ({checkout ?? "no remote"}) — run the loop from that repository";
 
     /// <summary>The options, or null with the reasons in <paramref name="errors"/>.</summary>
     public static Options? Parse(IReadOnlyList<string> args, Func<string, string?> environment, List<string> errors)
@@ -138,7 +141,7 @@ public static class GateRunCommand
             var checkout = GitRemotes.SlugForRoot(root);
             if (!string.Equals(repository, checkout, StringComparison.OrdinalIgnoreCase))
             {
-                await log.WriteLineAsync($"stoat gate run: {gate} is {ChapterRun.NotThisCheckout(repository, checkout)}");
+                await log.WriteLineAsync($"stoat gate run: {gate} is {NotThisCheckout(repository, checkout)}");
                 return 2;
             }
         }
@@ -202,7 +205,7 @@ public static class GateRunCommand
         }
 
         var errors = new List<string>();
-        var command = AgentArguments.Split(step.Run, errors);
+        var command = ShellWords.Split(step.Run, errors);
         if (errors.Count > 0 || command.Count == 0)
         {
             lock (shared) log.WriteLine($"stoat gate run: step {step.Id}'s run: is not a command a shell could split ({string.Join("; ", errors)})");

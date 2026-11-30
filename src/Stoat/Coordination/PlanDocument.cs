@@ -358,7 +358,7 @@ public record PlanNode
     /// See <see cref="Claims.MachineReservation"/>.</summary>
     public string? Exclusive { get; init; }
 
-    /// <summary>The skills this node's work uses (stoat#185), over the plan's: <see cref="Runner.WorkerSkills"/> resolves them, and
+    /// <summary>The skills this node's work uses (stoat#185), over the plan's: <see cref="Plans.WorkerSkills"/> resolves them, and
     /// every session that takes the node hears them.</summary>
     public IReadOnlyList<string> Skills { get; init; } = [];
 

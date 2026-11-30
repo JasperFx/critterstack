@@ -1,21 +1,19 @@
 using System.Text;
 
-namespace Stoat.Coordination.Runner;
+namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// <c>--agent-args</c> split the way a shell would split it (stoat#89): whitespace separates
-/// arguments, single quotes keep everything literally, double quotes keep whitespace and honour
-/// a backslash before <c>"</c> or <c>\</c>, and a backslash outside quotes escapes the next
-/// character.
+/// A command line split the way a shell would split it: whitespace separates arguments, single
+/// quotes keep everything literally, double quotes keep whitespace and honour a backslash before
+/// <c>"</c> or <c>\</c>, and a backslash outside quotes escapes the next character. What a gate
+/// step's declared <c>run:</c> is compared and executed through.
 /// </summary>
 /// <remarks>
-/// It used to be <c>Split(' ')</c>, so <c>--allowedTools "Bash(dotnet:*),Bash(git:*)"</c> reached
-/// the agent WITH its quotes, and any value holding a space was cut in two. Neither fails: the
-/// agent starts, reads a tool list nothing matches, and every unattended attempt stalls on its
-/// first prompt — the failure #28 refuses up front, reached through the tokenizer instead.
-/// An unterminated quote is therefore an error, never a best guess.
+/// Splitting on spaces alone cuts a quoted value in two and leaves its quotes on, and neither
+/// fails where it happens: the command starts with arguments nothing matches. An unterminated
+/// quote is therefore an error, never a best guess.
 /// </remarks>
-public static class AgentArguments
+public static class ShellWords
 {
     public static IReadOnlyList<string> Split(string? text, List<string> errors)
     {

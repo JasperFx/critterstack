@@ -1,6 +1,7 @@
 using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.Runner;
+using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 

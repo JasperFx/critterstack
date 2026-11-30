@@ -147,7 +147,7 @@ public static class PlanEndpoints
     public static async Task<IReadOnlyList<string>> Skills(IPlanReader plans, CancellationToken ct)
         => (await plans.LoadAsync(ct)).All()
             .Where(x => x.Document is not null)
-            .SelectMany(x => x.Document!.Nodes.SelectMany(n => Runner.WorkerSkills.For(n, x.Document.Skills)))
+            .SelectMany(x => x.Document!.Nodes.SelectMany(n => Plans.WorkerSkills.For(n, x.Document.Skills)))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
     /// <summary>The folder feeds this server watches (stoat#218), by name: what <c>stoat setup</c> registers as NuGet sources on this machine.</summary>

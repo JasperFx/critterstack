@@ -345,7 +345,7 @@ public class GateExecTests
 
         // Back through a shell's own splitting, the quoted value is one argument again.
         var errors = new List<string>();
-        var line = Stoat.Coordination.Runner.AgentArguments.Split($"gate exec epic/a --step http{flags} -- dotnet test", errors);
+        var line = Stoat.Coordination.Gates.ShellWords.Split($"gate exec epic/a --step http{flags} -- dotnet test", errors);
         errors.ShouldBeEmpty();
         var options = GateExec.Parse(line, _ => null, errors)!;
         options.Env!["CI_JOB_NAME"].ShouldBe("http tests");

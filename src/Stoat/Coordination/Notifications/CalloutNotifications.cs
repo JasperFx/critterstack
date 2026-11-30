@@ -4,8 +4,9 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Stoat.Coordination.PlanRunners;
 
-namespace Stoat.Coordination.PlanRunners;
+namespace Stoat.Coordination.Notifications;
 
 /// <summary>The kinds of notification a person can choose in <c>Stoat:Notifications:Kinds</c> (stoat#222), and which runner callout each covers.</summary>
 public static class NotificationKinds

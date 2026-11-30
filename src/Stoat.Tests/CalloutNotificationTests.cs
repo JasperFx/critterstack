@@ -8,6 +8,7 @@ using Stoat.Coordination.Live;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Notifications;
 
 namespace Stoat.Tests;
 
