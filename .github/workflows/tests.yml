@@ -1,0 +1,80 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+
+    # The Postgres memory tier (src/Stoat.Marten) needs a real PostgreSQL with pgvector. Without this
+    # service its tests SKIP rather than fail, which is visible but useless: a tier that only ever
+    # compiles in CI is a tier nobody is holding to anything. The pgvector image is used rather than
+    # stock postgres because the extension has to be AVAILABLE for the store to create it.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stoat_testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      stoat_postgres_database: "Host=localhost;Port=5432;Database=stoat_testing;Username=postgres;password=postgres"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # Stoat runs on Static codegen, so handler code that changed without `./build.sh Codegen` would run stale here with
+      # every test green. This is the step that notices (stoat#202).
+      - run: ./build.sh CodegenCheck
+      # `--solution`, not a positional path: global.json opts `dotnet test` into Microsoft.Testing.Platform's
+      # own mode (xunit.v3 4.x on platform 2.x, Bobcat 0.60.0), which refuses the positional form.
+      - run: dotnet test --solution stoat.slnx --configuration Release
+
+      # `dotnet test` prints only a tally ("Failed: 1, Passed: 183"). The failing test's NAME and
+      # its assertion go to a log under TestResults that nothing echoes, which made the flake on
+      # this workflow's 2026-08-29 run impossible to diagnose from the GitHub UI at all.
+      # Microsoft.Testing.Platform writes those logs as UTF-16 with a BOM, which `cat` prints as
+      # every character NUL-separated — so they are converted, and anything without a UTF-16 BOM
+      # is printed as it is.
+      - name: Failing test detail
+        if: failure()
+        run: |
+          find . -path '*/TestResults/*.log' -print0 | while IFS= read -r -d '' f; do
+            echo "::group::$f"
+            case "$(head -c2 "$f" | od -An -tx1 | tr -d ' \n')" in
+              fffe|feff) iconv -f UTF-16 -t UTF-8 "$f" ;;
+              *) cat "$f" ;;
+            esac
+            echo "::endgroup::"
+          done
+
+      # No separate Specs step any more. Stoat.Specs was a Bobcat Gherkin runner with its own Main,
+      # which `dotnet test` skipped, so it ran here on its own (and once ran nowhere for days). Bobcat
+      # 0.50.0 removed the Gherkin lane; every spec is an xUnit test now and the step above runs them.
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Stoat.FrontEnd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx vue-tsc -b
+      - run: npx vitest run

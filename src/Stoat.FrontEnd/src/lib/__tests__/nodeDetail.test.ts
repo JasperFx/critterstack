@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import {
+  diffStat, fetchNodeDetail, fetchNodeGitHub, liveNode, neighbourName, nodeControl, opensZoom,
+  pullRequestFacts, visibleComments, type GitHubPullRequestText,
+} from '@/lib/nodeDetail'
+import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
+
+/** stoat#139: the node modal's reads, its controls, and the small decisions it makes about what to show. */
+function respond(status: number, body: unknown) {
+  return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response)
+}
+
+function pr(overrides: Partial<GitHubPullRequestText> = {}): GitHubPullRequestText {
+  return {
+    number: 5044, title: 'Send inline', body: null, url: 'https://github.com/o/r/pull/5044', state: 'open', review: null,
+    mergeable: null, mergeState: null, additions: 120, deletions: 14, changedFiles: 6, base: 'main', head: 'inline',
+    checks: [], commentCount: 0, comments: [], ...overrides,
+  }
+}
+
+describe('nodeDetail', () => {
+  it('reads the detail and the GitHub text from the node routes, escaping both parts', async () => {
+    const urls: string[] = []
+    const fetchImpl = ((url: string) => {
+      urls.push(url)
+      return respond(200, { readiness: 'ready' })
+    }) as unknown as typeof fetch
+
+    expect(await fetchNodeDetail('outbox', 'a b', fetchImpl)).toEqual({ ok: true, value: { readiness: 'ready' } })
+    await fetchNodeGitHub('outbox', 'fix', false, fetchImpl)
+    await fetchNodeGitHub('outbox', 'fix', true, fetchImpl)
+
+    expect(urls).toEqual(['/api/plans/outbox/nodes/a%20b', '/api/plans/outbox/nodes/fix/github', '/api/plans/outbox/nodes/fix/github?refresh=true'])
+  })
+
+  it('says a 404 is no such node, and never throws on a dead backend', async () => {
+    expect(await fetchNodeDetail('outbox', 'ghost', (() => respond(404, {})) as unknown as typeof fetch)).toEqual({ ok: false, reason: 'no such node' })
+    expect(await fetchNodeDetail('outbox', 'fix', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).toEqual({ ok: false, reason: 'offline' })
+  })
+
+  it('sends a control as the card does: a body on POST, ?by= on DELETE, and the refusal in words', async () => {
+    const sent: { url: string; method: string; body?: string }[] = []
+    const fetchImpl = ((url: string, init: { method: string; body?: string }) => {
+      sent.push({ url, method: init.method, body: init.body })
+      return url.includes('reverify') ? respond(400, { errors: ['not done'] }) : respond(200, {})
+    }) as unknown as typeof fetch
+
+    expect(await nodeControl('outbox', 'fix', 'approve', 'POST', 'jeremy', { by: 'jeremy' }, fetchImpl)).toEqual({ ok: true })
+    await nodeControl('outbox', 'fix', 'expedite', 'DELETE', 'jeremy', undefined, fetchImpl)
+    expect(await nodeControl('outbox', 'green', 'reverify', 'POST', 'jeremy', undefined, fetchImpl)).toEqual({ ok: false, reason: 'not done' })
+
+    expect(sent).toEqual([
+      { url: '/api/plans/outbox/nodes/fix/approve', method: 'POST', body: '{"by":"jeremy"}' },
+      { url: '/api/plans/outbox/nodes/fix/expedite?by=jeremy', method: 'DELETE', body: undefined },
+      { url: '/api/plans/outbox/nodes/green/reverify?by=jeremy', method: 'POST', body: undefined },
+    ])
+  })
+
+  it('finds the live card in its home plan only, never a borrowed copy', () => {
+    const fix = { id: 'fix', plan: 'outbox' } as NodeStatus
+    const statuses = {
+      outbox: { nodes: [fix], borrowed: [] },
+      release: { nodes: [], borrowed: [fix] },
+    } as unknown as Record<string, PlanStatus>
+
+    expect(liveNode(statuses, 'outbox', 'fix')).toBe(fix)
+    expect(liveNode(statuses, 'release', 'fix')).toBeNull()
+    expect(liveNode(statuses, 'nowhere', 'fix')).toBeNull()
+  })
+
+  it('collapses comments to the most recent few until expanded', () => {
+    expect(visibleComments([1, 2, 3, 4, 5], false)).toEqual([3, 4, 5])
+    expect(visibleComments([1, 2, 3, 4, 5], true)).toEqual([1, 2, 3, 4, 5])
+    expect(visibleComments([1, 2], false)).toEqual([1, 2])
+  })
+
+  it('says a PR in the PR line vocabulary, conflicts first', () => {
+    expect(diffStat(pr())).toBe('+120 −14 in 6 files')
+    expect(diffStat(pr({ changedFiles: 1 }))).toBe('+120 −14 in 1 file')
+    expect(pullRequestFacts(pr({ review: 'changes_requested', mergeable: 'conflicting' }))).toEqual(['open', 'review: changes requested', 'conflicts with main'])
+    expect(pullRequestFacts(pr({ mergeState: 'behind', mergeable: 'mergeable' }))).toEqual(['open', 'behind main'])
+    expect(pullRequestFacts(pr({ mergeable: 'mergeable' }))).toEqual(['open', 'mergeable'])
+  })
+
+  it('names a neighbour from where the modal stands, bare in its own plan', () => {
+    expect(neighbourName({ plan: 'outbox', id: 'fix' }, 'outbox')).toBe('fix')
+    expect(neighbourName({ plan: 'outbox', id: 'fix' }, 'release')).toBe('outbox/fix')
+  })
+
+  it('opens the zoom for a click on the card itself, never on one of its buttons or links', () => {
+    const on = (inside: boolean) => ({ closest: () => (inside ? {} : null) })
+    expect(opensZoom(on(false))).toBe(true)
+    expect(opensZoom(on(true))).toBe(false)
+    expect(opensZoom(null)).toBe(true)
+  })
+})

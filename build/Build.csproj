@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace></RootNamespace>
+    <NoWarn>CS0649;CS0169;CA1050;CA1822;CA2211;IDE1006</NoWarn>
+    <NukeRootDirectory>..</NukeRootDirectory>
+    <NukeScriptDirectory>..</NukeScriptDirectory>
+    <NukeTelemetryVersion>1</NukeTelemetryVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Nuke.Common" Version="10.1.0" />
+
+    <!-- Transitive pins carried over from Bobcat's build: Nuke.Common 10.1.0 pulls NuGet.Packaging
+         6.12.1 and System.Security.Cryptography.Xml 9.0.0, both with advisories (NU1901/NU1903).
+         Nothing ships from build/, so drop these once Nuke moves past them. -->
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="9.0.18" />
+    <PackageReference Include="NuGet.Packaging" Version="6.12.5" />
+  </ItemGroup>
+
+</Project>

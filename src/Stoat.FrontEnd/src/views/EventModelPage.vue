@@ -1,0 +1,639 @@
+<script setup lang="ts">
+/**
+ * The Event Model page (issue #108): renders the pushed descriptor through the shared
+ * @jasperfx/event-model-vue renderer — the same component CritterWatch consumes, which is what
+ * makes "the same descriptor renders identically in both viewers" true by construction —
+ * colours slices from a run's evidence (issue #107), and drills down from a clicked slice to
+ * its bound scenarios — each rendered as a whole specification through the same component the run
+ * page uses, and linked to its own page (stoat#61).
+ */
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  EventModelView,
+  viewportFromQuery,
+  viewportToQuery,
+  type EventModelElement,
+  type EventModelSliceDescriptor,
+  type ViewportState
+} from '@jasperfx/event-model-vue'
+import '@jasperfx/event-model-vue/style.css'
+import {
+  outcomesFor,
+  outcomeOf,
+  rowsOf,
+  patternLabel,
+  patternViolationsOf,
+  sliceFor,
+  undeclaredTouches,
+  useEventModelStore
+} from '@/stores/event-model-store'
+import { useRunsStore, type RunState, type ScenarioState } from '@/stores/runs-store'
+import SpecificationView from '@/components/SpecificationView.vue'
+import ModelWarningItem from '@/components/ModelWarningItem.vue'
+import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
+import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import RunButton from '@/components/RunButton.vue'
+import { specHref } from '@/lib/specLinks'
+import { bobcatUiHref } from '@/lib/bobcatUi'
+
+const model = useEventModelStore()
+const runs = useRunsStore()
+const route = useRoute()
+const router = useRouter()
+
+/** A single string from a query value, or null — a hand-edited URL can hold an array or nothing. */
+function queryString(name: string): string | null {
+  const value = route?.query?.[name]
+  const first = Array.isArray(value) ? value[0] : value
+  return typeof first === 'string' && first.length > 0 ? first : null
+}
+
+onMounted(() => {
+  if (model.status === 'idle') void model.load()
+  void model.loadWarnings()
+  void model.loadHalves()
+})
+
+// ---------------------------------------------------------------- the producers' halves (stoat#92)
+
+const showHalves = ref(false)
+const banner = computed(() => staleBanner(staleHalves(model.halves)))
+
+async function dropHalf(half: EventModelHalf) {
+  try {
+    await ElMessageBox.confirm(
+      `${halfLabel(half)} (${half.slices} slice${half.slices === 1 ? '' : 's'}, pushed ${new Date(half.publishedAt).toLocaleString()}) leaves the model. Its next push brings it back.`,
+      'Remove this half?',
+      { confirmButtonText: 'Remove', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
+    )
+  } catch {
+    return
+  }
+  const sent = await removeHalf(half.source)
+  if (!sent.ok) ElMessage.error(`Not removed: ${sent.reason}`)
+  await Promise.all([model.refresh(), model.loadHalves()])
+}
+
+// ---------------------------------------------------------------- the tools' warnings (stoat#91)
+
+const showWarnings = ref(false)
+const showDismissed = ref(false)
+const openCount = computed(() => openWarnings(model.warnings).length)
+const listedWarnings = computed(() =>
+  bySlice(showDismissed.value ? model.warnings.warnings : openWarnings(model.warnings)),
+)
+const drilledWarnings = computed(() => forSlice(model.warnings, drilled.value?.name))
+
+/** A warning's slice, opened in the drill-down, when the model has it. */
+function openSliceNamed(name: string) {
+  const slice = model.slices.find((s) => s.name === name)
+  if (!slice) return
+  showWarnings.value = false
+  drilled.value = slice
+}
+
+// Evidence source: newest run first, user-switchable. The join is by spec identity, so any
+// run of the bound suite colours the canvas; an empty box means design-time only.
+// A link from a run (stoat#61) names it with `?run=`, so the canvas is coloured from the run the
+// reader came from rather than whichever happens to be newest.
+const selectedRunId = ref<string | null>(queryString('run'))
+const runChoices = computed<RunState[]>(() =>
+  [...runs.allRuns].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+)
+const evidenceRun = computed<RunState | undefined>(() =>
+  selectedRunId.value ? runs.runById(selectedRunId.value) : runChoices.value[0]
+)
+
+const sliceOutcomes = computed(() =>
+  evidenceRun.value ? outcomesFor(model.descriptor, evidenceRun.value.scenarios) : undefined
+)
+
+// ---------------------------------------------------------------- drill-down
+
+const drilled = ref<EventModelSliceDescriptor | null>(null)
+
+/**
+ * The specification a link arrived for (stoat#61): `?spec={Feature}/{Scenario}` opens the drill-down
+ * on the slice that binds it and marks that spec. The model may not be loaded yet on a hard
+ * navigation, so this waits for it rather than reading once.
+ */
+const arrivedFor = ref<string | null>(queryString('spec'))
+
+/** A plan's slice card links here with `?slice=Name` (stoat#91), to that slice's drill-down and its warnings. */
+const arrivedForSlice = ref<string | null>(queryString('slice'))
+
+watch(
+  () => model.descriptor,
+  () => {
+    if (!arrivedForSlice.value || drilled.value) return
+    const slice = model.slices.find((s) => s.name === arrivedForSlice.value)
+    if (slice) drilled.value = slice
+  },
+  { immediate: true }
+)
+
+watch(
+  () => model.descriptor,
+  (descriptor) => {
+    if (!arrivedFor.value || drilled.value) return
+    const owner = sliceFor(descriptor, arrivedFor.value)
+    if (owner) drilled.value = owner
+  },
+  { immediate: true }
+)
+
+function closeDrill() {
+  drilled.value = null
+  if (arrivedForSlice.value && router && route) {
+    arrivedForSlice.value = null
+    const query = { ...route.query }
+    delete query.slice
+    void router.replace({ query }).catch(() => {})
+  }
+  if (!arrivedFor.value) return
+  arrivedFor.value = null
+  // The spec the reader arrived for is spent once the drawer closes; leaving it in the URL would
+  // reopen the drawer on the next reload of a canvas the reader has moved on from.
+  if (router && route) {
+    const query = { ...route.query }
+    delete query.spec
+    void router.replace({ query }).catch(() => {})
+  }
+}
+
+function openSlice(slice: EventModelSliceDescriptor) {
+  drilled.value = slice
+}
+
+// A click on any card drills into the slice that owns it — the element ids on the wire are
+// unique per slice, so ownership is a lookup, not a parse.
+function openElement(element: EventModelElement) {
+  const owner = model.slices.find((s) => (s.elements ?? []).some((e) => e.id === element.id))
+  if (owner) drilled.value = owner
+}
+
+interface BoundSpec {
+  identity: string
+  scenario: ScenarioState | undefined
+  /** The method's rows when it ran as a data-driven specification (stoat#134); empty otherwise. */
+  rows: ScenarioState[]
+  /** The verdict: the rows' folded when there are any, else the scenario's own. */
+  outcome: string | null
+  undeclared: string[]
+}
+
+const boundSpecs = computed<BoundSpec[]>(() =>
+  (drilled.value?.specifications ?? []).map((spec) => {
+    const scenarios = evidenceRun.value?.scenarios ?? {}
+    const scenario = scenarios[spec.identity]
+    return {
+      identity: spec.identity,
+      scenario,
+      rows: rowsOf(scenarios, spec.identity),
+      outcome: outcomeOf(scenarios, spec.identity),
+      undeclared: drilled.value ? undeclaredTouches(drilled.value, scenario) : []
+    }
+  })
+)
+
+function verdictType(outcome: string | null | undefined): 'success' | 'danger' | 'warning' | 'info' {
+  if (!outcome) return 'warning' // not run (or still running) — the drift colour
+  if (outcome === 'CleanPass') return 'success'
+  // bobcat#545 (stoat#133): an Acceptance spec not yet passing is unfinished work, not a red build.
+  if (outcome === 'PassOnRetry' || outcome === 'AcceptanceFailing') return 'warning'
+  return 'danger'
+}
+
+function verdictLabel(outcome: string | null | undefined): string {
+  if (outcome === 'AcceptanceFailing') return 'acceptance: failing'
+  return outcome ?? 'not run'
+}
+
+// ---------------------------------------------------------------- viewport in the URL (#296)
+//
+// The renderer reports where the reader is; the PAGE decides that "where" belongs in the route
+// query. That split is deliberate — a host embedding the canvas in a dashboard tile wants none of
+// this, and a URL is the console's own idea of persistence — but the *encoding* comes from the
+// package (`viewportToQuery`/`viewportFromQuery`) so a Bobcat link and a CritterWatch link to
+// "CreditWallet, focused" mean the same thing.
+//
+// The payoff is the one the issue names: a link to a part of a 106-slice model can be pasted into
+// a PR, and the reader lands on the same view rather than on the far left of a 10,000px canvas.
+
+/**
+ * Read once, on mount. Not a `watch` on the query: the canvas writes the query as the reader moves,
+ * and a watch that fed it back would fight the reader for the scroll position.
+ */
+const initialViewport = computed(() => viewportFromQuery(route?.query as Record<string, unknown>))
+
+/**
+ * Leading-edge, then at most one write per {@link URL_COOLDOWN_MS}.
+ *
+ * The canvas reports every scroll frame, honestly — it does not get to decide what a host finds
+ * expensive. A URL write per frame is expensive: `history.replaceState` is rate-limited by the
+ * browser (Safari drops calls past ~100 in 30 seconds), and a single drag across a 106-slice model
+ * is several hundred. Leading edge so a discrete action — focus, a zoom button, Esc — still lands
+ * in the URL immediately; trailing so a drag ends up at the place it finished.
+ */
+const URL_COOLDOWN_MS = 100
+let cooling: ReturnType<typeof setTimeout> | null = null
+let pending: ViewportState | null = null
+
+function writeViewport(viewport: ViewportState) {
+  const query = { ...route.query, ...viewportToQuery(viewport) }
+  // The package omits an absent focus/selection rather than writing empty keys, so they are cleared
+  // here instead — otherwise clearing a focus would leave its crumb in the URL for ever.
+  if (!viewport.focus) delete (query as Record<string, unknown>).focus
+  if (!viewport.selection) delete (query as Record<string, unknown>).sel
+
+  // `replace`, never `push`: a wheel zoom is not a navigation, and pushing one would make Back
+  // walk the reader through every notch of it.
+  void router.replace({ query }).catch(() => {
+    // A navigation cancelled by a newer one is the normal case while someone is dragging.
+  })
+}
+
+function onViewportChange(viewport: ViewportState) {
+  if (!router || !route) return
+
+  if (cooling) {
+    pending = viewport
+    return
+  }
+
+  writeViewport(viewport)
+  cooling = setTimeout(() => {
+    cooling = null
+    const last = pending
+    pending = null
+    if (last) onViewportChange(last)
+  }, URL_COOLDOWN_MS)
+}
+
+onBeforeUnmount(() => {
+  if (cooling) clearTimeout(cooling)
+})
+</script>
+
+<template>
+  <div>
+    <div class="bm-em-header">
+      <h2>Event Model<span v-if="model.descriptor"> — {{ model.descriptor.name }}</span></h2>
+      <el-select
+        v-if="runChoices.length > 0"
+        :model-value="evidenceRun?.runId ?? null"
+        placeholder="run evidence"
+        size="small"
+        class="bm-em-run-select"
+        data-testid="evidence-run"
+        @update:model-value="(v: string) => (selectedRunId = v)"
+      >
+        <el-option
+          v-for="run in runChoices"
+          :key="run.runId"
+          :value="run.runId"
+          :label="`${run.suite} — ${new Date(run.startedAt).toLocaleString()}`"
+        />
+      </el-select>
+      <!-- stoat#92: the producers' halves this model is merged from. -->
+      <el-button
+        v-if="model.halves.length > 0"
+        size="small"
+        :type="banner ? 'warning' : 'default'"
+        plain
+        data-testid="open-halves"
+        @click="showHalves = true"
+      >
+        {{ model.halves.length }} half{{ model.halves.length === 1 ? '' : 'ves' }}
+      </el-button>
+      <!-- stoat#91: what the scaffold and the import could not decide, to work through and clear. -->
+      <el-button
+        v-if="model.warnings.sources.length > 0"
+        size="small"
+        :type="openCount > 0 ? 'warning' : 'default'"
+        plain
+        data-testid="open-warnings"
+        @click="showWarnings = true"
+      >
+        ⚠ {{ openCount }} warning{{ openCount === 1 ? '' : 's' }}
+      </el-button>
+      <!-- stoat#128: the canvas is bobcat ui's; this page stays for Stoat's warnings and halves. -->
+      <a :href="bobcatUiHref('/event-model')" target="_blank" rel="noopener" class="bm-em-bobcat-ui" data-testid="bobcat-ui-canvas">
+        canvas in bobcat ui ↗
+      </a>
+    </div>
+
+    <el-alert v-if="banner" type="warning" :closable="false" class="bm-em-stale" data-testid="stale-halves">
+      {{ banner }}
+      <el-button size="small" text @click="showHalves = true">review the halves</el-button>
+    </el-alert>
+
+    <el-empty
+      v-if="model.status === 'absent'"
+      data-testid="event-model-absent"
+      description="No Event Model has been published yet."
+    >
+      <p class="bm-em-hint">
+        The canvas lives in <code>bobcat ui</code> on 5525. To give Stoat a model too, push one to its
+        run receiver with
+        <code>curl -X PUT --data @event-model.json http://localhost:5527/api/event-model</code>
+        — the file Wolverine's <code>event-model</code> export writes — or let a Bobcat spec run whose
+        <code>BOBCAT_MONITOR_URL</code> lists 5527 report its half.
+      </p>
+    </el-empty>
+
+    <el-alert
+      v-else-if="model.status === 'error'"
+      type="error"
+      title="Could not load the Event Model."
+      :closable="false"
+    />
+
+    <EventModelView
+      v-else-if="model.descriptor"
+      :descriptor="model.descriptor"
+      :slice-outcomes="sliceOutcomes"
+      :initial-viewport="initialViewport"
+      @slice-click="openSlice"
+      @element-click="openElement"
+      @viewport-change="onViewportChange"
+    />
+
+    <el-drawer
+      :model-value="drilled !== null"
+      :title="drilled?.name"
+      size="40%"
+      @close="closeDrill"
+    >
+      <div v-if="drilled" data-testid="slice-drilldown">
+        <div v-if="drilledWarnings.length > 0" class="bm-em-warnings" data-testid="slice-warnings">
+          <ModelWarningItem v-for="view in drilledWarnings" :key="view.warning.key" :view="view" @changed="model.loadWarnings()" />
+        </div>
+        <!-- jasperfx#1003: a Query slice is a read in its own right, and says what it may not do. -->
+        <div class="bm-em-pattern">
+          <el-tag size="small" type="info" :data-pattern="drilled.pattern ?? undefined" data-testid="slice-pattern">
+            {{ patternLabel(drilled.pattern) }}
+          </el-tag>
+        </div>
+        <el-alert
+          v-for="violation in patternViolationsOf(drilled)"
+          :key="`${violation.role}:${violation.text}`"
+          type="warning"
+          :closable="false"
+          :title="violation.text"
+          class="bm-em-violation"
+          data-testid="pattern-violation"
+        />
+        <!-- stoat#78, the natural demo: every spec bound to the slice, on a resident runner. -->
+        <div v-if="boundSpecs.length > 0" class="bm-em-run">
+          <RunButton :target="{ specs: boundSpecs.map((b) => b.identity) }" label="Run this slice" />
+        </div>
+        <p v-if="boundSpecs.length === 0" class="bm-em-nospec" data-testid="no-specs">
+          No specification is bound to this slice — the orange of drift colouring.
+        </p>
+
+        <div
+          v-for="bound in boundSpecs"
+          :key="bound.identity"
+          class="bm-em-spec"
+          :data-spec="bound.identity"
+          :data-arrived="bound.identity === arrivedFor ? 'true' : undefined"
+        >
+          <div class="bm-em-spec-title">
+            <!-- Slice → specification (stoat#61): the rendered spec, on a page of its own. -->
+            <router-link
+              v-if="bound.scenario && evidenceRun"
+              :to="specHref(evidenceRun.runId, bound.identity)"
+              class="bm-em-spec-link"
+              data-testid="open-spec"
+            >
+              {{ bound.identity }}
+            </router-link>
+            <template v-else>{{ bound.identity }}</template>
+            <el-tag size="small" :type="verdictType(bound.outcome)" data-testid="spec-verdict">
+              {{ verdictLabel(bound.outcome) }}
+            </el-tag>
+          </div>
+
+          <!-- stoat#134: the method ran as rows; each is its own specification. -->
+          <ul v-if="bound.rows.length > 0 && evidenceRun" class="bm-em-rows" data-testid="spec-rows">
+            <li v-for="row in bound.rows" :key="row.uid">
+              <router-link :to="specHref(evidenceRun.runId, row.uid)" class="bm-em-spec-link">{{ row.uid }}</router-link>
+              <el-tag size="small" :type="verdictType(row.outcome)">{{ verdictLabel(row.outcome) }}</el-tag>
+            </li>
+          </ul>
+
+          <SpecificationView v-if="bound.scenario" :scenario="bound.scenario" />
+
+          <div v-if="bound.scenario && bound.scenario.touchedTypes.length > 0" class="bm-em-touched">
+            <span class="bm-em-touched-label">touched:</span>
+            <el-tag
+              v-for="touched in bound.scenario.touchedTypes"
+              :key="touched.fullName"
+              size="small"
+              :type="bound.undeclared.includes(touched.fullName) ? 'warning' : 'info'"
+              :title="touched.fullName"
+              class="bm-em-touched-tag"
+            >
+              {{ touched.name }}
+            </el-tag>
+            <span
+              v-if="bound.undeclared.length > 0"
+              class="bm-em-undeclared"
+              data-testid="undeclared-touches"
+            >
+              {{ bound.undeclared.length }} touched type(s) the model does not declare
+            </span>
+          </div>
+        </div>
+      </div>
+    </el-drawer>
+
+    <el-drawer v-model="showHalves" title="Where this model comes from" size="40%" data-testid="halves-drawer">
+      <p class="bm-em-hint">
+        Each producer pushes its own half (the host's <code>event-model</code> export, each spec assembly's run), and the
+        halves naming the same model are merged. A half not pushed for a week while another half was is flagged, and so is
+        one pushed from another repository or checkout than the newest half, when the producers say where they pushed
+        from. It is never dropped on its own: removing one is your call.
+      </p>
+      <div v-for="half in model.halves" :key="half.source" class="bm-em-half" :class="{ 'is-stale': half.stale, 'is-unmerged': !half.merged }" data-testid="model-half">
+        <div class="bm-em-half-head">
+          <strong>{{ halfLabel(half) }}</strong>
+          <el-tag v-if="!half.merged" size="small" type="info">model {{ half.model }}, not shown</el-tag>
+          <el-tag v-else-if="half.stale" size="small" type="warning">stale?</el-tag>
+          <span class="bm-mw-spacer" />
+          <el-button size="small" text data-testid="remove-half" @click="dropHalf(half)">remove</el-button>
+        </div>
+        <div class="bm-em-half-facts">
+          {{ half.slices }} slice{{ half.slices === 1 ? '' : 's' }} · pushed {{ new Date(half.publishedAt).toLocaleString() }}
+          <template v-if="halfOrigin(half)"> · from <span data-testid="half-origin">{{ halfOrigin(half) }}</span></template>
+        </div>
+        <div v-if="half.stale" class="bm-em-half-stale">{{ half.stale }}</div>
+      </div>
+    </el-drawer>
+
+    <el-drawer v-model="showWarnings" title="What the tools could not decide" size="40%" data-testid="warnings-drawer">
+      <div class="bm-em-sources">
+        <div v-for="source in model.warnings.sources" :key="source.source">
+          <strong>{{ toolLabel(source.tool) }}</strong>
+          <span v-if="source.source !== source.tool"> ({{ source.source }})</span>
+          <span v-if="source.model"> for {{ source.model }}</span>:
+          {{ source.warnings - source.dismissed }} open<template v-if="source.dismissed > 0">, {{ source.dismissed }} dismissed</template>,
+          reported {{ new Date(source.reportedAt).toLocaleString() }}
+        </div>
+        <p class="bm-em-hint">
+          Fix a warning (the flag or line it names, or the code) and run the tool again with <code>--json | stoat warnings push</code>:
+          what it no longer reports is gone.
+        </p>
+        <el-checkbox v-model="showDismissed" size="small">show dismissed</el-checkbox>
+      </div>
+      <el-empty v-if="listedWarnings.length === 0" description="Nothing to work through." />
+      <div v-for="group in listedWarnings" :key="group.slice" class="bm-em-warning-group">
+        <h4>
+          <a v-if="group.slice && model.slices.some((s) => s.name === group.slice)" href="#" @click.prevent="openSliceNamed(group.slice)">{{ group.slice }}</a>
+          <template v-else>{{ group.slice || 'The project' }}</template>
+        </h4>
+        <ModelWarningItem v-for="view in group.warnings" :key="view.warning.key" :view="view" @changed="model.loadWarnings()" />
+      </div>
+    </el-drawer>
+  </div>
+</template>
+
+<style scoped>
+.bm-em-stale {
+  margin: 8px 0;
+}
+
+.bm-em-half {
+  border-left: 3px solid var(--bm-divider);
+  padding: 4px 0 4px 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.bm-em-half.is-stale {
+  border-left-color: var(--bm-state-retrying);
+}
+
+.bm-em-half.is-unmerged {
+  opacity: 0.7;
+}
+
+.bm-em-half-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bm-mw-spacer {
+  flex: 1;
+}
+
+.bm-em-half-facts,
+.bm-em-half-stale {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.bm-em-warnings {
+  margin-bottom: 16px;
+}
+
+.bm-em-sources {
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.bm-em-warning-group h4 {
+  margin: 16px 0 8px;
+}
+
+.bm-em-warning-group h4 a {
+  color: var(--bm-link);
+}
+
+.bm-em-run {
+  margin-bottom: 12px;
+}
+
+.bm-em-pattern {
+  margin-bottom: 12px;
+}
+
+.bm-em-violation {
+  margin-bottom: 12px;
+}
+
+.bm-em-bobcat-ui {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.bm-em-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bm-em-run-select {
+  width: 320px;
+}
+
+.bm-em-hint {
+  max-width: 560px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.bm-em-spec {
+  margin-bottom: 20px;
+}
+
+.bm-em-spec-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.bm-em-spec[data-arrived='true'] {
+  border-left: 3px solid var(--bm-primary);
+  padding-left: 8px;
+}
+
+.bm-em-spec-link {
+  color: var(--bm-link);
+}
+
+.bm-em-rows {
+  margin: 4px 0 8px;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+.bm-em-rows li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bm-em-touched {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.bm-em-touched-label {
+  opacity: 0.7;
+}
+
+.bm-em-undeclared {
+  color: var(--el-color-warning);
+}
+
+.bm-em-nospec {
+  opacity: 0.75;
+}
+</style>

@@ -1,0 +1,281 @@
+<script setup lang="ts">
+import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { usePlansStore, type RepositoryPill } from '@/stores/plans-store'
+import RepoIcon from '@/components/RepoIcon.vue'
+import PlanAgents from '@/components/PlanAgents.vue'
+import PlansTable from '@/components/PlansTable.vue'
+import ArchivedPlans from '@/components/ArchivedPlans.vue'
+import { byRecentActivity } from '@/lib/planActivity'
+import { formatAbsolute, formatRelative, useNow } from '@/composables/time'
+
+const plans = usePlansStore()
+const now = useNow()
+const route = useRoute()
+const router = useRouter()
+
+/** Cards to read a plan, the table to review many and act on a selection. In the URL, so it is shareable. */
+const mode = computed<'cards' | 'table'>({
+  get: () => (route.query.view === 'table' ? 'table' : 'cards'),
+  set: (value) => void router.replace({ query: { ...route.query, view: value === 'table' ? 'table' : undefined } }),
+})
+
+// Statuses carry the activity signals (stoat#71) and the claims (stoat#72). They are pushed live
+// after this first load, so the list reorders and the spinners move without a poll.
+onMounted(() => {
+  void plans.fetchPlans().then(() =>
+    Promise.all(plans.summaries.filter((p) => p.valid).map((p) => plans.fetchStatus(p.slug))),
+  )
+})
+
+/** Most recently active first. */
+const ordered = computed(() => byRecentActivity(plans.allPlans, plans.statusOf))
+
+/** The repository's name alone — the owner is almost always JasperFx, and the full slug is the tooltip. */
+function pillName(pill: RepositoryPill): string {
+  if (pill.repository === null) return 'plan'
+  return pill.repository.split('/').pop() ?? pill.repository
+}
+
+function pillTitle(pill: RepositoryPill): string {
+  const what = pill.repository ?? 'plan-level: slices, gates, and publishes no one repository claims'
+  return `${what}: ${pill.done} of ${pill.total} done${pill.live ? ', an agent is working one now' : ''}`
+}
+
+function activeAgo(slug: string): string | null {
+  const relative = formatRelative(plans.statusOf(slug)?.lastActivityAt, now.value)
+  return relative === null ? null : `active ${relative}`
+}
+
+/**
+ * The first write affordance in the viewer, guarded by a confirm: archiving removes the plan
+ * from the active set (its stream stays), and every board stops showing it immediately.
+ */
+async function archive(slug: string): Promise<void> {
+  try {
+    const response = await fetch(`/api/plans/${encodeURIComponent(slug)}?by=stoat-ui`, { method: 'DELETE' })
+    if (response.ok) plans.dropPlan(slug)
+  } catch {
+    // The refetch below reconciles either way.
+  }
+  archives.value++
+  await plans.fetchPlans()
+}
+
+/** Bumped on every archive, so an open archived list picks the plan up. */
+const archives = ref(0)
+
+async function rescan(): Promise<void> {
+  try {
+    await fetch('/api/plans/rescan', { method: 'POST' })
+  } catch {
+    // Best-effort — the refetch below shows whatever the server has.
+  }
+  await plans.fetchPlans()
+}
+</script>
+
+<template>
+  <div>
+    <div class="bm-plans-header">
+      <h2>Plans</h2>
+      <div class="bm-plans-actions">
+        <el-radio-group v-model="mode" size="small">
+          <el-radio-button value="cards">Cards</el-radio-button>
+          <el-radio-button value="table">Table</el-radio-button>
+        </el-radio-group>
+        <el-button size="small" @click="rescan">Rescan plans directory</el-button>
+      </div>
+    </div>
+
+    <el-empty v-if="plans.allPlans.length === 0" :description="noPlansYet">
+      <a :href="startAPlanGuide" target="_blank" rel="noopener">Start a plan</a>
+    </el-empty>
+
+    <PlansTable v-else-if="mode === 'table'" />
+
+    <el-card v-for="plan in mode === 'cards' ? ordered : []" :key="plan.slug" class="bm-plan-card">
+      <div class="bm-plan-heading">
+        <router-link
+          v-if="plan.valid"
+          :to="{ name: 'plan', params: { slug: plan.slug } }"
+          class="bm-plan-title"
+        >
+          {{ plan.title }}
+        </router-link>
+        <span v-else class="bm-plan-title bm-plan-broken">{{ plan.title }}</span>
+        <span
+          v-if="activeAgo(plan.slug)"
+          class="bm-plan-active"
+          :title="formatAbsolute(plans.statusOf(plan.slug)?.lastActivityAt) ?? ''"
+        >
+          {{ activeAgo(plan.slug) }}
+        </span>
+      </div>
+
+      <div class="bm-plan-meta">
+        {{ plan.slug }} · {{ plan.source }}<span v-if="plan.sourcePath"> · {{ plan.sourcePath }}</span>
+        <span v-if="plan.valid"> · {{ plan.nodes }} nodes</span>
+        <el-popconfirm
+          title="Archive this plan? Its history stays; it leaves every board."
+          confirm-button-text="Archive"
+          cancel-button-text="Keep"
+          width="260"
+          @confirm="archive(plan.slug)"
+        >
+          <template #reference>
+            <button class="bm-plan-archive" type="button">archive</button>
+          </template>
+        </el-popconfirm>
+      </div>
+
+      <!-- Which repositories the plan touches, done/total each (stoat#70). A pill spins while an
+           agent is actually working one of its nodes — never merely because a claim exists: a
+           stalled or orphaned claim shows as its health dot below instead. -->
+      <div v-if="plans.statusOf(plan.slug)?.repositories?.length" class="bm-plan-pills">
+        <span
+          v-for="pill in plans.statusOf(plan.slug)!.repositories"
+          :key="pill.repository ?? '(plan)'"
+          class="bm-plan-pill"
+          :class="{ 'is-done': pill.done === pill.total, 'is-plan-level': pill.repository === null }"
+          :title="pillTitle(pill)"
+        >
+          <span v-if="pill.live" class="bm-plan-live" />
+          {{ pill.done }}/{{ pill.total }} <RepoIcon :repository="pill.repository" :size="12" /><span class="bm-plan-pill-name">{{ pillName(pill) }}</span>
+        </span>
+      </div>
+
+      <PlanAgents v-if="plans.statusOf(plan.slug)" :status="plans.statusOf(plan.slug)!" />
+
+      <!-- A broken plan file renders WITH its errors — it must not vanish from the board. -->
+      <el-alert
+        v-if="!plan.valid"
+        type="error"
+        :closable="false"
+        title="This plan document has errors"
+      >
+        <ul class="bm-plan-errors">
+          <li v-for="error in plan.errors" :key="error">{{ error }}</li>
+        </ul>
+      </el-alert>
+    </el-card>
+
+    <ArchivedPlans :version="archives" />
+  </div>
+</template>
+
+<style scoped>
+.bm-plans-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bm-plans-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bm-plan-card {
+  margin-bottom: 12px;
+}
+
+.bm-plan-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bm-plan-active {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--bm-menu-text);
+  white-space: nowrap;
+}
+
+.bm-plan-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.bm-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--stoat-neutral-200);
+  background: var(--stoat-surface-soft);
+  border: 1px solid var(--stoat-neutral-800);
+}
+
+.bm-plan-pill.is-done {
+  color: var(--bm-state-passed);
+}
+
+.bm-plan-pill.is-plan-level .bm-plan-pill-name {
+  font-style: italic;
+}
+
+.bm-plan-pill-name {
+  color: var(--stoat-neutral-400);
+}
+
+.bm-plan-live {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--stoat-accent-800);
+  border-top-color: var(--stoat-accent-300);
+  border-radius: 50%;
+  animation: bm-spin 0.9s linear infinite;
+}
+
+@keyframes bm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bm-plan-title {
+  font-weight: 600;
+  color: var(--bm-link);
+  text-decoration: none;
+}
+
+.bm-plan-broken {
+  color: var(--bm-state-failed);
+}
+
+.bm-plan-meta {
+  font-size: 12px;
+  color: var(--bm-menu-text);
+  margin: 4px 0 8px;
+}
+
+.bm-plan-archive {
+  margin-left: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+  color: var(--stoat-neutral-600);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bm-plan-archive:hover {
+  color: var(--bm-state-failed);
+}
+
+.bm-plan-errors {
+  margin: 0;
+  padding-left: 18px;
+}
+</style>

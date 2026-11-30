@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- Stops the root Directory.Packages.props reaching the build project: Nuke's own pins below are
+       not the application's, and central package management would refuse a versioned reference. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+</Project>

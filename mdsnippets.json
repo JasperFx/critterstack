@@ -1,0 +1,7 @@
+{
+    "Convention": "InPlaceOverwrite",
+    "LinkFormat": "GitHub",
+    "UrlPrefix": "https://github.com/JasperFx/stoat/blob/main",
+    "ExcludeDirectories": ["node_modules", "bin", "obj", "docs/.vitepress/dist", "artifacts"],
+    "TreatMissingAsWarning": false
+}

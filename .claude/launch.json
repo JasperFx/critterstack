@@ -1,0 +1,82 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "stoat-host",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/Stoat",
+        "-c",
+        "Release"
+      ],
+      "port": 5526
+    },
+    {
+      "name": "stoat-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "src/Stoat.FrontEnd",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "stoat-frontend-5610",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "src/Stoat.FrontEnd",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5182",
+        "--strictPort"
+      ],
+      "port": 5182,
+      "env": {
+        "STOAT_URL": "http://localhost:5610"
+      }
+    },
+    {
+      "name": "stoat-host-review",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/Stoat",
+        "-c",
+        "Release",
+        "--no-launch-profile"
+      ],
+      "port": 5610,
+      "env": {
+        "ASPNETCORE_URLS": "http://localhost:5610;http://localhost:5611",
+        "Stoat__DataPath": "/private/tmp/claude-501/-Users-jeremymiller-code-stoat/361ebb6c-0ba0-4b79-892f-63eea1d34950/scratchpad/review/data",
+        "Stoat__PlansPath": "/private/tmp/claude-501/-Users-jeremymiller-code-stoat/361ebb6c-0ba0-4b79-892f-63eea1d34950/scratchpad/review/plans",
+        "Stoat__ClaudeConfigPath": "/private/tmp/claude-501/-Users-jeremymiller-code-stoat/361ebb6c-0ba0-4b79-892f-63eea1d34950/scratchpad/review/claude"
+      }
+    },
+    {
+      "name": "stoat-docs",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vitepress",
+        "dev",
+        "docs",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
+    }
+  ]
+}

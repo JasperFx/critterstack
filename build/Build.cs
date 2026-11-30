@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using Nuke.Common;
+using Nuke.Common.IO;
+using Nuke.Common.ProjectModel;
+using Nuke.Common.Tooling;
+using Nuke.Common.Tools.DotNet;
+using static Nuke.Common.Tools.DotNet.DotNetTasks;
+
+// The local gate in front of a commit: `./build.sh CommitGate` runs what tests.yml runs on a push
+// (every test project in the solution, then the frontend's type check and tests), so a commit made
+// behind it has already passed the checks CI would, without waiting on CI.
+partial class Build : NukeBuild
+{
+    public static int Main() => Execute<Build>(x => x.CommitGate);
+
+    [Parameter("Configuration to build - Default is 'Debug' (local) or 'Release' (server)")]
+    readonly Configuration Configuration = IsLocalBuild ? Configuration.Debug : Configuration.Release;
+
+    [Solution] readonly Solution Solution;
+
+    AbsolutePath FrontEndDirectory => RootDirectory / "src" / "Stoat.FrontEnd";
+
+    Target Restore => _ => _
+        .Executes(() => DotNetRestore(s => s.SetProjectFile(Solution)));
+
+    Target Compile => _ => _
+        .DependsOn(Restore)
+        .Executes(() => DotNetBuild(s => s
+            .SetProjectFile(Solution)
+            .SetConfiguration(Configuration)
+            .EnableNoRestore()));
+
+    // `--solution`, not the positional path: global.json puts `dotnet test` in its
+    // Microsoft.Testing.Platform mode, which refuses a positional solution or project.
+    // The Marten tier's tests skip without a PostgreSQL carrying pgvector (CLAUDE.md), so a green
+    // run here proves nothing about them unless stoat_postgres_database points at one.
+    Target Test => _ => _
+        .DependsOn(Compile)
+        .Executes(() => DotNetTest(s => s
+            .SetProcessAdditionalArguments("--solution", Solution)
+            .SetConfiguration(Configuration)
+            .EnableNoBuild()
+            .EnableNoRestore()));
+
+    // Exactly what tests.yml's frontend job runs. `vue-tsc -b`, never `--noEmit`: the root
+    // tsconfig.json is `"files": []`, so `--noEmit` type-checks nothing and passes (CLAUDE.md).
+    // `npm ci` only when node_modules is missing, so the gate stays fast on a warm checkout.
+    Target FrontEnd => _ => _
+        .Executes(() =>
+        {
+            if (!Directory.Exists(FrontEndDirectory / "node_modules"))
+            {
+                npm("ci");
+            }
+
+            npm("exec -- vue-tsc -b");
+            npm("exec -- vitest run");
+        });
+
+    AbsolutePath GeneratedCode => RootDirectory / "src" / "Stoat" / "Internal" / "Generated";
+
+    // Stoat runs on Static codegen (stoat#202), so a changed handler or endpoint means rewriting Internal/Generated. This
+    // is that command, and the check below is what refuses an invalid chain: `codegen write` assembles every chain.
+    Target Codegen => _ => _
+        .Executes(writeGeneratedCode);
+
+    // Static never looks at a chain again, so nothing at run time would notice code gone stale. It stops the gate before
+    // the build, having already rewritten the code, so the fix is to commit what it wrote.
+    Target CodegenCheck => _ => _
+        .Before(Compile)
+        .Executes(() =>
+        {
+            var committed = fingerprint(GeneratedCode);
+            writeGeneratedCode();
+            Assert.True(fingerprint(GeneratedCode) == committed,
+                "src/Stoat/Internal/Generated was stale, and has been rewritten: commit it");
+        });
+
+    Target CommitGate => _ => _
+        .DependsOn(CodegenCheck, Test, FrontEnd);
+
+    // Deleted first: stale code can stop the project compiling, and `codegen write` runs on that build. A temp data path
+    // because the command builds the real host, whose store is otherwise this box's own.
+    void writeGeneratedCode()
+    {
+        GeneratedCode.DeleteDirectory();
+
+        var data = TemporaryDirectory / "codegen";
+        data.CreateOrCleanDirectory();
+        run("dotnet", $"run --project src/Stoat --no-launch-profile --configuration {Configuration} -- codegen write",
+            RootDirectory, new Dictionary<string, string> { ["Stoat__DataPath"] = data });
+    }
+
+    static string fingerprint(AbsolutePath directory)
+        => string.Join('\n', Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .Select(x => $"{x} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(x)))}"));
+
+    void npm(string arguments)
+        => ProcessTasks.StartProcess("npm", arguments, FrontEndDirectory).AssertZeroExitCode();
+}

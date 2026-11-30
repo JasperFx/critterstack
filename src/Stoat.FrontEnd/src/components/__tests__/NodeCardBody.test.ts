@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { h, type Component } from 'vue'
+import NodeCardBody from '../NodeCardBody.vue'
+import type { NodeStatus } from '@/stores/plans-store'
+import type { GateProgress } from '@/lib/gateProgress'
+
+/**
+ * The card's progress parts on their own (stoat#273): what the plan board and the Agents page both draw from one
+ * `NodeStatus`. The board's own rendering is pinned whole in PlanViewCards.test.ts; this is the body's contract.
+ */
+function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
+  return {
+    id: 'fix', kind: 'issue', title: 'Fix the codegen', status: 'open', ready: false, ref: 'JasperFx/marten#3400', detail: null,
+    observedTitle: null, assignees: null, openPrs: null, observedAt: null, dependsOn: [], runId: null, checks: null,
+    claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null, approvedForAgents: null,
+    merge: null, plan: 'train', color: '#0ea5e9', unblocks: 0, unblocksPlans: [],
+    ...overrides,
+  }
+}
+
+const progress: GateProgress = {
+  done: 30, total: 120, stalled: 0, inFlight: 4, passed: null, failed: null, retried: null, workersBusy: null, elapsedMs: null, startedAt: null,
+}
+
+function render(props: Record<string, unknown>, slots: Record<string, () => unknown> = {}) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/agents/:sessionId', name: 'agent', component: { template: '<div />' } },
+      { path: '/event-model', name: 'event-model', component: { template: '<div />' } },
+    ],
+  })
+  // The body has several roots and no wrapper, so it is mounted inside a card, as the board mounts it.
+  return mount({ render: () => h('div', { class: 'bm-node' }, [h(NodeCardBody as Component, props, slots)]) }, { global: { plugins: [router] } })
+}
+
+describe('NodeCardBody', () => {
+  it('draws its lines straight into the card, with no element of its own around them', () => {
+    const card = render({ node: node({ claimedBy: 'claude', claimSession: 'sess-1', detail: 'PR #3401 open' }) }).find('.bm-node')
+    expect(card.element.children[0]!.className).toBe('bm-node-head')
+    expect(card.findAll(':scope > div').map((d) => d.classes()[0])).toEqual(['bm-node-head', 'bm-node-title', 'bm-node-claim', 'bm-node-detail'])
+    expect(card.find('.bm-node-status').text()).toBe('open')
+    expect(card.find('.bm-node-agent').text()).toBe('⚑ claude')
+    expect(card.find('.bm-node-detail').text()).toBe('PR #3401 open')
+  })
+
+  it('puts the page controls at the end of the head line and the end of the card', () => {
+    const card = render({ node: node() }, {
+      head: () => h('button', { class: 'page-edit' }, '✎'),
+      controls: () => h('div', { class: 'page-links' }, 'links'),
+    }).find('.bm-node')
+    expect(card.find('.bm-node-head').element.lastElementChild!.className).toBe('page-edit')
+    expect(card.element.lastElementChild!.className).toBe('page-links')
+  })
+
+  it('names the board keys in its tooltips only where the page has them', () => {
+    const question = { id: 'q1', text: 'Which schema?', options: [], agent: 'codex', session: null, askedAt: '2026-11-12T08:00:00Z' }
+    const plain = render({ node: node({ claimedBy: 'codex', question }) })
+    expect(plain.find('.bm-node-title').attributes('title')).toBe('Fix the codegen')
+    const board = render({ node: node({ claimedBy: 'codex', question }), shortcuts: true })
+    expect(board.find('.bm-node-title').attributes('title')).toMatch(/^Fix the codegen\n.+ open · .+ peek/)
+    expect(board.find('.bm-node-question').attributes('title')!.length).toBeGreaterThan(plain.find('.bm-node-question').attributes('title')!.length)
+  })
+
+  it('hands a click on ? answer to the page, with the node', async () => {
+    const asked = node({ claimedBy: 'codex', question: { id: 'q1', text: 'Which schema?', options: [], agent: 'codex', session: null, askedAt: '2026-11-12T08:00:00Z' } })
+    const wrapper = render({ node: asked })
+    await wrapper.find('.bm-node-question').trigger('click')
+    expect(wrapper.findComponent(NodeCardBody).emitted('answer')).toEqual([[asked]])
+  })
+
+  it('shows a launch hold where it would say ready, and ready without one', () => {
+    const ready = node({ ready: true, launch: { reason: 'next', detail: 'launches next' } })
+    expect(render({ node: ready }).find('.bm-node-ready').text()).toBe('ready')
+    const held = render({ node: ready, hold: { kind: 'paused', label: 'paused', title: 'the runner is paused' } })
+    expect(held.find('[data-testid="launch-hold"]').classes()).toContain('is-held-paused')
+    expect(held.find('[data-testid="launch-hold"]').text()).toBe('paused')
+  })
+
+  it('draws a running gate from the live count it is handed, and never derives one itself', () => {
+    const gate = node({ kind: 'test-run-gate', status: 'running', steps: [{ id: 'core', title: null, run: 'dotnet test', state: 'running', exitCode: null, at: null }] })
+    expect(render({ node: gate }).find('.bm-node-progress').exists()).toBe(false)
+    const live = render({ node: gate, progress })
+    expect(live.find('.bm-node-progress-bar > span').attributes('style')).toContain('width: 25%')
+    expect(live.find('[data-testid="gate-live"]').exists()).toBe(true)
+    expect(live.find('.bm-node-detail').classes()).toContain('is-short')
+  })
+
+  it('names the owning plan of a borrowed node', () => {
+    expect(render({ node: node({ plan: 'jasperfx' }), borrowed: true }).find('.bm-node-owner').text()).toBe('jasperfx /')
+    expect(render({ node: node({ plan: 'jasperfx' }) }).find('.bm-node-owner').exists()).toBe(false)
+  })
+})

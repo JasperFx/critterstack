@@ -1,0 +1,226 @@
+/* ---------------------------------------------------------------------------
+   Stoat — Nocturne design tokens mapped onto VitePress custom properties.
+   Ground #161826, coat #e9e9ed, one accent #9184d9 used as a line and a glow,
+   never as a flood. Inter throughout, headings capped at weight 500.
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* Type */
+  --vp-font-family-base: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Brand — the accent ramp */
+  --stoat-accent: #9184d9;
+  --vp-c-brand-1: #b5abfc;
+  --vp-c-brand-2: #9184d9;
+  --vp-c-brand-3: #796cbf;
+  --vp-c-brand-soft: rgba(145, 132, 217, 0.16);
+
+  /* Neutral ramp (OKLCH-derived, shared lightness scale) */
+  --stoat-neutral-100: #f3f5fe;
+  --stoat-neutral-200: #e4e7f5;
+  --stoat-neutral-300: #cfd3e5;
+  --stoat-neutral-400: #b2b6ca;
+  --stoat-neutral-500: #9397ab;
+  --stoat-neutral-600: #75798c;
+  --stoat-neutral-700: #595d6c;
+  --stoat-neutral-800: #3f424d;
+  --stoat-neutral-900: #292b31;
+
+  /* Accent ramp */
+  --stoat-accent-100: #f5f4ff;
+  --stoat-accent-200: #e7e5fe;
+  --stoat-accent-300: #d2cefd;
+  --stoat-accent-400: #b5abfc;
+  --stoat-accent-500: #968ae0;
+  --stoat-accent-600: #796cbf;
+  --stoat-accent-700: #5d5294;
+  --stoat-accent-800: #423a6a;
+  --stoat-accent-900: #2b2741;
+
+  /* Saturated deep-indigo band — presence at page scale, used sparingly */
+  --stoat-section: #262a60;
+
+  --vp-c-default-1: var(--stoat-neutral-400);
+  --vp-c-default-2: var(--stoat-neutral-600);
+  --vp-c-default-3: var(--stoat-neutral-800);
+  --vp-c-default-soft: rgba(147, 151, 171, 0.14);
+
+  --vp-c-tip-1: var(--vp-c-brand-1);
+  --vp-c-tip-2: var(--vp-c-brand-2);
+  --vp-c-tip-soft: var(--vp-c-brand-soft);
+
+  --vp-c-gutter: #0f111c;
+  --vp-code-block-bg: #1c1e2c;
+  --vp-code-block-divider-color: rgba(233, 233, 237, 0.16);
+  --vp-code-line-highlight-color: rgba(145, 132, 217, 0.12);
+  --vp-code-copy-code-bg: #232532;
+  --vp-code-copy-code-hover-bg: #2a2c3b;
+}
+
+.dark,
+:root {
+  --vp-c-bg: #161826;
+  --vp-c-bg-alt: #1b1d2b;
+  --vp-c-bg-elv: #232532;
+  --vp-c-bg-soft: #1e2030;
+
+  --vp-c-text-1: #e9e9ed;
+  --vp-c-text-2: var(--stoat-neutral-400);
+  --vp-c-text-3: var(--stoat-neutral-600);
+
+  --vp-c-divider: rgba(233, 233, 237, 0.16);
+  --vp-c-border: var(--stoat-neutral-800);
+  --vp-c-gutter: #0f111c;
+
+  --vp-nav-bg-color: rgba(22, 24, 38, 0.86);
+  --vp-sidebar-bg-color: #161826;
+}
+
+/* Hierarchy is size and space — never weight past 500 */
+h1, h2, h3, h4, h5, h6,
+.VPHero .name, .VPHero .text,
+.vp-doc h1, .vp-doc h2, .vp-doc h3 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.vp-doc h1 { letter-spacing: -0.03em; }
+
+/* Section rules fade at their ends rather than stopping cleanly */
+.vp-doc h2 {
+  border-top: 0;
+  padding-top: 28px;
+  margin-top: 44px;
+  position: relative;
+}
+.vp-doc h2::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -48px;
+  right: -48px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--vp-c-divider) 12%, var(--vp-c-divider) 88%, transparent);
+}
+
+/* Buttons are outlined — an accent border on transparent, never a fill */
+.VPButton.brand {
+  background-color: transparent;
+  border-color: var(--vp-c-brand-2);
+  color: var(--stoat-accent-300);
+}
+.VPButton.brand:hover {
+  background-color: var(--vp-c-brand-soft);
+  border-color: var(--stoat-accent-400);
+  color: var(--stoat-accent-200);
+}
+.VPButton.brand:active {
+  background-color: rgba(145, 132, 217, 0.24);
+  border-color: var(--stoat-accent-400);
+}
+.VPButton.alt {
+  background-color: transparent;
+  border-color: var(--stoat-neutral-800);
+  color: var(--stoat-neutral-300);
+}
+.VPButton.alt:hover {
+  border-color: var(--stoat-neutral-700);
+  background-color: rgba(147, 151, 171, 0.08);
+  color: var(--vp-c-text-1);
+}
+
+/* The hero mark carries the accent as a glow, not a flood */
+.VPHero .image-bg {
+  background-image: radial-gradient(50% 50% at 50% 50%, rgba(145, 132, 217, 0.22), transparent 70%);
+  filter: none;
+  opacity: 1;
+}
+.VPHero .VPImage {
+  filter: drop-shadow(0 10px 40px rgba(0, 0, 0, 0.5));
+}
+
+/* Feature cards — surface-filled, hairline edge, no heavy shadow */
+.VPFeature {
+  background-color: var(--vp-c-bg-elv);
+  border: 1px solid var(--stoat-neutral-900);
+  border-radius: 8px;
+  transition: border-color 0.15s ease;
+}
+.VPFeature:hover {
+  border-color: var(--stoat-accent-800);
+}
+.VPFeature .title { font-weight: 500; }
+.VPFeature .details { color: var(--stoat-neutral-400); }
+
+/* Elevation on a dark ground is an edge plus ambient darkness */
+.vp-doc div[class*='language-'],
+.custom-block {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--stoat-neutral-900);
+}
+
+.custom-block.tip {
+  border-left: 2px solid var(--stoat-accent);
+  background-color: var(--stoat-accent-900);
+}
+.custom-block.tip .custom-block-title { color: var(--stoat-accent-200); }
+
+/* Active sidebar item takes a short solid accent mark */
+.VPSidebarItem.is-active > .item > .link > .text {
+  color: var(--stoat-accent-200);
+}
+
+/* Themed focus — never the browser default */
+:focus-visible {
+  outline: 2px solid var(--stoat-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(145, 132, 217, 0.3);
+}
+
+/* The one saturated band, at page scale */
+.stoat-band {
+  margin: 64px 0 0;
+  padding: 44px 32px;
+  background: linear-gradient(180deg, #262a60 0%, #20244f 100%);
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+.stoat-band .stoat-band-title {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #e9e9ed;
+}
+.stoat-band .stoat-band-kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--stoat-accent-400);
+  display: block;
+  margin-bottom: 8px;
+}
+.stoat-critters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stoat-critters span {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(233, 233, 237, 0.24);
+  color: var(--stoat-neutral-200);
+}
+.stoat-critters span.is-self {
+  border-color: var(--stoat-accent-400);
+  color: var(--stoat-accent-200);
+  background: rgba(145, 132, 217, 0.16);
+}

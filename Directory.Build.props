@@ -1,0 +1,56 @@
+<Project>
+
+  <!--
+    Shared MSBuild properties for the Stoat source tree.
+
+    critterstack (formerly Stoat) is MIT, like Bobcat. Bobcat is the test framework (projected
+    specs + supervisor); critterstack is the AI-agent coordination tool. Stoat may depend on Bobcat; Bobcat must never depend on Stoat. Today
+    Stoat has NO compile-time dependency on Bobcat at all — it observes Bobcat over HTTP the
+    same way it observes GitHub and NuGet.
+  -->
+  <PropertyGroup>
+    <!-- 0.5.0 was the first published version and 0.6.0 the second; see docs/publishing.md
+         before shipping another. -->
+    <Version>0.6.0</Version>
+
+    <Authors>Jeremy D. Miller</Authors>
+    <Company>JasperFx Software</Company>
+    <Product>Stoat</Product>
+    <PackageProjectUrl>https://github.com/JasperFx/critterstack</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/JasperFx/critterstack</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- MIT since the move to JasperFx/critterstack (2026-11-30); Stoat 0.6.0 and earlier were BSL 1.1. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>ai;agents;coordination;critterstack;planning</PackageTags>
+
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- Released deliverables opt back in individually. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE.txt" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!--
+    Test projects run on Microsoft.Testing.Platform rather than VSTest, matching Bobcat and
+    CritterWatch. xUnit v3 ships as an MTP test host, so each *.Tests project compiles to a
+    self-executing test application. Set here so a new test project cannot silently fall back.
+
+    The rule is keyed on the NAME, and that has a consequence worth knowing: a test project whose
+    name does not end in .Tests gets none of this, and `dotnet test stoat.slnx` silently skips it.
+    That is how the old Stoat.Specs (a Bobcat Gherkin runner with its own Main) spent several days
+    green by hand while CI never executed it. The two spec projects, Stoat.ProjectedSpecs and
+    Stoat.Console.Specs, are xUnit hosts and state these three properties themselves, so
+    `dotnet test` runs them.
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <OutputType>Exe</OutputType>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,158 @@
+using JasperFx.CodeGeneration;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Stoat.Coordination;
+using Stoat.Coordination.Claims;
+using Stoat.Coordination.Live;
+using Stoat.Coordination.Memories;
+using Stoat.Coordination.Observations;
+using Stoat.Coordination.Plans;
+using Stoat.Coordination.Repositories;
+using Stoat.Persistence;
+using Fisher;
+using JasperFx.Events.Vectors;
+using Wolverine;
+using Wolverine.Runtime;
+
+namespace Stoat.Tests;
+
+/// <summary>
+/// A real Stoat coordination store for a test: Wolverine + the Fisher store on a
+/// throwaway SQLite FILE (not :memory: — the store holds its own connection, and a file is
+/// what the product runs on). Static codegen, as the product runs (stoat#202): a host per test on
+/// Dynamic compiled 1,100 assemblies a run, each compile holding 117 MB of native reference metadata
+/// until a gen2 that rarely came. An invalid handler chain is now <c>./build.sh Codegen</c>'s to refuse.
+///
+/// <para>
+/// Dropping the file must take the <c>-wal</c> and <c>-shm</c> siblings with it: WAL mode keeps
+/// both beside the database and leaving them leaks the bulk of the bytes.
+/// </para>
+/// </summary>
+public sealed class StoatHost : IAsyncDisposable
+{
+    public IHost Host { get; }
+    public string DbPath { get; }
+
+    private StoatHost(IHost host, string dbPath)
+    {
+        Host = host;
+        DbPath = dbPath;
+    }
+
+    /// <summary>Pass an existing <paramref name="dbPath"/> to "restart" onto the same file;
+    /// <paramref name="plansPath"/> to import a directory of plan files into the store once
+    /// the host is up (the importer is driven synchronously here, not as a hosted service).</summary>
+    /// <param name="embeddings">
+    ///     Supply one to turn on the semantic leg of memory recall, as a production host does. The
+    ///     vector projection it enables is asynchronous, so a test using this has to let the daemon
+    ///     catch up before recalling semantically.
+    /// </param>
+    public static async Task<StoatHost> StartAsync(
+        string name, Action<WolverineOptions>? configure = null, string? dbPath = null, string? plansPath = null,
+        IEmbeddingProvider? embeddings = null)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "stoat-tests");
+        Directory.CreateDirectory(directory);
+        dbPath ??= Path.Combine(directory, $"{name}_{Guid.NewGuid():N}.db");
+
+        var host = await Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
+            // No file watchers on appsettings.json: each one sits in a static inotify registry that outlives the host and roots
+            // it, so every disposed host (its services, its store, its SQLite connections) stayed in memory for the rest of the
+            // run, about 60 MB each, and their watchers ran a box out of inotify instances. A test never reloads configuration.
+            .ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
+                new Dictionary<string, string?> { ["hostBuilder:reloadConfigOnChange"] = "false" }))
+            .ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning))
+            .UseWolverine(opts =>
+            {
+                opts.AddStoatStore($"Data Source={dbPath}", liveUpdates: true, embeddings);
+                opts.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;
+
+                // The handlers and their generated code live in the Stoat assembly; left alone, the
+                // application assembly here is the test exe, so say so explicitly — an undiscovered
+                // handler is a message handled by nothing, with no error.
+                opts.ApplicationAssembly = typeof(NodeClaim).Assembly;
+
+                opts.Services.AddSingleton<IObservationRecorder, WolverineObservationRecorder>();
+
+                opts.Services.AddSingleton<PlanImporter>();
+
+                // The live layer, as Program.cs wires it — except the accumulator is NOT hosted
+                // here, so a test drains it deterministically with DrainOnce().
+                opts.Services.AddSingleton<CoordinationChangeSignal>();
+                opts.Services.AddSingleton<MemoryChangeSignal>();
+                opts.Services.AddSingleton<SignalRBatchAccumulator>();
+                opts.Services.AddSingleton<PlanStatusBroadcaster>();
+                opts.Services.AddHostedService(sp => sp.GetRequiredService<PlanStatusBroadcaster>());
+
+                configure?.Invoke(opts);
+            })
+            .StartAsync();
+
+        var stoat = new StoatHost(host, dbPath);
+        if (plansPath is not null) await stoat.ImportPlansAsync(plansPath);
+        return stoat;
+    }
+
+    /// <summary>Import every plan file in a directory into the store — what the hosted
+    /// importer does at startup, driven synchronously for a test.</summary>
+    public async Task<ImportReport> ImportPlansAsync(string plansPath)
+    {
+        var report = await Host.Services.GetRequiredService<PlanImporter>()
+            .ImportDirectoryAsync(plansPath, CancellationToken.None);
+        if (report.Failed > 0) throw new InvalidOperationException(string.Join("\n", report.Errors));
+        return report;
+    }
+
+    public IServiceProvider Services => Host.Services;
+
+    public IWolverineRuntime Runtime => Host.Services.GetRequiredService<IWolverineRuntime>();
+
+    /// <summary>A fresh bus per call — the bus is scoped, the test is not.</summary>
+    public IMessageBus Bus => new MessageBus(Runtime);
+
+    public IObservationReader Reader => Host.Services.GetRequiredService<IObservationReader>();
+
+    public IObservationRecorder Recorder => Host.Services.GetRequiredService<IObservationRecorder>();
+
+    public IDocumentStore Store => Host.Services.GetRequiredService<IDocumentStore>();
+
+    public CoordinationChangeSignal Signal => Host.Services.GetRequiredService<CoordinationChangeSignal>();
+
+    public SignalRBatchAccumulator Accumulator => Host.Services.GetRequiredService<SignalRBatchAccumulator>();
+
+    public IPlanReader Plans => Host.Services.GetRequiredService<IPlanReader>();
+
+    public IRepositoryReader Repositories => Host.Services.GetRequiredService<IRepositoryReader>();
+
+    public IMemoryReader Memories => Host.Services.GetRequiredService<IMemoryReader>();
+
+    public IMemorySearch MemorySearch => Host.Services.GetRequiredService<IMemorySearch>();
+
+    public MemoryChangeSignal MemorySignal => Host.Services.GetRequiredService<MemoryChangeSignal>();
+
+    private bool _stopped;
+
+    /// <summary>Stop without deleting the file — for a restart.</summary>
+    public async Task StopAsync()
+    {
+        // A restart test stops the host itself and disposes it later: once is enough.
+        if (_stopped) return;
+        _stopped = true;
+
+        await Host.StopAsync();
+        Host.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+
+        foreach (var path in new[] { DbPath, $"{DbPath}-wal", $"{DbPath}-shm" })
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch { }
+        }
+    }
+}

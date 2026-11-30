@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Stoat/Stoat.csproj" />
+    <Project Path="src/Stoat.Marten/Stoat.Marten.csproj" />
+    <Project Path="src/Stoat.Marten.Tests/Stoat.Marten.Tests.csproj" />
+    <Project Path="src/Stoat.Tests/Stoat.Tests.csproj" />
+    <Project Path="src/Stoat.ProjectedSpecs/Stoat.ProjectedSpecs.csproj" />
+    <Project Path="src/Stoat.Console/Stoat.Console.csproj" />
+    <Project Path="src/Stoat.Console.Tests/Stoat.Console.Tests.csproj" />
+    <Project Path="src/Stoat.Console.Specs/Stoat.Console.Specs.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "stoat": {
+      "type": "http",
+      "url": "http://localhost:5526/api/mcp"
+    }
+  }
+}

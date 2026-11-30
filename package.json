@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "docs": "mdsnippets && vitepress dev docs --port 5174 --open",
+    "docs-build": "mdsnippets && vitepress build docs",
+    "docs-preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

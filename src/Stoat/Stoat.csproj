@@ -1,0 +1,107 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Stoat — the AI agent coordination tool, packaged as a dotnet tool (`dotnet stoat`):
+    ASP.NET + Wolverine + Wolverine.SignalR backend with the Vue SPA (src/Stoat.FrontEnd)
+    served embedded in a published build.
+
+    There is deliberately NO project or package reference to Bobcat, in either direction. Bobcat
+    is MIT and must never depend on Stoat; keeping the dependency at ZERO rather than one-way
+    makes that impossible to get wrong by accident. Bobcat runs reach this host as HTTP POSTs to
+    /api/ingest, on the same terms Stoat observes GitHub and nuget.org.
+
+    Since the 2026-09-18 fold the run console is composed into this process, so run observation
+    reads the registry in memory (LocalRunsClient) rather than asking its own receiver over HTTP,
+    and follows ingestion rather than a clock (RunObservationService). BobcatRunsClient is still
+    registered when Stoat:BobcatUrl names a REMOTE console — that deployment is still supported.
+  -->
+  <PropertyGroup>
+    <!--
+      CritterWatch's EmbedFrontend pattern: opt-in because the frontend build needs npm, which
+      a plain `dotnet build` (CI's tests job, a contributor without node) must not require.
+      Packing is gated on it below, so the tool package can never ship without its UI baked in.
+    -->
+    <EmbedFrontend Condition="'$(EmbedFrontend)' == ''">false</EmbedFrontend>
+
+    <IsPackable>$(EmbedFrontend)</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>stoat</ToolCommandName>
+    <Description>AI agent coordination for the Critter Stack: cross-repo dependency plans, GitHub and NuGet observation, agent claims, and MCP tools agents block on instead of polling.</Description>
+
+    <!--
+      The mark, rendered to PNG because NuGet does not accept SVG icons — the brand's own
+      avatar-circle.svg is the source of truth (docs/BRAND.md), and this is a 128px export of
+      it. Regenerate by rendering the SVG with qlmanage into a temp directory at 512, then
+      downsizing that PNG to 128 with sips into src/Stoat/stoat-icon-128.png.
+      128px because the badge stays legible there and the S has not dropped out yet (the brand's
+      floor for the full badge is 24px; below that it is mark.svg, silhouette only).
+    -->
+    <PackageIcon>stoat-icon-128.png</PackageIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- THE FOLD (2026-09-17): this host composes the run console rather than leaving it to a
+         second Wolverine process on a second port. The direction is Stoat -> Stoat.Console, and
+         Stoat.Console references nothing back.
+
+         Two things make this reference safe, both of which have bitten this codebase before:
+         Stoat.Console declares `public partial class Program` for its Alba harness while this
+         project's top-level statements synthesize an INTERNAL Program, so the two do not collide
+         across the assembly boundary (bobcat hit the public/public version of this as a native
+         PAL crash); and both assemblies declare a SignalRBatchAccumulator, so Program.cs
+         qualifies its own. -->
+    <ProjectReference Include="..\Stoat.Console\Stoat.Console.csproj" />
+
+    <None Include="stoat-icon-128.png" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!--
+    The EmbeddedResource items are added INSIDE the target, not in a static ItemGroup: a static
+    glob evaluates before any target runs, so on a clean build (no dist/ yet) it matches nothing
+    and the "embedded" tool ships hollow.
+  -->
+  <Target Name="BuildFrontend" BeforeTargets="BeforeBuild" Condition="'$(EmbedFrontend)' == 'true'">
+    <Exec Condition="'$(SkipFrontendBuild)' != 'true'" Command="npm ci"
+          WorkingDirectory="$(MSBuildThisFileDirectory)../Stoat.FrontEnd" />
+    <Exec Condition="'$(SkipFrontendBuild)' != 'true'" Command="npm run build"
+          WorkingDirectory="$(MSBuildThisFileDirectory)../Stoat.FrontEnd" />
+
+    <ItemGroup>
+      <!--
+        Two-step on purpose: inside a target, %() metadata on a GLOBBED include batches over
+        existing items (empty here) instead of flowing per matched file.
+      -->
+      <_FrontendDistFile Include="../Stoat.FrontEnd/dist/**/*" />
+      <EmbeddedResource Include="@(_FrontendDistFile)"
+                        Link="wwwroot/%(_FrontendDistFile.RecursiveDir)%(_FrontendDistFile.Filename)%(_FrontendDistFile.Extension)" />
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../Stoat.FrontEnd/dist/index.html')"
+           Text="EmbedFrontend=true but the frontend build produced no dist/index.html" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="JasperFx" />
+    <!--
+      The coordination store (issue #2). Fisher and the two Wolverine.Fisher packages are the
+      ONLY store-named dependencies, and the ONLY source allowed to name them is the Persistence/
+      folder — see Persistence/StoatStorage.cs and StoreDisciplineTests. Everything else is written
+      to the JasperFx.Events seam and Wolverine's store-agnostic handler surface, so a second
+      store is a Persistence/ twin, not a rewrite.
+    -->
+    <PackageReference Include="Fisher" />
+    <PackageReference Include="WolverineFx.Fisher" />
+    <PackageReference Include="WolverineFx.Http.Fisher" />
+    <PackageReference Include="WolverineFx.Http" />
+    <PackageReference Include="WolverineFx.SignalR" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Stoat.Tests" />
+    <InternalsVisibleTo Include="Stoat.ProjectedSpecs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Stoat.ProjectedSpecs: the specifications that read best as C#, in Bobcat's projected lane —
+    ordinary xUnit v3 tests whose // Given / When / Then comments are the steps, and whose
+    [BobcatSlice] binds them to the Event Model exactly as a .feature file's slice tag does.
+
+    They used to be code-first Specification classes in Stoat.Specs. Bobcat 0.27.0 deleted that
+    model outright, and Bobcat 0.50.0 deletes the Gherkin lane too, so this is Stoat's ONE spec
+    project now: the old Gherkin features (Node Claims, Event Model) live here as projected specs
+    on Bobcat's CritterStackSpec vocabulary, and Stoat.Specs is gone.
+
+    It IS collected by `dotnet test`: the name does not end in .Tests, so the properties
+    Directory.Build.props applies by that convention are stated here, all three of them.
+    Since global.json put `dotnet test` in the platform's own mode, what hands the project over is
+    IsTestingPlatformApplication, which the xunit.v3 package sets on anything that references it;
+    the properties here make it a self-running test host. A project that is never handed over is
+    how a spec suite stays green by never running (the Stoat.Specs lesson).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Alba" />
+    <PackageReference Include="Bobcat" />
+    <PackageReference Include="Bobcat.Xunit" />
+    <PackageReference Include="WolverineFx.Bobcat" />
+    <PackageReference Include="Bobcat.Generators" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Stoat\Stoat.csproj" />
+  </ItemGroup>
+
+</Project>

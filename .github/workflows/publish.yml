@@ -1,0 +1,175 @@
+name: publish
+
+# Publishes the Stoat NuGet package. There is exactly ONE: `Stoat`, the dotnet global tool —
+# Directory.Build.props sets IsPackable=false and only src/Stoat opts back in.
+#
+# The version lives in Directory.Build.props (<Version>); bump it there to cut a release, then
+# either push a matching `v*` tag or run this workflow from the Actions tab.
+#
+# Releases are published from HERE, never from a laptop: a local `dotnet nuget push` skips the
+# suites, can ship a working tree nobody can reproduce, and puts a NuGet key on a developer machine.
+#
+# NuGet trusted publishing (2026-10-26): no long-lived API key at all. The NuGet/login step trades
+# this run's GitHub OIDC token for a short-lived key, under a trusted publishing policy on
+# nuget.org owned by `jeremydmiller` that names this repository and THIS workflow file
+# (publish.yml). Renaming the file, or moving the repository, breaks the policy until it is
+# edited on nuget.org to match.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # id-token: write is what lets NuGet/login ask GitHub for the OIDC token it exchanges.
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The package embeds the Vue SPA, so the frontend toolchain is a publish dependency, not
+      # just a test one — see the pack step.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read the version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(grep -oE '<Version>[^<]+</Version>' Directory.Build.props | head -1 | sed -E 's|</?Version>||g')
+          if [[ -z "$version" ]]; then
+            echo "::error::Could not read <Version> out of Directory.Build.props"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing version $version"
+
+      # A tag that disagrees with the props is a release cut from the wrong commit, and NuGet
+      # would happily accept whatever the props said — the tag is what humans will believe
+      # afterwards. Refuse rather than publish a version nobody can find by tag.
+      - name: Tag must match the version
+        if: github.ref_type == 'tag'
+        run: |
+          tag="${{ github.ref_name }}"
+          if [[ "${tag#v}" != "${{ steps.version.outputs.version }}" ]]; then
+            echo "::error::Tag $tag does not match <Version>${{ steps.version.outputs.version }}</Version> in Directory.Build.props"
+            exit 1
+          fi
+
+      - name: Restore
+        run: dotnet restore stoat.slnx
+
+      - name: Build
+        run: dotnet build stoat.slnx -c Release --no-restore
+
+      - name: Test
+        run: dotnet test --solution stoat.slnx -c Release --no-build
+
+      - name: Failing test detail
+        if: failure()
+        run: |
+          find . -path '*/TestResults/*.log' -print0 | while IFS= read -r -d '' f; do
+            echo "::group::$f"
+            cat "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Frontend tests
+        working-directory: src/Stoat.FrontEnd
+        run: |
+          npm ci
+          npx vue-tsc -b
+          npx vitest run
+
+      # ⚠️ Deliberately NOT --no-build. IsPackable is gated on EmbedFrontend, and the target that
+      # builds the SPA and adds it as EmbeddedResource runs BeforeTargets=BeforeBuild — with
+      # --no-build it never runs, and neither does the guard that errors when dist/index.html is
+      # missing. The result would be a tool package that serves no UI, and nothing would say so.
+      #
+      # PackSmoke (stoat#174) packs, then installs that package from a folder feed into a clean tool home on a cold
+      # NuGet cache, runs `stoat setup --dry-run`, boots the server on free ports and asks the SPA, the API, the run
+      # receiver and the MCP endpoint whether they answer. The push below takes the package it tested, from
+      # artifacts/smoke-feed, so what ships is what booted.
+      - name: Pack and smoke
+        run: ./build.sh PackSmoke
+
+      # The package is what shipped; keep it attached to the run whatever happens next.
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nupkg
+          path: ${{ github.workspace }}/artifacts/smoke-feed/*.nupkg
+
+      # Trusted publishing: the key this hands back lives about an hour, which is why the login sits
+      # here, after the suites and the smoke, and not at the top of the job. It replaces the
+      # NUGET_API_KEY repository secret this workflow used to need (an org secret never reached
+      # this private repository on a GitHub Free org).
+      - name: NuGet login (trusted publishing)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: jeremydmiller
+
+      - name: Push to NuGet
+        run: >
+          dotnet nuget push "${{ github.workspace }}/artifacts/smoke-feed/*.nupkg"
+          --source https://api.nuget.org/v3/index.json
+          --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          --skip-duplicate
+
+      # --skip-duplicate keeps re-runs idempotent, but it also makes a push NuGet swallowed and a
+      # genuine duplicate look identical — both leave the step green. That is how Bobcat.Console
+      # 0.11.0 sat invisible in nuget.org's validation pipeline until a consumer hit "not found"
+      # (bobcat#224). So verify the OUTCOME, not the request: poll the flat container until the
+      # packed version is actually downloadable. Validation normally clears in minutes; 30 is
+      # the generosity. Red here means go read the package's status on the nuget.org account page.
+      #
+      # ⚠️ The flat container is NOT what `dotnet tool install` resolves through: that is the registration
+      # index, which nuget.org updates later. 0.5.0's flat container listed it about 20 minutes before its
+      # registration did, so the published-package smoke below failed with "not found" although the push
+      # had worked. So the check waits for BOTH.
+      - name: Verify the package is live on NuGet
+        run: |
+          set -euo pipefail
+          deadline=$(( $(date +%s) + 30 * 60 ))
+          for pkg in "${{ github.workspace }}"/artifacts/smoke-feed/*.nupkg; do
+            file=$(basename "$pkg" .nupkg)
+            if [[ ! "$file" =~ ^(.+)\.([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+              echo "::error::Cannot parse a package id and version out of '$file'"
+              exit 1
+            fi
+            # The flat container is addressed by lowercase id only — uppercase 404s.
+            id=$(echo "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')
+            version="${BASH_REMATCH[2]}"
+            while true; do
+              if curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" \
+                  | jq -e --arg v "$version" 'any(.versions[]; . == $v)' > /dev/null \
+                && curl -sf --compressed "https://api.nuget.org/v3/registration5-gz-semver2/$id/index.json" \
+                  | grep -q "\"$version\""; then
+                echo "$id $version is live and resolvable"
+                break
+              fi
+              if (( $(date +%s) >= deadline )); then
+                echo "::error::$id $version was pushed but is not downloadable from nuget.org — likely stuck in or rejected by validation; check the package's status on the nuget.org account page"
+                exit 1
+              fi
+              echo "$id $version not indexed yet, retrying in 30s..."
+              sleep 30
+            done
+          done
+
+      # The same install-and-boot, from nuget.org alone, on a cold cache: the package a stranger restores, which is the
+      # one thing the pack smoke above cannot see.
+      - name: Smoke the published package
+        run: ./build.sh PublishedSmoke
