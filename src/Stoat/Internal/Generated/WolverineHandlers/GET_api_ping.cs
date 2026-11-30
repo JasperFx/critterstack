@@ -20,10 +20,10 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.IngestionEndpoint").SetTag("http.route", "/api/ping").SetTag("http.request.method", "GET");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.IngestionEndpoint").SetTag("http.route", "/api/ping").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var pingResponse_response = Stoat.Console.IngestionEndpoint.Ping();
+            var pingResponse_response = Bobcat.Ui.IngestionEndpoint.Ping();
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
             await WriteJsonAsync(httpContext, pingResponse_response, 404);

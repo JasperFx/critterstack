@@ -1,0 +1,80 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Bobcat;
+using Bobcat.Ui.Runs;
+using Bobcat.Xunit;
+using Microsoft.Extensions.DependencyInjection;
+using Stoat.Coordination.Runs;
+
+namespace Stoat.ProjectedSpecs;
+
+/// <summary>
+/// The run console is Bobcat's, composed into this host (Bobcat.Ui, critterstack#5): every route <c>bobcat ui</c> serves
+/// answers here, a publisher's batch lands in the composed registry, and critterstack's own layers above it (the rows
+/// index, the Event Model's halves, the tools' warnings) read the same data.
+/// </summary>
+[BobcatFeature("Run Console"), BobcatScenario]
+public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
+{
+    private HttpClient client() => Host.Server.CreateClient();
+
+    [Theory]
+    [InlineData("/api/runs")]
+    [InlineData("/api/retention")]
+    [InlineData("/api/event-models")]
+    [InlineData("/api/runners")]
+    [InlineData("/api/build-status")]
+    [InlineData("/api/agent/runs")]
+    [InlineData("/api/event-model/halves")]
+    [InlineData("/api/event-model-warnings")]
+    public async Task Every_console_route_and_critterstacks_own_are_served_by_the_one_host(string route)
+    {
+        var response = await client().GetAsync(route);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, $"GET {route}");
+    }
+
+    [Fact]
+    public async Task A_publishers_batch_lands_in_the_composed_registry_and_its_theory_rows_fold_under_their_method()
+    {
+        var runId = Guid.NewGuid();
+        var at = "2026-11-30T12:00:00+00:00";
+
+        // When a Bobcat publisher posts a run with a theory row, exactly as it posts to `bobcat ui`
+        var batch = $$"""
+            { "events": [
+              { "type": "run_started", "runId": "{{runId}}", "suite": "Shop.Specs", "repository": "/repo", "mode": "in-process", "at": "{{at}}", "totalScenarios": 1 },
+              { "type": "scenario_started", "runId": "{{runId}}", "uid": "Discounts/applied (tier: Gold)", "feature": "Discounts", "scenario": "applied (tier: Gold)", "attempt": 1, "at": "{{at}}", "parentSpecId": "Discounts/applied" },
+              { "type": "scenario_finished", "runId": "{{runId}}", "uid": "Discounts/applied (tier: Gold)", "outcome": "Failed", "attempt": 1, "durationMs": 5, "errorMessage": "expected 5", "parentSpecId": "Discounts/applied" }
+            ] }
+            """;
+        var response = await client().PostAsync("/api/ingest", new StringContent(batch, Encoding.UTF8, "application/json"));
+
+        // Then Bobcat.Ui's endpoint took the whole body
+        response.IsSuccessStatusCode.ShouldBeTrue();
+        var registry = Host.Services.GetRequiredService<MonitorRunRegistry>();
+        registry.Read(runId, run => run.Scenarios.Single().Uid).ShouldBe("Discounts/applied (tier: Gold)");
+
+        // And critterstack knows which method the row belongs to, though Bobcat.Ui's projection does not keep it
+        Host.Services.GetRequiredService<RunRows>().ParentOf(runId, "Discounts/applied (tier: Gold)").ShouldBe("Discounts/applied");
+    }
+
+    [Fact]
+    public async Task A_half_pushed_with_where_it_came_from_is_listed_with_its_origin()
+    {
+        var source = $"Halves-{Guid.NewGuid():N}";
+
+        // When a producer pushes its half to the console's own route, saying where it came from
+        var pushed = await client().PutAsync($"/api/event-model/{source}?root=/code/wallets&repository=JasperFx/wallets&branch=main",
+            new StringContent("""{ "name": "HalvesSpec", "slices": [] }""", Encoding.UTF8, "application/json"));
+        pushed.IsSuccessStatusCode.ShouldBeTrue();
+
+        // Then critterstack's halves list carries it, with its model and origin
+        var halves = JsonNode.Parse(await client().GetStringAsync("/api/event-model/halves"))!.AsArray();
+        var half = halves.Single(x => x!["source"]!.GetValue<string>() == source)!;
+        half["model"]!.GetValue<string>().ShouldBe("HalvesSpec");
+        half["repository"]!.GetValue<string>().ShouldBe("JasperFx/wallets");
+        half["branch"]!.GetValue<string>().ShouldBe("main");
+    }
+}

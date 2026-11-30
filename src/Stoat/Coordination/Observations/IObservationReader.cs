@@ -27,11 +27,12 @@ public interface IObservationReader
 public sealed class StoatObservationReader : IObservationReader
 {
     private readonly IDocumentSessionFactory _store;
-    private readonly Stoat.Console.Runs.MonitorRunRegistry? _runs;
+    private readonly global::Bobcat.Ui.Runs.MonitorRunRegistry? _runs;
     private readonly CheckCountsCache? _checkCounts;
     private readonly GitHubSweepHealth? _gitHubHealth;
     private readonly NuGet.NuGetFeeds? _feeds;
     private readonly Leads.LeadPresence? _leads;
+    private readonly Runs.RunRows? _rows;
 
     /// <param name="runs">The run console's registry, when it is composed into this host: the source of
     /// a running gate's live progress. Absent, gates simply carry none.</param>
@@ -39,9 +40,12 @@ public sealed class StoatObservationReader : IObservationReader
     /// carries its verdict and no counts.</param>
     /// <param name="gitHubHealth">Why the GitHub sweep cannot see GitHub. Absent, a never-observed node says nothing.</param>
     /// <param name="leads">The plans' leads heard from lately, in memory. Absent, no lead is alive.</param>
-    public StoatObservationReader(IDocumentSessionFactory store, Stoat.Console.Runs.MonitorRunRegistry? runs = null,
-        CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null)
+    /// <param name="rows">Which of a run's scenarios are rows of which method. Absent, none are.</param>
+    public StoatObservationReader(IDocumentSessionFactory store, global::Bobcat.Ui.Runs.MonitorRunRegistry? runs = null,
+        CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null,
+        Runs.RunRows? rows = null)
     {
+        _rows = rows;
         _leads = leads;
         _feeds = feeds;
         _gitHubHealth = gitHubHealth;
@@ -112,7 +116,7 @@ public sealed class StoatObservationReader : IObservationReader
             LiveRuns = live,
             // Which tests a red gate's runs failed: memory, read only for the runs a red gate names, never stored.
             FailingTests = _runs is { } registry
-                ? new Gates.FailingTestCache(runId => registry.Read(runId, Gates.GateFailures.From))
+                ? new Gates.FailingTestCache(runId => registry.Read(runId, run => Gates.GateFailures.From(run, _rows)))
                 : new Gates.FailingTestCache(),
             CheckCounts = _checkCounts ?? new CheckCountsCache(),
             Reviews = new Reviews.ReviewCache(await session.Query<Reviews.ReviewRecord>().ToListAsync(ct)),

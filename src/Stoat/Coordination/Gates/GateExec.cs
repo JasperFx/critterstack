@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using Stoat.Coordination.Bobcat;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 
 namespace Stoat.Coordination.Gates;

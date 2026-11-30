@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Shouldly;
-using Stoat.Console.Contracts;
-using Stoat.Console.Runs;
+using Bobcat.Ui.Contracts;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Gates;
@@ -301,14 +302,18 @@ public class GateFailureTests
     [Fact]
     public void a_theorys_failing_rows_are_one_entry_under_its_method()
     {
-        var run = fold(
+        MonitorEvent[] events =
+        [
             new RunStarted(runId, "CoreTests", "/repo", "main", "in-process", Noon, 2),
             new ScenarioStarted(runId, "Orders/totals(1)", "Orders", "totals(1)", 1, Noon, ParentSpecId: "Orders/totals"),
             new ScenarioFinished(runId, "Orders/totals(1)", "Failed", 1, 30, "Expected 1", ParentSpecId: "Orders/totals"),
             new ScenarioStarted(runId, "Orders/totals(2)", "Orders", "totals(2)", 1, Noon, ParentSpecId: "Orders/totals"),
-            new ScenarioFinished(runId, "Orders/totals(2)", "Failed", 1, 30, "Expected 2", ParentSpecId: "Orders/totals"));
+            new ScenarioFinished(runId, "Orders/totals(2)", "Failed", 1, 30, "Expected 2", ParentSpecId: "Orders/totals")
+        ];
+        var rows = new RunRows();
+        rows.Observe(events);
 
-        GateFailures.From(run).Single().ShouldBe(new FailingTestView("Orders/totals", "Expected 1", runId, "Orders/totals"));
+        GateFailures.From(fold(events), rows).Single().ShouldBe(new FailingTestView("Orders/totals", "Expected 1", runId, "Orders/totals"));
     }
 
     [Fact]

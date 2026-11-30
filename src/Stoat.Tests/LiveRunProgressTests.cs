@@ -1,6 +1,7 @@
 using Shouldly;
-using Stoat.Console.Contracts;
-using Stoat.Console.Runs;
+using Bobcat.Ui.Contracts;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 using Stoat.Coordination.Gates;
 
 namespace Stoat.Tests;

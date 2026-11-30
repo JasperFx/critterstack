@@ -1,6 +1,6 @@
 using Shouldly;
 using Stoat.Coordination.Gates;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 
 namespace Stoat.Tests;

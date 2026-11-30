@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
 using System.Reflection;
 using JasperFx.CommandLine;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 
 namespace Stoat.Hosting.Setup;
 

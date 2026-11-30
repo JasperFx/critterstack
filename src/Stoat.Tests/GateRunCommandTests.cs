@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Stoat.Coordination.Gates;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 
 namespace Stoat.Tests;

@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
-using Stoat.Console.EventModel;
-using Stoat.Console.Runs;
+using Bobcat.Ui.EventModel;
+using Bobcat.Ui.Runs;
 using JasperFx.Events.EventModeling;
 using ModelContextProtocol.Server;
 
@@ -34,11 +34,11 @@ public class MonitorTools
         "List every Bobcat test run this monitor knows about — running, finished, and " +
         "orphaned (rehydrated from an archive after its publisher died). Newest first. " +
         "Use the runId with the other tools.")]
-    public static string ListRuns(MonitorRunRegistry registry)
+    public static string ListRuns(MonitorRunRegistry registry, RunRows rows)
     {
         return registry.ReadAll(runs => toJson(runs
             .OrderByDescending(r => r.StartedAt ?? DateTimeOffset.MinValue)
-            .Select(summarize)
+            .Select(r => summarize(r, rows))
             .ToArray()));
     }
 
@@ -54,6 +54,7 @@ public class MonitorTools
         "an in-process run. Omit runId for the most recent run.")]
     public static string RunStatus(
         MonitorRunRegistry registry,
+        RunRows rows,
         [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null)
     {
         var resolved = resolve(registry, runId, out var problem);
@@ -61,7 +62,7 @@ public class MonitorTools
 
         return registry.Read(resolved.Value, run => toJson(new
         {
-            run = summarize(run),
+            run = summarize(run, rows),
             scenarios = run.Scenarios
                 .OrderBy(s => s.Feature).ThenBy(s => s.Scenario)
                 .Select(s => new
@@ -69,9 +70,9 @@ public class MonitorTools
                     uid = s.Uid,
                     status = s.Outcome ?? "running",
                     // A theory row names its method; null for any other scenario.
-                    parentSpecId = s.ParentSpecId,
+                    parentSpecId = rows.ParentOf(run.RunId, s.Uid),
                     // "Acceptance" for an Acceptance spec, null for Regression.
-                    lifecycle = s.Lifecycle,
+                    lifecycle = rows.LifecycleOf(run.RunId, s.Uid),
                     attempt = s.Attempt,
                     attempts = s.Attempts,
                     durationMs = s.DurationMs,
@@ -91,7 +92,7 @@ public class MonitorTools
                 .ToArray(),
             // Data-driven specifications: each method's rows grouped by ParentSpecId, with
             // the rows' verdicts folded — failed when any row failed, green only when every row passed.
-            parents = parentsOf(run),
+            parents = parentsOf(run, rows),
             // The supervisor's topology (issue #84), folded server-side from the same events
             // the dashboard renders. Always present so an agent never has to guess whether the
             // field is missing or the run simply had no lanes: empty arrays for an in-process run.
@@ -159,6 +160,7 @@ public class MonitorTools
         "means nothing has failed (so far — check run_status for whether the run is still going).")]
     public static string FailingTests(
         MonitorRunRegistry registry,
+        RunRows rows,
         [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null)
     {
         var resolved = resolve(registry, runId, out var problem);
@@ -166,7 +168,7 @@ public class MonitorTools
 
         return registry.Read(resolved.Value, run =>
         {
-            var groups = SpecOutcomes.Group(run.Scenarios);
+            var groups = SpecOutcomes.Group(run.Scenarios, x => rows.ParentOf(run.RunId, x.Uid));
             return toJson(new
             {
                 runId = run.RunId,
@@ -228,8 +230,8 @@ public class MonitorTools
     };
 
     /// <summary>The run's data-driven specifications, each with its rows' folded verdict.</summary>
-    private static object[] parentsOf(RunProjection run)
-        => SpecOutcomes.Group(run.Scenarios)
+    private static object[] parentsOf(RunProjection run, RunRows rows)
+        => SpecOutcomes.Group(run.Scenarios, x => rows.ParentOf(run.RunId, x.Uid))
             .Where(g => g.HasRows)
             .Select(object (g) => new { identity = g.Identity, outcome = g.Outcome ?? "running", rows = g.Rows.Select(r => r.Uid).ToArray() })
             .ToArray();
@@ -241,6 +243,7 @@ public class MonitorTools
         "Spans every known run unless runId narrows it.")]
     public static string FlakyLedger(
         MonitorRunRegistry registry,
+        RunRows rows,
         [Description("Optional run id to narrow to one run.")] string? runId = null)
     {
         Guid? filter = null;
@@ -257,7 +260,7 @@ public class MonitorTools
         // starting a new line per row.
         return registry.ReadAll(runs => toJson(runs
             .Where(r => filter == null || r.RunId == filter)
-            .SelectMany(r => SpecOutcomes.Group(r.Scenarios)
+            .SelectMany(r => SpecOutcomes.Group(r.Scenarios, x => rows.ParentOf(r.RunId, x.Uid))
                 .Where(g => g.HasRows ? g.Rows.Any(flaky) : flaky(g.Self!))
                 .Select(g => g.HasRows
                     ? (object)new
@@ -300,6 +303,7 @@ public class MonitorTools
         "with current progress if timeoutSeconds elapses first.")]
     public static async Task<string> AwaitRunCompletion(
         MonitorRunRegistry registry,
+        RunRows rows,
         [Description("Run id from list_runs; omit when exactly one run is in flight.")]
         string? runId = null,
         [Description("Max seconds to wait (default 240, under a client's usual tool-call timeout; capped at 3600). Call again on a timeout.")]
@@ -349,7 +353,7 @@ public class MonitorTools
                 return registry.Read(target, run => toJson(new
                 {
                     outcome = run.Finished ? "finished" : "orphaned",
-                    run = summarize(run)
+                    run = summarize(run, rows)
                 }))!;
             }
 
@@ -359,7 +363,7 @@ public class MonitorTools
                 {
                     outcome = "timeout",
                     waitedSeconds = timeoutSeconds,
-                    run = summarize(run)
+                    run = summarize(run, rows)
                 }))!;
             }
 
@@ -443,7 +447,7 @@ public class MonitorTools
         "each spec's last outcome and finish time, so a slice whose only spec is red is " +
         "visible too. Evidence joins by spec identity {Feature}/{Scenario} across every run " +
         "this console knows.")]
-    public static string SliceCoverage(EventModelStore store, MonitorRunRegistry registry)
+    public static string SliceCoverage(EventModelStore store, MonitorRunRegistry registry, RunRows rows)
     {
         var json = store.Read();
         if (json == null)
@@ -457,7 +461,7 @@ public class MonitorTools
         var evidence = registry.ReadAll(runs => runs
             .SelectMany(r => r.Scenarios
                 .Where(s => s.Outcome != null)
-                .Select(s => new SpecEvidence(r.RunId, r.Suite, s.Uid, s.Outcome!, s.FinishedAt, s.ParentSpecId)))
+                .Select(s => new SpecEvidence(r.RunId, r.Suite, s.Uid, s.Outcome!, s.FinishedAt, rows.ParentOf(r.RunId, s.Uid))))
             .GroupBy(e => e.Uid)
             .ToDictionary(
                 g => g.Key,
@@ -526,6 +530,7 @@ public class MonitorTools
         "for the run's first failing scenario; omit runId for the most recent run.")]
     public static string FailingSpec(
         MonitorRunRegistry registry,
+        RunRows rows,
         EventModelStore store,
         [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null,
         [Description(
@@ -538,7 +543,7 @@ public class MonitorTools
 
         return registry.Read(resolved.Value, run =>
         {
-            var groups = SpecOutcomes.Group(run.Scenarios);
+            var groups = SpecOutcomes.Group(run.Scenarios, x => rows.ParentOf(run.RunId, x.Uid));
             ScenarioProjection? scenario;
             if (uid != null)
             {
@@ -549,7 +554,7 @@ public class MonitorTools
                     var parent = groups.FirstOrDefault(g => g.Identity == uid && g.HasRows);
                     return parent is null
                         ? error($"run {run.RunId} has no scenario '{uid}'")
-                        : parentDetail(run, store, parent);
+                        : parentDetail(run, store, parent, rows);
                 }
             }
             else
@@ -570,22 +575,22 @@ public class MonitorTools
                     });
                 }
 
-                if (first.HasRows) return parentDetail(run, store, first);
+                if (first.HasRows) return parentDetail(run, store, first, rows);
                 scenario = first.Self!;
             }
 
-            return toJson(scenarioDetail(run, store, scenario));
+            return toJson(scenarioDetail(run, store, scenario, rows));
         }) ?? error($"run {resolved} disappeared while reading");
     }
 
-    private static object scenarioDetail(RunProjection run, EventModelStore store, ScenarioProjection scenario) => new
+    private static object scenarioDetail(RunProjection run, EventModelStore store, ScenarioProjection scenario, RunRows rows) => new
     {
         runId = run.RunId,
         suite = run.Suite,
         uid = scenario.Uid,
         // A row names its method, and the slices below are the method's.
-        parentSpecId = scenario.ParentSpecId,
-        lifecycle = scenario.Lifecycle,
+        parentSpecId = rows.ParentOf(run.RunId, scenario.Uid),
+        lifecycle = rows.LifecycleOf(run.RunId, scenario.Uid),
         feature = scenario.Feature,
         scenario = scenario.Scenario,
         status = scenario.Outcome ?? "running",
@@ -610,7 +615,7 @@ public class MonitorTools
             fullName = t.FullName,
             assemblyName = t.AssemblyName
         }).ToArray(),
-        slices = slicesBoundTo(store, scenario.ParentSpecId ?? scenario.Uid)
+        slices = slicesBoundTo(store, rows.ParentOf(run.RunId, scenario.Uid) ?? scenario.Uid)
     };
 
     /// <summary>
@@ -618,7 +623,7 @@ public class MonitorTools
     /// detail of each row that did not pass — the rows are where the failure is, the method is what the
     /// Event Model binds.
     /// </summary>
-    private static string parentDetail(RunProjection run, EventModelStore store, SpecGroup parent) => toJson(new
+    private static string parentDetail(RunProjection run, EventModelStore store, SpecGroup parent, RunRows rows) => toJson(new
     {
         runId = run.RunId,
         suite = run.Suite,
@@ -627,7 +632,7 @@ public class MonitorTools
         rows = parent.Rows.Select(r => new { uid = r.Uid, status = r.Outcome ?? "running" }).ToArray(),
         failingRows = parent.Rows
             .Where(r => SpecOutcomes.IsFailure(r.Outcome) || SpecOutcomes.IsAcceptanceFailing(r.Outcome))
-            .Select(r => scenarioDetail(run, store, r))
+            .Select(r => scenarioDetail(run, store, r, rows))
             .ToArray(),
         slices = slicesBoundTo(store, parent.Identity)
     });
@@ -687,7 +692,7 @@ public class MonitorTools
     /// drops them; without folding them back in, an agent learns THAT a row was missing and never
     /// which one.
     /// </summary>
-    private static string? rowMarker(Stoat.Console.Contracts.StepCell cell) => cell.RowIndex < 0
+    private static string? rowMarker(global::Bobcat.Ui.Contracts.StepCell cell) => cell.RowIndex < 0
         ? null
         : cell.Name switch
         {
@@ -780,7 +785,7 @@ public class MonitorTools
             .ToArray() ?? [];
     }
 
-    private static object summarize(RunProjection run)
+    private static object summarize(RunProjection run, RunRows rows)
     {
         var scenarios = run.Scenarios;
         return new
@@ -809,7 +814,7 @@ public class MonitorTools
                 running = scenarios.Count(s => s.Outcome == null)
             },
             // What the publisher reported, else what was seen; null when nothing said.
-            acceptanceFailing = run.AcceptanceFailingCount
+            acceptanceFailing = rows.AcceptanceFailingCount(run)
         };
     }
 

@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Bobcat;
 using Bobcat.Xunit;
-using Stoat.Console;
+using Bobcat.Ui;
 
 namespace Stoat.ProjectedSpecs;
 

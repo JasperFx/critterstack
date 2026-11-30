@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
-using Stoat.Console.Contracts;
-using Stoat.Console.EventModel;
-using Stoat.Console.Runs;
+using Bobcat.Ui.Contracts;
+using Bobcat.Ui.EventModel;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Observations;
@@ -28,6 +29,14 @@ public class TheoryRowTests : IDisposable
 
     private readonly string _dataPath = Path.Combine(Path.GetTempPath(), $"stoat-rows-{Guid.NewGuid():N}");
     private readonly MonitorRunRegistry _registry;
+    private readonly RunRows _rows = new();
+
+    // What the console's ingest feeds both: the registry, and the facts its projection drops (RunRows).
+    private void recordEvents(IReadOnlyList<MonitorEvent> events)
+    {
+        _registry.Record(events);
+        _rows.Observe(events);
+    }
     private readonly EventModelStore _store;
 
     public TheoryRowTests()
@@ -146,7 +155,7 @@ public class TheoryRowTests : IDisposable
             new ScenarioFinished(runId, "Discounts/No discount for a new customer", "CleanPass", 1, 5, null, At: Noon.AddSeconds(3)),
             new RunFinished(runId, silverOutcome == "Failed" ? 1 : 0, 2, silverOutcome == "Failed" ? 1 : 0, 0, 0, Noon.AddMinutes(1))
         ]);
-        _registry.Record(events);
+        recordEvents(events);
         return runId;
     }
 
@@ -155,7 +164,7 @@ public class TheoryRowTests : IDisposable
     {
         recordTheoryRun();
         var stores = ObservationStores.Empty();
-        await new BobcatPoller(new LocalRunsClient(_registry), new InMemoryObservationRecorder(stores),
+        await new BobcatPoller(new LocalRunsClient(_registry, _rows), new InMemoryObservationRecorder(stores),
             NullLogger<BobcatPoller>.Instance).SweepAsync(CancellationToken.None);
 
         stores.Specs.VerdictFor(Gold)!.Outcome.ShouldBe("CleanPass");
@@ -164,19 +173,15 @@ public class TheoryRowTests : IDisposable
     }
 
     [Fact]
-    public void the_run_detail_groups_rows_under_their_method_and_folds_the_verdict()
+    public void the_rows_index_names_each_rows_method_and_nothing_for_a_plain_scenario()
     {
+        // Bobcat.Ui's /api/runs/{id} carries neither a row's parentSpecId nor the folded parents (its projection keeps
+        // no ParentSpecId); critterstack reads them from RunRows, which every tool below folds by.
         var runId = recordTheoryRun();
 
-        var detail = ((Microsoft.AspNetCore.Http.HttpResults.Ok<Stoat.Console.RunDetail>)
-            Stoat.Console.RunEndpoints.Find(runId, _registry)).Value!;
-
-        detail.Scenarios.Single(x => x.Uid == Gold).ParentSpecId.ShouldBe(Parent);
-        detail.Scenarios.Single(x => x.Uid == "Discounts/No discount for a new customer").ParentSpecId.ShouldBeNull();
-        var parent = detail.Parents.ShouldHaveSingleItem();
-        parent.Identity.ShouldBe(Parent);
-        parent.Outcome.ShouldBe("Failed");
-        parent.Rows.ShouldBe([Gold, Silver]);
+        _rows.ParentOf(runId, Gold).ShouldBe(Parent);
+        _rows.ParentOf(runId, Silver).ShouldBe(Parent);
+        _rows.ParentOf(runId, "Discounts/No discount for a new customer").ShouldBeNull();
     }
 
     [Fact]
@@ -184,7 +189,7 @@ public class TheoryRowTests : IDisposable
     {
         var runId = recordTheoryRun();
 
-        var failing = parse(MonitorTools.FailingTests(_registry, runId.ToString())).GetProperty("failing");
+        var failing = parse(MonitorTools.FailingTests(_registry, _rows, runId.ToString())).GetProperty("failing");
 
         var entry = failing.EnumerateArray().ShouldHaveSingleItem();
         entry.GetProperty("uid").GetString().ShouldBe(Parent);
@@ -205,8 +210,8 @@ public class TheoryRowTests : IDisposable
         // Named, and as the default "first failing".
         foreach (var json in new[]
                  {
-                     MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Parent),
-                     MonitorTools.FailingSpec(_registry, _store, runId.ToString())
+                     MonitorTools.FailingSpec(_registry, _rows, _store, runId.ToString(), Parent),
+                     MonitorTools.FailingSpec(_registry, _rows, _store, runId.ToString())
                  })
         {
             var spec = parse(json);
@@ -218,7 +223,7 @@ public class TheoryRowTests : IDisposable
         }
 
         // A row's own detail names its method, and the slices are the method's.
-        var silver = parse(MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Silver));
+        var silver = parse(MonitorTools.FailingSpec(_registry, _rows, _store, runId.ToString(), Silver));
         silver.GetProperty("parentSpecId").GetString().ShouldBe(Parent);
         silver.GetProperty("slices")[0].GetProperty("slice").GetString().ShouldBe("ApplyDiscount");
     }
@@ -228,7 +233,7 @@ public class TheoryRowTests : IDisposable
     {
         var runId = recordTheoryRun(silverOutcome: "PassOnRetry", silverRetried: true);
 
-        var entry = parse(MonitorTools.FlakyLedger(_registry, runId.ToString())).EnumerateArray().ShouldHaveSingleItem();
+        var entry = parse(MonitorTools.FlakyLedger(_registry, _rows, runId.ToString())).EnumerateArray().ShouldHaveSingleItem();
 
         entry.GetProperty("uid").GetString().ShouldBe(Parent);
         entry.GetProperty("outcome").GetString().ShouldBe("PassOnRetry");
@@ -242,7 +247,7 @@ public class TheoryRowTests : IDisposable
         recordTheoryRun();
         _store.TryStore(model).ShouldBeNull();
 
-        var slice = parse(MonitorTools.SliceCoverage(_store, _registry)).GetProperty("slices").EnumerateArray().Single();
+        var slice = parse(MonitorTools.SliceCoverage(_store, _registry, _rows)).GetProperty("slices").EnumerateArray().Single();
 
         slice.GetProperty("gap").ValueKind.ShouldBe(JsonValueKind.Null);
         var spec = slice.GetProperty("specs").EnumerateArray().Single();
@@ -256,7 +261,7 @@ public class TheoryRowTests : IDisposable
     {
         var runId = recordTheoryRun(silverOutcome: "CleanPass");
 
-        var status = parse(MonitorTools.RunStatus(_registry, runId.ToString()));
+        var status = parse(MonitorTools.RunStatus(_registry, _rows, runId.ToString()));
 
         status.GetProperty("scenarios").EnumerateArray().Single(x => x.GetProperty("uid").GetString() == Gold)
             .GetProperty("parentSpecId").GetString().ShouldBe(Parent);

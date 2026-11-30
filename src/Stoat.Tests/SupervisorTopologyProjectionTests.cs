@@ -1,10 +1,11 @@
 using System.Text.Json;
-using Stoat.Console.Contracts;
-// These lived in namespace Stoat.Console.Tests and resolved RunEndpoints, RunDetail and
-// friends by walking OUTWARD into Stoat.Console. Under Stoat.Tests that walk stops.
-using Stoat.Console;
+using Bobcat.Ui.Contracts;
+// These lived in namespace Bobcat.Ui.Tests and resolved RunEndpoints, RunDetail and
+// friends by walking OUTWARD into Bobcat.Ui. Under Stoat.Tests that walk stops.
+using Bobcat.Ui;
 using Stoat.Coordination.Runs;
-using Stoat.Console.Runs;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Shouldly;
 
@@ -260,7 +261,7 @@ public class SupervisorTopologyProjectionTests : IDisposable
     {
         using var registry = recorded();
 
-        var status = JsonDocument.Parse(MonitorTools.RunStatus(registry, run.ToString())).RootElement;
+        var status = JsonDocument.Parse(MonitorTools.RunStatus(registry, new RunRows(), run.ToString())).RootElement;
 
         var lanes = status.GetProperty("lanes").EnumerateArray().ToArray();
         lanes.Select(l => l.GetProperty("lane").GetInt32()).ShouldBe([0, 1]);
@@ -299,7 +300,7 @@ public class SupervisorTopologyProjectionTests : IDisposable
         registry.Record([new RunStarted(run, "Bobcat Acceptance", "/repo", null, "in-process",
             at("2026-08-21T10:00:00Z"), 1)]);
 
-        var status = JsonDocument.Parse(MonitorTools.RunStatus(registry, run.ToString())).RootElement;
+        var status = JsonDocument.Parse(MonitorTools.RunStatus(registry, new RunRows(), run.ToString())).RootElement;
         status.GetProperty("lanes").GetArrayLength().ShouldBe(0);
         status.GetProperty("recycles").GetArrayLength().ShouldBe(0);
         status.GetProperty("workerFaults").GetArrayLength().ShouldBe(0);

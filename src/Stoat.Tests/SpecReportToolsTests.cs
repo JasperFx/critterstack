@@ -1,9 +1,10 @@
 using System.Text.Json;
-using Stoat.Console.Contracts;
-using Stoat.Console;
+using Bobcat.Ui.Contracts;
+using Bobcat.Ui;
 using Stoat.Coordination.Runs;
-using Stoat.Console.Runs;
-using Stoat.Console.EventModel;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
+using Bobcat.Ui.EventModel;
 using Shouldly;
 
 namespace Stoat.Tests;
@@ -18,6 +19,14 @@ public class SpecReportToolsTests : IDisposable
 {
     private readonly string _dataPath = Path.Combine(Path.GetTempPath(), $"stoat-spec-tools-{Guid.NewGuid():N}");
     private readonly MonitorRunRegistry _registry;
+    private readonly RunRows _rows = new();
+
+    // What the console's ingest feeds both: the registry, and the facts its projection drops (RunRows).
+    private void recordEvents(IReadOnlyList<MonitorEvent> events)
+    {
+        _registry.Record(events);
+        _rows.Observe(events);
+    }
     private readonly EventModelStore _store;
 
     private static readonly Guid run = Guid.NewGuid();
@@ -29,7 +38,7 @@ public class SpecReportToolsTests : IDisposable
         _store = new EventModelStore(_dataPath);
 
         var t0 = new DateTimeOffset(2026, 9, 29, 12, 0, 0, TimeSpan.Zero);
-        _registry.Record(
+        recordEvents(
         [
             new RunStarted(run, "Calculator", "/repo", "main", "in-process", t0, 1),
             new ScenarioStarted(run, uid, "Calculator", "divides", 1, t0),
@@ -76,7 +85,7 @@ public class SpecReportToolsTests : IDisposable
     [Fact]
     public void failing_tests_names_the_cells_that_disagreed_and_only_those()
     {
-        var steps = parse(MonitorTools.FailingTests(_registry, run.ToString()))
+        var steps = parse(MonitorTools.FailingTests(_registry, _rows, run.ToString()))
             .GetProperty("failing")[0].GetProperty("failedSteps").EnumerateArray().ToArray();
 
         var check = steps.Single(s => s.GetProperty("name").GetString() == "Then the Sum should be 6");
@@ -90,7 +99,7 @@ public class SpecReportToolsTests : IDisposable
     [Fact]
     public void failing_tests_carries_an_exception_as_its_type_and_filtered_frames()
     {
-        var steps = parse(MonitorTools.FailingTests(_registry, run.ToString()))
+        var steps = parse(MonitorTools.FailingTests(_registry, _rows, run.ToString()))
             .GetProperty("failing")[0].GetProperty("failedSteps").EnumerateArray().ToArray();
 
         var divide = steps.Single(s => s.GetProperty("name").GetString() == "Divide by zero");
@@ -105,7 +114,7 @@ public class SpecReportToolsTests : IDisposable
     [Fact]
     public void failing_tests_says_which_row_a_set_verification_is_missing()
     {
-        var steps = parse(MonitorTools.FailingTests(_registry, run.ToString()))
+        var steps = parse(MonitorTools.FailingTests(_registry, _rows, run.ToString()))
             .GetProperty("failing")[0].GetProperty("failedSteps").EnumerateArray().ToArray();
 
         var customers = steps.Single(s => s.GetProperty("name").GetString() == "Then the customers should be");
@@ -120,7 +129,7 @@ public class SpecReportToolsTests : IDisposable
     [Fact]
     public void failing_spec_shows_every_cell_green_ones_included()
     {
-        var steps = parse(MonitorTools.FailingSpec(_registry, _store, run.ToString(), uid))
+        var steps = parse(MonitorTools.FailingSpec(_registry, _rows, _store, run.ToString(), uid))
             .GetProperty("steps").EnumerateArray().ToArray();
 
         var check = steps[0];

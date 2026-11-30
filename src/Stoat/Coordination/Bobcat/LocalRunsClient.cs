@@ -1,4 +1,5 @@
-using Stoat.Console.Runs;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 
 namespace Stoat.Coordination.Bobcat;
 
@@ -31,8 +32,13 @@ namespace Stoat.Coordination.Bobcat;
 public sealed class LocalRunsClient : IBobcatRunsClient
 {
     private readonly MonitorRunRegistry _registry;
+    private readonly RunRows _rows;
 
-    public LocalRunsClient(MonitorRunRegistry registry) => _registry = registry;
+    public LocalRunsClient(MonitorRunRegistry registry, RunRows rows)
+    {
+        _registry = registry;
+        _rows = rows;
+    }
 
     public Task<IReadOnlyList<BobcatRun>> FetchAsync(CancellationToken ct)
         => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatRun>>(all => all
@@ -50,11 +56,11 @@ public sealed class LocalRunsClient : IBobcatRunsClient
                 r.Failed,
                 r.PassedOnRetry,
                 r.Indeterminate,
-                r.AcceptanceFailingCount))
+                _rows.AcceptanceFailingCount(r)))
             .ToList()));
 
     public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
         => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios
-            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId))
+            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, _rows.ParentOf(runId, s.Uid)))
             .ToList()) ?? []);
 }

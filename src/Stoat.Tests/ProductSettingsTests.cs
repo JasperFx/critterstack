@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Shouldly;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Plans;
 using Stoat.Hosting;

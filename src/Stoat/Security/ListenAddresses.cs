@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 
 namespace Stoat.Security;

@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 
 namespace Stoat.Coordination.Bobcat;
 

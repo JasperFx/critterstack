@@ -1,4 +1,4 @@
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 using Wolverine;
 using Wolverine.Runtime;

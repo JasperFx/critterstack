@@ -1,4 +1,4 @@
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Coordination.Plans;
 using Stoat.Persistence;
 

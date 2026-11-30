@@ -2,9 +2,7 @@ using JasperFx;
 using JasperFx.CodeGeneration;
 using JasperFx.Events.EventModeling;
 using Stoat;
-using Stoat.Console;
-using Stoat.Console.EventModel;
-using Stoat.Console.Hosting;
+using Bobcat.Ui;
 using Stoat.Coordination.Runs;
 using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
@@ -110,23 +108,11 @@ builder.Host.UseWolverine(opts =>
         StoatStorage.ResolveConnectionString(builder.Configuration),
         liveUpdates: builder.Configuration.GetValue("Stoat:LiveUpdates", true));
 
-    // THE FOLD's discovery requirement. Wolverine scans the ENTRY assembly, which is Stoat —
-    // so the console's HTTP endpoints (/api/runs, /api/ingest, /api/event-model, the exports) live
-    // in an assembly nothing was looking at, and MapWolverineEndpoints simply did not find them.
-    //
-    // It fails as 404s on a host that started cleanly, with no warning anywhere: the standalone
-    // console needs no such line because there Stoat.Console IS the entry assembly.
-    opts.Discovery.IncludeAssembly(typeof(ConsoleComposition).Assembly);
-
-    opts.UseSignalR();
-
-    // Everything queued into the SignalRBatchAccumulator flushes as a single
-    // BatchedWebSocketPayload envelope every 100ms; this one rule relays it to the browser.
-    opts.Publish(x =>
-    {
-        x.MessagesImplementing<WebSocketMessage>();
-        x.ToSignalR();
-    });
+    // The run console is Bobcat's (bobcat#871, critterstack#5). IncludeBobcatUi puts Bobcat.Ui's endpoints and handlers in
+    // discovery (Wolverine scans the entry assembly, critterstack's, and a console route nothing looked for would be a
+    // 404 on a host that started cleanly), turns SignalR on and publishes everything implementing WebSocketMessage to it.
+    // critterstack's own pushes (Stoat.BatchedWebSocketPayload, ModelWarningsChanged) ride that one rule: never repeat it.
+    opts.IncludeBobcatUi();
 });
 
 builder.Services.AddWolverineHttp();
@@ -253,6 +239,12 @@ if (pollersEnabled) builder.Services.AddHostedService<NuGetPollingService>();
 // rather than an inference — BOBCAT_MONITOR_URL is set on plenty of boxes to tell PUBLISHERS
 // where to publish, and reading it here would silently send a folded host over the wire to
 // itself.
+// Which of a run's scenarios are theory rows of which method, and the publisher's acceptance count: the facts Bobcat.Ui's
+// run projection does not keep (RunRows). Rebuilt from the console's archives at start, before the first run sweep, and
+// fed from every ingest batch by the tap in the pipeline below.
+builder.Services.AddSingleton<RunRows>();
+builder.Services.AddHostedService<RunRowsReplay>();
+
 var remoteConsole = builder.Configuration["Stoat:BobcatUrl"];
 if (remoteConsole is { Length: > 0 })
 {
@@ -275,26 +267,22 @@ builder.Services.AddSingleton<Stoat.Coordination.Leads.LeadPresence>();
 // decided by Coordination/Claims/ClaimHandler.cs; the MCP tools send the commands. The read
 // side the status derivation consumes is IObservationReader, registered with the store.
 
-// Qualified, because Stoat.Console declares a SignalRBatchAccumulator too and both namespaces
-// are in scope here — unqualified this is CS0104, and the two are NOT interchangeable: this one
-// batches StoatEvent, the console's batches MonitorEvent.
+// Qualified, because Bobcat.Ui declares a SignalRBatchAccumulator too. They are NOT interchangeable: this one batches
+// critterstack's StoatEvent in order, Bobcat.Ui's batches MonitorEvent and keeps only the latest notice of each type.
 builder.Services.AddSingleton<Stoat.SignalRBatchAccumulator>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.SignalRBatchAccumulator>());
 
-// THE FOLD (2026-09-17). The run console's registry, Event Model store, batch accumulator and
-// archive retention, composed into this host instead of a second Wolverine process on a second
-// port. Its whole API surface — /api/ingest, /api/runs, /api/event-model, the exports — is served
-// here, which is why the SignalR hub and the MCP endpoint below carry both halves.
+// The run console, composed (critterstack#5): Bobcat.Ui's run registry, Event Model store, runner registry, build
+// status, batch accumulator, archive retention and orphan sweep. Every `bobcat ui` route is served here, and critterstack
+// layers its gates, the run MCP tools, the Event Model's halves and the tools' warnings on those public stores.
 //
-// idleShutdown: false is load-bearing, not tidiness. See ConsoleComposition.AddStoatConsole: the
-// ceiling stops a console nobody owns, and this process is a coordination server that agents park
-// on. Arming it here would take the coordinator down because no test run published for two hours.
-//
-// Note there are deliberately TWO SignalRBatchAccumulator types — Stoat's above, over StoatEvent,
-// and the console's, over MonitorEvent. Both flush a BatchedWebSocketPayload through the one
-// publish rule at the top of this file, because MonitorEvent and both payload records implement
-// Wolverine's WebSocketMessage.
-builder.Services.AddStoatConsole(builder.Configuration, idleShutdown: false);
+// idleShutdown: false is load-bearing, not tidiness: the ceiling stops a console nobody owns, and this process is a
+// coordination server that agents park on. Arming it would take the coordinator down because no run published for hours.
+builder.Services.AddBobcatUi(builder.Configuration, idleShutdown: false);
+
+// The Event Model tools' warnings (critterstack's own, beside Bobcat.Ui's model files in the run data folder).
+builder.Services.AddSingleton(sp => new Stoat.Coordination.EventModel.ModelWarningStore(
+    sp.GetRequiredService<Bobcat.Ui.Runs.MonitorRunRegistry>().DataPath));
 
 // Live updates (issue #3): the store's event subscription pulses the change signal (see
 // Coordination/Live); the await_* tools park on it, and the broadcaster re-derives plan status
@@ -335,7 +323,10 @@ var app = builder.Build();
 app.UseLocalRequestGuard();
 app.SayWhoCanReachIt();
 
-app.UseStoatConsoleActivity();
+app.UseBobcatUiActivity();
+
+// Reads each POST /api/ingest batch for the facts Bobcat.Ui's projection drops (RunRows), then hands the same body on.
+app.UseRunRowsIngestTap();
 
 // No-op in a dev build (Vite serves the SPA); in an EmbedFrontend build this serves the
 // embedded SPA at the root with an index.html fallback for the Vue Router's routes.
@@ -350,7 +341,7 @@ app.UseStoatSpa();
 // An unparseable query value is a 400, as MVC and minimal APIs answer it and Wolverine 7 will by default. Left false, a
 // '?limit=abc' ran with 0, and Wolverine said so in a warning that was the first line a new operator saw at startup.
 app.MapWolverineEndpoints(opts => opts.RejectUnparseableQueryValues = true);
-app.MapWolverineSignalRHub("/api/messages");
+app.MapWolverineSignalRHub(BobcatUiHost.HubRoute);
 app.MapMcp("/api/mcp");
 
 return await app.RunJasperFxCommands(args);

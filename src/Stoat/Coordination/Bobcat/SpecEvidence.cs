@@ -26,10 +26,10 @@ public record SpecVerdict(string Identity, string Outcome, Guid RunId, DateTimeO
     /// never collapsed into a clean pass anywhere it renders: flakiness is its own signal. An
     /// Acceptance spec not yet passing (bobcat#545) is not green: the slice it proves is not built yet.
     /// </summary>
-    public bool Green => Stoat.Console.Runs.SpecOutcomes.IsGreen(Outcome);
+    public bool Green => Stoat.Coordination.Runs.SpecOutcomes.IsGreen(Outcome);
 
     /// <summary>An Acceptance spec not yet passing (bobcat#545): not green, and not a failure either.</summary>
-    public bool AcceptanceFailing => Stoat.Console.Runs.SpecOutcomes.IsAcceptanceFailing(Outcome);
+    public bool AcceptanceFailing => Stoat.Coordination.Runs.SpecOutcomes.IsAcceptanceFailing(Outcome);
 }
 
 /// <summary>
@@ -181,7 +181,7 @@ public sealed class SpecEvidenceCache
     /// A data-driven method's identity has no verdict of its own since its rows became
     /// specifications (bobcat#569): each row reports under its own identity and names the method in
     /// <see cref="SpecVerdict.Parent"/>. So the method's verdict is its rows', each row read by the
-    /// rules above, folded with <see cref="Stoat.Console.Runs.SpecOutcomes.Fold"/>: failed when any
+    /// rules above, folded with <see cref="Stoat.Coordination.Runs.SpecOutcomes.Fold"/>: failed when any
     /// row failed, green only when every row passed. A verdict recorded under the method's identity
     /// before it had rows still counts, until the rows are newer: the history continues through the
     /// parent rather than starting over as a new spec.
@@ -205,7 +205,7 @@ public sealed class SpecEvidenceCache
             var folded = latestRow with
             {
                 Identity = identity,
-                Outcome = Stoat.Console.Runs.SpecOutcomes.Fold(rows.Select(x => x.Outcome))!,
+                Outcome = Stoat.Coordination.Runs.SpecOutcomes.Fold(rows.Select(x => x.Outcome))!,
                 Parent = null
             };
 

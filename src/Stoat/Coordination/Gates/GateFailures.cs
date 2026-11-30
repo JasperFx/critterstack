@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
-using Stoat.Console.Runs;
+using Bobcat.Ui.Runs;
+using Stoat.Coordination.Runs;
 
 namespace Stoat.Coordination.Gates;
 
@@ -82,8 +83,9 @@ public static class GateFailures
     /// A run's failing tests as the card names them, from the run console's memory: one entry per specification (a
     /// data-driven spec's rows under its method's identity, as <c>failing_tests</c> lists them), in identity order.
     /// </summary>
-    public static IReadOnlyList<FailingTestView> From(RunProjection run)
-        => SpecOutcomes.Group(run.Scenarios)
+    /// <param name="rows">Which scenarios are rows of which method (<see cref="RunRows"/>); absent, none are.</param>
+    public static IReadOnlyList<FailingTestView> From(RunProjection run, RunRows? rows = null)
+        => SpecOutcomes.Group(run.Scenarios, s => rows?.ParentOf(run.RunId, s.Uid))
             .Where(g => g.HasRows ? g.Rows.Any(r => SpecOutcomes.IsFailure(r.Outcome)) : SpecOutcomes.IsFailure(g.Self?.Outcome))
             .Select(g =>
             {

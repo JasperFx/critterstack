@@ -52,17 +52,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- THE FOLD (2026-09-17): this host composes the run console rather than leaving it to a
-         second Wolverine process on a second port. The direction is Stoat -> Stoat.Console, and
-         Stoat.Console references nothing back.
-
-         Two things make this reference safe, both of which have bitten this codebase before:
-         Stoat.Console declares `public partial class Program` for its Alba harness while this
-         project's top-level statements synthesize an INTERNAL Program, so the two do not collide
-         across the assembly boundary (bobcat hit the public/public version of this as a native
-         PAL crash); and both assemblies declare a SignalRBatchAccumulator, so Program.cs
-         qualifies its own. -->
-    <ProjectReference Include="..\Stoat.Console\Stoat.Console.csproj" />
+    <!-- The run console is Bobcat's (bobcat#871), composed with AddBobcatUi in Program.cs (critterstack#5): the run board,
+         the Event Model canvas, /api/ingest and the run wire. critterstack layers its gates, the run tools, the Event Model's
+         halves and tool warnings on its public stores. Bobcat.Ui references nothing of critterstack's. -->
+    <PackageReference Include="Bobcat.Ui" />
 
     <None Include="critterstack-icon-128.png" Pack="true" PackagePath="" />
   </ItemGroup>

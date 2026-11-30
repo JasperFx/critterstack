@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using ModelContextProtocol.Server;
 using Shouldly;
-using Stoat.Console.Repositories;
+using Bobcat.Ui.Repositories;
 
 namespace Stoat.Tests;
 

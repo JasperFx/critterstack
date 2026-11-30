@@ -1,6 +1,6 @@
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using System.Text;
-using Stoat.Console.EventModel;
+using Stoat.Coordination.EventModel;
 using Stoat.Coordination.Gates;
 
 namespace Stoat.Hosting;

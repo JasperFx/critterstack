@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
-using Stoat.Console.Repositories;
+using Bobcat.Ui.Repositories;
 using Stoat.Coordination.Bobcat;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Hosting;
 
 namespace Stoat.Coordination.Gates;

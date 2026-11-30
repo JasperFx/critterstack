@@ -1,5 +1,5 @@
 using Shouldly;
-using Stoat.Console.Hosting;
+using Stoat.Hosting;
 using Stoat.Coordination.Bobcat;
 
 namespace Stoat.Tests;
