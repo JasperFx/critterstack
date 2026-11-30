@@ -1898,7 +1898,7 @@ watch([view, status], () => {
   height: 9px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid rgba(145, 132, 217, 0.25);
+  border: 2px solid rgba(218, 97, 9, 0.25);
   border-top-color: var(--stoat-accent);
   animation: bm-spin 0.8s linear infinite;
   flex: none;
@@ -1919,8 +1919,8 @@ watch([view, status], () => {
 }
 
 @keyframes bm-worked-glow {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(145, 132, 217, 0.55), 0 0 6px rgba(145, 132, 217, 0.15); }
-  50% { box-shadow: 0 0 0 1px rgba(145, 132, 217, 1), 0 0 16px rgba(145, 132, 217, 0.45); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(218, 97, 9, 0.55), 0 0 6px rgba(218, 97, 9, 0.15); }
+  50% { box-shadow: 0 0 0 1px rgba(218, 97, 9, 1), 0 0 16px rgba(218, 97, 9, 0.45); }
 }
 
 /* A status change flashes once in the new status's colour; "go to running" rings the card it shows.

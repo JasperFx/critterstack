@@ -6,10 +6,7 @@ import App from './App.vue'
 import router from './router'
 
 import 'element-plus/dist/index.css'
-// The dark sheet declares Element Plus's html.dark variables; variables.css
-// (loaded after) overrides them with the Nocturne tokens. index.html sets the
-// class — the system is dark-only (docs/BRAND.md).
-import 'element-plus/theme-chalk/dark/css-vars.css'
+// Light only, like CritterWatch: variables.css (loaded after Element Plus) sets CritterWatch's colours.
 import './styles/variables.css'
 
 const app = createApp(App)

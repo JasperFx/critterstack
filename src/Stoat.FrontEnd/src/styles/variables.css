@@ -1,93 +1,79 @@
-/* Stoat — Nocturne design tokens over Element Plus (dark-only; docs/BRAND.md).
-   The single source of the ramps is docs/.vitepress/theme/custom.css; vendored
-   here deliberately, not automatically — the console and the docs site should
-   look like siblings, and a divergence should be a decision.
+/* critterstack's colours: CritterWatch's light theme (src/FrontEnd/src/styles/variables.css in CritterWatch), so the
+   two consoles look like siblings. Light only, as CritterWatch is today: Element Plus's light palette with JasperFx
+   orange (#da6109) as its primary, and CritterWatch's light-grey menu.
 
-   Accent discipline: #9184d9 is a line, a border, and a glow — never a large
-   fill. Paragraph-size accent TEXT uses --bm-link (accent-300): the accent-to-
-   ground pair is ~3:1, fine for chrome and icons, not for reading. */
+   The --stoat-* names are the tokens every component reads, kept so a palette change is this file alone. Each ramp
+   runs from the MOST contrast with the ground (100) to the least (900), so a component that took -300 for readable
+   text on the earlier dark ground still gets readable text here. */
 :root {
-  /* Brand */
-  --stoat-accent: #9184d9;
-  --stoat-section: #262a60;
+  color-scheme: light;
 
-  --stoat-ground: #161826;
-  --stoat-surface: #232532;
-  --stoat-surface-soft: #1e2030;
-  --stoat-coat: #e9e9ed;
+  /* Brand: CritterWatch's primary, and the tint its menu uses for the active item */
+  --stoat-accent: #da6109;
+  --stoat-section: #fdf0e6;
 
-  /* Neutral ramp (OKLCH-derived, shared lightness scale) */
-  --stoat-neutral-100: #f3f5fe;
-  --stoat-neutral-200: #e4e7f5;
-  --stoat-neutral-300: #cfd3e5;
-  --stoat-neutral-400: #b2b6ca;
-  --stoat-neutral-500: #9397ab;
-  --stoat-neutral-600: #75798c;
-  --stoat-neutral-700: #595d6c;
-  --stoat-neutral-800: #3f424d;
-  --stoat-neutral-900: #292b31;
+  --stoat-ground: #f5f7fa;
+  --stoat-surface: #ffffff;
+  --stoat-surface-soft: #fafbfc;
+  --stoat-coat: #303133;
 
-  /* Accent ramp */
-  --stoat-accent-100: #f5f4ff;
-  --stoat-accent-200: #e7e5fe;
-  --stoat-accent-300: #d2cefd;
-  --stoat-accent-400: #b5abfc;
-  --stoat-accent-500: #968ae0;
-  --stoat-accent-600: #796cbf;
-  --stoat-accent-700: #5d5294;
-  --stoat-accent-800: #423a6a;
-  --stoat-accent-900: #2b2741;
+  /* Neutral ramp: Element Plus's light text and border greys */
+  --stoat-neutral-100: #17191c;
+  --stoat-neutral-200: #303133;
+  --stoat-neutral-300: #4a4a4a;
+  --stoat-neutral-400: #606266;
+  --stoat-neutral-500: #909399;
+  --stoat-neutral-600: #a8abb2;
+  --stoat-neutral-700: #c0c4cc;
+  --stoat-neutral-800: #dcdfe6;
+  --stoat-neutral-900: #e4e7ed;
 
-  /* App roles */
+  /* Accent ramp: CritterWatch's primary ramp, darkest first */
+  --stoat-accent-100: #5a2803;
+  --stoat-accent-200: #7a3604;
+  --stoat-accent-300: #9c4506;
+  --stoat-accent-400: #b55007;
+  --stoat-accent-500: #da6109;
+  --stoat-accent-600: #e8933e;
+  --stoat-accent-700: #edb06a;
+  --stoat-accent-800: #f3cd97;
+  --stoat-accent-900: #f9e9c5;
+
+  /* App roles: CritterWatch's menu, as is */
   --bm-primary: var(--stoat-accent);
   --bm-link: var(--stoat-accent-300);
-  --bm-divider: rgba(233, 233, 237, 0.16);
-  --bm-menu-bg: var(--stoat-ground);
-  --bm-menu-hover: rgba(147, 151, 171, 0.08);
-  --bm-menu-text: var(--stoat-neutral-400);
-  --bm-menu-active-text: var(--stoat-accent-300);
+  --bm-divider: #ebeef5;
+  --bm-menu-bg: #f5f7fa;
+  --bm-menu-hover: #e8e9eb;
+  --bm-menu-text: #4a4a4a;
+  --bm-menu-active-text: #da6109;
 
-  /* Test-state color grammar, re-tuned for the dark ground: the hues keep the
-     Event Modeling meaning (running = command blue, passed = read-model green,
-     failed = failure red, retrying = event orange); fills become tints. */
-  --bm-state-running: #7da2f5;
-  --bm-state-running-bg: rgba(47, 111, 237, 0.18);
-  --bm-state-passed: #57c98b;
-  --bm-state-passed-bg: rgba(46, 158, 91, 0.16);
-  --bm-state-failed: #ef7b74;
-  --bm-state-failed-bg: rgba(214, 69, 65, 0.16);
-  --bm-state-retrying: #f2a63c;
-  --bm-state-retrying-bg: rgba(232, 147, 12, 0.16);
+  /* Test-state colour grammar: CritterWatch's Event Modeling grammar (running = command blue, passed = read-model
+     green, failed = failure red, retrying = event orange), on the light ground. */
+  --bm-state-running: #2f6fed;
+  --bm-state-running-bg: #e8f0fe;
+  --bm-state-passed: #2e9e5b;
+  --bm-state-passed-bg: #e7f6ed;
+  --bm-state-failed: #d64541;
+  --bm-state-failed-bg: #fdeaea;
+  --bm-state-retrying: #e8930c;
+  --bm-state-retrying-bg: #fdf3e3;
   /* An exception, as distinct from a disagreement: Storyteller's yellow panel. A
      thrown step is not "more failed" than a wrong cell, it is a different kind of fact. */
-  --bm-state-errored: #e8c547;
-  --bm-state-errored-bg: rgba(232, 197, 71, 0.12);
+  --bm-state-errored: #9a7400;
+  --bm-state-errored-bg: #fdf6dc;
   /* A planned step the run never reached: present, and visibly not evidence. */
   --bm-state-unreached: var(--stoat-neutral-600);
-}
 
-/* Element Plus rides the same tokens. The dark css-vars sheet declares these on
-   html.dark; index.html sets the class, and this block (loaded after it) wins.
-   In dark mode the light-N ramp runs TOWARD the ground, dark-2 toward the coat. */
-html.dark {
+  /* Element Plus: CritterWatch's primary ramp, over Element's own light palette. */
   --el-color-primary: var(--stoat-accent);
-  --el-color-primary-light-3: var(--stoat-accent-600);
-  --el-color-primary-light-5: var(--stoat-accent-700);
-  --el-color-primary-light-7: var(--stoat-accent-800);
-  --el-color-primary-light-8: #352e55;
-  --el-color-primary-light-9: var(--stoat-accent-900);
-  --el-color-primary-dark-2: var(--stoat-accent-400);
-
-  --el-bg-color: var(--stoat-surface);
-  --el-bg-color-overlay: var(--stoat-surface);
+  --el-color-primary-light-3: #e8933e;
+  --el-color-primary-light-5: #edb06a;
+  --el-color-primary-light-7: #f3cd97;
+  --el-color-primary-light-8: #f6dbae;
+  --el-color-primary-light-9: #f9e9c5;
+  --el-color-primary-dark-2: #b55007;
   --el-bg-color-page: var(--stoat-ground);
-  --el-text-color-primary: var(--stoat-coat);
-  --el-text-color-regular: var(--stoat-neutral-300);
-  --el-text-color-secondary: var(--stoat-neutral-500);
-  --el-border-color: var(--stoat-neutral-800);
-  --el-border-color-light: var(--stoat-neutral-800);
-  --el-border-color-lighter: var(--bm-divider);
-  --el-border-color-extra-light: var(--bm-divider);
 }
 
 body {
@@ -95,6 +81,11 @@ body {
   background: var(--stoat-ground);
   color: var(--stoat-coat);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* A link nothing else styles takes the theme's link colour, never the browser's blue. */
+a {
+  color: var(--bm-link);
 }
 
 /* Hierarchy is size and space — never weight past 500 */
@@ -110,50 +101,6 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::selection {
-  background: rgba(145, 132, 217, 0.3);
+  background: rgba(218, 97, 9, 0.2);
 }
 
-/* Primary actions are outlined — an accent border on transparent, never a fill */
-.el-button--primary {
-  --el-button-bg-color: transparent;
-  --el-button-border-color: var(--stoat-accent);
-  --el-button-text-color: var(--stoat-accent-300);
-  --el-button-hover-bg-color: rgba(145, 132, 217, 0.16);
-  --el-button-hover-border-color: var(--stoat-accent-400);
-  --el-button-hover-text-color: var(--stoat-accent-200);
-  --el-button-active-bg-color: rgba(145, 132, 217, 0.24);
-  --el-button-active-border-color: var(--stoat-accent-400);
-}
-
-/* Elevation on the dark ground is a hairline edge plus ambient darkness —
-   no stacked shadows. */
-.el-card {
-  border: 1px solid var(--stoat-neutral-800);
-  box-shadow: none !important;
-}
-
-/* Secondary actions: neutral outline on transparent — the docs' alt button. */
-.el-button:not(.el-button--primary) {
-  --el-button-bg-color: transparent;
-  --el-button-border-color: var(--stoat-neutral-800);
-  --el-button-text-color: var(--stoat-neutral-300);
-  --el-button-hover-bg-color: rgba(147, 151, 171, 0.08);
-  --el-button-hover-border-color: var(--stoat-neutral-700);
-  --el-button-hover-text-color: var(--stoat-coat);
-  --el-button-active-bg-color: rgba(147, 151, 171, 0.12);
-  --el-button-active-border-color: var(--stoat-neutral-700);
-}
-
-/* Destructive actions: the same outline, in the failure colour, so an archive never reads as
-   just another button. Two classes, to outrank the neutral rule above. */
-.el-button.el-button--danger {
-  --el-button-border-color: rgba(239, 123, 116, 0.55);
-  --el-button-text-color: var(--bm-state-failed);
-  --el-button-hover-bg-color: var(--bm-state-failed-bg);
-  --el-button-hover-border-color: var(--bm-state-failed);
-  --el-button-hover-text-color: var(--bm-state-failed);
-  --el-button-active-bg-color: rgba(214, 69, 65, 0.24);
-  --el-button-active-border-color: var(--bm-state-failed);
-  --el-button-disabled-text-color: rgba(239, 123, 116, 0.4);
-  --el-button-disabled-border-color: rgba(239, 123, 116, 0.25);
-}

@@ -44,7 +44,7 @@ const onBoard = computed(
   <div class="bm-app">
     <header class="bm-topbar">
       <div class="bm-brand">
-        <img src="/mark.svg" alt="" class="bm-brand-mark" />
+        <img src="/jasperfx-avatar.png" alt="" class="bm-brand-mark" />
         <span class="bm-brand-word">critterstack</span>
       </div>
       <nav class="bm-tabs">

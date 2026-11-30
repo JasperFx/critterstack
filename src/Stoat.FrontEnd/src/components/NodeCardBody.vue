@@ -498,7 +498,7 @@ a.bm-node-agent:hover {
   height: 9px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid rgba(145, 132, 217, 0.25);
+  border: 2px solid rgba(218, 97, 9, 0.25);
   border-top-color: var(--stoat-accent);
   animation: bm-spin 0.8s linear infinite;
   flex: none;
