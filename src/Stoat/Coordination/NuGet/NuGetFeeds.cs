@@ -152,10 +152,24 @@ public sealed class FlatContainerFeed : INuGetFeed
 
     public async Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken ct)
     {
-        _baseAddress ??= resolveBaseAddress(ct);
-        if (await _baseAddress is not { } baseAddress)
+        var resolving = _baseAddress ??= resolveBaseAddress(ct);
+
+        string? baseAddress;
+        try
         {
-            _baseAddress = null; // a 304 resolved nothing: ask again next sweep
+            baseAddress = await resolving;
+        }
+        catch
+        {
+            // A failed resolution must not poison every later sweep with the cached failure. The reset is HERE,
+            // after the task is stored: inside resolveBaseAddress it ran first when the failure was immediate.
+            forget(resolving);
+            throw;
+        }
+
+        if (baseAddress is null)
+        {
+            forget(resolving); // a 304 resolved nothing: ask again next sweep
             return null;
         }
 
@@ -180,35 +194,28 @@ public sealed class FlatContainerFeed : INuGetFeed
     /// known to compare against, so this sweep reads nothing and the next asks again.</summary>
     private async Task<string?> resolveBaseAddress(CancellationToken ct)
     {
-        try
+        using var response = await _http.GetAsync(_serviceIndexUrl, ct);
+        if (response.StatusCode == HttpStatusCode.NotModified) return null;
+
+        response.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        foreach (var resource in document.RootElement.GetProperty("resources").EnumerateArray())
         {
-            using var response = await _http.GetAsync(_serviceIndexUrl, ct);
-            if (response.StatusCode == HttpStatusCode.NotModified) return null;
-
-            response.EnsureSuccessStatusCode();
-
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            foreach (var resource in document.RootElement.GetProperty("resources").EnumerateArray())
+            if (resource.TryGetProperty("@type", out var type)
+                && type.GetString()?.StartsWith("PackageBaseAddress/3.0.0") == true
+                && resource.TryGetProperty("@id", out var id)
+                && id.GetString() is { } address)
             {
-                if (resource.TryGetProperty("@type", out var type)
-                    && type.GetString()?.StartsWith("PackageBaseAddress/3.0.0") == true
-                    && resource.TryGetProperty("@id", out var id)
-                    && id.GetString() is { } address)
-                {
-                    return address.EndsWith('/') ? address : address + "/";
-                }
+                return address.EndsWith('/') ? address : address + "/";
             }
+        }
 
-            throw new InvalidOperationException(
-                $"service index {_serviceIndexUrl} exposes no PackageBaseAddress resource");
-        }
-        catch
-        {
-            // A failed resolution must not poison every later sweep with the cached failure.
-            _baseAddress = null;
-            throw;
-        }
+        throw new InvalidOperationException(
+            $"service index {_serviceIndexUrl} exposes no PackageBaseAddress resource");
     }
+
+    private void forget(Task<string?> resolved) => Interlocked.CompareExchange(ref _baseAddress, null, resolved);
 }
 
 /// <summary>

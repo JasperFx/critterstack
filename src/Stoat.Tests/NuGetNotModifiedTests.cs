@@ -89,6 +89,23 @@ public class NuGetNotModifiedTests
     }
 
     [Fact]
+    public async Task a_service_index_that_fails_is_asked_again_even_when_the_failure_is_immediate()
+    {
+        // A failure that completes synchronously used to be cached: the reset ran before the caller stored the
+        // task, so the faulted task stayed for every later sweep.
+        var handler = new MutableHandler();
+        handler.Answers["https://feed.example/index.json"] = (HttpStatusCode.InternalServerError, "");
+        handler.Answers[FlatPackage] = (HttpStatusCode.OK, """{ "versions": ["1.0.0"] }""");
+        var feed = new FlatContainerFeed(new HttpClient(handler), "https://feed.example/index.json", null, null);
+        var ct = TestContext.Current.CancellationToken;
+
+        await Should.ThrowAsync<HttpRequestException>(() => feed.GetVersionsAsync("Some.Package", ct));
+
+        handler.Answers["https://feed.example/index.json"] = (HttpStatusCode.OK, ServiceIndex);
+        (await feed.GetVersionsAsync("Some.Package", ct)).ShouldBe(["1.0.0"]);
+    }
+
+    [Fact]
     public async Task a_304_from_the_npm_registry_is_no_answer_and_retracts_nothing()
     {
         var handler = new MutableHandler();
