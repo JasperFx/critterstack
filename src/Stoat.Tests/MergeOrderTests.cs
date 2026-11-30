@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#267 (design #248 case 1.5, request 6e): under manual review Stoat cannot stop a person merging out of order on GitHub. weasel#792
+/// Under manual review Stoat cannot stop a person merging out of order on GitHub. weasel#792
 /// (<c>weasel-deps</c>) merged ahead of weasel#790 (<c>weasel-tfm</c>), which it depends on, and made the TFM move conflict. So the needs list merges
 /// upstream first, and a dependent's merge says what it should follow.
 /// </summary>

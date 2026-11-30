@@ -58,7 +58,7 @@ public class EventModelSpecs(MonitorHost host) : ViewerSpec(host)
         await ThenTheSliceDoesNotCarryTheSpec("CreditWallet", "Wallet/First");
     }
 
-    // stoat#126 -- a half pushed from another repository than the newest half (an old clone, a stale worktree) keeps
+    // A half pushed from another repository than the newest half (an old clone, a stale worktree) keeps
     // merging into today's canvas. Said where it came from, it is flagged, and still merged: the flag is never a drop.
     [Fact]
     public async Task A_half_pushed_from_another_repository_than_the_newest_is_flagged()

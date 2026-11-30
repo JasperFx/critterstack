@@ -15,12 +15,12 @@ export function launchHold(node: { ready: boolean; launch?: NodeLaunch | null })
   const launch = node.launch
   if (!node.ready || !launch) return null
 
-  // An exclusive node keeps the machine while it holds a claim (stoat#221): every other node waits for it.
+  // An exclusive node keeps the machine while it holds a claim: every other node waits for it.
   if (launch.reason === 'exclusive') {
     return { kind: 'paused', label: 'machine reserved', title: launch.detail }
   }
 
-  // A resource the whole machine shares (stoat#191): another plan's or repository's heavy node holds it, a running gate included.
+  // A resource the whole machine shares: another plan's or repository's heavy node holds it, a running gate included.
   if (launch.reason === 'machine-resource') {
     return { kind: 'slot', label: 'waiting for heavy work', title: launch.detail }
   }

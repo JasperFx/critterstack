@@ -12,7 +12,7 @@ using Wolverine.Runtime;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#155: two steps of one gate finishing in the same instant race on the gate's one evidence stream. The loser's
+/// Two steps of one gate finishing in the same instant race on the gate's one evidence stream. The loser's
 /// append is retried, never refused, so a step that passed is never left unrecorded.
 /// </summary>
 public class GateAppendRetryTests : IAsyncLifetime

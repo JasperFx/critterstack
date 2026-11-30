@@ -1,6 +1,6 @@
 import { ANONYMOUS } from '@/lib/actor'
 /**
- * Hard archive (stoat#96): the archived plans, and purging one. A purge deletes an archived plan,
+ * Hard archive: the archived plans, and purging one. A purge deletes an archived plan,
  * its claims and its baselines after the server writes its YAML out, and cannot be undone except
  * by importing that file. The server asks for the slug typed again, so a stray request cannot purge.
  */

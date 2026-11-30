@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.GitHub;
 
 /// <summary>
-/// One pull request as everything downstream reads it (stoat#129, #130, #132): the card's PR line, the "needs a human"
+/// One pull request as everything downstream reads it: the card's PR line, the "needs a human"
 /// strip and the MCP node payloads all take this one shape, so a person and an agent
 /// can never be shown two different answers about the same PR. Built per status read from the stored observation (its
 /// settled facts) and the sweep's memory (what moves with each check).
@@ -20,13 +20,13 @@ namespace Stoat.Coordination.GitHub;
 /// <c>unstable</c>, …), from the sweep's memory.</param>
 /// <param name="HeadSha">The head commit, or null before it was observed.</param>
 /// <param name="Base">The branch it targets.</param>
-/// <param name="FailingTests">The failing tests its failing checks name in their annotations (stoat#143); empty when none do.</param>
-/// <param name="BaseRed">Its base is the repository's default branch and that is red (stoat#143); null otherwise.</param>
-/// <param name="MergeCommit">The commit its merge made on the base (stoat#259), once merged; null otherwise.</param>
-/// <param name="ResolvedAt">The head that last resolved a conflict on it (stoat#268): a head pushed while it conflicted. Stored on the
+/// <param name="FailingTests">The failing tests its failing checks name in their annotations; empty when none do.</param>
+/// <param name="BaseRed">Its base is the repository's default branch and that is red; null otherwise.</param>
+/// <param name="MergeCommit">The commit its merge made on the base, once merged; null otherwise.</param>
+/// <param name="ResolvedAt">The head that last resolved a conflict on it: a head pushed while it conflicted. Stored on the
 /// observation, so a restart never forgets it.</param>
-/// <param name="ResolvedUntested">With its repository's CI off on purpose (stoat#224), it carries a conflict resolution and the commit gate
-/// has not passed on its head: merge-on-green waits for that (stoat#268). Never set with CI on, where CI runs on every head.</param>
+/// <param name="ResolvedUntested">With its repository's CI off on purpose, it carries a conflict resolution and the commit gate
+/// has not passed on its head: merge-on-green waits for that. Never set with CI on, where CI runs on every head.</param>
 public record PullRequestView(
     int Number,
     string Url,
@@ -58,12 +58,12 @@ public record PullRequestView(
     public bool CiFailing => Checks is "failure" or "error";
 
     /// <summary>
-    /// Red because its base is (stoat#143): its CI fails, and every check failing on it fails on the default branch too. No
+    /// Red because its base is: its CI fails, and every check failing on it fails on the default branch too. No
     /// agent can fix that in its own PR; the fix belongs on main. Unknown failing checks (before the first sweep) are not this.
     /// </summary>
     public bool RedOnBase => CiFailing && BaseRed is { } red && FailingChecks.Count > 0 && FailingChecks.All(x => red.Checks.Contains(x));
 
-    /// <param name="defaultBranch">The repository's default branch as the sweep last saw it (stoat#143), when it did.</param>
+    /// <param name="defaultBranch">The repository's default branch as the sweep last saw it, when it did.</param>
     public static PullRequestView From(string repo, ClosingPr pr, PullRequestLive? live, (DefaultBranchHealth Health, BaseRedView? Red)? defaultBranch = null)
         => new(pr.Number, UrlFor(repo, pr.Number),
             pr.Merged ? "merged" : pr.State == "closed" ? "closed" : pr.Draft ? "draft" : "open",
@@ -80,7 +80,7 @@ public record PullRequestView(
             observation.MergeCommit, observation.ResolvedAt);
 
     /// <summary>
-    /// Stamped where the node's repository and gate evidence are both in hand (stoat#268). Only with CI off: nothing else tests a
+    /// Stamped where the node's repository and gate evidence are both in hand. Only with CI off: nothing else tests a
     /// resolution there, and weasel#802's web-editor merge dropped a line that only the gate caught. <paramref name="testedOn"/> says
     /// whether the repository's commit gate passed on a head (<see cref="Gates.LocalGates.PassedOn"/>).
     /// </summary>

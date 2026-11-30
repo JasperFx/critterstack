@@ -7,26 +7,26 @@ namespace Stoat.Coordination.Reviews;
 
 // [WriteModel] finds the stream on the command as {modelTypeName}Id.
 
-/// <summary>The review agent records its findings (stoat#125): the holder of a live claim on a review node, or on a red
-/// test-run gate it diagnosed (stoat#270).</summary>
+/// <summary>The review agent records its findings: the holder of a live claim on a review node, or on a red
+/// test-run gate it diagnosed.</summary>
 public record SubmitReview(string Plan, string NodeId, string Agent, string? Summary, IReadOnlyList<ReviewFindingSpec> Findings, string? Session = null)
 {
     public string ReviewRecordId => ReviewRecord.KeyFor(Plan, NodeId);
 }
 
-/// <summary>A person records that a finding was accepted, once its fix node is in the plan. A person's, or the plan's live lead relaying one (stoat#244).</summary>
+/// <summary>A person records that a finding was accepted, once its fix node is in the plan. A person's, or the plan's live lead relaying one.</summary>
 public record RecordFindingAccepted(string Plan, string NodeId, string FindingId, string FixNode, string By, string? RelayedBy = null)
 {
     public string ReviewRecordId => ReviewRecord.KeyFor(Plan, NodeId);
 }
 
-/// <summary>A person rejects a finding. A person's, or the plan's live lead relaying one (stoat#244).</summary>
+/// <summary>A person rejects a finding. A person's, or the plan's live lead relaying one.</summary>
 public record RejectFinding(string Plan, string NodeId, string FindingId, string? Reason, string By, string? RelayedBy = null)
 {
     public string ReviewRecordId => ReviewRecord.KeyFor(Plan, NodeId);
 }
 
-/// <summary>A person signs off a review that found nothing. A person's, or the plan's live lead relaying one (stoat#244).</summary>
+/// <summary>A person signs off a review that found nothing. A person's, or the plan's live lead relaying one.</summary>
 public record SignOffReview(string Plan, string NodeId, string By, string? RelayedBy = null)
 {
     public string ReviewRecordId => ReviewRecord.KeyFor(Plan, NodeId);
@@ -113,7 +113,7 @@ public static class ReviewHandler
     }
 
     /// <summary>
-    /// What is wrong with a submission's findings. A gate's (stoat#270) are a diagnosis of its red, so each says its cause, a
+    /// What is wrong with a submission's findings. A gate's are a diagnosis of its red, so each says its cause, a
     /// <c>product</c> cause names its repository, and there is at least one: a gate with nothing wrong is proven by running it.
     /// </summary>
     public static List<string> FindingErrors(IReadOnlyList<ReviewFindingSpec> findings, bool gate)
@@ -146,7 +146,7 @@ public static class ReviewHandler
         var node = (await plans.LoadAsync(ct)).Find(plan)?.Document?.FindNode(nodeId);
         if (node is null) return new ReviewCommandResult(null, [$"plan '{plan}' has no active node '{nodeId}'"], false, NotFound: true);
         if (node.Kind == PlanNodeKind.Review) return null;
-        // A red gate's worker records its diagnosis as findings (stoat#270); a gate is done by its runs, never signed off.
+        // A red gate's worker records its diagnosis as findings; a gate is done by its runs, never signed off.
         if (node.Kind == PlanNodeKind.TestRunGate)
             return reviewOnly ? ReviewCommandResult.Refused($"node '{nodeId}' is a test-run gate — its runs decide it, so there is nothing to sign off") : null;
         return ReviewCommandResult.Refused($"node '{nodeId}' is a {PlanWire.ToWire(node.Kind)} node — only a review node or a test-run gate takes findings");

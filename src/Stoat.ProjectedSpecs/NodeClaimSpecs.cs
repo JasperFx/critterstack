@@ -45,7 +45,7 @@ public class NodeClaimSpecs(SpecHost spec) : StoatSpec(spec)
             .With(x => x.Agent, "claude"));
     }
 
-    // stoat#99: a fresh claim on a gate with declared steps starts with them as its checklist, each under its step's run tag.
+    // A fresh claim on a gate with declared steps starts with them as its checklist, each under its step's run tag.
     [BobcatSpec(typeof(ClaimNode), Domain = "Claims")]
     public async Task Claiming_a_gate_with_declared_steps_seeds_them_as_the_claims_checklist()
     {
@@ -75,7 +75,7 @@ public class NodeClaimSpecs(SpecHost spec) : StoatSpec(spec)
             .With(x => x.Agent, "claude"));
     }
 
-    // stoat#200: what a worker left out, on the claim's own stream so it outlives the claim.
+    // What a worker left out, on the claim's own stream so it outlives the claim.
     [BobcatSpec(typeof(ReportNode), Domain = "Claims")]
     public async Task A_holder_reports_what_it_left_out()
     {
@@ -87,7 +87,7 @@ public class NodeClaimSpecs(SpecHost spec) : StoatSpec(spec)
         ThenEmitted<ClaimScopeReported>();
     }
 
-    // stoat#191: the machine's slots stream is what makes two claims on one machine resource collide. The plan is context, set straight in
+    // The machine's slots stream is what makes two claims on one machine resource collide. The plan is context, set straight in
     // the store as above.
     [BobcatSpec(typeof(ClaimNode), Domain = "Claims")]
     public async Task A_fresh_claim_on_a_node_that_uses_a_machine_resource_takes_a_machine_slot()

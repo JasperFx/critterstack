@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import PlanNeedsPanel from '../PlanNeedsPanel.vue'
 import type { PlanNeeds } from '@/stores/plans-store'
 
-/** stoat#260: while nothing fixes the red, the fix-base need carries a button that adds the fix node as a person. */
+/** While nothing fixes the red, the fix-base need carries a button that adds the fix node as a person. */
 const needs: PlanNeeds = {
   stalled: false,
   headline: '1 thing needs you',

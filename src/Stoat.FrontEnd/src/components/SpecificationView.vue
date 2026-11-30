@@ -5,13 +5,13 @@ import type { ScenarioState } from '@/stores/runs-store'
 import { specificationFor } from '@/composables/specification'
 
 /**
- * One rendered specification (stoat#61), for both authoring lanes. The run view, the standalone
+ * One rendered specification, for both authoring lanes. The run view, the standalone
  * spec page and the Event Model's slice drill-down all render through this component, so there is
  * one viewer to improve rather than three drifting apart.
  *
  * Layout, top to bottom: the declared narrative (a marker-comment test's sentences, each with the
  * lines that ran under it), the lines under no sentence — for every other lane, all of them — and
- * then the exceptions, each once, in a panel of its own (stoat#60). Inline, one exception pushes
+ * then the exceptions, each once, in a panel of its own. Inline, one exception pushes
  * the rest of the specification off the screen; at the bottom, the reader first sees WHICH step
  * broke, and chooses when to read why.
  */
@@ -53,7 +53,7 @@ const spec = computed(() => specificationFor(props.scenario))
       {{ spec.scenarioFailure }}
     </div>
 
-    <!-- stoat#60 — each exception once, at the bottom, titled with the sentence that threw. -->
+    <!-- each exception once, at the bottom, titled with the sentence that threw. -->
     <details
       v-for="panel in spec.exceptions"
       :key="panel.key"

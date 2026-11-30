@@ -13,7 +13,7 @@ import {
   traceOf,
 } from '@/lib/planLens'
 
-describe('the plan lens (stoat#234)', () => {
+describe('the plan lens', () => {
   afterEach(() => localStorage.clear())
 
   it('reads a lens from the query, and leaves All out of the URL', () => {
@@ -51,7 +51,7 @@ describe('the plan lens (stoat#234)', () => {
     expect(openingLens(undefined, true, true, 0)).toBeNull()
   })
 
-  it('lands on the first card when a page opens in a lens on the board, never under All or over a zoomed node (stoat#238)', () => {
+  it('lands on the first card when a page opens in a lens on the board, never under All or over a zoomed node', () => {
     expect(landsOnFirstCard('you', 'graph', undefined)).toBe(true)
     expect(landsOnFirstCard('stuck', 'graph', null)).toBe(true)
     expect(landsOnFirstCard('all', 'graph', undefined)).toBe(false)

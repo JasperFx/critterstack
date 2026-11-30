@@ -9,7 +9,7 @@ import { usePlansStore } from '@/stores/plans-store'
 import { formatRelative, useNow } from '@/composables/time'
 
 /**
- * Where work stands, one lane per repository (stoat#74): what every plan wants of it — being worked,
+ * Where work stands, one lane per repository: what every plan wants of it — being worked,
  * ready, waiting — and what it last ran. Derived on the server from the same snapshots as the plan
  * pages, so a lane never disagrees with them.
  */
@@ -46,7 +46,7 @@ onUnmounted(() => {
   if (debounce !== null) clearTimeout(debounce)
 })
 
-/** A person's word that merge-on-green may read this gate instead of CI (stoat#189). */
+/** A person's word that merge-on-green may read this gate instead of CI. */
 async function toggleStandIn(slug: string, gate: RepositoryGate): Promise<void> {
   await setGateStandIn(slug, gate.name, !gate.standsIn, currentActor())
   await refresh()

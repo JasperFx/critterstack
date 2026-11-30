@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
 
-/** stoat#92: the producers' halves, a stale one flagged and never dropped, and a person removing one. */
+/** The producers' halves, a stale one flagged and never dropped, and a person removing one. */
 describe('model halves', () => {
   const half = (over: Partial<EventModelHalf>): EventModelHalf => ({
     source: 'default', model: 'CritterCrush', publishedAt: 'x', slices: 3, merged: true, stale: null, ...over,
@@ -39,7 +39,7 @@ describe('model halves', () => {
     expect(await removeHalf('x', (async () => new Response(null, { status: 404 })) as typeof fetch)).toEqual({ ok: false, reason: 'it is already gone' })
   })
 
-  it('says where a half was pushed from when its producer said, and nothing when it did not (stoat#126)', () => {
+  it('says where a half was pushed from when its producer said, and nothing when it did not', () => {
     expect(halfOrigin(half({ repository: 'JasperFx/wallets', branch: 'main', root: '/code/wallets' }))).toBe('JasperFx/wallets on main at /code/wallets')
     expect(halfOrigin(half({ root: '/code/old-clone' }))).toBe('at /code/old-clone')
     expect(halfOrigin(half({}))).toBeNull()

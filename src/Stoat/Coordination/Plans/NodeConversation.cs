@@ -6,12 +6,12 @@ using Wolverine.Http;
 
 namespace Stoat.Coordination.Plans;
 
-/// <summary>One line of a node's conversation with its agents (stoat#141).</summary>
+/// <summary>One line of a node's conversation with its agents.</summary>
 /// <param name="Role"><c>agent</c>, <c>person</c> or <c>lead</c>: whose words they are.</param>
 /// <param name="Kind"><c>asked</c>, <c>answered</c>, <c>escalated</c> or <c>stopped-waiting</c>.</param>
 public record ConversationEntry(DateTimeOffset At, string Who, string Role, string Kind, string Text);
 
-/// <summary>What is waiting on an answer on the node now, if anything (stoat#141): the question an agent is parked on in
+/// <summary>What is waiting on an answer on the node now, if anything: the question an agent is parked on in
 /// <c>ask_person</c>, answered on its claim.</summary>
 public record WaitingQuestion(
     string? QuestionId, string Text, IReadOnlyList<string> Options, string? Recommended, string? Agent,
@@ -28,11 +28,11 @@ public record NodeConversationView(
 public record ConversationReplyRequest(string Text, string? By);
 
 /// <summary>
-/// One conversation per node between a person and its agents (stoat#141): what they asked and who answered. Built from the
+/// One conversation per node between a person and its agents: what they asked and who answered. Built from the
 /// claim stream's questions, so it outlives any one claim. Pure in <see cref="Build"/>; the endpoints only read and send.
 /// </summary>
 /// <remarks>
-/// A reply goes to the agent parked in <c>ask_person</c>, on its claim. A cloud agent (stoat#140) asks through
+/// A reply goes to the agent parked in <c>ask_person</c>, on its claim. A cloud agent asks through
 /// <c>ask_person</c> or the REST twin like any other.
 /// </remarks>
 public static class NodeConversation
@@ -73,7 +73,7 @@ public static class NodeConversation
 }
 
 /// <summary>
-/// The chat's endpoints (stoat#141), under <c>/api/plans</c>.
+/// The chat's endpoints, under <c>/api/plans</c>.
 /// A person's: an agent answers through <c>answer_question</c>, which keeps the lead's rules.
 /// </summary>
 public static class ConversationEndpoints

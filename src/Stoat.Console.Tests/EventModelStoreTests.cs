@@ -253,7 +253,7 @@ public class EventModelStoreTests : IDisposable
         store.Read().ShouldNotBeNull();
     }
 
-    // ------------------------------------------------------------------ the halves (stoat#92)
+    // ------------------------------------------------------------------ the halves
 
     private static readonly DateTimeOffset Monday = new(2026, 10, 5, 9, 0, 0, TimeSpan.Zero);
 
@@ -276,7 +276,7 @@ public class EventModelStoreTests : IDisposable
         store.Halves().Single(x => x.Source == "Wallets-Specs").Stale.ShouldBeNull();
     }
 
-    // ------------------------------------------------------------------- stoat#126: a half pushed from elsewhere
+    // ------------------------------------------------------------------- a half pushed from elsewhere
 
     private static HalfProvenance from(string? root = null, string? repository = null, string? branch = null) => new(root, repository, branch);
 

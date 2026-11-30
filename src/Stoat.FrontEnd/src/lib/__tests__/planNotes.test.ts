@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { linksIn, noteTitle, postNote } from '@/lib/planNotes'
 
-/** stoat#119: a person's note on a plan or a node, posted as their word. */
+/** A person's note on a plan or a node, posted as their word. */
 describe('plan notes', () => {
   it('posts a node note to the node and a plan note to the plan, with who and the links it names', async () => {
     const calls: { url: string; body: unknown }[] = []

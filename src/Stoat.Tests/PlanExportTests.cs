@@ -5,7 +5,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#65: a stored plan exports as a schema-1 document, and the export is a faithful one —
+/// A stored plan exports as a schema-1 document, and the export is a faithful one —
 /// importing it back appends nothing, and moving it to another store reproduces it. A plan touched
 /// over the API as well as by a file is the case worth testing, because that is the plan that has
 /// no document anywhere until this exists.
@@ -166,14 +166,14 @@ public class PlanExportTests : IAsyncLifetime
                 merge: merge-on-green
             """);
         yaml.ShouldNotContain("JasperFx/bobcat\n    ");
-        // A repo with a pin branch keeps the mapping form; one without stays the plain string (stoat#156).
+        // A repo with a pin branch keeps the mapping form; one without stays the plain string.
         yaml.ShouldContain("repos:\n  stoat:\n    repo: JasperFx/stoat\n    branch: stoat-65-pins\n  bobcat: JasperFx/bobcat\n");
         yaml.ShouldNotContain("manual-review");
         yaml.ShouldNotContain("nuget.org");
         yaml.ShouldNotContain("null");
         yaml.ShouldContain("specs: [Plan/Exporting a plan, Plan/Importing it back]");
 
-        // A gate's repository by its alias, and a step's cwd, env and timeout as an author writes them (stoat#154).
+        // A gate's repository by its alias, and a step's cwd, env and timeout as an author writes them.
         yaml.ShouldContain("""
               - id: green
                 kind: test-run-gate
@@ -193,7 +193,7 @@ public class PlanExportTests : IAsyncLifetime
         yaml.ShouldContain("title: Every kind of node, edited");
     }
 
-    // ------------------------------------------------------------------- stoat#123: a node's brief
+    // ------------------------------------------------------------------- a node's brief
 
     [Fact]
     public async Task a_brief_exports_as_the_markdown_it_is()
@@ -210,7 +210,7 @@ public class PlanExportTests : IAsyncLifetime
             """);
     }
 
-    // ------------------------------------------------------------------- stoat#185: a node's skills
+    // ------------------------------------------------------------------- a node's skills
 
     [Fact]
     public async Task a_nodes_skills_export_and_go_back_in_unchanged()

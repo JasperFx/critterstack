@@ -10,7 +10,7 @@ const gate = (over: Partial<LocalGate> = {}): LocalGate => ({
   name: 'CommitGate', command: './build.sh CommitGate', role: 'commit', primary: false, standsIn: true, state: 'passed', rerun: '', sentence: '', ...over,
 })
 
-describe('a gate standing in for CI (stoat#189)', () => {
+describe('a gate standing in for CI', () => {
   it('reads the gate in place of CI', () => {
     expect(prAction([pr({ checks: 'failure' })], 'merge-on-green', [gate()])?.move).toBe('Merges on green')
     expect(prAction([pr({ checks: 'success' })], 'merge-on-green', [gate({ state: 'failed' })])?.move).toBe('CommitGate failed')

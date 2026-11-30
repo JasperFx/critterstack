@@ -9,12 +9,12 @@ describe('launchHold', () => {
     expect(launchHold({ ready: true, launch: null })).toBeNull()
   })
 
-  it('badges a node an exclusive node holds back (stoat#221)', () => {
+  it('badges a node an exclusive node holds back', () => {
     const held = launchHold({ ready: true, launch: { reason: 'exclusive', detail: 'ready, but the machine is reserved for stress/stress, which is running alone' } })
     expect(held).toEqual({ kind: 'paused', label: 'machine reserved', title: 'ready, but the machine is reserved for stress/stress, which is running alone' })
   })
 
-  it('badges a heavy node waiting for another plan\'s heavy work, and says who holds it (stoat#191)', () => {
+  it('badges a heavy node waiting for another plan\'s heavy work, and says who holds it', () => {
     const detail = 'ready, and waiting on heavy, held by polecat/pc-gate for 41 minutes'
     const hold = launchHold({ ready: true, launch: { reason: 'machine-resource', detail } })
     expect(hold).toEqual({ kind: 'slot', label: 'waiting for heavy work', title: detail })

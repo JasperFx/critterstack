@@ -1,6 +1,6 @@
 import type { NodeStatus, PlanStatus, PlanSummary } from '@/stores/plans-store'
 
-/** Who holds a plan's nodes (stoat#72), by the name each claimant gave, read straight off the pushed node statuses. */
+/** Who holds a plan's nodes, by the name each claimant gave, read straight off the pushed node statuses. */
 export interface PlanAgent {
   agent: string
   nodes: string[]
@@ -18,7 +18,7 @@ export function agentsOn(status: Pick<PlanStatus, 'nodes'>): PlanAgent[] {
 }
 
 /**
- * The plans list's order (stoat#71): most recently active first. A plan with no derived status
+ * The plans list's order: most recently active first. A plan with no derived status
  * (an invalid document, or one not loaded yet) goes after every one that has one, by title, so
  * the order never jumps about while statuses arrive.
  */

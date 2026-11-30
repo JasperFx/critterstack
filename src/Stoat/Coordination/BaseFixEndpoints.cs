@@ -6,15 +6,15 @@ using Wolverine.Http;
 
 namespace Stoat.Coordination;
 
-/// <summary>Who adds a base fix (stoat#260).</summary>
+/// <summary>Who adds a base fix.</summary>
 public record BaseFixRequest(string? By = null);
 
 /// <summary>What adding a base fix did: the fix node (<c>plan/node</c>), whether this call added it, and which nodes now wait on it.</summary>
 public record BaseFixAnswer(string Node, bool Added, IReadOnlyList<string> Held);
 
 /// <summary>
-/// The fix node for a red default branch (stoat#260). The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
-/// lead relays a person's (<c>propose_base_fix</c>, stoat#244). Either way it is unbound, manual review and waits for a person's go-ahead.
+/// The fix node for a red default branch. The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
+/// lead relays a person's (<c>propose_base_fix</c>). Either way it is unbound, manual review and waits for a person's go-ahead.
 /// </summary>
 public static class BaseFixEndpoints
 {

@@ -1,5 +1,5 @@
 /**
- * A review node's findings (stoat#125), and a person's decisions on them. A finding is the review agent's proposal; it
+ * A review node's findings, and a person's decisions on them. A finding is the review agent's proposal; it
  * becomes plan work only when a person accepts it here, and the review is done only once every finding is decided (a
  * review that found nothing, once a person signs it off). There is no agent path to any of these.
  */
@@ -14,14 +14,14 @@ export interface ReviewFinding {
   nodeId: string | null
   reason: string | null
   by: string | null
-  /** A red gate's finding (stoat#270): its cause, the repository the worker suggests, the fix kind it suggests, and what it saw. */
+  /** A red gate's finding: its cause, the repository the worker suggests, the fix kind it suggests, and what it saw. */
   cause?: string | null
   repository?: string | null
   fixKind?: string | null
   evidence?: FindingEvidence | null
 }
 
-/** What a gate's worker saw (stoat#270): the failing tests, the step, the framework and what re-running them alone showed. */
+/** What a gate's worker saw: the failing tests, the step, the framework and what re-running them alone showed. */
 export interface FindingEvidence {
   failingTests: string[] | null
   step: string | null
@@ -42,13 +42,13 @@ export interface FixEdits {
   id: string
   title: string
   brief: string
-  /** A gate finding's fix kind (stoat#270): issue (the default) or person, for an environment only a person sets up. */
+  /** A gate finding's fix kind: issue (the default) or person, for an environment only a person sets up. */
   kind?: string
   /** A gate finding's repository for its issue; a person node names none. */
   repo?: string
 }
 
-/** The fix kinds a person picks between for a gate's finding (stoat#270). */
+/** The fix kinds a person picks between for a gate's finding. */
 export const GateFixKinds = ['issue', 'person'] as const
 
 /** What a gate finding's fix is proposed as before anyone edits it: the worker's suggestion, else an issue. */

@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#261 (design #248 case 1.5): an issue node that reads done while a PR closing it is still open is landing. Its card reads done; its
+/// An issue node that reads done while a PR closing it is still open is landing. Its card reads done; its
 /// dependents read it as not done until the PR merges or a person closes it (gotcha 24), and merge-on-green still lands its PR (gotcha 11).
 /// </summary>
 public class LandingTests

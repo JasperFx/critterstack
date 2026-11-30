@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useRunsStore } from '../runs-store'
 
 /**
- * stoat#58–#60, #62 — a step's report folded onto the store: cells, logs, diagnostics, the plan
+ * A step's report folded onto the store: cells, logs, diagnostics, the plan
  * and the exception. Mirrors the server fold (SpecificationReportProjectionTests), and holds to
  * the store's usual rules: assign whole, never append, so a hydration replay lands the same report.
  */
@@ -108,7 +108,7 @@ describe('runs-store — a step’s report', () => {
   })
 })
 
-describe('runs-store — cells so far, while a step runs (stoat#62)', () => {
+describe('runs-store — cells so far, while a step runs', () => {
   const progress = (cells?: { name: string; status: string }[]) => ({
     runId: RUN,
     uid: UID,

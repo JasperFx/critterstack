@@ -4,7 +4,7 @@ import { ElMessageBox } from 'element-plus'
 import ArchivedPlans from '../ArchivedPlans.vue'
 
 /**
- * stoat#96 — purging an archived plan. The purge is the one action on the plans page that cannot
+ * Purging an archived plan. The purge is the one action on the plans page that cannot
  * be undone, so the slug is typed back, and what reaches the server is what was typed.
  */
 const archived = [

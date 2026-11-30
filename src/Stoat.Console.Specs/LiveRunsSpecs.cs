@@ -21,7 +21,7 @@ public class LiveRunsSpecs(MonitorHost host) : ViewerSpec(host)
     [Fact]
     public async Task A_record_kind_this_console_does_not_know_never_costs_the_batch_it_came_in()
     {
-        // stoat#157: a newer Bobcat adds record kinds additively; the run's start beside one still lands.
+        // A newer Bobcat adds record kinds additively; the run's start beside one still lands.
         await WhenARunStartsInABatchWithAnUnknownRecordKind("Orders");
         ThenTheIngestionRespondsWith(202);
         ThenTheReceiptSaysAcceptedAndSkipped(2, "run_tempo");

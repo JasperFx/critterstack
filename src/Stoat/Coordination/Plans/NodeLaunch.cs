@@ -1,19 +1,19 @@
 namespace Stoat.Coordination.Plans;
 
-/// <summary>Whether a ready node nobody is on is free to take, and what holds it when it is not (stoat#176).</summary>
+/// <summary>Whether a ready node nobody is on is free to take, and what holds it when it is not.</summary>
 /// <param name="Reason">One of <see cref="LaunchReasons"/>: what the card badges and an agent switches on.</param>
 /// <param name="Detail">The sentence: "ready, and waiting for a person's go-ahead before an agent may claim it".</param>
 public record NodeLaunch(string Reason, string Detail);
 
 public static class LaunchReasons
 {
-    /// <summary>An exclusive node elsewhere keeps the machine to itself (stoat#221): nothing else is claimed until it has run.</summary>
+    /// <summary>An exclusive node elsewhere keeps the machine to itself: nothing else is claimed until it has run.</summary>
     public const string Exclusive = "exclusive";
 
-    /// <summary>A resource the whole machine shares is full (stoat#191): another plan's or repository's node holds it, a running gate included.</summary>
+    /// <summary>A resource the whole machine shares is full: another plan's or repository's node holds it, a running gate included.</summary>
     public const string MachineResource = "machine-resource";
 
-    /// <summary>An issue still waiting for a person's go-ahead (stoat#68).</summary>
+    /// <summary>An issue still waiting for a person's go-ahead.</summary>
     public const string GoAhead = "go-ahead";
 
     /// <summary>Nothing holds it: an agent can claim it.</summary>
@@ -21,7 +21,7 @@ public static class LaunchReasons
 }
 
 /// <summary>
-/// Whether a ready node is free for an agent to take (stoat#176), as a pure function over its status, so <c>plan_status</c>,
+/// Whether a ready node is free for an agent to take, as a pure function over its status, so <c>plan_status</c>,
 /// <c>next_ready_nodes</c>, the node detail and the card read one answer. Only a ready node of a kind an agent works, with nobody on it
 /// and not kept for a cloud agent or a person, gets one: everything else is explained by its own status. <see cref="PlanStatus.ForAll"/>
 /// then says what else holds it: a machine resource, an exclusive node.

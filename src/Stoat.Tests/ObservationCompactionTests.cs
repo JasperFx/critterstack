@@ -9,7 +9,7 @@ using Stoat.Coordination.Observations;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#95 against the real store: compacting an observation stream leaves the snapshot the
+/// Against the real store: compacting an observation stream leaves the snapshot the
 /// derivation reads exactly as it was, leaves a stream that rebuilds to that snapshot, and keeps
 /// folding whatever is recorded afterwards.
 /// </summary>

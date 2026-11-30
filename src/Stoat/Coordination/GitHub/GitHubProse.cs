@@ -8,7 +8,7 @@ namespace Stoat.Coordination.GitHub;
 public record GitHubComment(string? Author, string Body, DateTimeOffset? At, string? Url);
 
 /// <summary>
-/// One check on a pull request's head (stoat#139): a check run or a status context, how it stands, where it lives, and
+/// One check on a pull request's head: a check run or a status context, how it stands, where it lives, and
 /// for a failing one what GitHub says about why — its summary, its first annotations and, for a GitHub Actions job, the
 /// tail of its log, which is the line a person actually needs.
 /// </summary>
@@ -16,13 +16,13 @@ public record GitHubComment(string? Author, string Body, DateTimeOffset? At, str
 public record GitHubCheckText(
     string Name, string State, string? Url, string? Summary, IReadOnlyList<string> Annotations, string? LogTail);
 
-/// <summary>An issue's prose (stoat#139): title, body, labels, milestone and its most recent comments.</summary>
+/// <summary>An issue's prose: title, body, labels, milestone and its most recent comments.</summary>
 /// <param name="CommentCount">Every comment on it; <see cref="Comments"/> holds the most recent of them, oldest first.</param>
 public record GitHubIssueText(
     int Number, string Title, string? Body, string Url, string State, IReadOnlyList<string> Labels, string? Milestone,
     string? Author, int CommentCount, IReadOnlyList<GitHubComment> Comments);
 
-/// <summary>A pull request's prose (stoat#139): its description and recent comments, its diff stat, and every check on
+/// <summary>A pull request's prose: its description and recent comments, its diff stat, and every check on
 /// its head with the failing ones explained.</summary>
 public record GitHubPullRequestText(
     int Number, string Title, string? Body, string Url, string State, string? Review, string? Mergeable, string? MergeState,
@@ -30,7 +30,7 @@ public record GitHubPullRequestText(
     int CommentCount, IReadOnlyList<GitHubComment> Comments);
 
 /// <summary>
-/// The GitHub text a node is about (stoat#139): an issue node's issue and its closing PRs, a pr node's PR. Fetched on
+/// The GitHub text a node is about: an issue node's issue and its closing PRs, a pr node's PR. Fetched on
 /// demand and cached briefly, never stored in the plan: the sweep observes state, this fetches prose.
 /// </summary>
 /// <param name="Unavailable">Why there is no text, in words: no GitHub token, an unbound node, a kind with no GitHub
@@ -40,7 +40,7 @@ public record NodeGitHubView(
     string? Unavailable = null);
 
 /// <summary>
-/// The pure half of the on-demand GitHub read (stoat#139): one GraphQL query for an issue or a PR with its prose, its
+/// The pure half of the on-demand GitHub read: one GraphQL query for an issue or a PR with its prose, its
 /// parse, and the tail of a job log. Static and HTTP-free like <see cref="GitHubGraph"/>, so the wire shapes are testable
 /// against canned payloads.
 /// </summary>
@@ -282,7 +282,7 @@ public static partial class GitHubProse
 }
 
 /// <summary>
-/// Reads a node's GitHub text on demand (stoat#139), through the sweep's own <see cref="IGitHubQueryClient"/> and token,
+/// Reads a node's GitHub text on demand, through the sweep's own <see cref="IGitHubQueryClient"/> and token,
 /// and keeps each answer for <see cref="CacheFor"/>: opening the same card twice in a minute asks GitHub once. Memory
 /// only. A failure is an answer too (<see cref="NodeGitHubView.Unavailable"/>), cached for less time, never thrown.
 /// </summary>

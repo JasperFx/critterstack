@@ -11,9 +11,9 @@ using Wolverine;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#191: a resource the whole machine shares. On nov-5-releases the Polecat and Wolverine local gates ran their heavy suites at once and overloaded the
+/// A resource the whole machine shares. On nov-5-releases the Polecat and Wolverine local gates ran their heavy suites at once and overloaded the
 /// box; an exclusive node (#221) would have stopped everything. A heavy node runs one at a time across every plan, runner and repository, and light work carries on.
-/// stoat#204: a gate still running holds what its node held, whoever released the claim, and a report meanwhile says the gate has no result yet.
+/// A gate still running holds what its node held, whoever released the claim, and a report meanwhile says the gate has no result yet.
 /// </summary>
 public class MachineResourceTests : IAsyncLifetime
 {
@@ -98,7 +98,7 @@ public class MachineResourceTests : IAsyncLifetime
         var (runId, started) = await startGate("polecat", "pc-gate");
         started.Appended.ShouldBeTrue();
 
-        // The worker reported and exited with its gate still running (stoat#204), and the runner released its claim.
+        // The worker reported and exited with its gate still running, and the runner released its claim.
         var released = await release("polecat", "pc-gate", "polecat-worker");
         released.Released.ShouldBeTrue();
         released.GateRunning!.ShouldContain("still running");
@@ -258,7 +258,7 @@ public class MachineResourceTests : IAsyncLifetime
             """).Succeeded.ShouldBeTrue();
     }
 
-    // ------------------------------------------------------------------- gate exec waits for room (stoat#191)
+    // ------------------------------------------------------------------- gate exec waits for room
 
     private sealed class FullThenFree(int fullStarts) : HttpMessageHandler
     {
@@ -302,7 +302,7 @@ public class MachineResourceTests : IAsyncLifetime
     }
 }
 
-/// <summary>stoat#191: two heavy claims landing together, from two plans and two repositories, cannot both count an empty machine.</summary>
+/// <summary>Two heavy claims landing together, from two plans and two repositories, cannot both count an empty machine.</summary>
 public class MachineResourceRaceTests : IAsyncLifetime
 {
     private sealed class RivalClaimAfterTheCount(IObservationReader inner, Func<IMessageBus> bus) : IObservationReader

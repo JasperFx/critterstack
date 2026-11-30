@@ -1,5 +1,5 @@
 /**
- * The repository lanes' wire (stoat#74) — GET /api/repositories/lanes, mirrored by hand from
+ * The repository lanes' wire — GET /api/repositories/lanes, mirrored by hand from
  * RepositoryLanes.cs as plans-store mirrors the plan views.
  */
 export interface LaneStep {
@@ -46,7 +46,7 @@ export interface RepositoryLane {
   gates?: RepositoryGate[] | null
 }
 
-/** A gate the repository declares (stoat#189). */
+/** A gate the repository declares. */
 export interface RepositoryGate {
   name: string
   command: string
@@ -65,7 +65,7 @@ export async function loadLanes(fetchImpl: typeof fetch = fetch): Promise<Reposi
   return response.ok ? ((await response.json()) as RepositoryLanes) : null
 }
 
-/** A person lets a gate stand in for CI, or takes that back (stoat#189). */
+/** A person lets a gate stand in for CI, or takes that back. */
 export async function setGateStandIn(slug: string, gate: string, standsIn: boolean, by: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   const response = await fetchImpl(`/api/repositories/${slug}/gates/${encodeURIComponent(gate)}/stand-in?by=${encodeURIComponent(by)}`, {
     method: standsIn ? 'POST' : 'DELETE',

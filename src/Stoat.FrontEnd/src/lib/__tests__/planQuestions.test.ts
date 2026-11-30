@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { answerQuestion, clearLead, leadLabel, questionPrompt, questionTitle } from '@/lib/planQuestions'
 
-/** stoat#114: a person answers what an agent asked from inside its run. */
+/** A person answers what an agent asked from inside its run. */
 describe('plan questions', () => {
   it('posts the answer to the question it answers, saying who', async () => {
     const calls: { url: string; body: unknown }[] = []
@@ -26,7 +26,7 @@ describe('plan questions', () => {
     expect(questionPrompt({ ...question, options: [] })).toBe('Which default?')
   })
 
-  /** stoat#120: the plan's lead agent, and where a question waits. */
+  /** The plan's lead agent, and where a question waits. */
   it('says on the card when a question is with the lead, and who handed one on to the person', () => {
     const question = { id: 'q1', text: 'Retry?', options: [], agent: 'claude', session: null, askedAt: 'x' }
     expect(questionTitle(question, 'lead')).toContain("With the plan's lead agent; you can still answer it.")

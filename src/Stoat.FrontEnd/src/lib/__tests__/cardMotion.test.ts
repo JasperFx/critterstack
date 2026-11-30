@@ -55,7 +55,7 @@ describe('nextWorked', () => {
   })
 })
 
-describe('a failed card an agent is still on (stoat#121)', () => {
+describe('a failed card an agent is still on', () => {
   const failing = { claimedBy: 'claude' as string | null, status: 'failed', ready: true, detail: 'step http exited 1 after 7s: error NETSDK1005' }
 
   it('reads failing, says the agent is still on it, and is not offered as ready', () => {
@@ -80,7 +80,7 @@ describe('a failed card an agent is still on (stoat#121)', () => {
   })
 })
 
-describe('a done card still landing its PR (stoat#261)', () => {
+describe('a done card still landing its PR', () => {
   it('keeps the done pill and says the PR beside it', () => {
     const node = { claimedBy: null, status: 'done', landing: { pr: 790 } }
     expect(shownStatus(node)).toBe('done')

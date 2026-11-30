@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import RepositoriesView from '../RepositoriesView.vue'
 import { stepProgress } from '@/lib/repositoryLanes'
 
-/** stoat#74 — the lanes as the server derives them; this pins only what the screen does with them. */
+/** The lanes as the server derives them; this pins only what the screen does with them. */
 const routerLinkStub = { template: '<a><slot /></a>', props: ['to'] }
 
 function item(node: string, overrides: Record<string, unknown> = {}) {

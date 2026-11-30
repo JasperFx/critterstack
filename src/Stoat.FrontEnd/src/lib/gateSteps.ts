@@ -6,9 +6,9 @@ import { shortDuration } from '@/lib/gateProgress'
 import { formatDuration } from '@/composables/time'
 
 /**
- * A test-run gate's declared steps, tallied (stoat#157): what the card says in a few characters while
+ * A test-run gate's declared steps, tallied: what the card says in a few characters while
  * the zoom view lists them. A step's state is the server's word (GateEvidence.StepsAgainst): pending,
- * running, passed, failed, or mismatch (it passed, under another command than declared, stoat#122),
+ * running, passed, failed, or mismatch (it passed, under another command than declared),
  * which is a failure to the tally because it does not pass the step.
  */
 export interface StepTally {
@@ -71,7 +71,7 @@ export function runningStep(steps: GateStepView[] | null | undefined): GateStepV
 
 /**
  * The Bobcat run the card's bar follows while a gate with steps runs: the running step's own run, or the first running
- * unit of a step that ran a Bobcat Gate (stoat#167), with the server's snapshot of its count. Null when none is in flight.
+ * unit of a step that ran a Bobcat Gate, with the server's snapshot of its count. Null when none is in flight.
  */
 export function runningRun(steps: GateStepView[] | null | undefined): { runId: string; progress: GateStepView['progress'] } | null {
   const step = runningStep(steps)
@@ -84,7 +84,7 @@ export function runningRun(steps: GateStepView[] | null | undefined): { runId: s
 }
 
 /**
- * One unit's card in the zoom view (stoat#167): the run store's live copy when it has the run, else the server's word for
+ * One unit's card in the zoom view: the run store's live copy when it has the run, else the server's word for
  * it, so a page opened after the run left the store still lists every unit. The unit's name leads, since one Gate's units
  * share a suite name across frameworks.
  */
@@ -106,7 +106,7 @@ export function unitCard(unit: GateUnitView, run: RunState | undefined): RunCard
   }
 }
 
-/** What a step's state is called in the zoom view: a failure killed at its declared timeout (stoat#154) says so. */
+/** What a step's state is called in the zoom view: a failure killed at its declared timeout says so. */
 export function stepStateWord(step: Pick<GateStepView, 'state' | 'timedOut'>): string {
   if (step.state === 'failed' && step.timedOut) return 'timed out'
   if (step.state === 'stale') return 'stale: passed on a tree with uncommitted changes, which does not count'
@@ -184,7 +184,7 @@ export function runCard(run: RunState): RunCard {
 type FailureFacts = Pick<GateStepView, 'failure' | 'failedTests'>
 
 /**
- * What a red step's chip adds after its id (stoat#269): `build ✕` (drawn hatched), `tests ✕ 12`, `timeout ✕`, `gone ✕`. Null for a
+ * What a red step's chip adds after its id: `build ✕` (drawn hatched), `tests ✕ 12`, `timeout ✕`, `gone ✕`. Null for a
  * step that is not red, a mismatch (its chip is already dashed) or one nothing says the kind of. Description only: the server decided
  * the step's state without it.
  */
@@ -203,7 +203,7 @@ export function failureChip(x: FailureFacts): string | null {
   }
 }
 
-/** The kind of red in words, for a tooltip and the zoom (stoat#269). */
+/** The kind of red in words, for a tooltip and the zoom. */
 export function failureWords(x: FailureFacts): string | null {
   switch (x.failure) {
     case 'build':
@@ -222,14 +222,14 @@ export function failureWords(x: FailureFacts): string | null {
 }
 
 /**
- * One failing test as a line (stoat#269): its name, then the first line of its message when the run carried one. A supervised suite's
+ * One failing test as a line: its name, then the first line of its message when the run carried one. A supervised suite's
  * forwarded test has no message yet (JasperFx/bobcat#825), so it is its name alone, never "no message".
  */
 export function failingLine(test: FailingTest): string {
   return test.message ? `${test.name}: ${test.message}` : test.name
 }
 
-/** The `failing_spec` read of a failing test (stoat#269): its specification page on `bobcat ui`, in the run it failed in. */
+/** The `failing_spec` read of a failing test: its specification page on `bobcat ui`, in the run it failed in. */
 export function failingHref(test: FailingTest): string {
   return bobcatUiHref(specHref(test.runId, test.uid))
 }
@@ -237,7 +237,7 @@ export function failingHref(test: FailingTest): string {
 type FailingFacts = Pick<GateStepView, 'failure' | 'failing'>
 
 /**
- * The failing tests the zoom lists (stoat#269): the node detail's read, which names every one, when it says the same kind of red as
+ * The failing tests the zoom lists: the node detail's read, which names every one, when it says the same kind of red as
  * the pushed card in front; else the card's own (at most five), so a detail fetched before the latest push never stands in for it.
  */
 export function zoomFailing(shown: FailingFacts, read: FailingFacts | null | undefined): FailingTest[] {
@@ -246,7 +246,7 @@ export function zoomFailing(shown: FailingFacts, read: FailingFacts | null | und
   return theirs.length > mine.length ? theirs : mine
 }
 
-/** What a red chip's tooltip adds (stoat#269): the kind in words and the failing tests it carries, with how many more there are. */
+/** What a red chip's tooltip adds: the kind in words and the failing tests it carries, with how many more there are. */
 export function failureTitle(x: FailureFacts & Pick<GateStepView, 'failing'>): string {
   const words = failureWords(x)
   if (!words) return ''

@@ -1,7 +1,7 @@
 import type { NodeStatus } from '@/stores/plans-store'
 
 /**
- * A band's "approve all" (stoat#235, a column's in stoat#127): one go-ahead per card in a set that can take one. Which cards can
+ * A band's "approve all" (a column's, once): one go-ahead per card in a set that can take one. Which cards can
  * is the server's call — `approvable` on each node, stamped by the status derivation next to `approvedForAgents` — so this page
  * never keeps a second copy of the rule. Only the plan's OWN cards: a borrowed card's go-ahead is its own plan's to give.
  */

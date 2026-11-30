@@ -1,7 +1,7 @@
 import type { NeedsHumanItem, NeedsHumanReason } from '@/lib/needsHuman'
 
 /**
- * The top bar's "waiting on you" alert (stoat#141): the needs-a-human strip's own items, reachable from every page, in
+ * The top bar's "waiting on you" alert: the needs-a-human strip's own items, reachable from every page, in
  * the order a person should take them. Questions first (an agent is stopped on each), then go-aheads and reviews, then the
  * rest. Pure, over `buildNeedsHuman`, so the alert and the strip can never disagree about what waits.
  */

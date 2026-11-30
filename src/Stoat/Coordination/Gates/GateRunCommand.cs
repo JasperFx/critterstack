@@ -9,9 +9,9 @@ using Stoat.Hosting;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// <c>critterstack gate run &lt;plan&gt;/&lt;node&gt; [--parallel N] [--step id]... [--url url]</c> (stoat#155): run every
+/// <c>critterstack gate run &lt;plan&gt;/&lt;node&gt; [--parallel N] [--step id]... [--url url]</c>: run every
 /// declared step of a test-run gate, each exactly as <c>critterstack gate exec --step</c> runs it, at most N at once. On an issue or pr node
-/// (stoat#189) the steps are its repository's commit gates, or the gates <c>--step</c> names.
+/// the steps are its repository's commit gates, or the gates <c>--step</c> names.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,7 +34,7 @@ namespace Stoat.Coordination.Gates;
 public static class GateRunCommand
 {
     /// <param name="Steps">The steps to run, by id; empty for every declared step.</param>
-    /// <param name="NoWait">Start each step at once even while another node holds a machine resource this one uses (stoat#191).</param>
+    /// <param name="NoWait">Start each step at once even while another node holds a machine resource this one uses.</param>
     public record Options(string Plan, string NodeId, int Parallel, IReadOnlyList<string> Steps, string Url, string? Receiver = null, bool NoWait = false);
 
     /// <summary>How one step ended. <see cref="ExitCode"/> is null for a step that ran nothing.</summary>
@@ -44,7 +44,7 @@ public static class GateRunCommand
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "run";
 
-    /// <summary>Why a gate naming another repository is not this checkout's to run (stoat#155).</summary>
+    /// <summary>Why a gate naming another repository is not this checkout's to run.</summary>
     public static string NotThisCheckout(string? repository, string? checkout)
         => $"in {repository ?? "no repository"}, not this checkout ({checkout ?? "no remote"}) — run it from a checkout of that repository";
 
@@ -241,7 +241,7 @@ public static class GateRunCommand
         return string.Join(Environment.NewLine, lines);
     }
 
-    /// <summary>A worktree's <c>.git</c> is a file naming the real one (stoat#189).</summary>
+    /// <summary>A worktree's <c>.git</c> is a file naming the real one.</summary>
     public static bool IsWorktree(string root) => File.Exists(Path.Combine(root, ".git"));
 
     /// <summary>The node's repository gates, from its status: what <see cref="LocalGates"/> stamped, so the commands are the declared ones.</summary>
@@ -259,7 +259,7 @@ public static class GateRunCommand
     }
 
     /// <summary>The gate's node as the plan declares it, read from the plan's export (the schema-1 document, so every
-    /// step field is exactly what an import would read), or why not. An issue or pr node comes back with its repository's gates as its steps (stoat#189).</summary>
+    /// step field is exactly what an import would read), or why not. An issue or pr node comes back with its repository's gates as its steps.</summary>
     private static async Task<(PlanNode? Node, string? Refusal, IReadOnlyList<string> PrimaryOnly)> loadGateAsync(HttpClient http, Options options)
     {
         var (node, refusal) = await loadNodeAsync(http, options);
@@ -294,7 +294,7 @@ public static class GateRunCommand
         try
         {
             // Headers first: the default buffers the body inside this call, which made a response that broke off
-            // read as an unreachable server (stoat#184).
+            // read as an unreachable server.
             response = await http.GetAsync($"api/plans/{Uri.EscapeDataString(options.Plan)}/export", HttpCompletionOption.ResponseHeadersRead);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)

@@ -7,12 +7,12 @@ using Stoat.Coordination.Repositories;
 
 namespace Stoat.Coordination.Plans;
 
-/// <summary>A node on the other end of an edge (stoat#139): enough to name it and say where it stands, and to zoom to it.</summary>
-/// <param name="Landing">A done neighbour's PR still landing (stoat#261): not done for what depends on it.</param>
+/// <summary>A node on the other end of an edge: enough to name it and say where it stands, and to zoom to it.</summary>
+/// <param name="Landing">A done neighbour's PR still landing: not done for what depends on it.</param>
 public record NodeNeighbour(string Plan, string Id, string Title, string Kind, string Status, bool Ready, NodeLanding? Landing = null);
 
 /// <summary>
-/// The node's latest claim (stoat#139), live or not: who took it and when, the session it named, its lease, the
+/// The node's latest claim, live or not: who took it and when, the session it named, its lease, the
 /// holder's last word and its steps. <see cref="Live"/> false is the claim that WAS on it: released, or its lease ran
 /// out because its agent stopped renewing.
 /// </summary>
@@ -20,15 +20,15 @@ public record NodeClaimDetail(
     string Agent, DateTimeOffset ClaimedAt, DateTimeOffset ExpiresAt, DateTimeOffset LastActivityAt, bool Live, bool Released,
     string? Session, string? Note, IReadOnlyList<ClaimStep> Steps);
 
-/// <summary>A memory an agent starting this node would want, by title (stoat#139): <c>get_memory</c> reads it whole.</summary>
+/// <summary>A memory an agent starting this node would want, by title: <c>get_memory</c> reads it whole.</summary>
 public record NodeMemory(string MemoryId, string Title, string Scope, string Kind, DateTimeOffset UpdatedAt);
 
-/// <summary>What an agent starting the node should already know (stoat#139): its repository's notes, and the memories
+/// <summary>What an agent starting the node should already know: its repository's notes, and the memories
 /// filed under the plan and that repository, newest first.</summary>
 public record NodeRecall(string? Repository, IReadOnlyList<RepositoryNote> RepositoryNotes, IReadOnlyList<NodeMemory> Memories);
 
 /// <summary>
-/// One node, zoomed in (stoat#139): everything Stoat knows about it in one read. <see cref="Node"/> is the card's own
+/// One node, zoomed in: everything Stoat knows about it in one read. <see cref="Node"/> is the card's own
 /// view, exactly what <c>/status</c> serves for it, so the zoom never disagrees with the card; the rest is what the card
 /// has no room for. GitHub's prose (the issue body, PR descriptions, failing check logs) is NOT here: it is fetched on
 /// demand by <c>GET /api/plans/{slug}/nodes/{id}/github</c>, so this answers from the store at once.
@@ -38,9 +38,9 @@ public record NodeRecall(string? Repository, IReadOnlyList<RepositoryNote> Repos
 /// <param name="Url">Where the node's binding lives (the issue, PR or package page), or null.</param>
 /// <param name="DependsOn">What it waits on, across plans.</param>
 /// <param name="Unblocks">The nodes that depend on it directly, across plans (the card's leverage counts them transitively).</param>
-/// <param name="Questions">What the holder asked, oldest first, answered and open (stoat#114).</param>
-/// <param name="Notes">Every note a person left on it, oldest first (stoat#119).</param>
-/// <param name="GateRuns">A test-run gate's <c>critterstack gate exec</c> runs, newest first (stoat#98).</param>
+/// <param name="Questions">What the holder asked, oldest first, answered and open.</param>
+/// <param name="Notes">Every note a person left on it, oldest first.</param>
+/// <param name="GateRuns">A test-run gate's <c>critterstack gate exec</c> runs, newest first.</param>
 /// <param name="Timeline">This node's lines of the plan's Activity, newest first.</param>
 public record NodeDetailView(
     NodeStatusView Node,
@@ -58,7 +58,7 @@ public record NodeDetailView(
     NodeRecall Recall);
 
 /// <summary>
-/// The node detail (stoat#139): <c>GET /api/plans/{slug}/nodes/{id}</c> and the <c>get_node</c> MCP tool, one read
+/// The node detail: <c>GET /api/plans/{slug}/nodes/{id}</c> and the <c>get_node</c> MCP tool, one read
 /// for a person and an agent alike. <see cref="Build"/> is pure over what <see cref="LoadAsync"/> reads, and reads
 /// nothing that decides a status: the node's own view comes from <see cref="PlanStatus.ForAll"/>, as everywhere.
 /// </summary>
@@ -84,7 +84,7 @@ public static class NodeDetails
         if (plan is null || node is null) return null;
 
         var stores = await observations.LoadAsync(ct);
-        // The zoom lists every failing test of a red gate (stoat#269), where a card carries five: the same derivation, a longer list.
+        // The zoom lists every failing test of a red gate, where a card carries five: the same derivation, a longer list.
         var statuses = PlanStatus.ForAll(registry, stores with { FailingTests = stores.FailingTests.Unbounded() });
 
         // Only this node's streams, plus the plan's own: the timeline's lines about other nodes are dropped below.
@@ -105,7 +105,7 @@ public static class NodeDetails
     }
 
     /// <summary>
-    /// The GitHub text the node is about (stoat#139), through <paramref name="reader"/>'s cache: an issue node's issue
+    /// The GitHub text the node is about, through <paramref name="reader"/>'s cache: an issue node's issue
     /// and its closing PRs, a pr node's PR. Null when there is no such plan or node; a node with nothing on GitHub to
     /// read answers with <see cref="NodeGitHubView.Unavailable"/> saying why.
     /// </summary>
@@ -205,7 +205,7 @@ public static class NodeDetails
     }
 
     /// <summary>
-    /// Why the node is or is not ready, in words (stoat#139): the card's "ready" badge with its reason. Presentation over
+    /// Why the node is or is not ready, in words: the card's "ready" badge with its reason. Presentation over
     /// the derived status, in the derivation's own order: what the node is, then what it waits on, then what holds it.
     /// </summary>
     public static string Readiness(NodeStatusView view, IReadOnlyList<NodeNeighbour> dependsOn)
@@ -220,7 +220,7 @@ public static class NodeDetails
             case "fixing": return view.Detail is { Length: > 0 } detail ? $"fixing: {detail}" : "fixing";
         }
 
-        // A done dependency still landing its PR (stoat#261) is waited on too, and says so.
+        // A done dependency still landing its PR is waited on too, and says so.
         var waiting = dependsOn.Where(x => x.Status != "done" || x.Landing is not null)
             .Select(x => $"`{(x.Plan == view.Plan ? x.Id : $"{x.Plan}/{x.Id}")}`{(x.Landing is { } landing ? $" ({Landing.Words(landing)})" : "")}")
             .ToList();
@@ -237,7 +237,7 @@ public static class NodeDetails
         if (view.WaitingOn is { Count: > 0 } resources) return $"ready, held back until {string.Join(", ", resources)} has room";
         if (view.ClaimedBy is { } agent) return $"ready, and {agent} holds it";
         if (view.Kind == "issue" && view.ApprovedForAgents is null && view.Approvable) return "ready, awaiting a go-ahead";
-        // Whether it is free to take, or what holds it (stoat#176): a machine resource, an exclusive node.
+        // Whether it is free to take, or what holds it: a machine resource, an exclusive node.
         if (view.Launch is { } launch) return launch.Detail;
         return "ready";
     }

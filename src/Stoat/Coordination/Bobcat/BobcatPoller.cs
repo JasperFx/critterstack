@@ -22,7 +22,7 @@ public interface IBobcatRunsClient
 /// <c>{Feature}/{Scenario}</c>; <see cref="Outcome"/> is null while the scenario is still
 /// running and one of CleanPass / PassOnRetry / Failed / Aborted once finished.</summary>
 /// <param name="ParentSpecId">The method's identity when this scenario is one row of a data-driven
-/// specification (bobcat#569, stoat#134), null otherwise. Evidence keeps each row as its own verdict
+/// specification (bobcat#569), null otherwise. Evidence keeps each row as its own verdict
 /// and folds them under this for anything bound to the method.</param>
 public record BobcatScenario(string Uid, string? Outcome, DateTimeOffset? FinishedAt, string? ParentSpecId = null);
 
@@ -33,7 +33,7 @@ public record BobcatScenario(string Uid, string? Outcome, DateTimeOffset? Finish
 ///
 /// <para>
 /// Registered only when <c>Stoat:BobcatUrl</c> names a remote console. The default path reads this
-/// host's own receiver in memory (<see cref="LocalRunsClient"/>): since stoat#128 that receiver is on
+/// host's own receiver in memory (<see cref="LocalRunsClient"/>): that receiver is on
 /// Stoat's own port (5527), and runs reach it because <c>BOBCAT_MONITOR_URL</c> lists it beside
 /// <c>bobcat ui</c>'s 5525.
 /// </para>

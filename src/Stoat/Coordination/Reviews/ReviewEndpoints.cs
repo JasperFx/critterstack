@@ -9,9 +9,9 @@ namespace Stoat.Coordination.Reviews;
 /// <summary>The review agent's findings, over REST: the twin of <c>submit_review</c>.</summary>
 public record SubmitReviewRequest(string Agent, IReadOnlyList<ReviewFindingSpec>? Findings, string? Summary = null, string? Session = null);
 
-/// <summary>A person accepts a finding (stoat#125). <see cref="Node"/> edits the proposed fix node before it is added:
+/// <summary>A person accepts a finding. <see cref="Node"/> edits the proposed fix node before it is added:
 /// any field left out keeps the proposal's (id, kind test-run-gate, the finding's title, brief and steps; on a gate's finding,
-/// stoat#270, an unbound issue in the suggested repository, its brief carrying the evidence, or a person node).</summary>
+/// An unbound issue in the suggested repository, its brief carrying the evidence, or a person node).</summary>
 public record AcceptFindingRequest(NodeSpec? Node, string? By);
 
 public record RejectFindingRequest(string? Reason, string? By);
@@ -20,9 +20,9 @@ public record RejectFindingRequest(string? Reason, string? By);
 public record FindingAcceptance(string? Node, IReadOnlyList<string> Errors, bool NotFound = false);
 
 /// <summary>
-/// A review node's findings over REST (stoat#125), under <c>/api/plans</c>. Submitting is the review agent's
+/// A review node's findings over REST, under <c>/api/plans</c>. Submitting is the review agent's
 /// (the holder's); accepting, rejecting and signing off are a person's, and over MCP only the plan's live lead relaying a
-/// person's word (stoat#244, <c>decide_review</c>): a review that could decide its own findings would decide its own completion.
+/// person's word (<c>decide_review</c>): a review that could decide its own findings would decide its own completion.
 /// </summary>
 public static class ReviewEndpoints
 {
@@ -51,7 +51,7 @@ public static class ReviewEndpoints
     }
 
     /// <summary>
-    /// Accepting a finding, for the endpoint and the lead's relay (stoat#244) alike: add the fix node, make the review depend on it,
+    /// Accepting a finding, for the endpoint and the lead's relay alike: add the fix node, make the review depend on it,
     /// record the acceptance with who decided it and who relayed it.
     /// </summary>
     public static async Task<FindingAcceptance> AcceptFindingAsync(
@@ -115,7 +115,7 @@ public static class ReviewEndpoints
     }
 
     /// <summary>
-    /// A red gate's finding as fix work (stoat#270, design #248 case 2.4): an unbound <c>issue</c> in the repository the worker
+    /// A red gate's finding as fix work (design #248 case 2.4): an unbound <c>issue</c> in the repository the worker
     /// suggested (else the gate's own), briefed with the finding and its evidence, depending on nothing, since an issue's work lands
     /// on its repository's default branch through a person's merge. A person may make it a <c>person</c> node instead (an
     /// environment to set up, "install Xcode"), which names no repository, or a test-run gate, which starts from what the gate does.
@@ -140,7 +140,7 @@ public static class ReviewEndpoints
         static string? blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 
-    /// <summary>A gate finding's brief for its fix node (stoat#270): the worker's brief, then where it came from and its evidence, so
+    /// <summary>A gate finding's brief for its fix node: the worker's brief, then where it came from and its evidence, so
     /// whoever fixes it starts from the failing tests rather than from the gate.</summary>
     public static string GateFixBrief(string gateId, ReviewFinding finding)
     {

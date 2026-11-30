@@ -5,7 +5,7 @@ using Stoat.Coordination.Observations;
 namespace Stoat.Coordination.Plans;
 
 /// <summary>
-/// What is left of a purged plan: its slug, so the plans directory cannot bring it back (stoat#96).
+/// What is left of a purged plan: its slug, so the plans directory cannot bring it back.
 /// The directory import seeds only a plan the store has never had, and after a purge the store has
 /// no record of it, so without this a plan file left in <c>Stoat:PlansPath</c> would return on the
 /// next restart. An explicit import or <c>create_plan</c> of the same slug is not stopped: making a
@@ -35,7 +35,7 @@ public record PlanPurgeResult(
 }
 
 /// <summary>
-/// Hard archive (stoat#96): delete an archived plan and everything that is only about it, after
+/// Hard archive: delete an archived plan and everything that is only about it, after
 /// writing its YAML out. Archiving keeps a plan's history, which is the right default and means the
 /// store only ever grows; purging is for a plan that should not be kept at all.
 /// </summary>
@@ -49,7 +49,7 @@ public record PlanPurgeResult(
 /// <para>
 /// What goes: the plan's stream (and with it every approval), each claim stream with its steps, each
 /// publish baseline, and their documents. What stays: run evidence, which is shared across plans and
-/// has its own retention (stoat#95), and memories filed under the plan, which archive rather than
+/// has its own retention, and memories filed under the plan, which archive rather than
 /// delete by design. Refused while an active plan still depends on one of its nodes.
 /// </para>
 /// <para>

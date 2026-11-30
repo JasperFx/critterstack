@@ -8,7 +8,7 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// The MCP tool reference lists every tool, and says how many there are. It drifted silently once:
-/// <c>export_plan</c> shipped (stoat#65) without a row, under a page still claiming 59 when there
+/// <c>export_plan</c> shipped without a row, under a page still claiming 59 when there
 /// were 60 — found by hand on 2026-10-02.
 /// </summary>
 public class McpToolReferenceTests

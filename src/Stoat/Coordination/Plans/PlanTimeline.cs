@@ -15,8 +15,8 @@ namespace Stoat.Coordination.Plans;
 /// <param name="Link">Where the thing lives, for an issue or a pull request.</param>
 /// <param name="Tone"><c>passed</c>, <c>failed</c> or <c>running</c> when the line has one.</param>
 /// <param name="Sequence">The store's sequence of the event behind the line: the order of two lines with one
-/// <see cref="At"/> (stoat#163). Never on the wire.</param>
-/// <param name="RelayedBy">The plan's lead that applied a person's decision over MCP (stoat#244); <see cref="By"/> is the person.</param>
+/// <see cref="At"/>. Never on the wire.</param>
+/// <param name="RelayedBy">The plan's lead that applied a person's decision over MCP; <see cref="By"/> is the person.</param>
 public record TimelineEntry(
     DateTimeOffset At, string Source, string Provenance, string? Node, string Summary,
     string? By = null, string? Session = null, string? Link = null, string? Tone = null,
@@ -31,7 +31,7 @@ public record TimelineSources(
     IReadOnlyDictionary<string, IReadOnlyList<TimelineEvent>> Claims,
     IReadOnlyDictionary<string, IReadOnlyList<TimelineEvent>> Gates,
     IReadOnlyDictionary<string, IReadOnlyList<TimelineEvent>> GitHub,
-    // Each gate's declared steps, so a run under another command than its step's says so (stoat#122).
+    // Each gate's declared steps, so a run under another command than its step's says so.
     IReadOnlyDictionary<string, IReadOnlyList<GateStep>>? Steps = null);
 
 /// <summary>
@@ -85,7 +85,7 @@ public static class PlanTimeline
         foreach (var (node, events) in sources.GitHub) entries.AddRange(gitHubLines(node, events));
 
         // Two lines in one millisecond go by the store's sequence, newest first, or a gate step's start could read
-        // above its own finish (stoat#163). Stable, so lines from one event keep the order they were said in.
+        // above its own finish. Stable, so lines from one event keep the order they were said in.
         return entries.OrderByDescending(x => x.At).ThenByDescending(x => x.Sequence).ToList();
     }
 
@@ -101,7 +101,7 @@ public static class PlanTimeline
 
     private static TimelineEntry? planLine(TimelineEvent e)
     {
-        // A person's word (stoat#119): its own source, so the page can draw it as a person's and not as a plan edit.
+        // A person's word: its own source, so the page can draw it as a person's and not as a plan edit.
         if (e.Data is PlanNoteAdded note)
             return new TimelineEntry(e.At, "note", "asserted", note.NodeId, note.Text + relayedSuffix(note.RelayedBy), note.By,
                 Link: note.Links?.FirstOrDefault(), Sequence: e.Sequence, RelayedBy: note.RelayedBy);
@@ -146,7 +146,7 @@ public static class PlanTimeline
             _ => null
         };
 
-        // A person's decision a lead relayed (stoat#244) names both: the person as the line's by, the lead in its words.
+        // A person's decision a lead relayed names both: the person as the line's by, the lead in its words.
         var relayedBy = (e.Data as IRelayedDecision)?.RelayedBy;
         return said is { } line
             ? new TimelineEntry(e.At, "plan", "asserted", line.node, line.summary + relayedSuffix(relayedBy), PlanHistory.By(e.Data),
@@ -180,14 +180,14 @@ public static class PlanTimeline
                     yield return new TimelineEntry(e.At, "claim", "asserted", node, $"released by {x.Agent}", x.Agent, Sequence: e.Sequence);
                     break;
 
-                // stoat#200: what a worker says it left out, the line a person needs most.
+                // What a worker says it left out, the line a person needs most.
                 case ClaimScopeReported x:
                     yield return new TimelineEntry(e.At, "claim", "asserted", node, x.LeftOut.Count == 0
                         ? "reported nothing left out"
                         : $"reported leaving out: {string.Join("; ", x.LeftOut)}", x.Agent, Sequence: e.Sequence);
                     break;
 
-                // Questions and who answered them (stoat#114, #120): a lead's answer reads apart from a person's.
+                // Questions and who answered them: a lead's answer reads apart from a person's.
                 case QuestionAsked x:
                     yield return new TimelineEntry(e.At, "claim", "asserted", node,
                         $"{x.Agent} asked{(x.Needs == QuestionNeeds.Agent ? " the lead" : " a person")}: {x.Text}", x.Agent, x.Session, Sequence: e.Sequence);
@@ -203,7 +203,7 @@ public static class PlanTimeline
                         $"{x.By}{(x.ByLead ? " (lead)" : "")} answered: {x.Answer}", x.By, Sequence: e.Sequence);
                     break;
 
-                // stoat#141: an agent that stopped waiting is said, so a question nobody is listening for reads so.
+                // An agent that stopped waiting is said, so a question nobody is listening for reads so.
                 case QuestionWaitTimedOut x:
                     yield return new TimelineEntry(e.At, "claim", "asserted", node, $"{x.Agent} stopped waiting for an answer", x.Agent, Sequence: e.Sequence);
                     break;
@@ -231,7 +231,7 @@ public static class PlanTimeline
                     var span = x.Duration ?? (run is null ? null : x.At - run.At);
                     var took = span is { } t ? $" after {GateOutput.Duration(t)}" : "";
                     var reason = GateOutput.Reason(x.OutputTail) is { } why ? $": {why}" : "";
-                    // A pass under another command than its step declares (stoat#122) never passed the step.
+                    // A pass under another command than its step declares never passed the step.
                     var declared = steps.FirstOrDefault(s => s.Id == run?.Step)?.Run;
                     if (x.ExitCode == 0 && run is not null && !GateCommands.Matches(declared, run.Command))
                     {
@@ -314,7 +314,7 @@ public static class PlanTimeline
                 if (pr.Checks != before.Checks && pr.Checks is { } prChecks)
                     yield return line($"PR #{pr.Number} CI {prChecks}", link, checksTone(prChecks));
 
-                // Whether it can merge, and what a reviewer decided (stoat#130, #132): both are a person's to act on.
+                // Whether it can merge, and what a reviewer decided: both are a person's to act on.
                 if (pr.Mergeable != before.Mergeable && !pr.Merged)
                 {
                     if (pr.Mergeable == "conflicting")

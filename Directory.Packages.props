@@ -19,7 +19,7 @@
       set moves together. One JasperFx across the graph is the property that matters, and
       Central Package Management only pins what a project actually references.
 
-      Bumped again 2026-09-11 (stoat#35): the memory context needs Fisher's FTS5 full-text
+      Bumped again 2026-09-11: the memory context needs Fisher's FTS5 full-text
       index, which arrived in Fisher 1.2.0, so the set moved to the one CritterWatch already
       rides — WolverineFx 6.34.0 / JasperFx 2.67.0 / Fisher 1.3.0. Wolverine 6.34.0 floors
       JasperFx at 2.63.2 and Fisher 1.3.0 floors it at 2.67.0, so 2.67.0 is the one JasperFx
@@ -57,9 +57,9 @@
       the canvas splits into [Zebra, Stoat] and three specs fail. Raised as fisher#284; fixed in
       Wolverine 6.38.0 (wolverine#4448), and Stoat keeps naming its model outright anyway.
 
-      Bumped again 2026-09-21 (stoat#45): to JasperFx 2.73.2, Fisher 1.11.0 and Marten 9.38.0 — the
+      Bumped again 2026-09-21: to JasperFx 2.73.2, Fisher 1.11.0 and Marten 9.38.0 — the
       set carrying the SHARED vector and hybrid search surface (jasperfx#846, JasperFx.Events.Vectors)
-      and both stores' adoption of it. This is the bump stoat#45 was blocked on, and all three moved
+      and both stores' adoption of it. This is the bump the shared search surface was blocked on, and all three moved
       together because the adoption is only real when every tier speaks the shared contract: Fisher
       1.11.0 and Marten.PgVector 9.38.0 each implement IDocumentSearchOperations and delete their own
       copies of the fusion arithmetic, which is what lets Stoat delete its fourth copy.
@@ -91,7 +91,7 @@
       Bumped again 2026-10-22: JasperFx / JasperFx.Events 2.91.0, Fisher 1.21.2 and WolverineFx 6.51.2, the set
       WolverineFx.Bobcat 6.51.2-alpha.1 floors (it took CritterStackSpec from Bobcat core; see the Bobcat block below).
 
-      Bumped again 2026-10-27, for the 0.5.0 preview (stoat#174 asks for CritterWatch 1.1's set): Bobcat 1.0.0,
+      Bumped again 2026-10-27, for the 0.5.0 preview (CritterWatch 1.1's set): Bobcat 1.0.0,
       WolverineFx 6.55.1 (WolverineFx.Bobcat 6.55.1, no longer an alpha), JasperFx / JasperFx.Events 2.96.0 (Wolverine's
       floor), Fisher 1.24.1 (WolverineFx.Fisher's floor) and Marten 9.54.2. CritterWatch main is on WolverineFx 6.55.0,
       JasperFx 2.96.0, Fisher 1.24.1 and Marten 9.54.1.
@@ -235,7 +235,7 @@
     <PackageVersion Include="WolverineFx.Bobcat" Version="6.55.1" />
     <!-- Alba directly, for the spec hosts that booted through Bobcat.Alba's AlbaResource before
          (SpecHost, MonitorHost). No package Stoat references depends on Alba, so this pin is ours
-         alone. 9.0.0 (stoat#249, the .NET 11 train) targets net10.0/net11.0, drops sync bootstrapping
+         alone. 9.0.0 (the .NET 11 train) targets net10.0/net11.0, drops sync bootstrapping
          and returns an awaitable AlbaHostBuilder from AlbaHost.For, so a host is booted with await. -->
     <PackageVersion Include="Alba" Version="9.0.0" />
 

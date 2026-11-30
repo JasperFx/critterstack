@@ -2,12 +2,12 @@ using Stoat.Coordination.Repositories;
 
 namespace Stoat.Coordination.Plans;
 
-/// <summary>The order a plan's repositories read in (stoat#240): what <see cref="PlanStatusView.RepositoryOrder"/> carries, and what
+/// <summary>The order a plan's repositories read in: what <see cref="PlanStatusView.RepositoryOrder"/> carries, and what
 /// <see cref="MergeOrder"/> ranks a plan's merges by.</summary>
 public static class RepositoryOrder
 {
     /// <summary>
-    /// Every repository the plan's cards name, upstream first (stoat#240): a repository everything depends on (JasperFx) above the ones that take it (Marten), and those
+    /// Every repository the plan's cards name, upstream first: a repository everything depends on (JasperFx) above the ones that take it (Marten), and those
     /// above theirs (Wolverine), so the bands read in the order work flows. The plan-level band (no repository) is not in the list: it always comes last.
     /// </summary>
     /// <remarks>

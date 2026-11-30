@@ -3,11 +3,11 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Leads;
 
-// A plan run's lead (stoat#120): the agent session that is the first responder for its workers' questions. Stoat records
+// A plan run's lead: the agent session that is the first responder for its workers' questions. Stoat records
 // it and routes to it; it never depends on it. Whether the lead is alive is read from its own calls (LeadPresence): a lead
 // not heard from for LeadPresence.Window stops being routed to, and every question it was holding is a person's again.
 
-/// <summary>Where an open question is waiting now (stoat#120).</summary>
+/// <summary>Where an open question is waiting now.</summary>
 public static class QuestionRoutes
 {
     /// <summary>With the plan's live lead: marked <see cref="QuestionNeeds.Agent"/>, and the lead's session is alive.</summary>

@@ -8,7 +8,7 @@ function item(key: string, overrides: Partial<NeedsHumanItem> = {}): NeedsHumanI
 
 const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => item(x))
 
-describe('the queue of what waits on you (stoat#223)', () => {
+describe('the queue of what waits on you', () => {
   it('says where you are as "of" the count', () => {
     expect(position([a!, b!, c!], 'b')).toMatchObject({ index: 2, count: 3 })
     expect(position([a!, b!], 'gone')).toBeNull()

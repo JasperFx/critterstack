@@ -8,10 +8,10 @@ import {
 } from '@/lib/reviews'
 
 /**
- * A review node's findings, for a person to decide (stoat#125): accept one (optionally editing the fix node it becomes),
+ * A review node's findings, for a person to decide: accept one (optionally editing the fix node it becomes),
  * reject one with a reason, or sign off a review that found nothing. Nothing here is reachable by an agent.
  *
- * A red test-run gate's findings too (stoat#270): its worker's diagnosis, one finding per cause with its evidence. Accepting one
+ * A red test-run gate's findings too: its worker's diagnosis, one finding per cause with its evidence. Accepting one
  * makes an unbound issue in the repository it suggests (its brief carrying the evidence), or a person's step for an environment,
  * and the gate waits on it. A gate is never signed off: its runs decide it.
  */
@@ -44,7 +44,7 @@ async function act(work: () => Promise<{ ok: true } | { ok: false; reason: strin
 
 function accept(finding: ReviewFinding): Promise<void> {
   const edited = edits[finding.id]!
-  // A gate's proposed brief carries the evidence (stoat#270): an unedited brief is left to the server so the failing tests ride along.
+  // A gate's proposed brief carries the evidence: an unedited brief is left to the server so the failing tests ride along.
   const sent = gate.value && edited.brief === finding.brief ? { ...edited, brief: '' } : edited
   return act(() => acceptFinding(props.slug, props.node, finding.id, sent, currentActor()))
 }

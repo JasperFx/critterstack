@@ -1,5 +1,5 @@
 /**
- * A person's note on a plan or a node (stoat#119): a fact no poll can see, put on the record as a person's word. It
+ * A person's note on a plan or a node: a fact no poll can see, put on the record as a person's word. It
  * moves no status, so the page shows it beside what Stoat observed, never instead of it. People only: there is no
  * MCP twin, and an agent's notes ride its claim.
  */

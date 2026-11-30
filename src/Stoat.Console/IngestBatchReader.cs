@@ -17,7 +17,7 @@ public sealed record IngestedBatch(MonitorEvent[] Events, IReadOnlyList<string> 
 }
 
 /// <summary>
-/// Reads <c>POST /api/ingest</c>'s body one record at a time (stoat#157). Binding the whole batch as
+/// Reads <c>POST /api/ingest</c>'s body one record at a time. Binding the whole batch as
 /// <c>MonitorEvent[]</c> through STJ's polymorphism rejected the batch when ONE record carried a
 /// <c>type</c> this console has no contract for — so a newer Bobcat's additive record kind cost a
 /// console every event in the same batch, including the run_started and run_finished around it.
@@ -112,7 +112,7 @@ public static class IngestBatchReader
 }
 
 /// <summary>
-/// How many records ingestion skipped since this console started, by kind (stoat#157): the count a
+/// How many records ingestion skipped since this console started, by kind: the count a
 /// person asks for when a newer publisher's events are "not showing up". <c>GET /api/ingest/skipped</c>
 /// reads it; nothing resets it but a restart.
 /// </summary>

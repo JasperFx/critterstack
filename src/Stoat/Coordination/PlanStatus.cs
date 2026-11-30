@@ -22,26 +22,26 @@ public record ObservationStores(
     SpecEvidenceCache Specs,
     ClaimSnapshot Claims)
 {
-    /// <summary>The plans' leads heard from lately (stoat#120), from memory: whether a lead is there to answer. Never stored.</summary>
+    /// <summary>The plans' leads heard from lately, from memory: whether a lead is there to answer. Never stored.</summary>
     public Leads.LeadPresence Leads { get; init; } = new();
 
     /// <summary>
-    /// The active repositories (stoat#70) — what a publish node needs to be attributed to the one
+    /// The active repositories — what a publish node needs to be attributed to the one
     /// repository whose <c>publishes</c> names its package. Asserted;
     /// here so a plan's per-repository pills ride the same derivation and the same pushes as its
     /// status.
     /// </summary>
     public RepositoryRegistry Repositories { get; init; } = new([]);
 
-    /// <summary>Test-run gates' own evidence (stoat#98): <c>critterstack gate exec</c> runs, observed, and
+    /// <summary>Test-run gates' own evidence: <c>critterstack gate exec</c> runs, observed, and
     /// asserted results, which decide a gate only where a person allowed them.</summary>
     public Gates.GateEvidenceCache Gates { get; init; } = new();
 
-    /// <summary>In-flight Bobcat runs' live progress (stoat#99), from the run console's memory at load.
+    /// <summary>In-flight Bobcat runs' live progress, from the run console's memory at load.
     /// Never stored; empty with no console in this process.</summary>
     public Gates.LiveRunCache LiveRuns { get; init; } = new();
 
-    /// <summary>Which tests a red gate's Bobcat runs failed (stoat#269), from the run receiver's memory at load, read only for the runs a
+    /// <summary>Which tests a red gate's Bobcat runs failed, from the run receiver's memory at load, read only for the runs a
     /// red gate names. Never stored; empty with no console in this process.</summary>
     public Gates.FailingTestCache FailingTests { get; init; } = new();
 
@@ -49,14 +49,14 @@ public record ObservationStores(
     /// sweep, or with no GitHub token.</summary>
     public CheckCountsCache CheckCounts { get; init; } = new();
 
-    /// <summary>Review nodes' findings and the decisions on them (stoat#125).</summary>
+    /// <summary>Review nodes' findings and the decisions on them.</summary>
     public Reviews.ReviewCache Reviews { get; init; } = new();
 
-    /// <summary>The configured folder feeds by name (stoat#217): where a local pack is written and read. Configuration, not an
+    /// <summary>The configured folder feeds by name: where a local pack is written and read. Configuration, not an
     /// observation; empty when none is configured, and then no publish node is a local pack.</summary>
     public IReadOnlyDictionary<string, string> FolderFeeds { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Why the GitHub sweep cannot see GitHub (stoat#168): no token, or a spent rate limit; null when it can.
+    /// <summary>Why the GitHub sweep cannot see GitHub: no token, or a spent rate limit; null when it can.
     /// Memory only. A never-observed issue, pr or consume node carries it as its detail.</summary>
     public string? GitHubProblem { get; init; }
 
@@ -87,11 +87,11 @@ public record NodeStatusView(
     /// <summary>The owning plan's colour — what the board and the DAG paint the node with.</summary>
     public string Color { get; init; } = "";
 
-    /// <summary>The repository this node belongs to (stoat#210), spelled as its <see cref="PlanStatusView.Repositories"/> pill is, because the pills are
+    /// <summary>The repository this node belongs to, spelled as its <see cref="PlanStatusView.Repositories"/> pill is, because the pills are
     /// counted from this. Null is the plan-level pill: slices, gates, and publishes no single repository claims. Never worked out from <see cref="Ref"/>.</summary>
     public string? Repository { get; init; }
 
-    /// <summary>What a person owes on this node (stoat#210), from <see cref="Plans.NodeNeeds"/>: the same answer as <see cref="PlanStatusView.Needs"/>, with
+    /// <summary>What a person owes on this node, from <see cref="Plans.NodeNeeds"/>: the same answer as <see cref="PlanStatusView.Needs"/>, with
     /// nothing cut off. What a filter reads. <c>merge</c> is an open PR under <c>manual-review</c>, never the policy.</summary>
     public IReadOnlyList<string> Needs { get; init; } = [];
 
@@ -99,21 +99,21 @@ public record NodeStatusView(
     /// The ready board sorts by it; "blocked on" is the not-done nodes with the most of it.</summary>
     public int Unblocks { get; init; }
 
-    /// <summary>Which of five classes the card is in (stoat#233): <c>you</c> / <c>broken</c> / <c>held</c> / <c>moving</c> / <c>waiting</c>
-    /// (<see cref="Plans.Stances"/>). Null when done, unless still <see cref="Landing"/> (stoat#261). <c>you</c> is exactly <see cref="Needs"/> being non-empty.</summary>
+    /// <summary>Which of five classes the card is in: <c>you</c> / <c>broken</c> / <c>held</c> / <c>moving</c> / <c>waiting</c>
+    /// (<see cref="Plans.Stances"/>). Null when done, unless still <see cref="Landing"/>. <c>you</c> is exactly <see cref="Needs"/> being non-empty.</summary>
     public string? Stance { get; init; }
 
     /// <summary>The stance in a few words: "your go-ahead", "CI failing", "machine reserved".</summary>
     public string? StanceWhy { get; init; }
 
-    /// <summary>For a waiting card that is not ready, what it is ultimately waiting on (stoat#233), most urgent first, at most
+    /// <summary>For a waiting card that is not ready, what it is ultimately waiting on, most urgent first, at most
     /// <see cref="Plans.NodeStances.MaxBlockers"/>: the frontier upstream, across plans.</summary>
     public IReadOnlyList<Plans.NodeBlocker>? BlockedBy { get; init; }
 
     /// <summary>How many root blockers there were before <see cref="BlockedBy"/> was cut.</summary>
     public int? BlockedByTotal { get; init; }
 
-    /// <summary>On a card that needs a person, is broken or is held: how many not-done nodes, across every plan, wait on it (stoat#233).</summary>
+    /// <summary>On a card that needs a person, is broken or is held: how many not-done nodes, across every plan, wait on it.</summary>
     public int? Holds { get; init; }
 
     /// <summary>The distinct plans among those dependents (excluding the home plan).</summary>
@@ -134,7 +134,7 @@ public record NodeStatusView(
     public CheckCounts? CheckCounts { get; init; }
 
     /// <summary>
-    /// Every pull request on an issue or pr node, one each (stoat#130): an issue's closing PRs, open, merged and closed,
+    /// Every pull request on an issue or pr node, one each: an issue's closing PRs, open, merged and closed,
     /// in GitHub's order, or a pr node's own. Number, state, CI with the failing checks named, review decision and
     /// mergeability. The card's PR line, the "needs a human" strip and the MCP payloads all
     /// read this one list. Null on every other kind, and when nothing has been observed.
@@ -150,116 +150,116 @@ public record NodeStatusView(
     /// <summary>The session the claimant named when it claimed or reported, as it said it; null when it named none.</summary>
     public string? ClaimSession { get; init; }
 
-    /// <summary>What the holder asked a person and is waiting on (stoat#114), or null. Shown, and read by nothing that
+    /// <summary>What the holder asked a person and is waiting on, or null. Shown, and read by nothing that
     /// decides a status.</summary>
     public Claims.ClaimQuestion? Question { get; init; }
 
-    /// <summary>Where <see cref="Question"/> is waiting (stoat#120): <c>lead</c>, with the plan's live lead, or
+    /// <summary>Where <see cref="Question"/> is waiting: <c>lead</c>, with the plan's live lead, or
     /// <c>person</c>. A person can answer either.</summary>
     public string? QuestionRoute { get; init; }
 
     /// <summary>A slice node's Event Modeling slice name (the id unless it says otherwise): what the Event Model tools'
-    /// warnings (stoat#91) and the canvas join on. Null for every other kind.</summary>
+    /// warnings and the canvas join on. Null for every other kind.</summary>
     public string? Slice { get; init; }
 
-    /// <summary>The machine resources this ready node waits on (stoat#191): "waiting on heavy". Presentation; the derived status and
+    /// <summary>The machine resources this ready node waits on: "waiting on heavy". Presentation; the derived status and
     /// readiness are unchanged.</summary>
     public IReadOnlyList<string>? WaitingOn { get; init; }
 
-    /// <summary>This node's own merge turned its repository's default branch red (stoat#259): the merged PR whose merge commit is exactly
+    /// <summary>This node's own merge turned its repository's default branch red: the merged PR whose merge commit is exactly
     /// where the sweep saw the branch turn, what fails there and since when (<see cref="GitHub.BaseBreaks"/>). The card's amber line, and
     /// the <c>fix-base</c> need while no fix node exists. Null once the branch is green, and for a red no node's merge began.</summary>
     public GitHub.BrokeBaseView? BrokeBase { get; init; }
 
-    /// <summary>This node is a proposed fix for a red default branch (stoat#260, <see cref="Plans.BaseFixes"/>): which red, who proposed it,
+    /// <summary>This node is a proposed fix for a red default branch (<see cref="Plans.BaseFixes"/>): which red, who proposed it,
     /// whether anyone else has touched it since, and whether the red is over.</summary>
     public Plans.BaseFixView? BaseFix { get; init; }
 
-    /// <summary>The dependencies that are not done, spelled as the plan spells them (stoat#227), or null when every one is. What a merge-on-green
+    /// <summary>The dependencies that are not done, spelled as the plan spells them, or null when every one is. What a merge-on-green
     /// PR waits on: a node can have its PR open before an edge is added under it, and readiness says nothing about a node already past it.</summary>
     public IReadOnlyList<string>? Unmet { get; init; }
 
-    /// <summary>Whether a ready node nobody is on is free for an agent to take, and what holds it when it is not (stoat#176): a
+    /// <summary>Whether a ready node nobody is on is free for an agent to take, and what holds it when it is not: a
     /// person's go-ahead, a machine resource, an exclusive node. Null for a node that is not ready, is claimed, or is of a kind no
     /// agent works. Presentation; the derived status and readiness are unchanged.</summary>
     public Plans.NodeLaunch? Launch { get; init; }
 
-    /// <summary>The version a consume node's upstream has shipped and its pin has not caught up to (stoat#196). Null while it is still waiting on the publish.</summary>
+    /// <summary>The version a consume node's upstream has shipped and its pin has not caught up to. Null while it is still waiting on the publish.</summary>
     public string? BumpDue { get; init; }
 
-    /// <summary>A version diamond on a consume node's pin (stoat#231): an upstream release in the plan needs this package at a higher version than this
+    /// <summary>A version diamond on a consume node's pin: an upstream release in the plan needs this package at a higher version than this
     /// repository pins, so NuGet lifts it under the projects that take that release. A warning a person acts on, never a status change.</summary>
     public IReadOnlyList<string>? VersionSkew { get; init; }
 
-    /// <summary>A publish node on a folder feed (stoat#217): the version to pack next, the feed, and the repository's way of
+    /// <summary>A publish node on a folder feed: the version to pack next, the feed, and the repository's way of
     /// packing. Null for a publish to a real feed.</summary>
     public NuGet.LocalPackView? Pack { get; init; }
 
-    /// <summary>A real publish that a local pack rehearses (stoat#220): the rehearsal's id. A person publishes it, and then the pins
+    /// <summary>A real publish that a local pack rehearses: the rehearsal's id. A person publishes it, and then the pins
     /// that took the rehearsal are due to move to it.</summary>
     public string? RehearsedBy { get; init; }
 
-    /// <summary>A consume node's pin (stoat#218): the package, the manifest, the branch, and where a rehearsed pin
-    /// stands in the replay (stoat#220).</summary>
+    /// <summary>A consume node's pin: the package, the manifest, the branch, and where a rehearsed pin
+    /// stands in the replay.</summary>
     public NuGet.ConsumePinView? Pin { get; init; }
 
-    /// <summary>What the node's worker reported leaving out (stoat#200), or null.</summary>
+    /// <summary>What the node's worker reported leaving out, or null.</summary>
     public Claims.ScopeReport? Partial { get; init; }
 
-    /// <summary>An issue node that reads done while a PR closing it is still open (stoat#261): its status stays done, and its dependents read it
+    /// <summary>An issue node that reads done while a PR closing it is still open: its status stays done, and its dependents read it
     /// as not done (readiness, <see cref="Unmet"/>, <see cref="BlockedBy"/>) until the PR merges or a person closes it. Null otherwise.</summary>
     public Plans.NodeLanding? Landing { get; init; }
 
-    /// <summary>On a node a person owes a merge (stoat#267): its place in the plan's merge order, upstream first, and the upstream PRs still open that it
+    /// <summary>On a node a person owes a merge: its place in the plan's merge order, upstream first, and the upstream PRs still open that it
     /// should follow (<c>after #790 (weasel-tfm): this depends on it</c>). Null on every other node.</summary>
     public Plans.MergeOrderView? MergeOrder { get; init; }
 
-    /// <summary>The person who accepted the node's partial work (stoat#200), while that acceptance stands; a person can send it back (stoat#229).</summary>
+    /// <summary>The person who accepted the node's partial work, while that acceptance stands; a person can send it back.</summary>
     public Plans.AgentApproval? PartialAccepted { get; init; }
 
-    /// <summary>A person does this node (stoat#199): no agent is offered it or may claim it, and it is an action for them when ready.</summary>
+    /// <summary>A person does this node: no agent is offered it or may claim it, and it is an action for them when ready.</summary>
     public bool ForPerson { get; init; }
 
-    /// <summary>The person who marked this node of theirs done (stoat#199), and when.</summary>
+    /// <summary>The person who marked this node of theirs done, and when.</summary>
     public Plans.AgentApproval? MarkedDone { get; init; }
 
-    /// <summary>The skills this node's work uses (stoat#185), resolved from the node, its plan and its kind: what a session that takes
+    /// <summary>The skills this node's work uses, resolved from the node, its plan and its kind: what a session that takes
     /// the node is told to load. Null for none.</summary>
     public IReadOnlyList<string>? Skills { get; init; }
 
-    /// <summary>A review node's findings and the decisions on them (stoat#125): what the plan page shows a person to decide.</summary>
+    /// <summary>A review node's findings and the decisions on them: what the plan page shows a person to decide.</summary>
     public Reviews.ReviewRecord? Review { get; init; }
 
-    /// <summary>A person's go-ahead for the agent loop to claim this node (stoat#68), or null.
+    /// <summary>A person's go-ahead for the agent loop to claim this node, or null.
     /// Only issue nodes take one, and the loop launches against none that lacks it.</summary>
     public Plans.AgentApproval? ApprovedForAgents { get; init; }
 
-    /// <summary>A person could give this node its go-ahead now (stoat#127): an issue, bound, not done, not yet approved
+    /// <summary>A person could give this node its go-ahead now: an issue, bound, not done, not yet approved
     /// (<see cref="Plans.GoAhead.WhyNot"/>). What the plan page's "approve all" in a column picks.</summary>
     public bool Approvable { get; init; }
 
-    /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/> (stoat#191): one heavy node at a time on the machine. Shown on the card.</summary>
+    /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/>: one heavy node at a time on the machine. Shown on the card.</summary>
     public bool Heavy { get; init; }
 
-    /// <summary>The node keeps the machine to itself while it runs (stoat#221, <c>exclusive: machine</c>). Shown on the card.</summary>
+    /// <summary>The node keeps the machine to itself while it runs (<c>exclusive: machine</c>). Shown on the card.</summary>
     public bool Exclusive { get; init; }
 
-    /// <summary>The node is kept for a cloud agent (stoat#140): the plan's own <c>agent: cloud</c>.
+    /// <summary>The node is kept for a cloud agent: the plan's own <c>agent: cloud</c>.
     /// No session on this machine should take it. Null once the node is done.</summary>
     public Plans.CloudMark? Cloud { get; init; }
 
-    /// <summary><c>cloud</c> when the claim's holder is a cloud agent (stoat#140), which no probe here can see: its
+    /// <summary><c>cloud</c> when the claim's holder is a cloud agent, which no probe here can see: its
     /// health is its lease. Null for a local holder or no claim.</summary>
     public string? ClaimWhere { get; init; }
 
-    /// <summary>Where a person watches the claim's holder: a cloud session's page (stoat#140), or null.</summary>
+    /// <summary>Where a person watches the claim's holder: a cloud session's page, or null.</summary>
     public string? ClaimLink { get; init; }
 
     /// <summary>A person allowed this test-run gate to be decided by an agent's asserted result
-    /// (stoat#98), or null. Without it an assertion is recorded and never moves the gate.</summary>
+    ///, or null. Without it an assertion is recorded and never moves the gate.</summary>
     public Plans.AgentApproval? AssertionsAllowed { get; init; }
 
-    /// <summary>The latest note a person left on this node (stoat#119): their word, shown, and read by nothing that
+    /// <summary>The latest note a person left on this node: their word, shown, and read by nothing that
     /// decides a status.</summary>
     public Plans.PlanNote? PersonNote { get; init; }
 
@@ -268,52 +268,52 @@ public record NodeStatusView(
     /// person). Null for every other kind, and for a gate nothing has spoken for yet.</summary>
     public string? Evidence { get; init; }
 
-    /// <summary>A test-run gate's declared steps and where each stands (stoat#99); null when it declares none.</summary>
+    /// <summary>A test-run gate's declared steps and where each stands; null when it declares none.</summary>
     public IReadOnlyList<Gates.GateStepView>? Steps { get; init; }
 
-    /// <summary>The repository's own gates on this work (stoat#189), for an issue or pr node in a repository that declares any with a role.</summary>
+    /// <summary>The repository's own gates on this work, for an issue or pr node in a repository that declares any with a role.</summary>
     public IReadOnlyList<Gates.LocalGateView>? LocalGates { get; init; }
 
-    /// <summary>Set on an issue or pr node whose repository has CI off on purpose (stoat#224): nothing waits for checks, and the work
+    /// <summary>Set on an issue or pr node whose repository has CI off on purpose: nothing waits for checks, and the work
     /// is proven with the repository's commit gate instead.</summary>
     public Repositories.CiOffView? CiOff { get; init; }
 
-    /// <summary>The Bobcat runs that decided a gate with no steps when its suite was a Bobcat <c>Gate</c> (stoat#182): one per
+    /// <summary>The Bobcat runs that decided a gate with no steps when its suite was a Bobcat <c>Gate</c>: one per
     /// unit, the same cards a step's units get.</summary>
     public IReadOnlyList<Gates.GateUnitView>? Units { get; init; }
 
     /// <summary>The one clean commit a done test-run gate's <c>critterstack gate exec</c> evidence passed on
-    /// (<see cref="Gates.GateVerdict.ProvenAt"/>, stoat#111); null otherwise, and always null for a gate a
+    /// (<see cref="Gates.GateVerdict.ProvenAt"/>); null otherwise, and always null for a gate a
     /// Bobcat run decided.</summary>
     public string? ProvenAt { get; init; }
 
-    /// <summary>What a done test-run gate proved (stoat#228): the commit its runs passed on, and whether the tree was dirty. Null for a
+    /// <summary>What a done test-run gate proved: the commit its runs passed on, and whether the tree was dirty. Null for a
     /// gate whose runs name no single commit.</summary>
     public Gates.GateProofView? Proof { get; init; }
 
-    /// <summary>Why a test-run gate's pass is <c>stale</c> though it passed (stoat#256): <c>dirty</c>, the tree had uncommitted changes. A
+    /// <summary>Why a test-run gate's pass is <c>stale</c> though it passed: <c>dirty</c>, the tree had uncommitted changes. A
     /// person may accept it as it stands (<see cref="StalePassAccepted"/>); null for every other gate.</summary>
     public string? StalePass { get; init; }
 
-    /// <summary>Who accepted the gate's stale pass as it stands (stoat#256), while that pass is still its newest; null otherwise.</summary>
+    /// <summary>Who accepted the gate's stale pass as it stands, while that pass is still its newest; null otherwise.</summary>
     public Plans.AgentApproval? StalePassAccepted { get; init; }
 
-    /// <summary>How far the gate's running Bobcat run has got (stoat#99), live; null unless one is in flight.</summary>
+    /// <summary>How far the gate's running Bobcat run has got, live; null unless one is in flight.</summary>
     public Gates.LiveRunProgress? Progress { get; init; }
 
-    /// <summary>What kind of red a failed test-run gate with no steps is (stoat#269), as a step says it (<see cref="Gates.GateStepView.Failure"/>):
+    /// <summary>What kind of red a failed test-run gate with no steps is, as a step says it (<see cref="Gates.GateStepView.Failure"/>):
     /// <c>build</c>, <c>tests</c>, <c>timeout</c>, <c>mismatch</c> or <c>abandoned</c>. ⚠️ Description only; a gate with steps says it per step.</summary>
     public string? Failure { get; init; }
 
-    /// <summary>How many tests a failed gate with no steps failed, for <c>tests ✕ 12</c> (stoat#269).</summary>
+    /// <summary>How many tests a failed gate with no steps failed, for <c>tests ✕ 12</c>.</summary>
     public int? FailedTests { get; init; }
 
-    /// <summary>Which tests a failed gate with no steps failed (stoat#269), at most five on a card, from the run receiver's memory: never stored.</summary>
+    /// <summary>Which tests a failed gate with no steps failed, at most five on a card, from the run receiver's memory: never stored.</summary>
     public IReadOnlyList<Gates.FailingTestView>? Failing { get; init; }
 
     /// <summary>An issue or pr node's merge policy, <c>manual-review</c> or <c>merge-on-green</c>;
     /// null on every other kind. A manual-review PR that is open is a person's ready work — the
-    /// ready board's "needs a human" strip (stoat#66) reads it.</summary>
+    /// ready board's "needs a human" strip reads it.</summary>
     public string? Merge { get; init; }
 }
 
@@ -333,7 +333,7 @@ public record PlanStatusView(
     public IReadOnlyList<NodeStatusView> Borrowed { get; init; } = [];
 
     /// <summary>
-    /// When the plan last moved (stoat#71): the latest of its last edit, a claim event on one of
+    /// When the plan last moved: the latest of its last edit, a claim event on one of
     /// its nodes (a release included), and its nodes' own <see cref="NodeStatusView.ObservedAt"/>.
     /// Every one of those is about that node alone — a gate's is its correlated run, a slice's its
     /// own specs' freshest verdict — so a suite run for someone else's tag moves nothing here.
@@ -342,7 +342,7 @@ public record PlanStatusView(
     public DateTimeOffset? LastActivityAt { get; init; }
 
     /// <summary>
-    /// The repositories this plan touches, as <c>done/total</c> per repository (stoat#70), attributed
+    /// The repositories this plan touches, as <c>done/total</c> per repository, attributed
     /// by <see cref="RepositoryAttribution"/> — the same rule the repository lanes count through. The
     /// pill with a null <see cref="RepositoryPillView.Repository"/> is the plan-level one: slices,
     /// gates, and publishes no single repository claims.
@@ -352,24 +352,24 @@ public record PlanStatusView(
     /// <summary>Someone is working this plan right now: one of its nodes has a live claim, whose lease its holder renews.</summary>
     public bool Live { get; init; }
 
-    /// <summary>The agent session leading the plan's run, and whether it is heard from (stoat#120), or null.</summary>
+    /// <summary>The agent session leading the plan's run, and whether it is heard from, or null.</summary>
     public Leads.PlanLeadView? Lead { get; init; }
 
-    /// <summary>The machine kept for the exclusive node that holds a claim (stoat#221), in whichever plan it is: the same on every plan,
+    /// <summary>The machine kept for the exclusive node that holds a claim, in whichever plan it is: the same on every plan,
     /// since it holds them all.</summary>
     public Claims.MachineReservationView? Reservation { get; init; }
 
-    /// <summary>The resources the whole machine shares (stoat#191), each with its capacity and who holds it: the same on every plan, since they hold
+    /// <summary>The resources the whole machine shares, each with its capacity and who holds it: the same on every plan, since they hold
     /// across plans. Null when no active plan uses one.</summary>
     public IReadOnlyList<Claims.MachineResourceView>? MachineResources { get; init; }
 
-    /// <summary>What the plan needs from a person, grouped by action (stoat#196), or null when it needs nothing.</summary>
+    /// <summary>What the plan needs from a person, grouped by action, or null when it needs nothing.</summary>
     public Plans.PlanNeedsView? Needs { get; init; }
 
-    /// <summary>Every repository the plan's cards name, upstream first (stoat#240): the order of the plan page's bands.</summary>
+    /// <summary>Every repository the plan's cards name, upstream first: the order of the plan page's bands.</summary>
     public IReadOnlyList<string> RepositoryOrder { get; init; } = [];
 
-    /// <summary>Why Stoat cannot read GitHub right now (stoat#151, #168): no token, a spent rate limit and when it resets,
+    /// <summary>Why Stoat cannot read GitHub right now: no token, a spent rate limit and when it resets,
     /// or a sweep failing and since when. Only on a plan with issue, pr or consume nodes, whose states are then what
     /// Stoat last saw. Null when the sweep is healthy.</summary>
     public string? GitHubProblem { get; init; }
@@ -402,7 +402,7 @@ public record PlanStatusView(
 ///    someone; publish and consume nodes wait for evidence; gates wait for a run).
 ///
 /// Ready = not done/missing/running, and every dependency done — wherever it lives. A dependency still landing its PR
-/// (<see cref="NodeStatusView.Landing"/>, stoat#261) is not done for this.
+/// (<see cref="NodeStatusView.Landing"/>) is not done for this.
 /// Dependencies cross plans (<see cref="PlanRefs"/>), so the derivation runs over EVERY plan in
 /// one global dependency order (<see cref="ForAll"/>); <see cref="For"/> is the single-plan
 /// projection of it, in which a cross-plan reference to a plan that is not loaded is simply
@@ -473,14 +473,14 @@ public static class PlanStatus
         // comparison target for downstream consume nodes, keyed globally.
         var published = new Dictionary<string, (string Package, PackageVersion Version)>();
 
-        // Every real release a plan has shipped, read before the walk (stoat#231): a consume is behind a newer publish of its package in its plan or
+        // Every real release a plan has shipped, read before the walk: a consume is behind a newer publish of its package in its plan or
         // a plan it borrows from even when that publish is not upstream of it, so dependency order cannot be what decides which ones it has seen.
         var shipped = entries
             .Where(x => x.Node is { Kind: PlanNodeKind.Publish, Rehearses: null })
             .Select(x => (x.Plan.Slug, x.Node.Package, Version: realShipped(x.Plan.Slug, x.Node, stores)))
             .Where(x => x.Version is not null && !LocalPacks.IsLocal(x.Version.Text))
             .ToList();
-        // Every brief carrying a base-red marker (stoat#259): a fix node for a red default branch, wherever it is.
+        // Every brief carrying a base-red marker: a fix node for a red default branch, wherever it is.
         var fixBriefs = entries.Where(x => GitHub.BaseBreaks.Mentions(x.Node.Brief)).Select(x => (x.Key, x.Node.Brief!)).ToList();
         var inScope = plans.ToDictionary(x => x.Slug,
             x => entries.Where(e => e.Plan == x).SelectMany(e => e.Deps).Select(d => byKey.GetValueOrDefault(d)?.Plan.Slug).Append(x.Slug)
@@ -504,12 +504,12 @@ public static class PlanStatus
             if (plan.Document.BaseFixes.GetValueOrDefault(node.Id) is { } proposal)
                 view = view with { BaseFix = Plans.BaseFixes.View(proposal, stores.CheckCounts.BaseFor(proposal.Repo)) };
 
-            // A person's word that a node of theirs is done (stoat#199). Only a person's node can carry one, and it wins over
+            // A person's word that a node of theirs is done. Only a person's node can carry one, and it wins over
             // whatever else the node would say, which is the whole point of marking it.
             if (plan.Document.MarkedDone.GetValueOrDefault(node.Id) is { } marked && Plans.PersonNode.Is(node))
                 view = view with { Status = "done", Detail = $"marked done by {marked.By}", ObservedAt = marked.At, MarkedDone = marked };
 
-            // A worker said it left work out (stoat#200). A green PR can close an issue whatever it delivered, and a missing thing breaks no
+            // A worker said it left work out. A green PR can close an issue whatever it delivered, and a missing thing breaks no
             // test, so this is what stops a dependent starting on work that isn't there. An accept from before a later report does not count.
             if (node.Kind == PlanNodeKind.Issue && stores.Claims.Latest(plan.Slug, node.Id)?.Scope is { } scope)
             {
@@ -549,7 +549,7 @@ public static class PlanStatus
 
             if (node.Kind == PlanNodeKind.Slice) view = view with { Slice = node.Slice ?? node.Id };
 
-            // A resolved review whose accepted fix nodes are not all done is still fixing (stoat#125). Only its fixes: like
+            // A resolved review whose accepted fix nodes are not all done is still fixing. Only its fixes: like
             // any node, its own done does not wait on whatever it started from.
             if (node.Kind == PlanNodeKind.Review && view.Status == "done"
                 && stores.Reviews.For(plan.Slug, node.Id)?.FixNodes.Where(x => !doneKeys.Contains(PlanRefs.Qualify(plan.Slug, x))).ToList() is { Count: > 0 } fixing)
@@ -557,7 +557,7 @@ public static class PlanStatus
                 view = view with { Status = "fixing", Detail = $"{view.Detail}; waiting on {string.Join(", ", fixing)}" };
             }
 
-            // A red gate's worker diagnosed it into findings (stoat#270): while one waits on a person the gate reads `findings`, not
+            // A red gate's worker diagnosed it into findings: while one waits on a person the gate reads `findings`, not
             // ready, so nobody runs it into the same red again. An accepted one is a fix node the gate depends on, so the dependency
             // check holds it after that; once every fix is done it is ready again. A run in flight or a pass outranks the findings.
             if (node.Kind == PlanNodeKind.TestRunGate && stores.Reviews.For(plan.Slug, node.Id) is { Submitted: true } gateFindings)
@@ -579,7 +579,7 @@ public static class PlanStatus
                 }
             }
 
-            // Landing (stoat#261): a done issue whose closing PR is still open is done on its card and not done for its dependents, so none of
+            // Landing: a done issue whose closing PR is still open is done on its card and not done for its dependents, so none of
             // them starts from a branch without that PR's work. Its own status is untouched.
             view = view with { Landing = Plans.Landing.Of(view) };
             if (Plans.Landing.Done(view)) doneKeys.Add(entry.Key);
@@ -592,7 +592,7 @@ public static class PlanStatus
                         && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);
-            // The go-ahead is stamped HERE and nowhere else (stoat#127): every read of a node —
+            // The go-ahead is stamped HERE and nowhere else: every read of a node —
             // plan_status, next_ready_nodes, /api/plans/ready, the page — reads these fields.
             view = view with
             {
@@ -619,7 +619,7 @@ public static class PlanStatus
                 Color = plan.Document!.Color,
                 Repository = repositoryOf[plan.Slug][node.Id],
                 CiOff = ciOff,
-                // A conflict resolution under CI off waits for the commit gate on its head (stoat#268); with CI on this changes nothing.
+                // A conflict resolution under CI off waits for the commit gate on its head; with CI on this changes nothing.
                 Prs = ciOff is null ? view.Prs
                     : view.Prs?.Select(pr => pr.WithResolutionTested(ciOff, head => Gates.LocalGates.PassedOn(ciOff.Gate, stores.Gates.For(plan.Slug, node.Id), head))).ToList(),
                 Skills = Plans.WorkerSkills.For(node, plan.Document!.Skills) is { Count: > 0 } skills ? skills : null,
@@ -627,10 +627,10 @@ public static class PlanStatus
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
-            // Read last, over everything stamped above: the claim, the go-ahead and the plan's agent: cloud (stoat#176).
+            // Read last, over everything stamped above: the claim, the go-ahead and the plan's agent: cloud.
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a go-ahead is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
-            // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need (stoat#210).
+            // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need.
             views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched) };
         }
 
@@ -649,8 +649,8 @@ public static class PlanStatus
             // document's order is the author's narrative.
             var own = document.Nodes.Select(n => views[PlanRefs.Qualify(plan.Slug, n.Id)]).ToArray();
 
-            // The repository's own gates on this node's work (stoat#189): against the open PR's head, once per load.
-            // A landing node's PR is still open (stoat#261), and merge-on-green may read a stand-in gate on it.
+            // The repository's own gates on this node's work: against the open PR's head, once per load.
+            // A landing node's PR is still open, and merge-on-green may read a stand-in gate on it.
             own = own.Select(x => document.FindNode(x.Id) is { } node && Gates.LocalGates.Applies(node.Kind) && (x.Status != "done" || x.Landing is not null)
                 ? x with
                 {
@@ -659,19 +659,19 @@ public static class PlanStatus
                 }
                 : x).ToArray();
 
-            // A resource every plan on the machine shares (stoat#191): held by another plan's or repository's node, a running gate included.
+            // A resource every plan on the machine shares: held by another plan's or repository's node, a running gate included.
             if (machineResources.Count > 0)
                 own = own.Select(x => document.FindNode(x.Id) is { } node && Claims.MachineResources.UsedBy(document, node) is { Count: > 0 } used
                     ? Claims.MachineResources.Stamp(x, Claims.MachineResources.Blocking(machineResources, used, plan.Slug, node.Id), stores.Gates.AsOf)
                     : x).ToArray();
 
-            // Last: an exclusive node holds every plan's ready nodes, whatever else had room for them (stoat#221).
+            // Last: an exclusive node holds every plan's ready nodes, whatever else had room for them.
             if (reservation is not null) own = own.Select(x => Claims.MachineReservation.Stamp(x, plan.Slug, reservation)).ToArray();
 
             stampedPlans.Add((plan, own));
         }
 
-        // Last, over everything above (stoat#233): each card's class, what a stopping node holds, and a waiting card's root blockers, across plans.
+        // Last, over everything above: each card's class, what a stopping node holds, and a waiting card's root blockers, across plans.
         var finals = new Dictionary<string, NodeStatusView>(views);
         foreach (var (plan, own) in stampedPlans)
         {
@@ -690,7 +690,7 @@ public static class PlanStatus
             .Select(v => v!)
             .ToArray();
 
-        // The order a plan's merges should land in (stoat#267), upstream first, over the stances (it reads Holds) and each plan's repository order.
+        // The order a plan's merges should land in, upstream first, over the stances (it reads Holds) and each plan's repository order.
         var repositoryOrders = stampedPlans.ToDictionary(x => x.Plan.Slug, x => Plans.RepositoryOrder.For(
             x.Own.Select(o => finals[PlanRefs.Qualify(x.Plan.Slug, o.Id)]).ToArray(), borrowedOf(x.Plan.Document!), x.Plan.Slug, stores.Repositories));
         finals = Plans.MergeOrder.Stamp(finals, depsByKey, stampedPlans
@@ -731,7 +731,7 @@ public static class PlanStatus
         return result;
     }
 
-    /// <summary>The plan's version diamonds (stoat#231), stamped on the low pins after every node is derived, since a diamond needs every consume's pin.</summary>
+    /// <summary>The plan's version diamonds, stamped on the low pins after every node is derived, since a diamond needs every consume's pin.</summary>
     private static void versionSkew(RegisteredPlan plan, Dictionary<string, NodeStatusView> views, ObservationStores stores)
     {
         var document = plan.Document!;
@@ -753,7 +753,7 @@ public static class PlanStatus
         }
     }
 
-    // Counted from the cards' own Repository, so a card and a pill cannot disagree (stoat#210).
+    // Counted from the cards' own Repository, so a card and a pill cannot disagree.
     private static IReadOnlyList<RepositoryPillView> pills(IReadOnlyList<NodeStatusView> own)
     {
         // In the order the plan first mentions each repository, the plan-level pill last.
@@ -866,7 +866,7 @@ public static class PlanStatus
     }
 
     /// <summary>
-    /// A consume node's pin-bump PR (stoat#226), observed by the sweep like a pr node's, so the card's PR line, merge-on-green and the
+    /// A consume node's pin-bump PR, observed by the sweep like a pr node's, so the card's PR line, merge-on-green and the
     /// needs read it the way they read an issue's. Only the PR: the pin still decides the node's status.
     /// </summary>
     private static NodeStatusView withBumpPr(PlanNode node, NodeStatusView view, PlanDocument document, ObservationStores stores)
@@ -887,7 +887,7 @@ public static class PlanStatus
     }
 
     /// <summary>
-    /// An issue node's linked PRs (stoat#265), observed by the sweep like a pr node's and added to the ones GitHub's closing keywords found, so
+    /// An issue node's linked PRs, observed by the sweep like a pr node's and added to the ones GitHub's closing keywords found, so
     /// the card's PR line, follow-ups and merge-on-green read a "Part of #n" PR exactly as they read a "Fixes #n" one. An open one makes an open
     /// issue <c>pr-open</c>, as a closing PR would. ⚠️ Only the PR: a linked PR merging never closes the node
     /// (<c>a_linked_pr_never_closes_its_node</c>); the issue closing does, or the worker's <c>leftOut</c> holds it as partial.
@@ -918,7 +918,7 @@ public static class PlanStatus
         };
     }
 
-    /// <summary>The node's pull requests as one shape (stoat#130). A missing reference has none.</summary>
+    /// <summary>The node's pull requests as one shape. A missing reference has none.</summary>
     private static IReadOnlyList<PullRequestView>? pullRequests(PlanNode node, int number, GitHubObservation observation, CheckCountsCache live)
     {
         if (node.Repo is not { } repo || observation.State == "missing") return null;
@@ -1005,7 +1005,7 @@ public static class PlanStatus
     }
 
     /// <summary>
-    /// A rehearsal is done when the folder feed has a pack of the release its real publish is for (stoat#220): any <c>-local.N</c> of it,
+    /// A rehearsal is done when the folder feed has a pack of the release its real publish is for: any <c>-local.N</c> of it,
     /// the newest deciding, so a later pack moves every consumer on. Its own baseline means nothing: a local feed holds whatever was
     /// packed into it, which is exactly what made <c>major bump above 9.4.0-pt209.6</c> the train's reading.
     /// </summary>
@@ -1022,7 +1022,7 @@ public static class PlanStatus
             : ("waiting", $"waiting for a local pack of {release} (rehearses '{real.Id}')", null);
     }
 
-    /// <summary>What to pack for a publish node on a folder feed (stoat#217), or null for a real feed.</summary>
+    /// <summary>What to pack for a publish node on a folder feed, or null for a real feed.</summary>
     private static LocalPackView? packView(string plan, PlanNode node, PlanNode? real, ObservationStores stores, PackageVersion[] versions)
     {
         if (node.Feed is null || !stores.FolderFeeds.TryGetValue(node.Feed, out var folder)) return null;
@@ -1094,7 +1094,7 @@ public static class PlanStatus
     /// gives the watcher nothing to compare against, and that surfaces as its own detail. The
     /// upstream publish may live in another plan — that is the whole point of cross-plan edges.
     /// </summary>
-    /// <param name="branch">The branch the node's pin is read from (stoat#156), null for the remote's default, and
+    /// <param name="branch">The branch the node's pin is read from, null for the remote's default, and
     /// whether it is the plan's integration branch by implication. The detail says where the pin came from, so a stale
     /// read of main and a stale read of the integration branch never look like one fact.</param>
     private static NodeStatusView consumeNode(
@@ -1116,7 +1116,7 @@ public static class PlanStatus
         if (!branch.Implied) pin = pin.AsNamed();
 
         // A named manifest the repository does not have is a wiring fault, the way an unconfigured
-        // feed is on a publish node (stoat#12) — not "pinned nothing", which would wait for ever
+        // feed is on a publish node — not "pinned nothing", which would wait for ever
         // on a file nobody will ever commit to. Source is the manifest whenever the file was read.
         if (node.Manifest is not null && pin.Source is null)
         {
@@ -1152,9 +1152,9 @@ public static class PlanStatus
                 pin.ObservedAt);
         }
 
-        // The newest real release of the package in the plan wins over the one this node is linked to (stoat#231): Polecat took JasperFx 2.100.1
+        // The newest real release of the package in the plan wins over the one this node is linked to: Polecat took JasperFx 2.100.1
         // mid-train and a Wolverine card linked to the 2.100.0 publish read done. Within the linked release's major only, so a 2.x consumer is never
-        // told to take the 3.0 train, and never for a node a rehearsal feeds: its local pack is the replay's to move (stoat#220).
+        // told to take the 3.0 train, and never for a node a rehearsal feeds: its local pack is the replay's to move.
         var linked = targets.Max()!;
         var target = targets.Any(x => LocalPacks.IsLocal(x.Text))
             ? linked
@@ -1162,7 +1162,7 @@ public static class PlanStatus
 
         return pinned is not null && pinned.CompareTo(target) >= 0
             ? bare(node, "done", @ref, $"pinned {pinned}{pin.Where} (published {target})", pin.ObservedAt)
-            // Said as the action it is (stoat#196): nothing will happen by itself, and "waiting for 2.97.0" read as a healthy wait for a thing that had shipped.
+            // Said as the action it is: nothing will happen by itself, and "waiting for 2.97.0" read as a healthy wait for a thing that had shipped.
             : bare(node, "waiting", @ref, $"{target} has shipped: bump this pin (pinned {pinnedText})", pin.ObservedAt) with { BumpDue = target.ToString() };
     }
 
@@ -1228,7 +1228,7 @@ public static class PlanStatus
                 $"{failed.Count} of {node.Specs.Count} specs failing: {string.Join(", ", failed)}");
         }
 
-        // An Acceptance spec not yet passing (bobcat#545, stoat#133) is not a failure, and it does not
+        // An Acceptance spec not yet passing (bobcat#545) is not a failure, and it does not
         // prove the slice either: the slice is still being built. So it waits, named apart from a spec
         // that never ran, because "the spec says it is not done" and "nothing has said" are different.
         var unproven = verdicts.Where(x => x.Verdict is null).Select(x => x.Identity).ToList();
@@ -1253,17 +1253,17 @@ public static class PlanStatus
     }
 
     /// <summary>
-    /// A gate's status from the strongest evidence that speaks for it (stoat#98): a Bobcat run under
+    /// A gate's status from the strongest evidence that speaks for it: a Bobcat run under
     /// its tag, then <c>critterstack gate exec</c>, then an agent's assertion where a person allowed one.
     /// The newest answer at the strongest level wins, and a weaker level is heard only when no
     /// stronger one has spoken — a green exec run never outvotes a red Bobcat run.
     /// </summary>
     /// <summary>
     /// A done gate made <c>stale</c>, and so ready again, when its pass no longer stands for what a done gate says: a person asked for it
-    /// to be verified again after its last pass (stoat#124), or it passed on a tree with uncommitted changes (stoat#256). The evidence
+    /// to be verified again after its last pass, or it passed on a tree with uncommitted changes. The evidence
     /// stands; only its reach ends.
     /// </summary>
-    /// <param name="accepted">A person's acceptance of a stale pass as it stands (stoat#256): it counts for a pass from before it.</param>
+    /// <param name="accepted">A person's acceptance of a stale pass as it stands: it counts for a pass from before it.</param>
     private static NodeStatusView rearmed(Plans.AgentApproval? asked, Plans.AgentApproval? accepted, NodeStatusView gate)
     {
         if (gate.Status != "done") return gate;
@@ -1271,7 +1271,7 @@ public static class PlanStatus
         if (asked is not null && (gate.ObservedAt is not { } passed || passed <= asked.At))
             return gate with { Status = "stale", Detail = $"stale — {asked.By} asked for it to be verified again; its last pass is from before that" };
 
-        // A pass on a dirty tree proves less than a ✓ says (stoat#256): stale, and ready again, unless a person accepted that very pass
+        // A pass on a dirty tree proves less than a ✓ says: stale, and ready again, unless a person accepted that very pass
         // as it stands.
         if (gate.Proof is { Dirty: true } proved)
         {
@@ -1298,7 +1298,7 @@ public static class PlanStatus
     }
 
     /// <summary>
-    /// A review node (stoat#125): waiting until its agent submits findings, then waiting on a PERSON for each one, then on
+    /// A review node: waiting until its agent submits findings, then waiting on a PERSON for each one, then on
     /// the fix nodes the accepted ones became. ⚠️ Never done on the review's own word: a review that found nothing is done
     /// only once a person signs it off. Whether the fixes are done is the dependency check (the review depends on each
     /// fix node), so this says "done" for a resolved review and the caller holds it at <c>fixing</c> until they are.
@@ -1321,7 +1321,7 @@ public static class PlanStatus
                 : $"{accepted} finding{(accepted == 1 ? "" : "s")} accepted and fixed, {review.Findings.Count - accepted} rejected", review.SubmittedAt);
     }
 
-    // Unset, Bobcat publishes only to 5525, which is bobcat ui's: a tagged run started by hand never reaches Stoat (stoat#182).
+    // Unset, Bobcat publishes only to 5525, which is bobcat ui's: a tagged run started by hand never reaches Stoat.
     private const string MonitorHint = "BOBCAT_MONITOR_URL at critterstack's run receiver (5527 by default)";
 
     private static NodeStatusView gateNode(string plan, PlanNode node, ObservationStores stores, bool assertionsAllowed,
@@ -1331,15 +1331,15 @@ public static class PlanStatus
         var runs = stores.Runs;
 
         var everything = stores.Gates.For(plan, node.Id);
-        // After a re-verify request a step is decided only by runs that started after it (stoat#257): every step reads pending until
+        // After a re-verify request a step is decided only by runs that started after it: every step reads pending until
         // it is run again, and the older runs stay in the stream, the zoom's runs and the Activity as history. A gate with no steps
         // is held by the request in rearmed, as before.
         var since = node.Steps.Count > 0 ? reverifyAsked?.At : null;
         var evidence = since is { } at && everything is not null ? everything.Since(at) : everything;
 
-        // A step's own Bobcat run (stoat#99, tagged {plan}/{node}/{step}) is step evidence beside its exec run;
-        // the newer of the two decides the step (stoat#153, GateEvidence.resolve). A step that runs a Bobcat Gate
-        // publishes one run per unit under {plan}/{node}/{step}/{project}.{framework} (stoat#167).
+        // A step's own Bobcat run (tagged {plan}/{node}/{step}) is step evidence beside its exec run;
+        // the newer of the two decides the step (GateEvidence.resolve). A step that runs a Bobcat Gate
+        // publishes one run per unit under {plan}/{node}/{step}/{project}.{framework}.
         var stepRuns = node.Steps.Count == 0 || runs is not { Observed: true, Error: null }
             ? null
             : node.Steps
@@ -1349,7 +1349,7 @@ public static class PlanStatus
                 .Where(x => x.Runs.Count > 0)
                 .ToDictionary(x => x.Id, x => x.Runs);
         // Each step carries its re-run command, and a step whose Bobcat run is in flight carries that run's live
-        // count (stoat#157): the zoom view's bar, from the same memory the whole-gate bar reads.
+        // count: the zoom view's bar, from the same memory the whole-gate bar reads.
         var steps = node.Steps.Count == 0
             ? null
             : (evidence ?? new Gates.GateEvidence()).StepsAgainst(node.Steps, stores.Gates.AsOf, stepRuns, correlation, stores.FailingTests)
@@ -1371,11 +1371,11 @@ public static class PlanStatus
             {
                 RunId = run.RunId, Evidence = "run", Steps = steps, Progress = live, ProvenAt = wrappedAt, Proof = wrappedProof
             };
-            // What kind of red it is (stoat#269), read after the status and never into it.
+            // What kind of red it is, read after the status and never into it.
             return gate.Status == "failed" ? withFailure(gate, (evidence ?? new Gates.GateEvidence()).FailureOf(run, stores.FailingTests)) : gate;
         }
 
-        // No run under the exact tag, and the suite may be a Bobcat Gate, which tags each unit {plan}/{node}/{unit} (stoat#182).
+        // No run under the exact tag, and the suite may be a Bobcat Gate, which tags each unit {plan}/{node}/{unit}.
         if (run is null && node.Steps.Count == 0 && runs is { Observed: true, Error: null }
             && (evidence ?? new Gates.GateEvidence()).ObservedUnits(runs.LatestUnder(correlation), stores.Gates.AsOf, stores.FailingTests) is { Units: { } gateUnits } byUnits)
         {
@@ -1388,7 +1388,7 @@ public static class PlanStatus
             }, byUnits.Failure);
         }
 
-        // With steps declared, the steps are the verdict (stoat#153). A run under the gate's own tag names no
+        // With steps declared, the steps are the verdict. A run under the gate's own tag names no
         // step, so it is said on the detail, where a person can see it and re-tag the next one, and decides
         // nothing: one stray un-suffixed run used to turn a gate of red or unrun steps green.
         var unassigned = run is not null ? $"; {unassignedRun(correlation, run)}" : "";
@@ -1399,7 +1399,7 @@ public static class PlanStatus
         {
             var bySteps = (evidence ?? new Gates.GateEvidence()).ObservedSteps(node.Steps, stores.Gates.AsOf, stepRuns, out var source);
 
-            // Re-verified (stoat#257): a gate that passed before the request and has not passed again since is stale, its steps
+            // Re-verified: a gate that passed before the request and has not passed again since is stale, its steps
             // pending, until each is run again. It keeps what it proved before.
             if (reverifyAsked is { } asked && bySteps is null or { Status: "waiting" }
                 && everythingSteps(plan, node, stores, everything) is { Status: "done" } before)
@@ -1452,13 +1452,13 @@ public static class PlanStatus
         return bare(node, "waiting", correlation, $"{how}{unassigned}{unheard}") with { Steps = steps };
     }
 
-    /// <summary>A failed gate with no steps says what kind of red it is (stoat#269): laid on a status already decided, never read back.</summary>
+    /// <summary>A failed gate with no steps says what kind of red it is: laid on a status already decided, never read back.</summary>
     private static NodeStatusView withFailure(NodeStatusView gate, Gates.GateFailure? failure)
         => gate.Status == "failed" && failure is not null
             ? gate with { Failure = failure.Kind, FailedTests = failure.FailedTests, Failing = failure.Failing }
             : gate;
 
-    /// <summary>What a gate's steps said before a re-verify request (stoat#257): every run, the request ignored.</summary>
+    /// <summary>What a gate's steps said before a re-verify request: every run, the request ignored.</summary>
     private static Gates.GateVerdict? everythingSteps(string plan, PlanNode node, ObservationStores stores, Gates.GateEvidence? everything)
     {
         var runs = stores.Runs;
@@ -1471,7 +1471,7 @@ public static class PlanStatus
         return (everything ?? new Gates.GateEvidence()).ObservedSteps(node.Steps, stores.Gates.AsOf, stepRuns, out _);
     }
 
-    /// <summary>A Bobcat run under the gate's own tag on a gate that declares steps (stoat#153): named, so a person
+    /// <summary>A Bobcat run under the gate's own tag on a gate that declares steps: named, so a person
     /// can see it, and never counted, since it says nothing about any one step.</summary>
     private static string unassignedRun(string correlation, Bobcat.BobcatRun run)
     {
@@ -1491,8 +1491,8 @@ public static class PlanStatus
             { Orphaned: true } => bare(node, "failed", correlation,
                 $"run of {run.Suite} orphaned — its publisher stopped without finishing", run.StartedAt),
 
-            // The store keeps no count while a run is in flight (stoat#93); the live one comes from the
-            // run console's memory when there is one in this process (stoat#99).
+            // The store keeps no count while a run is in flight; the live one comes from the
+            // run console's memory when there is one in this process.
             { Finished: false } when live is not null => bare(node, "running", correlation,
                 $"{run.Suite} running — {live.Done} of {(live.Total ?? run.TotalScenarios)?.ToString() ?? "?"} finished"
                 + (live.Stalled > 0 ? $", {live.Stalled} stalled" : "")
@@ -1505,7 +1505,7 @@ public static class PlanStatus
                 run.StartedAt),
 
             // Exit 0 is green, and that includes a run whose only non-passing scenarios are Acceptance specs
-            // not yet passing (bobcat#545, stoat#133): that is the whole point of Acceptance. They are named,
+            // not yet passing (bobcat#545): that is the whole point of Acceptance. They are named,
             // never folded into the clean count or turned into a failure.
             { ExitCode: 0 } => bare(node, "done", correlation,
                 $"{run.Suite} passed ({run.Passed} clean"
@@ -1525,7 +1525,7 @@ public static class PlanStatus
         => run.AcceptanceFailing > 0 ? $"; acceptance: failing {run.AcceptanceFailing}" : "";
 
     /// <summary>
-    /// A consume node's pin (stoat#218), and where a rehearsed pin stands in the replay (stoat#220): <c>local</c>
+    /// A consume node's pin, and where a rehearsed pin stands in the replay: <c>local</c>
     /// while the real release has not shipped, <c>due</c> once it has and the pin is still a local pack, <c>replayed</c> once the pin reaches it.
     /// </summary>
     private static NodeStatusView withPin(string plan, PlanNode node, NodeStatusView view, string[] resolvedDeps, Func<string, PlanNode?> resolveNode,
@@ -1550,10 +1550,10 @@ public static class PlanStatus
                 : "due";
         }
 
-        // The real release shipped (stoat#220): the pin that took its rehearsal is due to move to it.
+        // The real release shipped: the pin that took its rehearsal is due to move to it.
         var detail = replay == "due" && view.Status != "done"
             ? $"{realVersion} is published: move this pin to it (pinned {pin?.Version ?? "nothing"}{pin?.Where})"
-            // Another node moves it (stoat#226): say which, so the card reads as a wait on that node, not a bump nobody owns.
+            // Another node moves it: say which, so the card reads as a wait on that node, not a bump nobody owns.
             : view.BumpDue is { } due && node.BumpedBy is { } by
                 ? $"{due} has shipped: '{by}' moves this pin (pinned {pin?.Version ?? "nothing"}{pin?.Where})"
                 : view.Detail;

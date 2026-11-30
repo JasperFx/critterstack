@@ -27,15 +27,15 @@ public record RunSummary(
     public string? Tag { get; init; }
 
     /// <summary>
-    /// The canonical <c>owner/name</c> behind <see cref="Repository"/>'s local path (stoat#64), or
+    /// The canonical <c>owner/name</c> behind <see cref="Repository"/>'s local path, or
     /// null when that path is not a checkout on this box. Additive.
     /// </summary>
     public string? RepositorySlug { get; init; }
 
-    /// <summary>The Claude Code session that started the run (bobcat#389, stoat#76), or null. Additive.</summary>
+    /// <summary>The Claude Code session that started the run (bobcat#389), or null. Additive.</summary>
     public string? Session { get; init; }
 
-    /// <summary>The monitor command that caused the run (stoat#77), or null. Additive.</summary>
+    /// <summary>The monitor command that caused the run, or null. Additive.</summary>
     public string? Command { get; init; }
 
     /// <summary>Declared scenario total, when the publisher knew it up front.</summary>
@@ -52,7 +52,7 @@ public record RunSummary(
     public int? Indeterminate { get; init; }
 
     /// <summary>
-    /// Acceptance specs not yet passing (bobcat#545, stoat#133), counted in neither
+    /// Acceptance specs not yet passing (bobcat#545), counted in neither
     /// <see cref="Passed"/> nor <see cref="Failed"/> and never the reason for a non-zero exit. A run
     /// whose only non-passing scenarios are these exits 0 and is green. Null when nothing said so. Additive.
     /// </summary>
@@ -97,7 +97,7 @@ public record RunDetail(RunSummary Run, ScenarioResult[] Scenarios)
     public RunProgressResult? Progress { get; init; }
 
     /// <summary>
-    /// The specifications that ran as rows (bobcat#569, stoat#134): each data-driven method's identity,
+    /// The specifications that ran as rows (bobcat#569): each data-driven method's identity,
     /// its rows' verdicts folded (failed when any row failed, green only when every row passed), and
     /// the rows' uids. Grouped by <see cref="ScenarioResult.ParentSpecId"/>, never by parsing a uid.
     /// Empty for a run with no rows. Additive.
@@ -106,7 +106,7 @@ public record RunDetail(RunSummary Run, ScenarioResult[] Scenarios)
 }
 
 /// <summary>
-/// One data-driven specification (stoat#134). <c>Outcome</c> is null while any row is still running.
+/// One data-driven specification. <c>Outcome</c> is null while any row is still running.
 /// </summary>
 public record ParentSpecResult(string Identity, string? Outcome, string[] Rows);
 
@@ -198,7 +198,7 @@ public record ScenarioResult(
     public Contracts.DeclaredStepInfo[] DeclaredSteps { get; init; } = [];
 
     /// <summary>
-    /// Every step the scenario was GOING to take, in source order (stoat#59) — a projected test's
+    /// Every step the scenario was GOING to take, in source order — a projected test's
     /// compile-time plan. <see cref="StepResult.PlannedStepNumber"/> says which one a step came
     /// from; a planned step nothing points at was never reached. Empty with no plan. Additive.
     /// </summary>
@@ -214,7 +214,7 @@ public record ScenarioResult(
 
     /// <summary>
     /// The method's spec identity when this scenario is one row of a data-driven specification
-    /// (bobcat#569, stoat#134); null otherwise. Additive.
+    /// (bobcat#569); null otherwise. Additive.
     /// </summary>
     public string? ParentSpecId { get; init; }
 
@@ -231,26 +231,26 @@ public record StepResult(string StepId, string Kind, string Text, string Status,
     /// </summary>
     public int? DeclaredStepNumber { get; init; }
 
-    /// <summary>1-based index into <see cref="ScenarioResult.PlannedSteps"/> (stoat#59). Additive.</summary>
+    /// <summary>1-based index into <see cref="ScenarioResult.PlannedSteps"/>. Additive.</summary>
     public int? PlannedStepNumber { get; init; }
 
-    /// <summary>Where the input values sit in <see cref="Text"/> (stoat#59). Additive.</summary>
+    /// <summary>Where the input values sit in <see cref="Text"/>. Additive.</summary>
     public Contracts.StepValueSpan[] Values { get; init; } = [];
 
-    /// <summary>The named expected/actual comparisons, each judged on its own (stoat#58). Additive.</summary>
+    /// <summary>The named expected/actual comparisons, each judged on its own. Additive.</summary>
     public Contracts.StepCell[] Cells { get; init; } = [];
 
-    /// <summary>Column order when the cells form a table (stoat#58). Additive.</summary>
+    /// <summary>Column order when the cells form a table. Additive.</summary>
     public string[] Columns { get; init; } = [];
 
-    /// <summary>What the step logged, in order (stoat#58). Additive.</summary>
+    /// <summary>What the step logged, in order. Additive.</summary>
     public string[] Logs { get; init; } = [];
 
-    /// <summary>Named diagnostics the step attached (stoat#58). Additive.</summary>
+    /// <summary>Named diagnostics the step attached. Additive.</summary>
     public IReadOnlyDictionary<string, string> Diagnostics { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
-    /// The exception the step ended in (stoat#60); null for a pass and for an assertion that merely
+    /// The exception the step ended in; null for a pass and for an assertion that merely
     /// disagreed, which threw nothing. Additive.
     /// </summary>
     public Runs.StepException? Exception { get; init; }
@@ -429,7 +429,7 @@ public static class RunEndpoints
     /// close to the right, close others). Both narrow the same set, so they compose.
     /// <paramref name="repository"/> (a canonical <c>owner/name</c>, case-insensitive) or
     /// <paramref name="unattributed"/> (runs from a path no checkout resolved) narrow it to what a
-    /// board filtered by repository is showing (stoat#83), and compose with the other two.
+    /// board filtered by repository is showing, and compose with the other two.
     /// </summary>
     /// <remarks>
     /// <para>

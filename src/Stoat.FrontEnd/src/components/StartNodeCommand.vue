@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { startCommand } from '@/lib/startCommand'
 
-// A copy-to-start line for a node nobody has started (stoat#186). Stoat launches nothing; a person runs this from a checkout.
+// A copy-to-start line for a node nobody has started. Stoat launches nothing; a person runs this from a checkout.
 const props = defineProps<{ plan: string; node: { id: string; skills?: string[] | null } }>()
 
 const command = computed(() => startCommand(props.plan, props.node))

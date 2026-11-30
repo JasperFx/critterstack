@@ -180,7 +180,7 @@ public static class StoatStorage
                 {
                     foreach (var eventType in CoordinationEvents.All) relay.PublishEvent(eventType);
 
-                    // Memory events ride the same relay but a different signal (stoat#39): they
+                    // Memory events ride the same relay but a different signal: they
                     // change no plan's status, so they wake await_memories, not the broadcaster.
                     foreach (var eventType in MemoryEventTypes.Relayed) relay.PublishEvent(eventType);
                 });
@@ -203,11 +203,11 @@ public static class StoatStorage
         // The one memory read that needs a store feature; the Fisher half lives in this folder.
         opts.Services.AddSingleton<IMemorySearch, FisherMemorySearch>();
 
-        // Hard archive (stoat#96): the seam has no stream delete, so the purge's store half is here.
+        // Hard archive: the seam has no stream delete, so the purge's store half is here.
         opts.Services.AddSingleton<IStreamPurger, FisherStreamPurger>();
         opts.Services.AddSingleton<PlanPurger>();
 
-        // A node's GitHub text, read on demand and kept a minute (stoat#139). The client is resolved per read: it is
+        // A node's GitHub text, read on demand and kept a minute. The client is resolved per read: it is
         // registered only with a token, and without one the reader says so instead of failing.
         opts.Services.AddSingleton(sp => new Stoat.Coordination.GitHub.NodeGitHubReader(
             () => sp.GetService<Stoat.Coordination.GitHub.IGitHubQueryClient>()));
@@ -240,7 +240,7 @@ public static class StoatStorage
         store.Projections.Snapshot<PackagePinState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<BobcatRunsState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<Stoat.Coordination.Gates.GateEvidence>(SnapshotLifecycle.Inline);
-        // A review node's findings and the decisions on them (stoat#125).
+        // A review node's findings and the decisions on them.
         store.Projections.Snapshot<Stoat.Coordination.Reviews.ReviewRecord>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<SpecEvidenceState>(SnapshotLifecycle.Inline);
         // Earlier versions' agent sessions, declarations and journals: nothing writes or reads them now, and they fold to
@@ -251,7 +251,7 @@ public static class StoatStorage
         store.Projections.Snapshot<PublishBaseline>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<MemoryRecord>(SnapshotLifecycle.Inline);
 
-        // The memory recall index (stoat#35): FTS5 over title, body and the space-joined tags.
+        // The memory recall index: FTS5 over title, body and the space-joined tags.
         // Declared here rather than with [FullTextIndex] on the record because the attribute is
         // a store type, and the record lives outside Persistence/. FisherMemorySearch ranks over
         // it with weights in THIS declaration order — Title, Body, TagsText.

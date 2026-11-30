@@ -25,7 +25,7 @@ import {
 } from '@/lib/nodeDetail'
 
 /**
- * One node, zoomed in (stoat#139): everything Stoat knows about it and the GitHub text it is about, in one place, so
+ * One node, zoomed in: everything Stoat knows about it and the GitHub text it is about, in one place, so
  * "what is going on with this one?" is answered without leaving Stoat. Opened by clicking a card on the plan page or a
  * row on the ready board, and deep-linkable as /plans/{slug}/nodes/{id}.
  *
@@ -37,7 +37,7 @@ const props = defineProps<{ slug: string; nodeId: string; open: boolean }>()
 const emit = defineEmits<{ close: []; zoom: [plan: string, id: string]; changed: [] }>()
 
 const plans = usePlansStore()
-/** The run board's store (stoat#157): every run event over SignalR lands here, so a gate's bar moves without a reload. */
+/** The run board's store: every run event over SignalR lands here, so a gate's bar moves without a reload. */
 const runs = useRunsStore()
 /** A second's tick for the elapsed count between heartbeats. */
 const now = useNow(1000)
@@ -122,7 +122,7 @@ const answeredQuestions = computed(() => detail.value?.questions.filter((q) => !
 const isIssue = computed(() => node.value?.kind === 'issue')
 const isGate = computed(() => node.value?.kind === 'test-run-gate')
 
-// A test-run gate's runs (stoat#157): the whole gate's own Bobcat run when it declares no steps, else each
+// A test-run gate's runs: the whole gate's own Bobcat run when it declares no steps, else each
 // step's. The run store's copy is the live one; the server's snapshot on the status is the fallback for a
 // page opened mid-run. A finished run keeps its card; only an in-flight one has a bar.
 const stepsDeclared = computed(() => !!node.value?.steps?.length)
@@ -135,7 +135,7 @@ const gateBar = computed<GateProgress | null>(() =>
   isGate.value && !stepsDeclared.value && node.value?.status === 'running' && node.value.runId
     ? gateProgress(runs.runById(node.value.runId), node.value.progress)
     : null)
-// A step that ran a Bobcat Gate (stoat#167) lists one card per unit instead, each with its own bar.
+// A step that ran a Bobcat Gate lists one card per unit instead, each with its own bar.
 function stepRun(step: GateStepView): RunCard | null {
   const run = step.runId && !step.units?.length ? runs.runById(step.runId) : undefined
   return run ? runCard(run) : null
@@ -149,7 +149,7 @@ function unitRun(unit: GateUnitView): RunCard {
 function unitBar(unit: GateUnitView): GateProgress | null {
   return unit.state === 'running' ? gateProgress(runs.runById(unit.runId), unit.progress) : null
 }
-// Every failing test of a red step (stoat#269): the detail's read lists them all where the pushed card carries five.
+// Every failing test of a red step: the detail's read lists them all where the pushed card carries five.
 function stepFailing(step: GateStepView): FailingTest[] {
   return zoomFailing(step, detail.value?.node.steps?.find((s) => s.id === step.id))
 }
@@ -212,7 +212,7 @@ async function reverify(): Promise<void> {
   await control('reverify', 'POST')
 }
 
-/** The fix-base need's button (stoat#260), while the red has no fix node. */
+/** The fix-base need's button, while the red has no fix node. */
 const offersFix = computed(() => !!node.value && offersBaseFix(node.value))
 
 function proposeFix(): Promise<void> {
@@ -338,7 +338,7 @@ async function answer(): Promise<void> {
         <div v-if="node.review && reviewLabel(node.review)" class="bm-nd-muted">Review: {{ reviewLabel(node.review) }}</div>
       </section>
 
-      <!-- A test-run gate's runs (stoat#157): each declared step, where it stands, its latest run, its bar while
+      <!-- A test-run gate's runs: each declared step, where it stands, its latest run, its bar while
            one is in flight, and the exact command that runs it again. A gate with no steps shows its one run. -->
       <section v-if="isGate" class="bm-nd-section bm-nd-gate" data-test="gate">
         <h3>
@@ -390,7 +390,7 @@ async function answer(): Promise<void> {
         </ol>
       </section>
 
-      <!-- A gate with no steps whose suite was a Bobcat Gate (stoat#182). -->
+      <!-- A gate with no steps whose suite was a Bobcat Gate. -->
       <section v-if="node.units?.length" class="bm-nd-section" data-test="gate-units">
         <h3>Units</h3>
         <ul class="bm-nd-units">
@@ -683,7 +683,7 @@ async function answer(): Promise<void> {
   font-size: 13px;
 }
 
-/* stoat#157: the gate's steps as a list, each with its state, run, bar and re-run command. */
+/* The gate's steps as a list, each with its state, run, bar and re-run command. */
 .bm-nd-gate-tally {
   font-weight: 400;
   text-transform: none;

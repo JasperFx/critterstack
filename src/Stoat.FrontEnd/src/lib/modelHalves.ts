@@ -1,5 +1,5 @@
 /**
- * The producers' halves of the Event Model (stoat#92): the host's `event-model` export and each spec assembly's
+ * The producers' halves of the Event Model: the host's `event-model` export and each spec assembly's
  * half, merged by model name. A half an old build left behind keeps merging into today's canvas, so the page lists
  * them, flags one that has not been pushed for a week while a sibling has, and lets a person remove one. Stale is a
  * flag, never a drop: the host's export may simply be pushed less often.
@@ -12,9 +12,9 @@ export interface EventModelHalf {
   slices: number
   /** It names the current model, so the canvas folds it in. */
   merged: boolean
-  /** Why it looks stale, or null: old beside a sibling half, or pushed from another repository or checkout (stoat#126). */
+  /** Why it looks stale, or null: old beside a sibling half, or pushed from another repository or checkout. */
   stale: string | null
-  /** Where the producer pushed from, when it said (stoat#126). */
+  /** Where the producer pushed from, when it said. */
   root?: string | null
   repository?: string | null
   branch?: string | null

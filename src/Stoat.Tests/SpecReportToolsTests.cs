@@ -9,7 +9,7 @@ using Shouldly;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#58–#60 as an agent reads them. <c>failing_tests</c> and <c>failing_spec</c> are what an
+/// As an agent reads them. <c>failing_tests</c> and <c>failing_spec</c> are what an
 /// agent diagnoses a red spec from, and a flattened error message was all they could say before:
 /// the per-cell "expected 6, got 8", the green cells beside it, and an exception's own frames are
 /// the diagnosis, not decoration.
@@ -48,7 +48,7 @@ public class SpecReportToolsTests : IDisposable
                 StackTrace: "raw stack",
                 StackFrames: ["at Calc.Divide() in Calc.cs:9"],
                 HiddenStackFrames: 2),
-            // A set verification with a missing row (stoat#63): a marker cell beside `ok` siblings
+            // A set verification with a missing row: a marker cell beside `ok` siblings
             // carrying the row's expected values, which is how Bobcat counts the row only once.
             new StepStarted(run, uid, "Customers", "Then", "the customers should be"),
             new StepFinished(run, uid, "Customers", "failed", 1, "1 row missing",

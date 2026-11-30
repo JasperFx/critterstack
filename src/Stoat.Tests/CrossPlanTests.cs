@@ -113,7 +113,7 @@ public class CrossPlanDerivationTests
     [Fact]
     public void a_node_says_which_of_its_dependencies_are_not_done_in_any_plan()
     {
-        // stoat#227: what a merge-on-green PR waits on, spelled as the plan spells it, across plans too.
+        // What a merge-on-green PR waits on, spelled as the plan spells it, across plans too.
         var gitHub = new GitHubStatusCache();
         gitHub.Upsert(issue(700, "closed"));
         gitHub.Upsert(issue(701, "open"));

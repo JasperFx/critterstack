@@ -7,8 +7,8 @@ import PersonQueue from '@/components/PersonQueue.vue'
 import { PersonIcon } from '@/lib/cardIcons'
 
 /**
- * "Waiting on you", in the top bar on every page (stoat#141): a count of what waits on a person, questions first, and a
- * dropdown of them, live with the pushed statuses. Clicking an item, or "Work through them", opens the queue (stoat#223): one item at a
+ * "Waiting on you", in the top bar on every page: a count of what waits on a person, questions first, and a
+ * dropdown of them, live with the pushed statuses. Clicking an item, or "Work through them", opens the queue: one item at a
  * time, each ready to act on, moving on by itself as each clears.
  */
 const plans = usePlansStore()

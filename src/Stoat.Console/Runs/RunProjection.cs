@@ -25,7 +25,7 @@ public class RunProjection
     public string? Tag { get; private set; }
 
     /// <summary>
-    /// The canonical <c>owner/name</c> of <see cref="Repository"/> (stoat#64), resolved by the
+    /// The canonical <c>owner/name</c> of <see cref="Repository"/>, resolved by the
     /// registry from the checkout's git remote when the run announces itself. Null for a path that is
     /// not a checkout on this box — a run published from another machine — which is "unattributed",
     /// never a guess.
@@ -35,7 +35,7 @@ public class RunProjection
     /// <summary>The Claude Code session that started the run (bobcat#389), when one did.</summary>
     public string? Session { get; private set; }
 
-    /// <summary>The monitor command that caused the run (JasperFx/bobcat#392, stoat#77), when one did.</summary>
+    /// <summary>The monitor command that caused the run (JasperFx/bobcat#392), when one did.</summary>
     public string? Command { get; private set; }
 
     public int? Passed { get; private set; }
@@ -44,7 +44,7 @@ public class RunProjection
     public int? Indeterminate { get; private set; }
 
     /// <summary>
-    /// What run_finished said about Acceptance specs not yet passing (bobcat#545, stoat#133): counted
+    /// What run_finished said about Acceptance specs not yet passing (bobcat#545): counted
     /// in neither <see cref="Passed"/> nor <see cref="Failed"/>. Null from a publisher that does not say.
     /// </summary>
     public int? AcceptanceFailing { get; private set; }
@@ -204,9 +204,9 @@ public class RunProjection
                 // ingest and on archive replay. Null leaves what stands — an older publisher
                 // omitting the narrative is not a statement that there isn't one.
                 if (e.DeclaredSteps != null) scenario.DeclaredSteps = e.DeclaredSteps;
-                // The plan (stoat#59), by the same rule: assign, never clear.
+                // The plan, by the same rule: assign, never clear.
                 if (e.PlannedSteps != null) scenario.PlannedSteps = e.PlannedSteps;
-                // A row's method identity (stoat#134), by the same rule: assign, never clear.
+                // A row's method identity, by the same rule: assign, never clear.
                 if (e.ParentSpecId != null) scenario.ParentSpecId = e.ParentSpecId;
                 break;
             }
@@ -276,7 +276,7 @@ public class RunProjection
                     step.Status = e.Status;
                     step.DurationMs = e.DurationMs;
                     step.ErrorMessage = e.ErrorMessage;
-                    // The step's own report (stoat#58, #60). Assigned whole from the one event that
+                    // The step's own report. Assigned whole from the one event that
                     // carries it, so a replayed finish lands the same report rather than a doubled one.
                     step.Cells = e.Cells ?? [];
                     step.Columns = e.Columns ?? [];
@@ -473,7 +473,7 @@ public class ScenarioProjection
 
     /// <summary>
     /// The method's spec identity when this scenario is one row of a data-driven specification
-    /// (bobcat#569, stoat#134); null for any other scenario. Rows group under it, and anything joining
+    /// (bobcat#569); null for any other scenario. Rows group under it, and anything joining
     /// on the Event Model's identity reads it, never a parse of <see cref="Uid"/>.
     /// </summary>
     public string? ParentSpecId { get; set; }
@@ -541,7 +541,7 @@ public class ScenarioProjection
     public IReadOnlyList<DeclaredStepInfo> DeclaredSteps { get; set; } = [];
 
     /// <summary>
-    /// Every step the scenario was GOING to take, in source order (stoat#59) — a projected test's
+    /// Every step the scenario was GOING to take, in source order — a projected test's
     /// plan, read off its syntax tree at compile time. A planned step no recorded step points back
     /// at through <see cref="StepProjection.PlannedStepNumber"/> was never reached. Empty for a
     /// scenario with no plan behind it (every <c>.feature</c> scenario today) and for an older publisher.
@@ -550,7 +550,7 @@ public class ScenarioProjection
 
     /// <summary>
     /// The planned steps no recorded step of the current attempt reached, as 1-based plan
-    /// positions — a set difference, never a guess (stoat#59). Only meaningful once the scenario
+    /// positions — a set difference, never a guess. Only meaningful once the scenario
     /// has a verdict; while it runs, the rest of the plan is pending rather than skipped.
     /// </summary>
     public IReadOnlyList<int> UnreachedPlannedSteps()
@@ -642,17 +642,17 @@ public class StepProjection
 
     /// <summary>
     /// 1-based index into <see cref="ScenarioProjection.PlannedSteps"/> of the call site this step
-    /// came from (stoat#59), or null for a step with no plan behind it.
+    /// came from, or null for a step with no plan behind it.
     /// </summary>
     public int? PlannedStepNumber { get; set; }
 
-    /// <summary>Where the substituted input values sit in <see cref="Text"/> (stoat#59).</summary>
+    /// <summary>Where the substituted input values sit in <see cref="Text"/>.</summary>
     public IReadOnlyList<StepValueSpan> Values { get; set; } = [];
 
     public long? DurationMs { get; set; }
     public string? ErrorMessage { get; set; }
 
-    /// <summary>The step's named expected/actual comparisons, each judged on its own (stoat#58).</summary>
+    /// <summary>The step's named expected/actual comparisons, each judged on its own.</summary>
     public IReadOnlyList<StepCell> Cells { get; set; } = [];
 
     /// <summary>Column order when the cells form a table; empty for an ordinary sentence.</summary>
@@ -665,7 +665,7 @@ public class StepProjection
     public IReadOnlyDictionary<string, string> Diagnostics { get; set; } = new Dictionary<string, string>();
 
     /// <summary>
-    /// The exception the step ended in (stoat#60), or null — including for an assertion that
+    /// The exception the step ended in, or null — including for an assertion that
     /// merely disagreed, which threw nothing and has no stack.
     /// </summary>
     public StepException? Exception { get; set; }
@@ -679,7 +679,7 @@ public class StepProjection
 }
 
 /// <summary>
-/// An exception a step ended in (stoat#60). <see cref="Frames"/> is Bobcat's filtered stack and
+/// An exception a step ended in. <see cref="Frames"/> is Bobcat's filtered stack and
 /// <see cref="HiddenFrames"/> how many frames the filter removed — reported, never dropped silently;
 /// <see cref="StackTrace"/> is the raw one, kept for "show every frame".
 /// </summary>

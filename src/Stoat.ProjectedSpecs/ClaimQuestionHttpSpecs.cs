@@ -6,7 +6,7 @@ using Stoat.Coordination;
 
 namespace Stoat.ProjectedSpecs;
 
-/// <summary>stoat#114 over REST: the holder asks, a person answers, and the node shows the question meanwhile.</summary>
+/// <summary>Over REST: the holder asks, a person answers, and the node shows the question meanwhile.</summary>
 [BobcatFeature("Claim Questions Http"), BobcatScenario]
 public class ClaimQuestionHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {

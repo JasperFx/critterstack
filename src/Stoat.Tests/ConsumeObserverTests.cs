@@ -79,7 +79,7 @@ public class PackagePinsTests
         PackagePins.FindPin(files, "X").Version.ShouldBe("3.0.0");
     }
 
-    // ------------------------------------------------------------- stoat#156: a branch, and a checkout on disk
+    // ------------------------------------------------------------- a branch, and a checkout on disk
 
     [Fact]
     public void the_query_reads_a_named_branchs_head_instead_of_the_default()
@@ -253,7 +253,7 @@ public class ConsumeStatusTests
         take.Detail.ShouldContain("no upstream publish node");
     }
 
-    // ------------------------------------------------------------- stoat#156: the pin read from a branch
+    // ------------------------------------------------------------- the pin read from a branch
 
     private const string BranchTrain =
         """
@@ -472,7 +472,7 @@ public class PinSweepTests : IDisposable
         (await poller.SweepAsync(TestContext.Current.CancellationToken)).ShouldBe(0);
     }
 
-    // ------------------------------------------------------------- stoat#156: a branch, and a worktree on this machine
+    // ------------------------------------------------------------- a branch, and a worktree on this machine
 
     private const string BranchPlan =
         """

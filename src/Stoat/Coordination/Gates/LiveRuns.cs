@@ -3,15 +3,15 @@ using Stoat.Console.Runs;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// How far a Bobcat run still in flight has got (stoat#99): read from the run console's memory when
-/// the snapshot loads, and NEVER stored. The store records state changes only (stoat#93); this is the
+/// How far a Bobcat run still in flight has got: read from the run console's memory when
+/// the snapshot loads, and NEVER stored. The store records state changes only; this is the
 /// count that change detection had to stop recording, back on the gate without growing anything.
 /// </summary>
 /// <param name="Done">Scenarios finished: the supervisor's heartbeat count when it sends one, else the
 /// scenarios that have reported an outcome.</param>
 /// <param name="Stalled">Tests the supervisor flagged as stalled that have not finished since.</param>
 /// <param name="Longest">The longest-running test right now, when the supervisor says.</param>
-/// <param name="Passed">The verdict split of <paramref name="Done"/> (bobcat#767, stoat#157): passed, failed
+/// <param name="Passed">The verdict split of <paramref name="Done"/> (bobcat#767): passed, failed
 /// with no retry pending, and retried at least once. From the supervisor's run_progress when it carries
 /// them, else counted off the scenarios the console has seen; null when neither says.</param>
 /// <param name="WorkersBusy">Workers with a test in flight right now, when the supervisor says.</param>

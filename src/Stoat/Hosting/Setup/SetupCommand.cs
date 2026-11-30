@@ -81,7 +81,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             PrintServer(probe, output);
             if (probe.Coordination)
             {
-                // The folder feeds the server watches, as NuGet sources on this machine (stoat#218): a local pack restores everywhere here.
+                // The folder feeds the server watches, as NuGet sources on this machine: a local pack restores everywhere here.
                 var feeds = new SetupReport();
                 NuGetSetup.Install(options, await FeedsAsync(http, options.CoordinationUrl), Coordination.NuGet.NuGetSources.UserConfigPath(), feeds);
                 if (feeds.Changed || feeds.Problems.Count > 0 || feeds.Notes.Count > 0) PrintChanges(feeds, options, output);
@@ -102,7 +102,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         return informational?.Split('+')[0] ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0";
     }
 
-    /// <summary>The skills this server's plans use (stoat#185). Empty when it won't say: a check for setup, never a reason to fail.</summary>
+    /// <summary>The skills this server's plans use. Empty when it won't say: a check for setup, never a reason to fail.</summary>
     public static async Task<IReadOnlyList<string>> PlanSkillsAsync(HttpClient http, string coordinationUrl)
     {
         try
@@ -115,7 +115,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         }
     }
 
-    /// <summary>The folder feeds the server watches (stoat#218); none when it cannot say.</summary>
+    /// <summary>The folder feeds the server watches; none when it cannot say.</summary>
     public static async Task<IReadOnlyDictionary<string, string>> FeedsAsync(HttpClient http, string coordinationUrl)
     {
         try

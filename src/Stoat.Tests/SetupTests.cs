@@ -6,7 +6,7 @@ using Stoat.Hosting.Setup;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#174: <c>critterstack setup</c> merges the MCP server into what is there, owns only what it wrote, and takes back exactly that.
+/// <c>critterstack setup</c> merges the MCP server into what is there, owns only what it wrote, and takes back exactly that.
 /// It installs no hooks; the hooks an earlier setup wrote are taken out by its record, and nothing else in settings.json.
 /// </summary>
 public class SetupTests : IDisposable
@@ -513,7 +513,7 @@ public class SetupServerTests
         defaults.ToString().ShouldNotContain("This setup points at");
     }
 
-    // stoat#185: a worker is only told about the skills it can load, so setup says which ones this machine lacks.
+    // A worker is only told about the skills it can load, so setup says which ones this machine lacks.
     [Fact]
     public void setup_says_which_skills_the_plans_use_that_are_not_installed()
     {

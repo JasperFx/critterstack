@@ -16,7 +16,7 @@ function plan(slug: string, nodes: NodeStatus[]): Record<string, PlanStatus> {
 }
 
 describe('needs a human', () => {
-  it('lists a red gate whose findings wait on a person, as a review is listed (stoat#270)', () => {
+  it('lists a red gate whose findings wait on a person, as a review is listed', () => {
     const items = buildNeedsHuman(plan('p', [
       node('marten-gate', { kind: 'test-run-gate', status: 'findings', detail: '2 of 2 findings on its red wait for a person to accept or reject' }),
       node('green-gate', { kind: 'test-run-gate', status: 'failed' }),
@@ -31,7 +31,7 @@ describe('needs a human', () => {
     expect(items[0]).toMatchObject({ reason: 'review', href: 'https://github.com/o/r/issues/7', why: 'PR waiting for review — checks failing' })
   })
 
-  it('says what stands in a review’s way when the status carries the PRs themselves (stoat#130, #132)', () => {
+  it('says what stands in a review’s way when the status carries the PRs themselves', () => {
     const prs = [
       { number: 587, url: 'https://github.com/o/r/pull/587', state: 'open', checks: 'failure', checkCounts: null,
         failingChecks: ['test'], review: null, mergeable: 'conflicting', mergeState: 'dirty', headSha: 'a', mergedAt: null, base: 'main' },
@@ -62,13 +62,13 @@ describe('needs a human', () => {
     expect(two.map((i) => i.why).sort()).toEqual(['PR #10 closes this issue, waiting for review', 'PR #9 closes this issue, waiting for review'])
   })
 
-  it('still asks for the review of a done issue whose PR is landing (stoat#261)', () => {
+  it('still asks for the review of a done issue whose PR is landing', () => {
     const items = buildNeedsHuman(plan('p', [node('weasel-tfm', { status: 'done', landing: { pr: 790 }, ref: 'o/r#789', openPrs: [790],
       merge: 'manual-review' })]))
     expect(items.map((i) => i.why)).toEqual(['PR #790 closes this issue, waiting for review'])
   })
 
-  it('never offers a dependent’s merge ahead of its upstream’s open PR (stoat#267)', () => {
+  it('never offers a dependent’s merge ahead of its upstream’s open PR', () => {
     // weasel-deps comes first by key; the server ranks weasel-tfm's merge first and says what weasel-deps follows.
     const items = buildNeedsHuman(plan('p', [
       node('a-weasel-deps', { status: 'pr-open', ref: 'o/r#791', openPrs: [792], merge: 'manual-review',
@@ -110,7 +110,7 @@ describe('needs a human', () => {
     expect(items[0]).toMatchObject({ reason: 'go-ahead', key: 'go-ahead/p/design', node: 'design', why: 'ready, and waiting for a person\'s go-ahead' })
   })
 
-  it('lists what an agent parked in ask_person is waiting on, on the plan page (stoat#114)', () => {
+  it('lists what an agent parked in ask_person is waiting on, on the plan page', () => {
     const asking = { id: 'pass-safety', kind: 'test-run-gate', title: 'Pass safety', status: 'failed',
       question: { id: 'q1', text: 'Which default?', options: [], agent: 'claude', session: 's-1', askedAt: 'x' } }
     const items = buildNeedsHuman({ p: { slug: 'p', color: '#0ea5e9', nodes: [asking] } } as never)
@@ -119,7 +119,7 @@ describe('needs a human', () => {
     expect(items[0]).toMatchObject({ reason: 'question', why: 'claude asks: Which default?', to: { name: 'plan', params: { slug: 'p' } } })
   })
 
-  it('leaves out a question the plan\'s live lead agent has: nobody human is waiting on it (stoat#120)', () => {
+  it('leaves out a question the plan\'s live lead agent has: nobody human is waiting on it', () => {
     const asking = { id: 'pass-safety', kind: 'test-run-gate', title: 'Pass safety', status: 'failed', questionRoute: 'lead',
       question: { id: 'q1', text: 'Retry?', options: [], agent: 'claude', session: 's-1', askedAt: 'x', needs: 'agent' } }
     expect(buildNeedsHuman({ p: { slug: 'p', color: '#0ea5e9', nodes: [asking] } } as never)).toEqual([])
@@ -130,7 +130,7 @@ describe('needs a human', () => {
   })
 })
 
-// stoat#199: a node a person does is an action for them, once it is ready and not before.
+// A node a person does is an action for them, once it is ready and not before.
 describe('a node a person does', () => {
   it('asks for them once it is ready, saying what it unblocks', () => {
     const items = buildNeedsHuman(plan('p', [node('review', { forPerson: true, ready: true, unblocks: 6, title: 'Review the Event Model' })]))
@@ -143,7 +143,7 @@ describe('a node a person does', () => {
   })
 })
 
-// stoat#200: a partial waits on a person, and says what was left out.
+// A partial waits on a person, and says what was left out.
 describe('a partial', () => {
   it('asks a person, in its own words', () => {
     const items = buildNeedsHuman(plan('p', [node('page', { status: 'partial', detail: 'partial: 2 of 5 — left out: the state page' })]))

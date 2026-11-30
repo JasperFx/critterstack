@@ -6,7 +6,7 @@ using Stoat.Coordination.Gates;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#157: what a gate reads off the run console's in-flight run. The supervisor's run_progress is
+/// What a gate reads off the run console's in-flight run. The supervisor's run_progress is
 /// the authority when it speaks (bobcat#767 gives it the verdict split); an in-process run with no
 /// supervisor is counted off the scenarios the console has folded, so its bar colours too.
 /// </summary>

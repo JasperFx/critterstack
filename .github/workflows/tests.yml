@@ -15,7 +15,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       # Stoat runs on Static codegen, so handler code that changed without `./build.sh Codegen` would run stale here with
-      # every test green. This is the step that notices (stoat#202).
+      # every test green. This is the step that notices.
       - run: ./build.sh CodegenCheck
       # `--solution`, not a positional path: global.json opts `dotnet test` into Microsoft.Testing.Platform's
       # own mode (xunit.v3 4.x on platform 2.x, Bobcat 0.60.0), which refuses the positional form.

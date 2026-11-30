@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#122: a gate step's command is checked twice — against what <c>critterstack gate exec</c> recorded running,
+/// A gate step's command is checked twice — against what <c>critterstack gate exec</c> recorded running,
 /// and, when it is written, against the plan's checkout. Each refusal has a test named for it.
 /// </summary>
 public class StepChecksTests : IDisposable
@@ -115,7 +115,7 @@ public class StepChecksTests : IDisposable
     [Fact]
     public void a_steps_project_is_looked_for_from_its_cwd()
     {
-        // stoat#154: the command runs in the step's cwd, so that is where its relative project path starts.
+        // The command runs in the step's cwd, so that is where its relative project path starts.
         project("src/Http/Wolverine.Http.Tests/Wolverine.Http.Tests.csproj", XunitOnNet10);
         var node = gate(("http", "dotnet test --project Wolverine.Http.Tests -f net9.0")) with
         {

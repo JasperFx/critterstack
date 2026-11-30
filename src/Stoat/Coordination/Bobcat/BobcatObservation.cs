@@ -7,8 +7,8 @@ namespace Stoat.Coordination.Bobcat;
 /// One Bobcat run as Stoat observes it over HTTP — the mirror of Bobcat's <c>RunSummary</c> on
 /// <c>GET /api/runs</c>. Deliberately a mirror record and not a shared assembly: Bobcat is MIT
 /// and Stoat is BSL, and the wire shape is the contract between them, exactly as it already is
-/// between Bobcat's test publisher and Bobcat's own viewer. <c>AcceptanceFailing</c> (bobcat#545,
-/// stoat#133) is the run's count of Acceptance specs not yet passing: never a failure and never why a
+/// between Bobcat's test publisher and Bobcat's own viewer. <c>AcceptanceFailing</c> (bobcat#545)
+/// is the run's count of Acceptance specs not yet passing: never a failure and never why a
 /// run exits non-zero, so a gate reads the exit code as before and only names the count.
 /// </summary>
 public record BobcatRun(
@@ -29,14 +29,14 @@ public record BobcatRun(
 {
     /// <summary>
     /// The run as a fact Stoat records: unchanged once it has finished or been orphaned, and with
-    /// its progress counts dropped while it is still in flight (stoat#93).
+    /// its progress counts dropped while it is still in flight.
     /// </summary>
     /// <remarks>
     /// Progress is not a state change. While it counted as one, every batch a running suite
     /// ingested was news, and each appended the whole run window: 98,035 events and 8 GB on one
     /// box. Dropping the counts rather than only ignoring them in <see cref="BobcatObservation.SameAs"/>
     /// keeps the snapshot honest too, since a count stored at the last real change would read as
-    /// current long after it stopped being so. Live progress belongs in memory (stoat#99).
+    /// current long after it stopped being so. Live progress belongs in memory.
     /// </remarks>
     public BobcatRun Settled()
         => Finished || Orphaned
@@ -44,12 +44,12 @@ public record BobcatRun(
             : this with { ScenariosFinished = 0, Passed = null, Failed = null, PassedOnRetry = null, Indeterminate = null, AcceptanceFailing = null };
 }
 
-/// <summary>One run under a step's tag (stoat#167): <paramref name="Unit"/> is what follows the step's tag, a Bobcat
+/// <summary>One run under a step's tag: <paramref name="Unit"/> is what follows the step's tag, a Bobcat
 /// <c>Gate</c>'s <c>{project}.{framework}</c>, or null for a run tagged with the step's own tag.</summary>
 public partial record UnitRun(string? Unit, BobcatRun Run)
 {
     /// <summary>Whether this is one unit of a Bobcat <c>Gate</c>, <c>{project}.{framework}</c>. Under a gate with no steps that
-    /// shape is what tells a unit from a run tagged for a step, which must never prove that gate (stoat#182).</summary>
+    /// shape is what tells a unit from a run tagged for a step, which must never prove that gate.</summary>
     public bool IsGateUnit => Unit is not null && GateUnitRegex().IsMatch(Unit);
 
     [GeneratedRegex(@"^[^/]+\.net[a-z]*\d[\d.]*$")]
@@ -83,7 +83,7 @@ public record BobcatObservation(
     public BobcatObservation Settled() => this with { Runs = canonical(Runs.Select(x => x.Settled())) };
 
     /// <summary>How this (newer) observation moved from <paramref name="earlier"/>: the settled runs
-    /// that are new or different, and the ids of the runs that are gone (stoat#94).</summary>
+    /// that are new or different, and the ids of the runs that are gone.</summary>
     public BobcatRunsChanged ChangesFrom(BobcatObservation earlier)
     {
         var before = byId(earlier.Settled().Runs);
@@ -180,7 +180,7 @@ public sealed class BobcatStatusCache
     }
 
     /// <summary>
-    /// The most recent run per tag at or under this one (stoat#167): the run tagged exactly <paramref name="tag"/>,
+    /// The most recent run per tag at or under this one: the run tagged exactly <paramref name="tag"/>,
     /// as <see cref="LatestFor"/> finds it, with a null <see cref="UnitRun.Unit"/>, and the latest under each
     /// <c>{tag}/{unit}</c>. A Bobcat <c>Gate</c> (bobcat#772) publishes one run per unit under the process's
     /// <c>BOBCAT_RUN_TAG</c> as <c>{prefix}/{project}.{framework}</c>, so a step that runs one is N runs, none of

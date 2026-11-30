@@ -26,7 +26,7 @@ public record PlanDocument
     public required IReadOnlyDictionary<string, string> Repos { get; init; }
 
     /// <summary>
-    /// The branch a repository's pins are read from (stoat#156), by resolved "org/name": a release train
+    /// The branch a repository's pins are read from, by resolved "org/name": a release train
     /// moves its pins on a per-repo integration branch for weeks before main changes, and a consume node
     /// reading main would sit at "not yet" the whole time. Absent, the remote's default branch, as before.
     /// </summary>
@@ -36,7 +36,7 @@ public record PlanDocument
     public string? BranchFor(PlanNode node) => PinBranchFor(node).Name;
 
     /// <summary>
-    /// Where a consume node's pin is read from (stoat#156), first that applies: the node's own
+    /// Where a consume node's pin is read from, first that applies: the node's own
     /// <see cref="PlanNode.Branch"/>, its repository's branch in <c>repos:</c>, the plan's integration
     /// <see cref="Branch"/>, or null for the remote's default branch. The integration branch applies in every
     /// repository of the plan (decided 2026-10-22): one train uses the same branch name in each. It is
@@ -55,31 +55,31 @@ public record PlanDocument
     public string Color { get; init; } = "#64748b";
 
     /// <summary>The colour the AUTHOR wrote in the document, when they wrote one — null when
-    /// <see cref="Color"/> is only the parser's fallback pick. Import honours this (stoat#20):
+    /// <see cref="Color"/> is only the parser's fallback pick. Import honours this:
     /// a declared colour is the author's choice and is never silently remapped.</summary>
     public string? DeclaredColor { get; init; }
 
-    /// <summary>The plan's integration branch (stoat#100): the branch its finished work is gathered on before one PR to the
+    /// <summary>The plan's integration branch: the branch its finished work is gathered on before one PR to the
     /// default branch, and the one its consume nodes read their pins from by implication. Null for none.</summary>
     public string? Branch { get; init; }
 
     /// <summary>
-    /// The infrastructure the plan's nodes share, by name, with how many nodes may hold each at once (stoat#101): a
+    /// The infrastructure the plan's nodes share, by name, with how many nodes may hold each at once: a
     /// database two parallel agents would both reset. A node names what it holds with <see cref="PlanNode.Uses"/>. One scoped to
     /// the machine (<see cref="MachineResources"/>) is held by the server; any other is a declaration the sessions working the plan
     /// read and honour. Empty: nothing contends.
     /// </summary>
     public IReadOnlyDictionary<string, int> Resources { get; init; } = new Dictionary<string, int>();
 
-    /// <summary>The declared <see cref="Resources"/> every plan on the machine shares (stoat#191, <c>scope: machine</c>): the server enforces them
+    /// <summary>The declared <see cref="Resources"/> every plan on the machine shares (<c>scope: machine</c>): the server enforces them
     /// across plans and repositories, a running gate included.</summary>
     public IReadOnlySet<string> MachineResources { get; init; } = new HashSet<string>();
 
-    /// <summary>The model a session working this plan's nodes is asked to use (stoat#178), under a node's own
+    /// <summary>The model a session working this plan's nodes is asked to use, under a node's own
     /// <see cref="PlanNode.Model"/>. Null: whatever the session runs on.</summary>
     public string? Model { get; init; }
 
-    /// <summary>The skills this plan's nodes use unless a node names its own (stoat#185), by name. Empty: a node's own, else the
+    /// <summary>The skills this plan's nodes use unless a node names its own, by name. Empty: a node's own, else the
     /// default for its kind (<see cref="Plans.WorkerSkills"/>).</summary>
     public IReadOnlyList<string> Skills { get; init; } = [];
 
@@ -93,47 +93,47 @@ public record PlanDocument
     public required IReadOnlyList<PlanNode> InDependencyOrder { get; init; }
 
     /// <summary>
-    /// The nodes a person has approved for the agent loop (stoat#68), by id. Not part of the
+    /// The nodes a person has approved for the agent loop, by id. Not part of the
     /// document's YAML — neither the parser nor the exporter knows it — because it is a decision
     /// about the work rather than its structure. Empty for a document that was only parsed.
     /// </summary>
-    /// <summary>People's notes on the plan and its nodes, oldest first (stoat#119). A person's word, never part of an
+    /// <summary>People's notes on the plan and its nodes, oldest first. A person's word, never part of an
     /// export and never read by the status derivation except to show it.</summary>
     public IReadOnlyList<Plans.PlanNote> Notes { get; init; } = [];
 
-    /// <summary>The agent session leading the plan's run (stoat#120), or null. Never part of an export.</summary>
+    /// <summary>The agent session leading the plan's run, or null. Never part of an export.</summary>
     public Plans.PlanLead? Lead { get; init; }
 
-    /// <summary>Gates a person asked to be verified again (stoat#124): a pass from before the request no longer
+    /// <summary>Gates a person asked to be verified again: a pass from before the request no longer
     /// counts. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> ReverifyRequested { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
-    /// <summary>Stale gate passes a person accepted as they stand (stoat#256): a pass on a dirty tree, or behind its release branch,
+    /// <summary>Stale gate passes a person accepted as they stand: a pass on a dirty tree, or behind its release branch,
     /// counts as done while it is the gate's newest. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> StalePassAccepted { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
-    /// <summary>Gates a person allowed asserted results on (stoat#98). Never part of an export.</summary>
+    /// <summary>Gates a person allowed asserted results on. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> AssertionsAllowed { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
     public IReadOnlyDictionary<string, Plans.AgentApproval> AgentApprovals { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
-    /// <summary>Partial work a person accepted as enough (stoat#200), by node id. Never part of an export.</summary>
+    /// <summary>Partial work a person accepted as enough, by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> PartialAccepted { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
-    /// <summary>The pin-bump PR each consume node rides (stoat#226), by node id. Never part of an export.</summary>
+    /// <summary>The pin-bump PR each consume node rides, by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.BumpPr> BumpPrs { get; init; } = new Dictionary<string, Plans.BumpPr>();
 
-    /// <summary>The PRs linked to each issue node (stoat#265), by node id: observed like a pr node's, never closing the node. Never part of an export.</summary>
+    /// <summary>The PRs linked to each issue node, by node id: observed like a pr node's, never closing the node. Never part of an export.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<Plans.LinkedPr>> LinkedPrs { get; init; } = new Dictionary<string, IReadOnlyList<Plans.LinkedPr>>();
-    /// <summary>The fix nodes proposed for a red default branch (stoat#260), by node id. Never part of an export.</summary>
+    /// <summary>The fix nodes proposed for a red default branch, by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.BaseFixProposal> BaseFixes { get; init; } = new Dictionary<string, Plans.BaseFixProposal>();
 
-    /// <summary>A person's nodes they marked done (stoat#199), by node id. Never part of an export.</summary>
+    /// <summary>A person's nodes they marked done, by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> MarkedDone { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
@@ -154,10 +154,10 @@ public enum PlanNodeKind
     TestRunGate,
     Slice,
 
-    /// <summary>Work only a person does, with no repository or issue (stoat#199). Done when a person marks it done.</summary>
+    /// <summary>Work only a person does, with no repository or issue. Done when a person marks it done.</summary>
     Person,
 
-    /// <summary>A review of the integration branch whose findings become fix nodes a person accepts (stoat#125).</summary>
+    /// <summary>A review of the integration branch whose findings become fix nodes a person accepts.</summary>
     Review
 }
 
@@ -244,7 +244,7 @@ public record PlanNode
     public string? Version { get; init; }
 
     /// <summary>
-    /// For a publish node on a local folder feed: the id of the publish node it rehearses (stoat#220), the same package on a
+    /// For a publish node on a local folder feed: the id of the publish node it rehearses, the same package on a
     /// real feed. That is the opt-in to the replay: the rehearsal packs <c>{base}-local.N</c> of the real publish's version, and
     /// once that version is on the real feed every pin that took a rehearsal is due to move to it. Null: a local
     /// pack that stays local.
@@ -252,20 +252,20 @@ public record PlanNode
     public string? Rehearses { get; init; }
 
     /// <summary>
-    /// For consume nodes: the branch this node's pin is read from (stoat#156), over the one its repository
+    /// For consume nodes: the branch this node's pin is read from, over the one its repository
     /// declares in the plan's <c>repos:</c>. Null defers to the repository's, then to the remote's default
     /// branch; <see cref="PlanDocument.BranchFor"/> resolves it.
     /// </summary>
     public string? Branch { get; init; }
 
     /// <summary>
-    /// For consume nodes: the node of this plan that moves this pin (stoat#226), e.g. the release PR that bumps every pin. The card
+    /// For consume nodes: the node of this plan that moves this pin, e.g. the release PR that bumps every pin. The card
     /// names that node and no person is asked to bump it; nothing else changes, and the pin is still observed.
     /// </summary>
     public string? BumpedBy { get; init; }
 
     /// <summary>
-    /// For consume nodes: the repo-relative file the downstream pin is read from (stoat#12). A
+    /// For consume nodes: the repo-relative file the downstream pin is read from. A
     /// <c>package.json</c> is read as npm dependencies; any other file as MSBuild XML (a csproj,
     /// a props file). Absent, the pin comes from Central Package Management's conventional
     /// <c>Directory.Packages.props</c> locations, exactly as before.
@@ -295,7 +295,7 @@ public record PlanNode
     public IReadOnlyList<string> Specs { get; init; } = [];
 
     /// <summary>
-    /// A test-run gate's declared steps (stoat#99): what Stoat knows the gate consists of before
+    /// A test-run gate's declared steps: what Stoat knows the gate consists of before
     /// anyone claims it. With steps declared, <c>critterstack gate exec</c> evidence proves the gate only when
     /// EVERY step has a passing run (<c>--step id</c>); without, one run speaks for the gate as before.
     /// Empty for every other kind.
@@ -303,7 +303,7 @@ public record PlanNode
     public IReadOnlyList<GateStep> Steps { get; init; } = [];
 
     /// <summary>
-    /// The plan author's instructions for this node, markdown, on any kind (stoat#123): what a session that takes the
+    /// The plan author's instructions for this node, markdown, on any kind: what a session that takes the
     /// node reads with <c>get_node</c>. A gate or a slice had no place for them, so authors filed
     /// GitHub issues only to hold a brief. It never changes derived status, and changing it is a
     /// <c>NodeChanged</c> like any other field: it clears the go-ahead, because a new brief is new work.
@@ -311,36 +311,36 @@ public record PlanNode
     public string? Brief { get; init; }
 
     /// <summary>
-    /// A test-run gate that verifies the whole branch says so (stoat#124): <see cref="ReverifyPolicy.OnBranchChange"/>
+    /// A test-run gate that verifies the whole branch says so: <see cref="ReverifyPolicy.OnBranchChange"/>
     /// tells whoever works the plan that its pass stands only for the tree it ran on, so it is due again once the branch
     /// moves. The server watches no branch: a person's re-verify request is what makes a done gate <c>stale</c>. Null for
     /// everything else.
     /// </summary>
     public string? Reverify { get; init; }
 
-    /// <summary>The plan's declared resources this node holds while an agent works it (stoat#101), sorted.</summary>
+    /// <summary>The plan's declared resources this node holds while an agent works it, sorted.</summary>
     public IReadOnlyList<string> Uses { get; init; } = [];
 
     /// <summary>
-    /// Where the node's agent runs, when the author knows up front (stoat#140): <see cref="AgentPlacement.Cloud"/> for work
+    /// Where the node's agent runs, when the author knows up front: <see cref="AgentPlacement.Cloud"/> for work
     /// that suits a cloud agent (long-running, self-contained, in another repository, or heavy enough to hog a local slot).
     /// Null: wherever the session that takes it runs.
     /// </summary>
     public string? Agent { get; init; }
 
-    /// <summary>The model a session working this node is asked to use (stoat#178), over the plan's <c>model:</c>: a hard node
+    /// <summary>The model a session working this node is asked to use, over the plan's <c>model:</c>: a hard node
     /// can ask for a bigger one. Only on the kinds an agent works.</summary>
     public string? Model { get; init; }
 
-    /// <summary><c>person</c> keeps a node for a person (stoat#199): no agent claims it, and it needs no go-ahead. See <see cref="Plans.PersonNode"/>.</summary>
+    /// <summary><c>person</c> keeps a node for a person: no agent claims it, and it needs no go-ahead. See <see cref="Plans.PersonNode"/>.</summary>
     public string? Assignee { get; init; }
 
-    /// <summary><see cref="ExclusiveScope.Machine"/> when the node must be the only work on the machine while it runs (stoat#221): its
+    /// <summary><see cref="ExclusiveScope.Machine"/> when the node must be the only work on the machine while it runs: its
     /// claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken anywhere.
     /// See <see cref="Claims.MachineReservation"/>.</summary>
     public string? Exclusive { get; init; }
 
-    /// <summary>The skills this node's work uses (stoat#185), over the plan's: <see cref="Plans.WorkerSkills"/> resolves them, and
+    /// <summary>The skills this node's work uses, over the plan's: <see cref="Plans.WorkerSkills"/> resolves them, and
     /// every session that takes the node hears them.</summary>
     public IReadOnlyList<string> Skills { get; init; } = [];
 
@@ -349,19 +349,19 @@ public record PlanNode
     public required IReadOnlyList<string> DependsOn { get; init; }
 }
 
-/// <summary>The branch a consume node's pin is read from (stoat#156), null for the remote's default. <see cref="Implied"/>
+/// <summary>The branch a consume node's pin is read from, null for the remote's default. <see cref="Implied"/>
 /// when it is the plan's integration branch rather than one the node or its repository names: only then does a branch
 /// the repository does not have yet fall back to the default branch.</summary>
 public readonly record struct PinBranch(string? Name, bool Implied);
 
-/// <summary>One step of a test-run gate (stoat#99). <see cref="Run"/> is the command that runs it,
+/// <summary>One step of a test-run gate. <see cref="Run"/> is the command that runs it,
 /// under <c>critterstack gate exec --step {Id}</c> (what <c>critterstack gate run</c> does); null when the step is a
 /// description only. <see cref="Title"/> is null unless the author gave one.</summary>
-/// <param name="Cwd">Where the command runs (stoat#154), relative to the repository root; null for the root.</param>
-/// <param name="Env">Environment the command gets on top of the agent's own (stoat#154), sorted by name; null for none.
+/// <param name="Cwd">Where the command runs, relative to the repository root; null for the root.</param>
+/// <param name="Env">Environment the command gets on top of the agent's own, sorted by name; null for none.
 /// Never <c>BOBCAT_RUN_TAG</c>: Stoat stamps that itself as <c>{plan}/{node}/{step}</c>, and the parser refuses it.</param>
 /// <param name="Timeout">How long the command may run before <c>critterstack gate exec</c> kills it and records a run that
-/// timed out (stoat#154); null for no limit.</param>
+/// timed out; null for no limit.</param>
 public record GateStep(string Id, string? Title, string? Run, string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null)
 {
     // A record compares a dictionary by reference, which would make every node with an env "changed" on
@@ -382,21 +382,21 @@ public record GateStep(string Id, string? Title, string? Run, string? Cwd = null
     }
 }
 
-/// <summary>Where a node's agent runs (stoat#140).</summary>
+/// <summary>Where a node's agent runs.</summary>
 public static class AgentPlacement
 {
     /// <summary>A cloud agent (Claude Code's remote agents), never a local <c>--parallel</c> slot.</summary>
     public const string Cloud = "cloud";
 }
 
-/// <summary>What an exclusive node keeps to itself while it runs (stoat#221).</summary>
+/// <summary>What an exclusive node keeps to itself while it runs.</summary>
 public static class ExclusiveScope
 {
     /// <summary>The whole machine: every plan and repository.</summary>
     public const string Machine = "machine";
 }
 
-/// <summary>When a done test-run gate is checked again (stoat#124).</summary>
+/// <summary>When a done test-run gate is checked again.</summary>
 public static class ReverifyPolicy
 {
     /// <summary>Whenever the plan's integration branch carries something the gate did not pass on.</summary>

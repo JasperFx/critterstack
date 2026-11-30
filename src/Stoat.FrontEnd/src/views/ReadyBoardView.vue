@@ -32,10 +32,10 @@ onMounted(() => {
 
 const board = computed(() => buildReadyBoard(plans.statuses))
 
-/** The "needs a human" strip (stoat#66), live with the pushed statuses. */
+/** The "needs a human" strip, live with the pushed statuses. */
 const needsHuman = computed(() => buildNeedsHuman(plans.statuses))
 
-// A plan that stopped and says what it needs (stoat#196): on the landing page too, because nobody opens a plan that looks calm.
+// A plan that stopped and says what it needs: on the landing page too, because nobody opens a plan that looks calm.
 const stalledPlans = computed(() => Object.values(plans.statuses).filter((x) => x.needs?.stalled))
 
 const REASON_LABEL: Record<NeedsHumanReason, string> = {
@@ -47,7 +47,7 @@ const REASON_LABEL: Record<NeedsHumanReason, string> = {
 }
 
 /**
- * Zoom into a row (stoat#139): a click on it that is not one of its links opens the node's modal over the board. Its
+ * Zoom into a row: a click on it that is not one of its links opens the node's modal over the board. Its
  * neighbour links zoom in place; the deep link is the plan page's (/plans/{slug}/nodes/{id}).
  */
 const zoomed = ref<{ plan: string; id: string } | null>(null)
@@ -95,7 +95,7 @@ function who(row: BoardRow): string | null {
         <div v-for="item in needsHuman" :key="item.key" class="bm-human-row" :data-reason="item.reason" :style="{ '--plan-color': item.color ?? 'transparent' }">
           <span class="bm-row-bar" />
           <span class="bm-human-reason">{{ REASON_LABEL[item.reason] }}</span>
-          <!-- stoat#141: a question opens a chat with its agent. -->
+          <!-- a question opens a chat with its agent. -->
           <button
             v-if="item.reason === 'question' && item.plan && item.node"
             type="button"
@@ -235,7 +235,7 @@ function who(row: BoardRow): string | null {
 }
 
 .bm-row {
-  /* A click on the row zooms into the node (stoat#139). */
+  /* A click on the row zooms into the node. */
   cursor: zoom-in;
   display: grid;
   grid-template-columns: 4px 96px minmax(200px, 2fr) auto;
@@ -303,7 +303,7 @@ a.bm-row-claim:hover {
   font-weight: 600;
 }
 
-/* stoat#66: the external link is a visible chip in the link colour, not the kind label — the
+/* The external link is a visible chip in the link colour, not the kind label — the
    kind label was the link before, and nobody found it. */
 .bm-row-ref {
   font-size: 12px;

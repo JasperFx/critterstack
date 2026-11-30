@@ -9,8 +9,8 @@ namespace Stoat.Coordination.Plans;
 // is asking: an agent's name over MCP, a user string over REST, "file:<name>" from the feeder.
 
 /// <summary>Color null = the server assigns one (see <see cref="PlanColors"/>).</summary>
-/// <summary>RepoBranches: the branch a repository's pins are read from (stoat#156), keyed by alias or "org/name".</summary>
-/// <summary>Model and Skills: what the plan's workers start with (stoat#178); null for none.</summary>
+/// <summary>RepoBranches: the branch a repository's pins are read from, keyed by alias or "org/name".</summary>
+/// <summary>Model and Skills: what the plan's workers start with; null for none.</summary>
 public record CreatePlan(string Slug, string Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
     IReadOnlyDictionary<string, string>? RepoBranches = null, string? Model = null, IReadOnlyList<string>? Skills = null)
 {
@@ -18,8 +18,8 @@ public record CreatePlan(string Slug, string Title, string? Anchor, IReadOnlyDic
 }
 
 /// <summary>Null members keep their current value.</summary>
-/// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared (stoat#156).</summary>
-/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared (stoat#178).</summary>
+/// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared.</summary>
+/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared.</summary>
 public record ChangePlanHeader(string Slug, string? Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
     IReadOnlyDictionary<string, string>? RepoBranches = null, string? Model = null, IReadOnlyList<string>? Skills = null)
 {
@@ -74,7 +74,7 @@ public record ArchivePlan(string Slug, string By)
 /// and a file only ever SEEDS a plan the store has never had. A plan the store knows — edited since,
 /// or archived — is left exactly as it is, so a stale file can neither undo an edit made over the API
 /// or MCP nor bring back a plan a person archived. Both happened: the seed shape once applied a file's
-/// adds and changes (stoat#21 stopped only its removals), and an archive lasted until the next restart,
+/// adds and changes (only its removals were held back), and an archive lasted until the next restart,
 /// when the plan came back rebuilt from its file with everything authored since lost. Changing a stored
 /// plan from a document is an explicit <c>import_plan</c> / <c>PUT</c>, where importing it IS the act.
 /// </para>
@@ -83,7 +83,7 @@ public record ImportPlan(string Slug, string Yaml, string By, bool SeedOnly = fa
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 
-    /// <summary>The purge tombstone a seed-only import must respect (stoat#96).</summary>
+    /// <summary>The purge tombstone a seed-only import must respect.</summary>
     public string PurgedPlanId => Slug;
 }
 
@@ -93,41 +93,41 @@ public record SetNodeMergePolicy(string Slug, string NodeId, string Merge, strin
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person's go-ahead for the agent loop to claim an issue node (stoat#68).</summary>
+/// <summary>A person's go-ahead for the agent loop to claim an issue node.</summary>
 public record ApproveNodeForAgents(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person allows a gate to be decided by an agent's asserted result (stoat#98).
-/// A person's (the plan's live lead relays it, stoat#244), or the agent the gate is waiting on could allow itself.</summary>
+/// <summary>A person allows a gate to be decided by an agent's asserted result.
+/// A person's (the plan's live lead relays it), or the agent the gate is waiting on could allow itself.</summary>
 public record AllowGateAssertions(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>Declare the plan's shared resources and their capacities, replacing what it had (stoat#101). <paramref name="Machine"/> names the ones
-/// every plan on the machine shares (stoat#191).</summary>
+/// <summary>Declare the plan's shared resources and their capacities, replacing what it had. <paramref name="Machine"/> names the ones
+/// every plan on the machine shares.</summary>
 public record DeclarePlanResources(string Slug, IReadOnlyDictionary<string, int> Resources, string By, IReadOnlyList<string>? Machine = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person's note on the plan (<see cref="NodeId"/> null) or a node (stoat#119). A person's, or the lead relaying one (stoat#244).</summary>
+/// <summary>A person's note on the plan (<see cref="NodeId"/> null) or a node. A person's, or the lead relaying one.</summary>
 public record AddPlanNote(string Slug, string? NodeId, string Text, IReadOnlyList<string>? Links, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person asks for a gate to be verified again (stoat#124). A person's, or the lead relaying one (stoat#244): an agent that could
+/// <summary>A person asks for a gate to be verified again. A person's, or the lead relaying one: an agent that could
 /// re-arm gates could also keep one from ever settling.</summary>
 public record RequestGateReverify(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person accepts a gate's stale pass as it stands (stoat#256), or takes that back. A person's, or the lead relaying one
-/// (stoat#244): an agent able to accept a pass on a dirty or outdated tree would unblock its dependents on code nobody verified.</summary>
+/// <summary>A person accepts a gate's stale pass as it stands, or takes that back. A person's, or the lead relaying one
+///: an agent able to accept a pass on a dirty or outdated tree would unblock its dependents on code nobody verified.</summary>
 public record AcceptStaleGatePass(string Slug, string NodeId, string By, bool Accept = true, string? Commit = null, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
@@ -145,7 +145,7 @@ public record WithdrawNodeApproval(string Slug, string NodeId, string By, string
 }
 
 /// <summary>
-/// A person's go-ahead for several issue nodes at once (stoat#127, a column's "approve all"). One
+/// A person's go-ahead for several issue nodes at once (a column's "approve all"). One
 /// <see cref="NodeApprovedForAgents"/> per node, all with the same by and at, so withdrawal, the export and
 /// clear-on-change keep working per node. All or nothing on what the plan can know (every node exists and takes a
 /// go-ahead); a node already approved is skipped.
@@ -155,26 +155,26 @@ public record ApproveNodesForAgents(string Slug, IReadOnlyList<string> NodeIds, 
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>Take several nodes' go-ahead back at once (stoat#127). A node without one is skipped.</summary>
+/// <summary>Take several nodes' go-ahead back at once. A node without one is skipped.</summary>
 public record WithdrawNodeApprovals(string Slug, IReadOnlyList<string> NodeIds, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person accepts a node's partial work as enough (stoat#200), or sends it back (stoat#229). A person's, or the lead relaying one (stoat#244).</summary>
+/// <summary>A person accepts a node's partial work as enough, or sends it back. A person's, or the lead relaying one.</summary>
 public record AcceptPartialNode(string Slug, string NodeId, string By, bool Accept = true, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>Record the pin-bump PR a consume node's pin rides (stoat#226). REST only, no MCP tool.</summary>
+/// <summary>Record the pin-bump PR a consume node's pin rides. REST only, no MCP tool.</summary>
 public record RecordBumpPr(string Slug, string NodeId, string Repo, int Number, string Url, string By)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
 /// <summary>
-/// A PR attached to an issue node however its body is worded (stoat#265): <c>report_node</c>'s <c>pr</c>, by the worker holding the node, or
+/// A PR attached to an issue node however its body is worded: <c>report_node</c>'s <c>pr</c>, by the worker holding the node, or
 /// anyone else over REST. <paramref name="Repo"/> left out is the node's; <paramref name="Url"/> left out is GitHub's.
 /// </summary>
 public record LinkNodePr(string Slug, string NodeId, int Number, string By, string? Repo = null, string? Url = null)
@@ -182,14 +182,14 @@ public record LinkNodePr(string Slug, string NodeId, int Number, string By, stri
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person marks a node of theirs done, or takes that back (stoat#199). A person's, or the lead relaying one (stoat#244).</summary>
+/// <summary>A person marks a node of theirs done, or takes that back. A person's, or the lead relaying one.</summary>
 public record MarkNodeDone(string Slug, string NodeId, string By, bool Done = true, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
 /// <summary>
-/// An agent session takes the lead of the plan's run (stoat#120), over <c>lead_plan</c>. Refused while another lead's
+/// An agent session takes the lead of the plan's run, over <c>lead_plan</c>. Refused while another lead's
 /// session is alive; a person clears that one from the plan page (<see cref="ClearPlanLead"/>).
 /// </summary>
 public record TakePlanLead(string Slug, string Session, string Agent)
@@ -197,7 +197,7 @@ public record TakePlanLead(string Slug, string Session, string Agent)
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>The plan has no lead again (stoat#120). With <paramref name="Session"/>, the lead stepping down, refused for any
+/// <summary>The plan has no lead again. With <paramref name="Session"/>, the lead stepping down, refused for any
 /// other session; without, a person clearing it from the plan page.</summary>
 public record ClearPlanLead(string Slug, string By, string? Session = null, string? Reason = null)
 {
@@ -212,7 +212,7 @@ public record PlanCommandResult(PlanRecord? Plan, IReadOnlyList<string> Errors, 
     /// archived — and left it as it is, appending nothing. The store is the master copy.</summary>
     public bool AlreadyStored { get; init; }
 
-    /// <summary>A <see cref="ImportPlan.SeedOnly"/> import found the plan purged (stoat#96) and did
+    /// <summary>A <see cref="ImportPlan.SeedOnly"/> import found the plan purged and did
     /// not bring it back. The store has no plan, and that is what it should keep having.</summary>
     public bool Purged { get; init; }
 
@@ -286,7 +286,7 @@ public static class PlanHandler
         var headerChanges = title != plan.Title || anchor != plan.Anchor || !sameRepos(repos, plan.Repos) || !sameRepos(repoBranches, plan.RepoBranches)
                             || colorChanges || branchChanges;
 
-        // What the workers start with (stoat#178): its own event, like the resources, so the header's stays as it was.
+        // What the workers start with: its own event, like the resources, so the header's stays as it was.
         var model = command.Model is null ? plan.Model : command.Model.Trim().Length == 0 ? null : command.Model.Trim();
         var workersChange = model != plan.Model || !skills.SequenceEqual(plan.Skills, StringComparer.Ordinal);
 
@@ -430,7 +430,7 @@ public static class PlanHandler
 
     /// <summary>
     /// Only issue nodes take a go-ahead: a slice's work is bounded by the specs bound to it, so its
-    /// done is already defined; an issue's is not, which is what the checkpoint is for (stoat#68).
+    /// done is already defined; an issue's is not, which is what the checkpoint is for.
     /// </summary>
     /// <summary>
     /// The one thing plan authoring over MCP may not do: move a node TO merge-on-green. That policy lets
@@ -463,7 +463,7 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// How a node's PR lands. Issue and pr nodes open PRs, and a consume rides its pin-bump PR (stoat#226). Setting the policy a node already has
+    /// How a node's PR lands. Issue and pr nodes open PRs, and a consume rides its pin-bump PR. Setting the policy a node already has
     /// appends nothing; an unset policy is manual review, so setting that on an unset node is no news.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -473,7 +473,7 @@ public static class PlanHandler
 
         var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
         if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        // A consume's policy is its pin-bump PR's (stoat#226).
+        // A consume's policy is its pin-bump PR's.
         if (node.Kind is not (PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume))
         {
             return PlanCommandResult.Refused(
@@ -552,7 +552,7 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// The pin-bump PR a consume node rides (stoat#226). The same PR again appends nothing, so it can be recorded on every look; a newer one
+    /// The pin-bump PR a consume node rides. The same PR again appends nothing, so it can be recorded on every look; a newer one
     /// (a new title after a person closed the last) replaces it.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -573,7 +573,7 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// A PR linked to an issue node (stoat#265). Only in the node's own repository, since that is where the sweep looks and where its merge
+    /// A PR linked to an issue node. Only in the node's own repository, since that is where the sweep looks and where its merge
     /// policy acts; the same PR again appends nothing, so it can be said twice.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -624,7 +624,7 @@ public static class PlanHandler
     }
 
     /// <summary>Only a test-run gate takes it: it is the one kind whose done can come from a run Stoat
-    /// cannot see, so it is the one kind where an agent's word is ever worth hearing (stoat#98).</summary>
+    /// cannot see, so it is the one kind where an agent's word is ever worth hearing.</summary>
     public static PlanCommandResult Handle(
         AllowGateAssertions command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
     {
@@ -642,7 +642,7 @@ public static class PlanHandler
         return commit(stream, [new GateAssertionsAllowed(node.Id, command.By, now, command.RelayedBy)], plan);
     }
 
-    /// <summary>The map replaced whole (stoat#101). A resource some node still uses cannot go: the shared validation
+    /// <summary>The map replaced whole. A resource some node still uses cannot go: the shared validation
     /// refuses a plan whose nodes use what it does not declare.</summary>
     public static async Task<PlanCommandResult> Handle(
         DeclarePlanResources command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
@@ -662,7 +662,7 @@ public static class PlanHandler
         return await decide(stream, plan, [new PlanResourcesDeclared(resources, command.By, now, machine.Count > 0 ? machine : null)], plans, ct);
     }
 
-    /// <summary>A note is appended as said, every time: two people saying the same thing is two facts (stoat#119).</summary>
+    /// <summary>A note is appended as said, every time: two people saying the same thing is two facts.</summary>
     public static PlanCommandResult Handle(
         AddPlanNote command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
     {
@@ -679,7 +679,7 @@ public static class PlanHandler
         return commit(stream, [new PlanNoteAdded(command.NodeId, command.Text.Trim(), links.Count > 0 ? links : null, command.By.Trim(), now, command.RelayedBy)], plan);
     }
 
-    /// <summary>Every request is its own (stoat#124): it moves the line a pass must come after, so a second press after a
+    /// <summary>Every request is its own: it moves the line a pass must come after, so a second press after a
     /// re-run asks again rather than being a no-op.</summary>
     public static PlanCommandResult Handle(
         RequestGateReverify command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
@@ -802,7 +802,7 @@ public static class PlanHandler
             return new PlanCommandResult(plan, [], 0) { AlreadyStored = true };
         }
 
-        // ...and "never had" does not include "had, and a person purged" (stoat#96).
+        // ...and "never had" does not include "had, and a person purged".
         if (plan is null && purged is not null && command.SeedOnly)
         {
             return new PlanCommandResult(null, [], 0) { Purged = true };
@@ -811,8 +811,8 @@ public static class PlanHandler
         if (plan is null || plan.Archived)
         {
             // The author's declared colour wins outright, exactly as create_plan honours its
-            // color argument; the server only assigns when the document says nothing (stoat#20 —
-            // the old path assigned unconditionally and silently rewrote a declared colour).
+            // color argument; the server only assigns when the document says nothing (the
+            // old path assigned unconditionally and silently rewrote a declared colour).
             var color = document.DeclaredColor ?? await assignColor(document.Plan, plans, ct);
             events.Add(new PlanCreated(document.Plan, document.Title, document.Anchor, document.Repos, command.By, now, color, document.Branch,
                 document.RepoBranches));
@@ -825,13 +825,13 @@ public static class PlanHandler
 
         // The diff: header, then nodes removed / changed / added. A DECLARED colour is the
         // author's word and diffs like the title; an undeclared one is only the parser's
-        // fallback pick and never overrides the stored colour (stoat#20).
+        // fallback pick and never overrides the stored colour.
         var colorChanges = document.DeclaredColor is not null
                            && !string.Equals(document.DeclaredColor, plan.Color, StringComparison.OrdinalIgnoreCase);
         // A document IS the plan's word on its branch: absent means none, so importing one without a
-        // branch clears it (stoat#100), where an absent colour is only the parser's fallback pick.
+        // branch clears it, where an absent colour is only the parser's fallback pick.
         var branchChanges = document.Branch != plan.Branch;
-        // The repos' pin branches diff like the aliases (stoat#156): the document's word, absent means none.
+        // The repos' pin branches diff like the aliases: the document's word, absent means none.
         if (document.Title != plan.Title || document.Anchor != plan.Anchor || !sameRepos(document.Repos, plan.Repos)
             || !sameRepos(document.RepoBranches, plan.RepoBranches) || colorChanges || branchChanges)
         {
@@ -842,12 +842,12 @@ public static class PlanHandler
                 document.RepoBranches));
         }
 
-        // A document is the plan's word on its resources, like its branch: absent means none (stoat#101).
+        // A document is the plan's word on its resources, like its branch: absent means none.
         var machineInDocument = machineScoped(document.MachineResources);
         if (!sameResources(document.Resources, plan.Resources) || !machineInDocument.SequenceEqual(machineScoped(plan.MachineResources)))
             events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineInDocument.Count > 0 ? machineInDocument : null));
 
-        // ...and on what its workers start with (stoat#178): absent means the defaults.
+        // ...and on what its workers start with: absent means the defaults.
         if (document.Model != plan.Model || !document.Skills.SequenceEqual(plan.Skills, StringComparer.Ordinal))
             events.Add(new PlanWorkersDeclared(document.Model, document.Skills, command.By, now));
 
@@ -1027,7 +1027,7 @@ public static class PlanHandler
     private static bool sameResources(IReadOnlyDictionary<string, int> a, IReadOnlyDictionary<string, int> b)
         => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var v) && v == x.Value);
 
-    /// <summary>The machine-scoped names a plan says (stoat#191), sorted, leaving out heavy, which is the machine's whatever is said.</summary>
+    /// <summary>The machine-scoped names a plan says, sorted, leaving out heavy, which is the machine's whatever is said.</summary>
     private static List<string> machineScoped(IEnumerable<string> names)
         => names.Where(x => x != Claims.MachineResources.Heavy).Distinct().Order(StringComparer.Ordinal).ToList();
 

@@ -4,7 +4,7 @@ using Stoat.Coordination.GitHub;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#139: the GitHub text behind a zoomed-in node, read on demand through the sweep's client and kept a minute.
+/// The GitHub text behind a zoomed-in node, read on demand through the sweep's client and kept a minute.
 /// The parse is pinned against a canned answer in GitHub's shape; the reader against a fake client.
 /// </summary>
 public class GitHubProseTests

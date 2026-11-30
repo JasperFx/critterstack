@@ -7,7 +7,7 @@ using Stoat.Coordination.Leads;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#244's rule, for the tests that used to pin "no MCP twin": a person's control has an MCP twin only as a lead's relay. Every tool
+/// The relay rule, for the tests that used to pin "no MCP twin": a person's control has an MCP twin only as a lead's relay. Every tool
 /// whose name matches is declared on <see cref="LeadRelayTools"/> (which gates each call on the plan's live lead), and names the person in
 /// <c>relayFor</c> and the caller's session.
 /// </summary>

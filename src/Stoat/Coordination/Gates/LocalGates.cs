@@ -3,7 +3,7 @@ using Stoat.Coordination.Repositories;
 
 namespace Stoat.Coordination.Gates;
 
-/// <summary>What a repository gate is for (stoat#189). A gate with no role is on the record only, as every gate was before.</summary>
+/// <summary>What a repository gate is for. A gate with no role is on the record only, as every gate was before.</summary>
 public static class RepositoryGateRoles
 {
     /// <summary>A worker runs it on its final commit.</summary>
@@ -15,7 +15,7 @@ public static class RepositoryGateRoles
     public static bool Known(string? role) => role is null or Commit or Push;
 }
 
-/// <summary>Where a repository gate may run (stoat#189).</summary>
+/// <summary>Where a repository gate may run.</summary>
 public static class RepositoryGateCheckouts
 {
     public const string Worktree = "worktree";
@@ -35,14 +35,14 @@ public static class LocalGateStates
     public const string Passed = "passed";
     public const string Failed = "failed";
 
-    /// <summary>It passed, under another command than the one declared (stoat#122).</summary>
+    /// <summary>It passed, under another command than the one declared.</summary>
     public const string Mismatch = "mismatch";
 
     /// <summary>It passed, but not on this work: on an earlier commit, on a tree with uncommitted changes, or naming no commit.</summary>
     public const string Stale = "stale";
 }
 
-/// <summary>A repository gate on one node's work (stoat#189).</summary>
+/// <summary>A repository gate on one node's work.</summary>
 /// <param name="StandsIn">A person lets this gate stand in for CI, so merge-on-green reads it instead.</param>
 /// <param name="Commit">The commit its deciding run recorded.</param>
 /// <param name="Reason">Why it failed or doesn't count.</param>
@@ -64,7 +64,7 @@ public record LocalGateView(string Name, string Command, string? Role, bool Prim
 }
 
 /// <summary>
-/// The repository's own gates on a node's work (stoat#189). GitHub CI is not the only way to know a change is good: CritterWatch's CI is parked and its real gates are
+/// The repository's own gates on a node's work. GitHub CI is not the only way to know a change is good: CritterWatch's CI is parked and its real gates are
 /// local Nuke targets, and a PR there had nothing to be green on. A gate proves a commit, not a node: a pass counts only on the commit it recorded, on a clean tree, under
 /// the declared command, so a worker's word moves nothing and a rebase makes a pass stale. Pure, like the rest of the derivation.
 /// </summary>
@@ -106,15 +106,15 @@ public static class LocalGates
     }
 
     /// <summary>
-    /// Did the gate's latest run pass on this commit, on a clean tree (stoat#268)? Under any command: with CI off a worker runs only the part
-    /// of the commit gate its change needs (stoat#224), and a scoped pass on a conflict resolution's head is what lets merge-on-green merge it.
+    /// Did the gate's latest run pass on this commit, on a clean tree? Under any command: with CI off a worker runs only the part
+    /// of the commit gate its change needs, and a scoped pass on a conflict resolution's head is what lets merge-on-green merge it.
     /// </summary>
     public static bool PassedOn(string? gate, GateEvidence? evidence, string head)
         => gate is not null
            && evidence?.Runs.GetValueOrDefault(gate) is { Finished: true, ExitCode: 0, Dirty: false, Commit: { } commit }
            && string.Equals(commit, head, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>A pass proves the commit it ran on and nothing after it. A Bobcat run stamps no commit, so one with no exec run around it proves none (stoat#111).</summary>
+    /// <summary>A pass proves the commit it ran on and nothing after it. A Bobcat run stamps no commit, so one with no exec run around it proves none.</summary>
     private static (string State, string? Reason) proven(GateRun? exec, string? head)
     {
         if (exec?.Commit is not { } commit) return (LocalGateStates.Stale, "it recorded no commit");

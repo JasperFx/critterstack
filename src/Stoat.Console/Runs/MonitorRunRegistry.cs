@@ -281,7 +281,7 @@ public sealed class MonitorRunRegistry : IDisposable
 
     /// <summary>Fold a batch into the projections and append each event to its run's archive.</summary>
     /// <summary>
-    /// Resolve the run's canonical repository once, when it announces where it runs (stoat#64) —
+    /// Resolve the run's canonical repository once, when it announces where it runs —
     /// on live ingest and on archive replay alike, so a restarted host attributes the same runs.
     /// </summary>
     private void attribute(RunProjection projection, MonitorEvent @event)

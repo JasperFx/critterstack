@@ -10,7 +10,7 @@ using Stoat.Coordination.Repositories;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#64 — one canonical repository name. Plans said <c>JasperFx/bobcat</c>, sessions said
+/// One canonical repository name. Plans said <c>JasperFx/bobcat</c>, sessions said
 /// <c>bobcat</c> (a folder name) and runs said <c>/Users/…/bobcat</c> (a path). These pin the one
 /// place a path becomes <c>owner/name</c>, and each consumer that now joins on it.
 /// </summary>

@@ -174,7 +174,7 @@ public class LiveUpdateTests : IAsyncLifetime
         await observeIssue(1, "closed");
 
         // Drive the broadcaster rather than wait out its debounce. The host's own loop runs beside this call, so under
-        // load it may push first, or queue a frame of its own (stoat#177: Single() saw two): whichever path pushed, the
+        // load it may push first, or queue a frame of its own (Single() saw two): whichever path pushed, the
         // NEWEST frame for the plan is the re-derived status.
         await _host.Services.GetRequiredService<PlanStatusBroadcaster>().BroadcastAsync(ct);
 

@@ -41,7 +41,7 @@ public record RetractRepositoryCi(string Slug, string Workflow, string By)
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
-/// <summary>Assert a repository gate (stoat#55); a same-named gate is replaced.</summary>
+/// <summary>Assert a repository gate; a same-named gate is replaced.</summary>
 public record DeclareRepositoryGate(
     string Slug, string Name, string Command, IReadOnlyList<string>? Composes, string? Description, string By,
     string? Role = null, string? Checkout = null, TimeSpan? Timeout = null, string? Scope = null)
@@ -49,19 +49,19 @@ public record DeclareRepositoryGate(
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
-/// <summary>How the repository packs to a local folder feed (stoat#217). Agents send it.</summary>
+/// <summary>How the repository packs to a local folder feed. Agents send it.</summary>
 public record DeclareRepositoryPack(string Slug, string Command, string? Cwd, IReadOnlyList<string>? Packages, string By, TimeSpan? Timeout = null)
 {
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
-/// <summary>A person turns the repository's CI off on purpose, or back on (stoat#224). A person's; over MCP only a plan's live lead relays it (stoat#244).</summary>
+/// <summary>A person turns the repository's CI off on purpose, or back on. A person's; over MCP only a plan's live lead relays it.</summary>
 public record SetRepositoryCiMode(string Slug, bool Off, string? Reason, string By, string? RelayedBy = null)
 {
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
-/// <summary>A person lets a gate stand in for CI, or takes that back (stoat#189). A person's; over MCP only a plan's live lead relays it (stoat#244).</summary>
+/// <summary>A person lets a gate stand in for CI, or takes that back. A person's; over MCP only a plan's live lead relays it.</summary>
 public record SetRepositoryGateStandIn(string Slug, string Name, bool StandsIn, string By, string? RelayedBy = null)
 {
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
@@ -123,7 +123,7 @@ public static class RepositoryHandler
                 $"repository '{existing.Slug}' already exists — describe_repository to change it");
         }
 
-        // Case never splits a repository (stoat#105, stoat#64): one spelling per owner/name, the first one registered.
+        // Case never splits a repository: one spelling per owner/name, the first one registered.
         if ((await repositories.LoadAsync(ct)).Find(command.Slug) is { } spelled && spelled.Slug != command.Slug)
         {
             return RepositoryCommandResult.Refused(
@@ -353,7 +353,7 @@ public static class RepositoryHandler
     }
 
     /// <summary>
-    /// A repository note is ALSO a memory (stoat#35): the note still lands on the repository's
+    /// A repository note is ALSO a memory: the note still lands on the repository's
     /// own stream, so <c>RepositoryRecord.Notes</c> and every reader of it are unchanged, and the
     /// same transaction starts a memory stream with Repository scope, so recall finds it
     /// alongside everything else an agent has learned. One note system, not two.
@@ -384,7 +384,7 @@ public static class RepositoryHandler
     /// same id and the memory stream is not duplicated.
     /// </summary>
     /// <remarks>
-    /// ⚠️ <c>--</c> between owner and name (stoat#105). A single <c>-</c> mapped <c>jasper-fx/marten</c> and
+    /// ⚠️ <c>--</c> between owner and name. A single <c>-</c> mapped <c>jasper-fx/marten</c> and
     /// <c>jasper/fx-marten</c> to one id, and the second repository's first note threw instead of being recorded.
     /// An owner never contains <c>--</c> (GitHub forbids consecutive hyphens in account names, and registration
     /// refuses it), so the split is unambiguous; lower case is safe because registration refuses a slug that differs

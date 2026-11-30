@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useRunsStore } from '../runs-store'
 
 /**
- * stoat#157 — the fields bobcat#767 adds: run_progress's verdict split and busy workers, run_finished's
+ * The fields bobcat#767 adds: run_progress's verdict split and busy workers, run_finished's
  * dropped-event count. Null from an older publisher, never zero.
  */
 const RUN = '9a1f1a1e-0000-0000-0000-000000000157'

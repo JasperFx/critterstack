@@ -7,7 +7,7 @@ import type { NodeStatus, PlanStatus, PlanSummary } from '@/stores/plans-store'
 
 /**
  * The landing page: every ready node across every plan by leverage, the junctions the most work
- * waits on, and the "needs a human" strip (stoat#66). lib/readyBoard and lib/needsHuman decide
+ * waits on, and the "needs a human" strip. lib/readyBoard and lib/needsHuman decide
  * what belongs where and are tested on their own; this pins that the VIEW renders what they derive,
  * from the same three endpoints it reads in production.
  */
@@ -144,7 +144,7 @@ describe('ReadyBoardView', () => {
     expect(rows[0].find('.bm-row-detail').text()).toBe('PR #91 open')
   })
 
-  it('sends a stalled plan\'s needs to that plan\'s page, not a card here (stoat#206)', async () => {
+  it('sends a stalled plan\'s needs to that plan\'s page, not a card here', async () => {
     const stalled = {
       stalled: true,
       headline: 'Nothing is running. To continue:',
@@ -195,7 +195,7 @@ describe('ReadyBoardView', () => {
     expect(ready.find('.bm-row').exists()).toBe(false)
   })
 
-  it('zooms into a row clicked anywhere but its links, over the board (stoat#139)', async () => {
+  it('zooms into a row clicked anywhere but its links, over the board', async () => {
     const page = await render()
     expect(page.find('.bm-node-zoom').exists()).toBe(false)
 
@@ -221,7 +221,7 @@ describe('ReadyBoardView', () => {
     expect(page.find('.bm-legend-all').text()).toBe('all plans')
   })
 
-  it("opens a chat with the agent when a person clicks its question (stoat#141)", async () => {
+  it("opens a chat with the agent when a person clicks its question", async () => {
     statuses.train!.nodes[0] = node('docs', {
       ready: true, ref: 'JasperFx/marten#3302', claimedBy: 'claude',
       question: { id: 'q1', text: 'Which shape?', options: [], agent: 'claude', session: null, askedAt: '2026-10-16T19:00:00Z' },

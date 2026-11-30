@@ -56,7 +56,7 @@ public static class ConsoleComposition
         // and only ever ejects. See MonitorRunRegistry for why the count is per suite.
         var retentionDays = configuration.GetValue<double?>("Monitor:RetentionDays");
 
-        // The one place a local path becomes a canonical owner/name (stoat#64) — shared by the run
+        // The one place a local path becomes a canonical owner/name — shared by the run
         // registry and the session source, so a run and an agent in the same checkout agree.
         var identity = new Repositories.GitRepositoryIdentity();
         services.AddSingleton<Repositories.IRepositoryIdentity>(identity);
@@ -69,16 +69,16 @@ public static class ConsoleComposition
 
         // The current Event Model descriptor (issue #108) — one document per source beside the run
         // archives, pushed over PUT /api/event-model/{source}, merged on GET.
-        // Stoat:EventModelStaleAfterDays (stoat#92): how far a half may fall behind a sibling before it is flagged.
+        // Stoat:EventModelStaleAfterDays: how far a half may fall behind a sibling before it is flagged.
         services.AddSingleton(sp =>
             new EventModelStore(sp.GetRequiredService<MonitorRunRegistry>().DataPath,
                 configuration.GetValue<double?>("Stoat:EventModelStaleAfterDays") is { } staleDays ? TimeSpan.FromDays(staleDays) : null));
 
-        // The Event Model tools' warnings (stoat#91): the latest report per source, and a person's dismissals.
+        // The Event Model tools' warnings: the latest report per source, and a person's dismissals.
         services.AddSingleton(sp =>
             new ModelWarningStore(sp.GetRequiredService<MonitorRunRegistry>().DataPath));
 
-        // What ingestion skipped, by record kind (stoat#157): a newer publisher's kinds are counted, never fatal.
+        // What ingestion skipped, by record kind: a newer publisher's kinds are counted, never fatal.
         services.AddSingleton<IngestionSkips>();
 
         // One instance wears both hats: the ingestion endpoint's queue and the hosted 100ms flush.

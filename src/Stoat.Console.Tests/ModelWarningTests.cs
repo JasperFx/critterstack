@@ -4,7 +4,7 @@ using Stoat.Console.EventModel;
 namespace Stoat.Console.Tests;
 
 /// <summary>
-/// stoat#91: the Event Model tools' --json warnings, read into one shape, kept per source, and dismissed by a person. Each
+/// The Event Model tools' --json warnings, read into one shape, kept per source, and dismissed by a person. Each
 /// refusal has a test named for it.
 /// </summary>
 public class ModelWarningTests : IDisposable

@@ -7,8 +7,8 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#256 (net11 gotchas 16 and 26): a gate's pass on a dirty tree, or behind the branch it releases from, reads stale rather than
-/// done unless a person accepts it as it stands; a run-backed pass still says the commit it ran on. stoat#257 (gotcha 18): after a
+/// A gate's pass on a dirty tree, or behind the branch it releases from, reads stale rather than
+/// done unless a person accepts it as it stands; a run-backed pass still says the commit it ran on. After a
 /// re-verify every step reads pending until it is run again, and the worker the runner relaunches is told which. Each refusal has a test
 /// named for it.
 /// </summary>
@@ -68,7 +68,7 @@ public class GateStalePassTests
 
     private static NodeStatusView node(IReadOnlyList<NodeStatusView> nodes, string id) => nodes.Single(x => x.Id == id);
 
-    // ------------------------------------------------------------------- stoat#256: a dirty pass is stale
+    // ------------------------------------------------------------------- a dirty pass is stale
 
     [Fact]
     public void a_gate_pass_on_a_dirty_tree_never_reads_done()
@@ -156,7 +156,7 @@ public class GateStalePassTests
         gate.Proof.ShouldBeNull();
     }
 
-    // ------------------------------------------------------------------- stoat#257: re-verify resets each step
+    // ------------------------------------------------------------------- re-verify resets each step
 
     private static Func<PlanDocument, PlanDocument> asked(DateTimeOffset at)
         => x => x with { ReverifyRequested = new Dictionary<string, AgentApproval> { ["jfx-gate"] = new("Jeremy D. Miller", at) } };

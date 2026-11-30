@@ -1,6 +1,6 @@
 namespace Stoat.Coordination.Plans;
 
-/// <summary>The five classes a not-done card is in (stoat#233). A done node has none.</summary>
+/// <summary>The five classes a not-done card is in. A done node has none.</summary>
 public static class Stances
 {
     /// <summary>A person's action continues the plan: exactly <see cref="PlanNeeds.Of"/> being non-empty.</summary>
@@ -25,7 +25,7 @@ public static class Stances
 }
 
 /// <summary>
-/// What a waiting card is ultimately waiting on (stoat#233): a node upstream that is not done and either needs a person, is broken or held,
+/// What a waiting card is ultimately waiting on: a node upstream that is not done and either needs a person, is broken or held,
 /// or has every one of its own dependencies done.
 /// </summary>
 /// <param name="Id">The node as the waiting card's plan spells a reference to it: a bare id at home, <c>plan/node</c> across plans.</param>
@@ -34,7 +34,7 @@ public static class Stances
 public record NodeBlocker(string Id, string Plan, string Stance, string Why, int Holds);
 
 /// <summary>
-/// Every card's class and, for a waiting one, its root blockers (stoat#233). On a 207-node plan a card that said "waiting" answered neither "why isn't
+/// Every card's class and, for a waiting one, its root blockers. On a 207-node plan a card that said "waiting" answered neither "why isn't
 /// this moving" nor "what do I do". Pure over what the status already derived, stamped last in <see cref="PlanStatus.ForAll"/>, so the card, the
 /// zoom, <c>plan_status</c>, <c>get_node</c> and a lead agent read one answer, and <c>you</c> can never disagree with the needs panel.
 /// </summary>
@@ -58,7 +58,7 @@ public static class NodeStances
         // A need first, even on a done node: a done consume whose pin a diamond makes wrong still wants a person, and `you` is exactly Needs.
         if (node.Needs.Count > 0) return (Stances.You, youWhy(node.Needs[0]));
 
-        // A landing node (stoat#261) is done on its card and not for its dependents: it keeps a class until its PR lands, so a waiting card's
+        // A landing node is done on its card and not for its dependents: it keeps a class until its PR lands, so a waiting card's
         // blocker walk can stop on it and nothing reads it as nobody's (gotcha 11).
         if (node.Status == "done" && node.Landing is null) return null;
 
@@ -109,7 +109,7 @@ public static class NodeStances
 
         var open = node.Prs?.Where(x => x.IsOpen).ToList() ?? [];
         if (open.Any(x => x.Conflicts)) return "its PR conflicts";
-        // Red only because the base is, and waiting on a dependency (the base fix linked ahead of it, stoat#260): it waits, and
+        // Red only because the base is, and waiting on a dependency (the base fix linked ahead of it): it waits, and
         // its blockers name the fix, where "broken" would name nothing a person can act on here.
         if (open.Any(x => x.RedOnBase) && node.Unmet is null) return "the base branch is red";
         if (open.Any(x => x.CiFailing && !(x.RedOnBase && node.Unmet is not null))) return "CI failing";

@@ -8,7 +8,7 @@ using Wolverine.Tracking;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#73 over REST: the memories screen's wire. Find a memory by searching or by filtering,
+/// Over REST: the memories screen's wire. Find a memory by searching or by filtering,
 /// read it in full with its history, revise it with who and why, link it, archive it and bring it
 /// back. The rules themselves live in <c>MemoryHandlerTests</c>; this pins what a screen sees.
 /// </summary>

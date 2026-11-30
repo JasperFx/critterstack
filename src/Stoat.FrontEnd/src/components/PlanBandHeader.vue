@@ -5,7 +5,7 @@ import type { CardApprovals } from '@/lib/columnApproval'
 import type { CiOff } from '@/lib/ciMode'
 
 /**
- * One repository's band on the plan board (stoat#235): everything about that repository in one line over its cards. How much of
+ * One repository's band on the plan board: everything about that repository in one line over its cards. How much of
  * it is done and ready, CI on or off (#224), and "approve all N in {repo}", which is per band because a column mixes repositories.
  */
 defineProps<{
@@ -17,7 +17,7 @@ defineProps<{
   approvals: CardApprovals
   /** Whether CI means anything here: the band has an issue or pr card. Without one there is no toggle. */
   ciApplies: boolean
-  /** Set while the repository's CI is off on purpose (stoat#224), as the band's own cards carry it. */
+  /** Set while the repository's CI is off on purpose, as the band's own cards carry it. */
   ciOff: CiOff | null
   /** Every card in the band belongs to another plan. */
   borrowedOnly: boolean
@@ -37,7 +37,7 @@ const emit = defineEmits<{
 
     <span v-if="borrowedOnly" class="bm-muted">other plans' cards</span>
 
-    <!-- One toggle that says CI's state and switches it (stoat#238): "CI on" beside "turn off" said it twice. -->
+    <!-- One toggle that says CI's state and switches it: "CI on" beside "turn off" said it twice. -->
     <button
       v-if="repository && ciApplies && !borrowedOnly"
       type="button"

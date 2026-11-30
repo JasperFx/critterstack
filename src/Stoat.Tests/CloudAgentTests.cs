@@ -9,7 +9,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#140: a node the plan keeps for a cloud agent (its own <c>agent: cloud</c>), and a claim that says where its holder
+/// A node the plan keeps for a cloud agent (its own <c>agent: cloud</c>), and a claim that says where its holder
 /// runs. Each test refuses one way it could quietly be wrong.
 /// </summary>
 public class CloudAgentTests : IAsyncLifetime
@@ -100,7 +100,7 @@ public class CloudAgentTests : IAsyncLifetime
 
 }
 
-/// <summary>stoat#140's rules that need no host: the YAML word and the placement.
+/// <summary>The cloud agent's rules that need no host: the YAML word and the placement.
 /// Apart from <see cref="CloudAgentTests"/> so they boot no host each (every host-backed test boots one).</summary>
 public class CloudAgentRuleTests
 {

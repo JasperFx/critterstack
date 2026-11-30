@@ -55,15 +55,15 @@ import { stillSelected, tableRows, toggled, toggledAll } from '@/lib/planTable'
 import NodePicker from '@/components/NodePicker.vue'
 import PlanTable from '@/components/PlanTable.vue'
 
-/** `nodeId` is the zoomed-in node (stoat#139), from the `/plans/{slug}/nodes/{id}` deep link. */
+/** `nodeId` is the zoomed-in node, from the `/plans/{slug}/nodes/{id}` deep link. */
 const props = defineProps<{ slug: string; nodeId?: string }>()
 const plans = usePlansStore()
 const chat = useChatStore()
-/** The Event Model tools' warnings (stoat#91), for a slice card's badge; pushed live like the model itself. */
+/** The Event Model tools' warnings, for a slice card's badge; pushed live like the model itself. */
 const eventModel = useEventModelStore()
 const runs = useRunsStore()
 
-/** A running gate's live count for its card (stoat#99): the run store's, which SignalR keeps current, else the snapshot the status carried. */
+/** A running gate's live count for its card: the run store's, which SignalR keeps current, else the snapshot the status carried. */
 function liveProgress(node: NodeStatus): GateProgress | null {
   return cardLiveProgress(node, runs.runById)
 }
@@ -101,7 +101,7 @@ onUnmounted(() => {
 
 const status = computed(() => plans.statusOf(props.slug))
 
-/** The plan dropdown beside the title (stoat#209). */
+/** The plan dropdown beside the title. */
 const plansOpen = ref(false)
 // A valid plan's summary carries `errors: []`, and an empty array is truthy: falling back to it
 // called a valid plan broken whenever its status failed to load or had not arrived yet.
@@ -120,13 +120,13 @@ const GAP_Y = 20
 // the card's flex column squeezed the description, cutting its second line off.
 const CLAIM_LINE = 17
 
-// Each PR line (stoat#130): an 11px line plus the column's 4px gap, at most three of them (PrLines).
+// Each PR line: an 11px line plus the column's 4px gap, at most three of them (PrLines).
 const PR_LINE = 15
 
-// The open PR's action (stoat#195, PrActionLink): a 24px row plus the column's 4px gap.
+// The open PR's action (PrActionLink): a 24px row plus the column's 4px gap.
 const PR_ACTION = 28
 
-// A title wraps to a second line rather than cutting off (stoat#237): one 17px line more. Still arithmetic, never measured: a title
+// A title wraps to a second line rather than cutting off: one 17px line more. Still arithmetic, never measured: a title
 // longer than a line holds at 13px semibold in the card's 215px of text (about 30 characters) is given its second line.
 const TITLE_LINE = 17
 const TITLE_CHARS = 30
@@ -168,7 +168,7 @@ function isBorrowed(id: string): boolean {
   return nodeById.value.get(id)?.plan !== props.slug
 }
 /**
- * The board in bands, one per repository (stoat#235): the dependency columns and their edges as layoutDag placed them, with each
+ * The board in bands, one per repository: the dependency columns and their edges as layoutDag placed them, with each
  * repository's cards stacked under its header. Still arithmetic: a band is its header plus its rows, each as tall as its tallest card.
  */
 const BAND_HEAD = 34
@@ -181,7 +181,7 @@ const bands = computed(() =>
 const bandOfCard = computed(() => new Map(bands.value.flatMap((band) => band.cards.map((card) => [card.id, band.repository] as const))))
 
 /**
- * Under a lens, a band with nothing at full strength folds to its header (stoat#238). A person can open or fold any band for this
+ * Under a lens, a band with nothing at full strength folds to its header. A person can open or fold any band for this
  * visit, one at a time or all at once from the plan's bar.
  */
 const openedBands = ref(new Set<string | null>())
@@ -229,7 +229,7 @@ const bandGeometry = computed(() => {
   })
 })
 
-/** Where each card sits: its slot in its band (stoat#238), and the top and height its band gives it. Folded bands place none. */
+/** Where each card sits: its slot in its band, and the top and height its band gives it. Folded bands place none. */
 const places = computed(() => {
   const map = new Map<string, { slot: number; top: number; height: number }>()
   for (const { band, top, rows, folded } of bandGeometry.value) {
@@ -299,7 +299,7 @@ function isActive(node: NodeStatus): boolean {
 }
 
 /** The cards an agent is on, in board order (column, then row): what "go to running" cycles through. */
-// Reading order on a banded board (stoat#238): band by band from the top, then left to right, then down.
+// Reading order on a banded board: band by band from the top, then left to right, then down.
 const boardOrder = computed(() => bands.value.flatMap((band) =>
   [...band.cards].sort((a, b) => a.slot - b.slot || a.row - b.row).map((card) => card.id)))
 const worked = computed(() => new Set(boardOrder.value.filter((id) => isActive(nodeById.value.get(id)!))))
@@ -332,7 +332,7 @@ watch(allNodes, (nodes) => {
 
 const dagScroll = ref<HTMLElement | null>(null)
 
-/** The needs panel stays in the page's flow; once it has scrolled away, a one-line bar takes over (stoat#206). */
+/** The needs panel stays in the page's flow; once it has scrolled away, a one-line bar takes over. */
 const needsMark = ref<HTMLElement | null>(null)
 const needsPassed = useScrolledPast(needsMark)
 
@@ -345,7 +345,7 @@ function goToWorked(): void {
 }
 
 /**
- * Scroll a card into view, ring it and focus it (stoat#251): "go to running", a node named in the activity, what the plan
+ * Scroll a card into view, ring it and focus it: "go to running", a node named in the activity, what the plan
  * needs, the lens's ‹ › and the search. In the table it is the row; from any other view it is the board.
  */
 async function bringIntoView(id: string): Promise<void> {
@@ -360,7 +360,7 @@ async function bringIntoView(id: string): Promise<void> {
     await showView('graph')
     await nextTick()
   }
-  // A card in a band a lens folded (stoat#238), say one the needs panel names: open its band first, or there is nothing to show.
+  // A card in a band a lens folded, say one the needs panel names: open its band first, or there is nothing to show.
   const band = bandOfCard.value.get(id)
   if (band !== undefined && collapsed.value.has(band)) {
     openBand(band)
@@ -372,7 +372,7 @@ async function bringIntoView(id: string): Promise<void> {
   // It moves the board and then the page, each by the card's scroll margin, which is what clears the sticky bars.
   card?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   // Only the board scrolls sideways: a top bar wider than a narrow window let the page itself slide left, cutting off the
-  // plan's own controls, and landing on a lens's first card (stoat#238) does this on every visit.
+  // plan's own controls, and landing on a lens's first card does this on every visit.
   if (typeof window !== 'undefined' && window.scrollX !== 0) window.scrollTo({ left: 0, top: window.scrollY })
   focused.value = id
   later(1600, () => {
@@ -459,11 +459,11 @@ function sourceLabel(source: string): string {
 }
 
 /**
- * A person's go-ahead for the agent loop to claim an issue node (stoat#68) — the checkpoint before
+ * A person's go-ahead for the agent loop to claim an issue node — the checkpoint before
  * an unattended agent starts on open-ended work. Given here, by a person; there is deliberately no
  * agent-facing way to give it.
  */
-/** A repository's CI off on purpose, or back on (stoat#224): with it off nothing waits for checks, and only merge-on-green cards merge without them. */
+/** A repository's CI off on purpose, or back on: with it off nothing waits for checks, and only merge-on-green cards merge without them. */
 async function setRepositoryCi(repository: string, off: boolean): Promise<void> {
   let reason = ''
   if (off) {
@@ -483,7 +483,7 @@ async function setRepositoryCi(repository: string, off: boolean): Promise<void> 
   await plans.fetchStatus(props.slug)
 }
 
-/** A worker said it left work out (stoat#200): a person accepts it as enough. To send it back, add a node for the rest. */
+/** A worker said it left work out: a person accepts it as enough. To send it back, add a node for the rest. */
 async function acceptPartial(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
@@ -497,7 +497,7 @@ async function acceptPartial(node: NodeStatus): Promise<void> {
   await setApproval(node, 'POST', { by: currentActor() }, 'accept-partial')
 }
 
-/** Send accepted partial work back (stoat#229): the node reads partial again, and what depends on it waits. */
+/** Send accepted partial work back: the node reads partial again, and what depends on it waits. */
 async function sendBackPartial(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
@@ -512,7 +512,7 @@ async function sendBackPartial(node: NodeStatus): Promise<void> {
 }
 
 /**
- * A gate's pass on a dirty tree reads stale (stoat#256): a person may accept that pass as it
+ * A gate's pass on a dirty tree reads stale: a person may accept that pass as it
  * stands, and what depends on the gate goes on. A newer run replaces the acceptance.
  */
 async function acceptStalePass(node: NodeStatus): Promise<void> {
@@ -528,18 +528,18 @@ async function acceptStalePass(node: NodeStatus): Promise<void> {
   await setApproval(node, 'POST', undefined, 'accept-stale')
 }
 
-/** Take an accepted stale pass back (stoat#256): the gate reads stale again, and what depends on it waits. */
+/** Take an accepted stale pass back: the gate reads stale again, and what depends on it waits. */
 async function takeBackStalePass(node: NodeStatus): Promise<void> {
   await setApproval(node, 'DELETE', undefined, 'accept-stale')
 }
 
-/** A node a person does (stoat#199): done on their word. Only those take it; everything else is done by its evidence. */
+/** A node a person does: done on their word. Only those take it; everything else is done by its evidence. */
 async function toggleDone(node: NodeStatus): Promise<void> {
   if (node.markedDone) await setApproval(node, 'DELETE', undefined, 'done')
   else await setApproval(node, 'POST', { by: currentActor() }, 'done')
 }
 
-/** The fix-base need's button (stoat#260), while the red has no fix node. */
+/** The fix-base need's button, while the red has no fix node. */
 function offersFix(node: NodeStatus): boolean {
   return offersBaseFix(node)
 }
@@ -570,7 +570,7 @@ async function withdraw(node: NodeStatus): Promise<void> {
 }
 
 /**
- * A band's "approve all" (stoat#235; a column's since stoat#127): every card of a repository's band the server says can take a
+ * A band's "approve all" (a column's, once): every card of a repository's band the server says can take a
  * go-ahead (`approvable`), after a confirm naming them, in one request that records one go-ahead per card. Like the card's
  * button, a person's: there is no agent-facing way to give it.
  */
@@ -614,11 +614,11 @@ async function withdrawCards(ids: string[]): Promise<void> {
   await plans.fetchStatus(props.slug)
 }
 
-/** The review node whose findings dialog is open (stoat#125). */
+/** The review node whose findings dialog is open. */
 const reviewing = ref<string | null>(null)
 const reviewingNode = computed(() => (reviewing.value === null ? null : nodeById.value.get(reviewing.value) ?? null))
 
-/** A person answers what the node's agent asked (stoat#114); the agent, parked in ask_person, carries on. */
+/** A person answers what the node's agent asked; the agent, parked in ask_person, carries on. */
 async function answer(node: NodeStatus): Promise<void> {
   const question = node.question
   if (!question) return
@@ -639,7 +639,7 @@ async function answer(node: NodeStatus): Promise<void> {
   await plans.fetchStatus(props.slug)
 }
 
-/** A person takes the lead away from an agent (stoat#120): its questions come to them from then on. */
+/** A person takes the lead away from an agent: its questions come to them from then on. */
 async function rename(): Promise<void> {
   const current = status.value?.title ?? props.slug
   let next: string
@@ -676,7 +676,7 @@ async function dropLead(): Promise<void> {
   await plans.fetchStatus(props.slug)
 }
 
-/** A person's note on the plan (`node` null) or a node (stoat#119): asked for, posted, and on the Activity at once. */
+/** A person's note on the plan (`node` null) or a node: asked for, posted, and on the Activity at once. */
 async function addNote(node: string | null): Promise<void> {
   let text: string
   try {
@@ -710,7 +710,7 @@ function mergePolicyOf(node: NodeStatus): 'manual-review' | 'merge-on-green' {
 }
 
 function hasMergePolicy(node: NodeStatus, id: string): boolean {
-  // A consume's policy is its pin-bump PR's (stoat#226), so it has one once that PR is recorded.
+  // A consume's policy is its pin-bump PR's, so it has one once that PR is recorded.
   const opensPrs = node.kind === 'issue' || node.kind === 'pr' || (node.kind === 'consume' && (node.prs?.length ?? 0) > 0)
   return opensPrs && !isBorrowed(id) && !['done', 'merged', 'closed'].includes(node.status)
 }
@@ -738,7 +738,7 @@ async function toggleMergePolicy(node: NodeStatus): Promise<void> {
 }
 
 /**
- * Let an agent's ASSERTED result decide this test-run gate (stoat#98), for a suite Stoat cannot
+ * Let an agent's ASSERTED result decide this test-run gate, for a suite Stoat cannot
  * observe. Like the go-ahead it is a person's call, made here, with no agent-facing way to make it:
  * the agent the gate waits on could otherwise allow itself.
  */
@@ -755,7 +755,7 @@ async function allowAsserted(node: NodeStatus): Promise<void> {
   await setApproval(node, 'POST', undefined, 'allow-asserted')
 }
 
-/** A person asks for a done gate to be verified again (stoat#124): its last pass stops counting, nothing else changes. */
+/** A person asks for a done gate to be verified again: its last pass stops counting, nothing else changes. */
 async function reverify(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
@@ -811,14 +811,14 @@ const route = useRoute()
 const router = useRouter()
 
 /**
- * Zoom into a card (stoat#139): a click anywhere on it that is not one of its own buttons or links opens the node's
+ * Zoom into a card: a click anywhere on it that is not one of its own buttons or links opens the node's
  * modal, through the route, so the URL is the deep link. A borrowed card zooms on its own plan's page.
  */
 function zoom(event: { target: unknown }, id: string): void {
   if (!opensZoom(event.target)) return
   const node = nodeById.value.get(id)
   if (!node) return
-  // Under a lens, a muted waiting card lights its path to what it is ultimately waiting on (stoat#234) before anything else.
+  // Under a lens, a muted waiting card lights its path to what it is ultimately waiting on before anything else.
   if (cardLens(id) === 'muted' && node.stance === 'waiting') {
     trace.value = id
     return
@@ -834,7 +834,7 @@ function zoomTo(plan: string, id: string): void {
   void router.push({ name: 'plan-node', params: { slug: plan, nodeId: id }, query: route.query })
 }
 
-/** The open view (stoat#208). The zoom's routes carry the query, so a card zoomed from any view closes back onto it. */
+/** The open view. The zoom's routes carry the query, so a card zoomed from any view closes back onto it. */
 const view = computed<PlanViewKey>(() => planViewOf(route.query.view))
 
 function showView(next: PlanViewKey): Promise<unknown> {
@@ -854,7 +854,7 @@ async function fetchYaml(): Promise<void> {
 }
 
 /**
- * The lens (stoat#234): which class of card is at full strength, the rest muted. In the URL, so a link carries it; All is left
+ * The lens: which class of card is at full strength, the rest muted. In the URL, so a link carries it; All is left
  * out. A stalled plan opens in ✋ unless this browser turned that off, decided once per plan visit when its status first lands,
  * so a person who then picks All is never put back.
  */
@@ -879,7 +879,7 @@ watch(status, async (current) => {
   lensOpenedFor = props.slug
   const opening = openingLens(route.query.lens, current.needs?.stalled === true, stalledDefault.value, lensCounts(allNodes.value).you)
   if (opening !== null) await router.replace({ query: { ...route.query, lens: lensParam(opening) } })
-  // Opened in a lens, by the stalled default or a link (stoat#238): land on its first card, once. Never again on a pushed update.
+  // Opened in a lens, by the stalled default or a link: land on its first card, once. Never again on a pushed update.
   if (landsOnFirstCard(lens.value, view.value, props.nodeId)) {
     await nextTick()
     stepLens(1)
@@ -896,7 +896,7 @@ function dependenciesOnPage(id: string): string[] {
   return node ? node.dependsOn.map((d) => dependencyOnPage(node.plan, d)) : []
 }
 
-/** The muted waiting card a person asked to trace to its root blockers (stoat#233's `blockedBy`), or null. */
+/** The muted waiting card a person asked to trace to its root blockers (the stance's `blockedBy`), or null. */
 const trace = ref<string | null>(null)
 const traced = computed(() => {
   const node = trace.value === null ? undefined : nodeById.value.get(trace.value)
@@ -957,7 +957,7 @@ const navOrder = computed(() => {
   return lens.value === 'all' ? shown : shown.filter((id) => highlighted.value.has(id) || traced.value.nodes.has(id))
 })
 
-/** The search (stoat#253), opened from ⌕ find. */
+/** The search, opened from ⌕ find. */
 const searching = ref(false)
 const lensLabels: Record<Lens, string> = { all: 'All', you: '✋ You', stuck: '⨯ Stuck', moving: '⟳ Moving' }
 
@@ -975,7 +975,7 @@ function picked(id: string, open: boolean): void {
   if (open && node) void router.push({ name: 'plan-node', params: { slug: node.plan, nodeId: node.id }, query: route.query })
 }
 
-// ── The table (stoat#243) ──────────────────────────────────────────────────────────────────────────────────────────
+// ── The table ──────────────────────────────────────────────────────────────────────────────────────────
 
 const tableRef = ref<HTMLElement | null>(null)
 const tableGroups = computed(() => tableRows(boardOrder.value, nodeById.value, (id) => lens.value === 'all' || highlighted.value.has(id)))
@@ -997,7 +997,7 @@ async function withdrawSelected(ids: string[]): Promise<void> {
   selected.value = new Set()
 }
 
-/** `?focus={id}` (stoat#253): a link that focuses a card without opening it. Opening is the `/nodes/{id}` route's. */
+/** `?focus={id}`: a link that focuses a card without opening it. Opening is the `/nodes/{id}` route's. */
 watch(status, async (current) => {
   const wanted = focusOf(route.query.focus)
   if (!current || wanted === null || !nodeById.value.has(wanted)) return
@@ -1026,7 +1026,7 @@ watch([view, status], () => {
           title="Rename this plan (its title; the slug stays)"
           @click="rename"
         >✎</button>
-        <!-- One hop to any other plan without going back through the boards (stoat#209). -->
+        <!-- One hop to any other plan without going back through the boards. -->
         <el-popover v-model:visible="plansOpen" trigger="click" placement="bottom-start" :width="380">
           <template #reference>
             <el-button size="small" data-testid="plan-switch" title="Go to another plan">Plans ▾</el-button>
@@ -1046,7 +1046,7 @@ watch([view, status], () => {
             </router-link>
           </nav>
         </el-popover>
-        <!-- stoat#120: the agent session leading this run, first responder for its workers' questions. Gone reads so:
+        <!-- the agent session leading this run, first responder for its workers' questions. Gone reads so:
              its questions are the person's then. -->
         <span
           v-if="status?.lead"
@@ -1079,7 +1079,7 @@ watch([view, status], () => {
 
     <PlanAgents v-if="status" :status="status" class="bm-plan-page-agents" />
 
-    <!-- stoat#151: a throttled or failing GitHub sweep is said on the plan, not only on nodes never observed: every issue,
+    <!-- a throttled or failing GitHub sweep is said on the plan, not only on nodes never observed: every issue,
          PR and consume card shows what critterstack last saw until it can read GitHub again. -->
     <el-alert v-if="status?.gitHubProblem" type="warning" :closable="false" class="bm-plan-github-problem" data-testid="github-problem"
       title="critterstack cannot read GitHub right now">
@@ -1092,12 +1092,12 @@ watch([view, status], () => {
       </ul>
     </el-alert>
 
-    <!-- The board's outline until the status lands (stoat#237): an empty page, or an empty "Ready" row, read as nothing to do. -->
+    <!-- The board's outline until the status lands: an empty page, or an empty "Ready" row, read as nothing to do. -->
     <div v-if="!status && !errors" class="bm-plan-skeleton" data-test="plan-skeleton" aria-busy="true" aria-label="Loading the plan">
       <div v-for="i in 6" :key="i" class="bm-plan-skeleton-card" />
     </div>
 
-    <!-- Outside any tab component on purpose (stoat#208): el-tabs clips its panes, so nothing in one could stick. -->
+    <!-- Outside any tab component on purpose: el-tabs clips its panes, so nothing in one could stick. -->
     <nav v-if="status" class="bm-plan-views" role="tablist" aria-label="Views of this plan">
       <button
         v-for="option in PLAN_VIEWS"
@@ -1111,7 +1111,7 @@ watch([view, status], () => {
         @click="showView(option.key)"
       >{{ option.label }}</button>
       <div class="bm-plan-views-right">
-      <!-- The lens (stoat#234): which class of card stands at full strength while the rest are muted. -->
+      <!-- The lens: which class of card stands at full strength while the rest are muted. -->
       <div v-if="view === 'graph' || view === 'table'" class="bm-plan-lens" role="group" aria-label="Lens" data-test="plan-lens">
         <button
           v-for="option in LENSES"
@@ -1145,7 +1145,7 @@ watch([view, status], () => {
           @click="toggleStalledDefault"
         >✋ when stalled</button>
       </div>
-      <!-- The plan's own controls, where they stay in reach however far down the board a person is (stoat#235). -->
+      <!-- The plan's own controls, where they stay in reach however far down the board a person is. -->
       <div class="bm-plan-bar-controls">
         <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="expand-all" title="Open every repository's band" @click="expandAllBands">Expand all</button>
         <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" title="Fold every repository's band to its header" @click="collapseAllBands">Collapse all</button>
@@ -1156,7 +1156,7 @@ watch([view, status], () => {
 
     <!-- v-show, so the board keeps its scroll position through a trip to another view. -->
     <div v-if="status" v-show="view === 'graph'" class="bm-plan-graph">
-      <!-- What is ready is said per repository on each band's header (stoat#235); the old chip row was a third copy of the needs. -->
+      <!-- What is ready is said per repository on each band's header; the old chip row was a third copy of the needs. -->
       <div class="bm-board-tools">
         <el-button
           size="small"
@@ -1172,7 +1172,7 @@ watch([view, status], () => {
 
       <div ref="dagScroll" class="bm-dag-scroll">
         <div class="bm-dag" :style="{ width: `${boardWidth}px`, height: `${boardHeight}px` }">
-          <!-- A band per repository (stoat#235), under the cards: its header stays at the left edge as the board scrolls. -->
+          <!-- A band per repository, under the cards: its header stays at the left edge as the board scrolls. -->
           <div
             v-for="g in bandGeometry"
             :key="g.band.repository ?? ''"
@@ -1182,8 +1182,8 @@ watch([view, status], () => {
             :style="{ top: `${g.top}px`, height: `${g.height}px`, width: `${boardWidth}px` }"
           >
             <div class="bm-band-sticky">
-              <!-- A disclosure arrow first on the band's line: a person folds or opens any band (stoat#205), and under a lens a band with
-                   nothing at full strength starts folded (stoat#238). -->
+              <!-- A disclosure arrow first on the band's line: a person folds or opens any band, and under a lens a band with
+                   nothing at full strength starts folded. -->
               <button
                 v-if="g.folded"
                 type="button"
@@ -1347,7 +1347,7 @@ watch([view, status], () => {
                     :aria-label="mergePolicyOf(nodeById.get(placed.id)!) === 'merge-on-green' ? 'merge on green' : 'manual review'"
                     @click="toggleMergePolicy(nodeById.get(placed.id)!)"
                   >
-                    <!-- Who merges, as an icon (stoat#237): "◉ review" read like a button asking for a review. -->
+                    <!-- Who merges, as an icon: "◉ review" read like a button asking for a review. -->
                     {{ mergePolicyIcon(mergePolicyOf(nodeById.get(placed.id)!)) }}
                   </button>
                   <button
@@ -1453,7 +1453,7 @@ watch([view, status], () => {
       </div>
     </div>
 
-    <!-- The cards as rows, what needs a person first (stoat#243), with bulk go-aheads. -->
+    <!-- The cards as rows, what needs a person first, with bulk go-aheads. -->
     <div v-if="status && view === 'table'" ref="tableRef" class="bm-plan-table-view">
       <PlanTable
         :slug="slug"
@@ -1557,12 +1557,12 @@ watch([view, status], () => {
 </template>
 
 <style scoped>
-/* What stands at the top of the window once the page scrolls (stoat#206, #208), for whatever has to clear it. It keeps
+/* What stands at the top of the window once the page scrolls, for whatever has to clear it. It keeps
    the bar's room whenever the plan has needs, shown or not, so nothing resizes as the bar comes and goes. */
 .bm-plan-page {
   --bm-plan-bar-h: 0px;
   --bm-plan-views-h: 30px;
-  /* The board's own sticky header: since stoat#235 the band header of the band in view, sticky inside its band. */
+  /* The board's own sticky header: the band header of the band in view, sticky inside its band. */
   --bm-dag-columns-h: 34px;
 }
 
@@ -1733,7 +1733,7 @@ watch([view, status], () => {
   margin-left: auto;
 }
 
-/* stoat#120: the plan's lead agent, beside the title. */
+/* The plan's lead agent, beside the title. */
 .bm-plan-lead {
   display: inline-flex;
   align-items: center;
@@ -1784,7 +1784,7 @@ watch([view, status], () => {
   margin-left: 8px;
 }
 
-/* What the plan says about a node (stoat#140, #191, #221): kept for a cloud agent, heavy or exclusive. Marks, not controls. */
+/* What the plan says about a node: kept for a cloud agent, heavy or exclusive. Marks, not controls. */
 .bm-node-mark {
   padding: 0 2px;
   font-size: 11px;
@@ -1816,7 +1816,7 @@ watch([view, status], () => {
   background: var(--stoat-ground);
 }
 
-/* Both scrollbars stay on the window once the views stick (stoat#214): the board takes what the window has left under the
+/* Both scrollbars stay on the window once the views stick: the board takes what the window has left under the
    sticky bars and the board's own sticky tools row (32px), and never less than a usable board on a short window. No padding on top:
    a sticky header stops at the padding's edge, and cards would show above it. */
 .bm-dag-scroll {
@@ -1855,7 +1855,7 @@ watch([view, status], () => {
   /* A jump lands a card clear of what stands at the top of the window. */
   scroll-margin-top: calc(var(--bm-plan-bar-h) + var(--bm-plan-views-h) + var(--bm-dag-columns-h));
   scroll-margin-bottom: 8px;
-  /* A click on the card zooms into it (stoat#139). */
+  /* A click on the card zooms into it. */
   cursor: zoom-in;
   border: 1px solid var(--stoat-neutral-800);
   /* The home plan's colour: the same hue the ready board uses for this plan. */
@@ -1961,7 +1961,7 @@ watch([view, status], () => {
   animation: bm-focus-ring 1.6s ease-out forwards;
 }
 
-/* The focused card (stoat#251): a steady ring, unlike the flash, that stays until the focus moves. */
+/* The focused card: a steady ring, unlike the flash, that stays until the focus moves. */
 .bm-node[data-cursor='true'] {
   outline: 2px solid var(--stoat-accent);
   outline-offset: 2px;
@@ -2209,7 +2209,7 @@ a.bm-activity-by:hover {
   background: var(--bm-state-failed-bg);
 }
 
-/* stoat#121: failed, with its agent still on it — the red edge without the red fill of a verdict. */
+/* Failed, with its agent still on it — the red edge without the red fill of a verdict. */
 .bm-node[data-status='failing'] {
   border-left-color: var(--bm-state-failed);
 }
@@ -2243,7 +2243,7 @@ a.bm-activity-by:hover {
   padding-left: 18px;
 }
 
-/* The lens (stoat#234): in the sticky views row, so it adds nothing to what stands at the top of the window. */
+/* The lens: in the sticky views row, so it adds nothing to what stands at the top of the window. */
 .bm-plan-views-right {
   display: flex;
   align-items: center;
@@ -2275,7 +2275,7 @@ a.bm-activity-by:hover {
   color: var(--stoat-accent-300);
 }
 
-/* A repository's band (stoat#235): under the cards, its header pinned to the board's left edge as it scrolls sideways. */
+/* A repository's band: under the cards, its header pinned to the board's left edge as it scrolls sideways. */
 .bm-band {
   position: absolute;
   left: 0;
@@ -2401,7 +2401,7 @@ a.bm-activity-by:hover {
   opacity: 0.6;
 }
 
-/* The focused card is never muted (stoat#251): `n` and search go to a card whatever the lens, and it must be seen. */
+/* The focused card is never muted: `n` and search go to a card whatever the lens, and it must be seen. */
 .bm-node[data-lens='muted'][data-cursor='true'] {
   opacity: 1;
   filter: none;
@@ -2427,7 +2427,7 @@ a.bm-activity-by:hover {
   stroke-dasharray: none;
 }
 
-/* The board's outline while the plan loads (stoat#237). */
+/* The board's outline while the plan loads. */
 .bm-plan-skeleton {
   display: grid;
   grid-template-columns: repeat(auto-fill, 240px);

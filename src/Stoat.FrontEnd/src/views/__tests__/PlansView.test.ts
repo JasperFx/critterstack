@@ -7,7 +7,7 @@ import PlansView from '../PlansView.vue'
 import type { NodeStatus, PlanStatus, PlanSummary } from '@/stores/plans-store'
 
 /**
- * The plans page (stoat#70–#72): cards to read a plan by, the table (`?view=table`) to review many
+ * The plans page: cards to read a plan by, the table (`?view=table`) to review many
  * and act on a selection, and the archive that takes a plan off every board. PlansTable and
  * PlanAgents are mounted through it, as a person meets them.
  */

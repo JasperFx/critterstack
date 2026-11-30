@@ -4,7 +4,7 @@ import type { PlanNeeds } from '@/stores/plans-store'
 import PlanNeedLine from '@/components/PlanNeedLine.vue'
 
 /**
- * The needs panel's one-line stand-in once the panel has scrolled away (stoat#206): the headline and each action with its count. An
+ * The needs panel's one-line stand-in once the panel has scrolled away: the headline and each action with its count. An
  * action opens its items. The panel itself never sticks: `release-wave-1-1` has 12 items, which would take the board's room.
  */
 defineProps<{ needs: PlanNeeds }>()

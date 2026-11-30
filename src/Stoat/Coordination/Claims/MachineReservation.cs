@@ -3,7 +3,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Claims;
 
-/// <summary>Something else at work on the machine, which an exclusive node waits for (stoat#221): a live claim, or a running
+/// <summary>Something else at work on the machine, which an exclusive node waits for: a live claim, or a running
 /// <c>critterstack gate exec</c> on this host.</summary>
 /// <param name="Kind"><c>claim</c> or <c>gate-run</c>.</param>
 /// <param name="Who">The claim's agent, or the gate run's step.</param>
@@ -17,7 +17,7 @@ public record MachineActivity(string Plan, string Node, string Kind, string? Who
         : $"a gate run{(Who is { Length: > 0 } step ? $" of step {step}" : "")} on {Plan}/{Node}";
 }
 
-/// <summary>The machine kept for the exclusive node that holds a live claim (stoat#221).</summary>
+/// <summary>The machine kept for the exclusive node that holds a live claim.</summary>
 /// <param name="Running">The node holds a live claim: it is the only work being started on the machine.</param>
 /// <param name="Waiting">Other work still on the machine beside it: a gate somebody ran by hand, a claim taken before it.</param>
 public record MachineReservationView(string Plan, string Node, string Title, bool Running, IReadOnlyList<MachineActivity> Waiting)
@@ -35,7 +35,7 @@ public record MachineReservationView(string Plan, string Node, string Title, boo
 }
 
 /// <summary>
-/// An exclusive node (stoat#221, <see cref="PlanNode.Exclusive"/>) keeps the machine to itself. Its own claim is refused until every
+/// An exclusive node (<see cref="PlanNode.Exclusive"/>) keeps the machine to itself. Its own claim is refused until every
 /// other live claim and every running <c>critterstack gate exec</c> on this host has finished; once it holds a live claim, no other claim is
 /// taken in any plan until it is done. Pure over every plan's statuses, so <see cref="PlanStatus.ForAll"/> stamps it and
 /// <see cref="ClaimHandler"/> refuses by the same answer.

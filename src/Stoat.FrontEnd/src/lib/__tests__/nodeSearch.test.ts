@@ -18,7 +18,7 @@ const plan: SearchCandidate[] = [
 
 const ids = (query: string) => searchNodes(plan, query).map((h) => h.pageId)
 
-describe('finding a card (stoat#253)', () => {
+describe('finding a card', () => {
   it('finds a card by its id, exact first, then by prefix', () => {
     expect(ids('jfx-gate')[0]).toBe('jfx-gate')
     expect(ids('wv-hc')[0]).toBe('wv-hc-api-identity')

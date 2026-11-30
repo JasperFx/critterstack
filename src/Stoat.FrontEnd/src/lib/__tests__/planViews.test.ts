@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PLAN_VIEWS, planViewOf, viewParam } from '@/lib/planViews'
 
-describe('the plan page views (stoat#208)', () => {
+describe('the plan page views', () => {
   it('reads each view from the URL', () => {
     expect(PLAN_VIEWS.map((x) => planViewOf(x.key))).toEqual(['graph', 'table', 'activity', 'yaml'])
   })

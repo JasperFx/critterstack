@@ -17,7 +17,7 @@ export function externalLink(node: Pick<NodeStatus, 'kind' | 'ref'>): string | n
   if (node.kind === 'publish' && node.ref.startsWith('nuget.org/')) {
     return `https://www.nuget.org/packages/${node.ref.slice('nuget.org/'.length)}`
   }
-  // An npm publish node (stoat#12). A scoped name keeps its slash: npmjs.com routes
+  // An npm publish node. A scoped name keeps its slash: npmjs.com routes
   // /package/@scope/name, unlike the registry, which wants it encoded.
   if (node.kind === 'publish' && node.ref.startsWith('npmjs.org/')) {
     return `https://www.npmjs.com/package/${node.ref.slice('npmjs.org/'.length)}`

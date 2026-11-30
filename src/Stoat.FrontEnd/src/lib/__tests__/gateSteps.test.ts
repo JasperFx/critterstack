@@ -3,7 +3,7 @@ import type { GateStepView } from '@/stores/plans-store'
 import type { RunState } from '@/stores/runs-store'
 import { describeTally, gateLiveText, isGateLive, runCard, runningRun, runningStep, stepDuration, unitCard, stepLimit, stepStateClass, stepStateWord, stepTally, tallyWords } from '../gateSteps'
 
-/** stoat#157 — a gate's steps tallied for the card, and a step's run as the zoom view's card reads it. */
+/** A gate's steps tallied for the card, and a step's run as the zoom view's card reads it. */
 function step(id: string, state: string, overrides: Partial<GateStepView> = {}): GateStepView {
   return { id, title: null, run: null, state, exitCode: null, at: null, ...overrides }
 }
@@ -48,7 +48,7 @@ describe('stepTally', () => {
     expect(tallyWords({ total: 3, passed: 2, failed: 0, running: 0, pending: 1 })).toBe('2 passed, 0 failed, 1 pending')
   })
 
-  it('follows the running unit of a step that ran a Bobcat Gate when no step has a run of its own (stoat#167)', () => {
+  it('follows the running unit of a step that ran a Bobcat Gate when no step has a run of its own', () => {
     const units = [
       { name: 'CoreTests.net10.0', runId: 'u1', suite: 'CoreTests', state: 'passed', exitCode: 0, at: null },
       { name: 'CoreTests.net9.0', runId: 'u2', suite: 'CoreTests', state: 'running', exitCode: null, at: null },
@@ -57,7 +57,7 @@ describe('stepTally', () => {
     expect(runningRun([step('core', 'passed')])).toBeNull()
   })
 
-  it('names a unit by project and framework, from the run store or from the server alone (stoat#167)', () => {
+  it('names a unit by project and framework, from the run store or from the server alone', () => {
     const unit = { name: 'CoreTests.net9.0', runId: 'run-1', suite: 'CoreTests', state: 'failed', exitCode: 1, at: null }
     expect(unitCard(unit, undefined).words).toBe('CoreTests.net9.0 failed (exit 1)')
     expect(unitCard(unit, run()).words).toBe('CoreTests.net9.0 running')
@@ -72,10 +72,10 @@ describe('stepTally', () => {
   it('names a state in the zoom view and measures an exec step', () => {
     expect(stepStateWord(step('x', 'mismatch'))).toBe('ran another command')
     expect(stepStateWord(step('x', 'passed'))).toBe('passed')
-    // stoat#256: a pass on a dirty tree says why it does not count.
+    // A pass on a dirty tree says why it does not count.
     expect(stepStateWord(step('x', 'stale'))).toContain('stale')
     expect(stepTally([step('x', 'stale')])!.pending).toBe(1)
-    // stoat#154: a step killed at its declared timeout is still a failure to the verdict, and says which kind.
+    // A step killed at its declared timeout is still a failure to the verdict, and says which kind.
     expect(stepStateWord(step('x', 'failed', { timedOut: true }))).toBe('timed out')
     expect(stepStateClass(step('x', 'failed', { timedOut: true }))).toBe('timed-out')
     expect(stepStateClass(step('x', 'failed'))).toBe('failed')

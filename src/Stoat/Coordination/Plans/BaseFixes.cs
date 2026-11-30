@@ -9,7 +9,7 @@ using Wolverine.Persistence.EventSourcing;
 namespace Stoat.Coordination.Plans;
 
 /// <summary>
-/// Add the fix node for a default branch a node's merge turned red (stoat#260, design #248 3.3), and link the nodes whose open PRs it
+/// Add the fix node for a default branch a node's merge turned red (design #248 3.3), and link the nodes whose open PRs it
 /// holds. Built by <see cref="BaseFixes.Propose"/> from the plan's status, so a person's button and the lead's relay add the same node.
 /// </summary>
 /// <param name="FromAgent">An agent's proposal: refused if it would put the node on merge-on-green.</param>
@@ -19,7 +19,7 @@ public record ProposeBaseFix(string Slug, NodeSpec Node, string Repo, string Bra
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A base-fix proposal on its node's status (stoat#260).</summary>
+/// <summary>A base-fix proposal on its node's status.</summary>
 /// <param name="BrokenBy">The node, in the same plan, whose merge turned the branch red.</param>
 /// <param name="Touched">Someone other than its proposer changed, bound, approved, linked or noted it.</param>
 /// <param name="Resolved">The branch is green again, or went green and red again at another commit, as the sweep last saw it: the red this
@@ -31,13 +31,13 @@ public record BaseFixView(string Repo, string Branch, string Commit, string Brok
 public record BaseFixProposalResult(ProposeBaseFix? Command, string? Existing, string? Refusal);
 
 /// <summary>
-/// The fix node for a red default branch (stoat#260). Pure: the node, its brief and which nodes wait on it. The endpoint and the
+/// The fix node for a red default branch. Pure: the node, its brief and which nodes wait on it. The endpoint and the
 /// lead's relay are orchestration only.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
 /// <item>One node per repository and red-since commit, <c>{node}-fix-{branch}</c>, unbound, manual review, no go-ahead. Its brief carries
-/// <see cref="BaseBreaks.Marker"/>, which stops a second proposal and takes away the <c>fix-base</c> need (stoat#259).</item>
+/// <see cref="BaseBreaks.Marker"/>, which stops a second proposal and takes away the <c>fix-base</c> need.</item>
 /// <item>Only nodes whose open PR is held <see cref="PullRequestView.RedOnBase"/> wait on it (decision 11). A node that has not started does
 /// its work on a red main; its PR is held and rebased by the rule that exists (3.5).</item>
 /// <item>Stoat never reverts a merge (3.6). The brief says a person may.</item>
@@ -138,7 +138,7 @@ public static partial class BaseFixes
 }
 
 /// <summary>
-/// The base-fix decisions (stoat#260), as store-agnostic handlers over the plan's stream, validated like every structural edit
+/// The base-fix decisions, as store-agnostic handlers over the plan's stream, validated like every structural edit
 /// (<see cref="PlanHandler.Decide"/>).
 /// </summary>
 public static class BaseFixHandler
@@ -153,7 +153,7 @@ public static class BaseFixHandler
         if (command.Node.Brief?.Contains(marker, StringComparison.OrdinalIgnoreCase) != true)
             return PlanCommandResult.Refused($"a base fix's brief carries its red's marker ({marker})");
 
-        // One fix per red, wherever it is (the marker is what stoat#259 reads): a second proposal appends nothing.
+        // One fix per red, wherever it is (the marker is what BaseBreaks reads): a second proposal appends nothing.
         if (plan.Nodes.Any(x => x.Brief?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true)
             || (await plans.LoadAsync(ct)).All().Where(x => x.IsValid && x.Slug != plan.Slug)
                 .Any(x => x.Document!.Nodes.Any(n => n.Brief?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true)))

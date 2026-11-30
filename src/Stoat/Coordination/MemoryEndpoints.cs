@@ -88,7 +88,7 @@ public record MemoryDetailView(
     IReadOnlyList<MemoryHistoryEntry> History);
 
 /// <summary>
-/// Memories over REST (stoat#73) — the twins of <see cref="MemoryTools"/> for the memories screen,
+/// Memories over REST — the twins of <see cref="MemoryTools"/> for the memories screen,
 /// over the same seams: <see cref="IMemoryReader"/> for listing, <see cref="IMemorySearch"/> for
 /// the hybrid recall agents use, and every write a command to <see cref="MemoryHandler"/>.
 /// </summary>

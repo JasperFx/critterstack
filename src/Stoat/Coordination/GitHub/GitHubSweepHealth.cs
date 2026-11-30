@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.GitHub;
 
 /// <summary>
-/// Why the GitHub sweep cannot see GitHub right now, in memory (stoat#168): no token, or a spent rate limit. A node
+/// Why the GitHub sweep cannot see GitHub right now, in memory: no token, or a spent rate limit. A node
 /// that has never been observed says it on its detail instead of reading <c>unknown</c> with nothing after it; a node
 /// observed before keeps its last observation, since a sweep that cannot ask is absence of new evidence.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class GitHubSweepHealth
     private readonly Lock _gate = new();
     private bool _unconfigured;
     private DateTimeOffset? _pausedUntil;
-    // A repository whose sweep failed for a reason other than the rate limit (stoat#151): since when, and why.
+    // A repository whose sweep failed for a reason other than the rate limit: since when, and why.
     private readonly Dictionary<string, (DateTimeOffset Since, string Reason)> _failing = new(StringComparer.OrdinalIgnoreCase);
 
     public void Unconfigured()
@@ -47,7 +47,7 @@ public sealed class GitHubSweepHealth
         }
     }
 
-    /// <summary>A repository's sweep failed for a reason other than the rate limit (stoat#151). The first failure's time is
+    /// <summary>A repository's sweep failed for a reason other than the rate limit. The first failure's time is
     /// kept, so the board says how long it has been failing, not when it last tried.</summary>
     public void Failed(string repo, string reason, DateTimeOffset at)
     {

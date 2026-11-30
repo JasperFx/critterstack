@@ -116,7 +116,7 @@ public class TestRunGateTests : IDisposable
 
         var gate = status().Nodes.Single(x => x.Id == "suite-green");
         gate.Status.ShouldBe("running");
-        // No "1 of 3 finished": the store keeps no count while a run is in flight (stoat#93), so a
+        // No "1 of 3 finished": the store keeps no count while a run is in flight, so a
         // count here would be the one from the last real change, read as current.
         gate.Detail.ShouldBe("MySpecs running — 3 scenarios");
         gate.RunId.ShouldBe(runId);

@@ -9,7 +9,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#127 (a column's "approve all") and stoat#131 (a person expedites a node): two controls that are a person's
+/// A band's "approve all" and, earlier, a person expediting a node: two controls that are a person's
 /// alone, like the single go-ahead and the merge pill. Each test refuses one way they could quietly be wrong.
 /// </summary>
 public class PersonControlsTests : IAsyncLifetime
@@ -60,7 +60,7 @@ public class PersonControlsTests : IAsyncLifetime
     private async Task<IReadOnlyList<PlanHistoryEntry>> history()
         => await PlanHistory.LoadAsync(_host.Services.GetRequiredService<IDocumentSessionFactory>(), "column", ct);
 
-    // ------------------------------------------------------------------- stoat#127: approve a column
+    // ------------------------------------------------------------------- approve a column
 
     [Fact]
     public async Task approving_a_column_records_one_go_ahead_per_node_with_the_same_by_and_at()
@@ -163,7 +163,7 @@ public class PersonControlsTests : IAsyncLifetime
     public void a_worker_can_never_approve_its_own_node()
     {
         // An agent that could approve its own work is no checkpoint. The go-ahead has an MCP twin only as the plan's live lead
-        // relaying a person's word (stoat#244), refused on a node the lead holds itself.
+        // relaying a person's word, refused on a node the lead holds itself.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("expedite") || x.Contains("priorit"))
             .ShouldBe(["approve_for_agents"]);
     }

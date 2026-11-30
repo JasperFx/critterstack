@@ -19,7 +19,7 @@ public class GitHubGraphQueryShapeTests
     public static TheoryData<string> Queries() => new()
     {
         GitHubGraph.BuildQuery("JasperFx", "bobcat", [1, 2]),
-        // stoat#169: a failing check run's annotations come from their own query.
+        // A failing check run's annotations come from their own query.
         GitHubGraph.AnnotationsQuery(["CR_kwDOA1", "CR_kwDOA2"])
     };
 

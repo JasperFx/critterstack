@@ -46,7 +46,7 @@ public static class JUnitExport
                                 new XAttribute("message", scenario.ErrorMessage ?? "aborted")));
                             break;
                         case SpecOutcomes.AcceptanceFailing:
-                            // bobcat#545 (stoat#133): not yet passing, and not a failure.
+                            // bobcat#545: not yet passing, and not a failure.
                             testcase.Add(new XElement("skipped",
                                 new XAttribute("message", "acceptance: failing — " + (scenario.ErrorMessage ?? "not yet passing"))));
                             break;

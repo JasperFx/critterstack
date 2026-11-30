@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#200: a worker's word that it left work out holds a node, even once GitHub says its issue closed.</summary>
+/// <summary>A worker's word that it left work out holds a node, even once GitHub says its issue closed.</summary>
 public class PartialNodeTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
@@ -121,7 +121,7 @@ public class PartialNodeTests : IAsyncLifetime
     [Fact]
     public async Task an_accepted_partial_with_its_pr_open_never_releases_its_dependents()
     {
-        // Gotcha 24 (stoat#261): weasel-tfm was accepted with weasel#790 open, and five dependents were cut from master without it.
+        // Gotcha 24: weasel-tfm was accepted with weasel#790 open, and five dependents were cut from master without it.
         await seed();
         await report("the rest");
         await release();
@@ -201,7 +201,7 @@ public class PartialNodeTests : IAsyncLifetime
     [Fact]
     public void a_worker_can_never_accept_its_own_partial()
     {
-        // stoat#244: accepting is a person's, relayed over MCP only by the plan's live lead, and never on a node the lead holds.
+        // Accepting is a person's, relayed over MCP only by the plan's live lead, and never on a node the lead holds.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("partial") || x.Contains("accept")).ShouldContain("accept_partial");
     }
 }

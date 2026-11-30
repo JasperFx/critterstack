@@ -5,7 +5,7 @@ namespace Stoat.Coordination.Bobcat;
 
 /// <summary>
 /// The <c>BOBCAT_MONITOR_URL</c> Stoat hands everything it launches that might run a Bobcat suite
-/// (stoat#128): whatever the person already set, plus Stoat's own run receiver.
+///: whatever the person already set, plus Stoat's own run receiver.
 /// </summary>
 /// <remarks>
 /// <para>

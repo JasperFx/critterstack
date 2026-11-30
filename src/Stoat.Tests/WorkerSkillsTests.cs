@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#185: which skills a node's work uses.</summary>
+/// <summary>Which skills a node's work uses.</summary>
 public class WorkerSkillsTests
 {
     private static PlanNode node(PlanNodeKind kind, params string[] skills)
@@ -34,6 +34,6 @@ public class WorkerSkillsTests
         missing.ShouldBe(["gone"]);
     }
 
-    // ------------------------------------------------------------------- stoat#201: a running agent's claim
+    // ------------------------------------------------------------------- a running agent's claim
 
 }

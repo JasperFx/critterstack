@@ -4,7 +4,7 @@ import SpecificationView from '../SpecificationView.vue'
 import type { ScenarioState, StepState } from '@/stores/runs-store'
 
 /**
- * The rendered specification (stoat#58–#62). Each case is a thing Storyteller showed and a red
+ * The rendered specification. Each case is a thing Storyteller showed and a red
  * row with no detail cannot: a named cell per comparison, a grid, the data in a sentence, the
  * steps a run never reached, and an exception kept out of the reader's way.
  */
@@ -61,7 +61,7 @@ function scenario(overrides: Partial<ScenarioState> = {}): ScenarioState {
 
 const render = (s: ScenarioState) => mount(SpecificationView, { props: { scenario: s } })
 
-describe('SpecificationView — cells (stoat#58)', () => {
+describe('SpecificationView — cells', () => {
   it('colours each cell on its own, so a wrong sum does not hide a right product', () => {
     const wrapper = render(
       scenario({
@@ -136,7 +136,7 @@ describe('SpecificationView — cells (stoat#58)', () => {
     expect(cells).toEqual(['2', '2', "expected '5', got '4'"])
   })
 
-  it('renders a missing and an extra row as one failing row each, never as passed (stoat#63)', () => {
+  it('renders a missing and an extra row as one failing row each, never as passed', () => {
     const wrapper = render(
       scenario({
         steps: [
@@ -196,7 +196,7 @@ describe('SpecificationView — cells (stoat#58)', () => {
   })
 })
 
-describe('SpecificationView — the plan, input values and keywords (stoat#59)', () => {
+describe('SpecificationView — the plan, input values and keywords', () => {
   it('greys the steps a run never reached and shows their templates unresolved', () => {
     const wrapper = render(
       scenario({
@@ -258,7 +258,7 @@ describe('SpecificationView — the declared narrative', () => {
   })
 })
 
-describe('SpecificationView — exceptions at the bottom (stoat#60)', () => {
+describe('SpecificationView — exceptions at the bottom', () => {
   const thrown = scenario({
     steps: [
       step({ stepId: 'start', kind: 'Given', text: 'Start with 3' }),
@@ -303,7 +303,7 @@ describe('SpecificationView — exceptions at the bottom (stoat#60)', () => {
   })
 })
 
-describe('SpecificationView — a slow step filling in (stoat#62)', () => {
+describe('SpecificationView — a slow step filling in', () => {
   it('shows the cells made so far while the step is still running', () => {
     const wrapper = render(
       scenario({

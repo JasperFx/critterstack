@@ -24,7 +24,7 @@ public sealed class ClaimSnapshot
         => _claims.Values.Where(x => x.IsLiveAt(now));
 
     /// <summary>Every node's latest claim, released and expired included — a session's journal reads
-    /// what it claimed from here (stoat#4).</summary>
+    /// what it claimed from here.</summary>
     public IEnumerable<NodeClaim> All() => _claims.Values;
 
     /// <summary>The node's claim whatever state it is in — released and expired included. Only for

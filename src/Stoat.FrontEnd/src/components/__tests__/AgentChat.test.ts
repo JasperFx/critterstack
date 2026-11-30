@@ -5,7 +5,7 @@ import AgentChat from '../AgentChat.vue'
 import type { NodeConversation } from '@/lib/conversation'
 import { replyEffect } from '@/lib/conversation'
 
-/** stoat#141: a chat with a node's agent — what waits, its context, the history, and a reply to the agent parked on it. */
+/** A chat with a node's agent — what waits, its context, the history, and a reply to the agent parked on it. */
 const conversation = (overrides: Partial<NodeConversation> = {}): NodeConversation => ({
   plan: 'bobcat-1-0', node: 'dogfood-618', title: 'Dogfood the run board',
   waiting: {

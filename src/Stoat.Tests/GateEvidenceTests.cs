@@ -8,7 +8,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#98: a test-run gate's own evidence, and the order the derivation hears it in. A Bobcat run
+/// A test-run gate's own evidence, and the order the derivation hears it in. A Bobcat run
 /// under the gate's tag, then <c>critterstack gate exec</c>, then an agent's assertion where a person allowed
 /// one. Each refusal has a test named for the wrong answer it refuses.
 /// </summary>
@@ -40,7 +40,7 @@ public class GateEvidenceTests
         evidence(run(null, 0, dirty: true)).Observed(Noon)!.Detail.ShouldContain("with uncommitted changes in the tree");
     }
 
-    // ------------------------------------------------------------------- stoat#121: why a run failed
+    // ------------------------------------------------------------------- why a run failed
 
     private static GateRun finished(string? step, int exitCode, string? tail, int seconds = 7)
         => run(step, exitCode) with { Duration = TimeSpan.FromSeconds(seconds), OutputTail = tail };
@@ -80,7 +80,7 @@ public class GateEvidenceTests
         evidence(finished(null, 1, "Passed! - Failed: 0, Passed: 3628")).Observed(Noon)!.Status.ShouldBe("failed");
     }
 
-    // ------------------------------------------------------------------- stoat#122: the command that ran
+    // ------------------------------------------------------------------- the command that ran
 
     [Fact]
     public void a_step_passed_under_another_command_than_declared_never_counts_silently()
@@ -108,7 +108,7 @@ public class GateEvidenceTests
         evidence(run("http", 0) with { Command = "dotnet test --project src/Http.Tests -f net10.0" }).Observed(Noon, accepted)!.Status.ShouldBe("done");
     }
 
-    // ------------------------------------------------------------------- stoat#111: the commit a pass proves
+    // ------------------------------------------------------------------- the commit a pass proves
 
     [Fact]
     public void every_run_passing_on_one_clean_commit_proves_that_commit()
@@ -167,7 +167,7 @@ public class GateEvidenceTests
         verdict.Detail.ShouldContain("never finished");
     }
 
-    // ------------------------------------------------------------------- stoat#107: a dead exec run
+    // ------------------------------------------------------------------- a dead exec run
 
     private static GateRun runningOn(string host, int? pid = 4242)
         => run("core", null, minutesAgo: 2) with { Host = host, Pid = pid, ProcessStartedAt = Noon.AddMinutes(-2) };

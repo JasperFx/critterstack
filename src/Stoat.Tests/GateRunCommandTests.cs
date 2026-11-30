@@ -8,7 +8,7 @@ using Stoat.Hosting;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#155: <c>critterstack gate run</c> runs a gate's declared steps through <c>gate exec</c>'s own path, N at once.</summary>
+/// <summary><c>critterstack gate run</c> runs a gate's declared steps through <c>gate exec</c>'s own path, N at once.</summary>
 public class GateRunCommandTests
 {
     private static GateRunCommand.Options? parse(string line, Dictionary<string, string>? environment = null)
@@ -117,7 +117,7 @@ public class GateRunCommandTests
         {
             if (request.Method == HttpMethod.Get)
             {
-                // An issue or pr node reads its repository's gates from the status (stoat#189).
+                // An issue or pr node reads its repository's gates from the status.
                 if (request.RequestUri!.AbsolutePath == "/api/plans/epic/status") return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"nodes":[]}""") };
 
                 request.RequestUri!.AbsolutePath.ShouldBe("/api/plans/epic/export");
@@ -380,7 +380,7 @@ public class GateRunCommandTests
         log.ToString().ShouldContain("could not reach critterstack at http://localhost:1/");
     }
 
-    // What a Content-Length mismatch looks like from here (stoat#184): the status arrived, and the body never finished.
+    // What a Content-Length mismatch looks like from here: the status arrived, and the body never finished.
     private sealed class BrokenBody : HttpContent
     {
         protected override Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context)

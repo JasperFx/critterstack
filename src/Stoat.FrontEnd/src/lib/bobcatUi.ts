@@ -1,5 +1,5 @@
 /**
- * `bobcat ui` (stoat#128): the run board and the Event Model canvas live in Bobcat now, on 5525,
+ * `bobcat ui`: the run board and the Event Model canvas live in Bobcat now, on 5525,
  * and Stoat links out to them rather than rendering a second copy. Stoat still RECEIVES runs, on
  * its own port (5527), for gates and the run tools; it just no longer draws the board.
  *

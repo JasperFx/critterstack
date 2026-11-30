@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proofLine, proofWarns, withProof } from '@/lib/gateProof'
 
-/** stoat#228: a done gate says which commit it proved, and whether the tree was dirty when it did. */
+/** A done gate says which commit it proved, and whether the tree was dirty when it did. */
 describe('proofLine', () => {
   const gate = { kind: 'test-run-gate', status: 'done', proof: { commit: '96b9202abcdef', dirty: true } }
 

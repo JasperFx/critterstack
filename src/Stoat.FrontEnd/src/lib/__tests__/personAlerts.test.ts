@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { alertCount, alertItems, alertTarget, alertTone } from '@/lib/personAlerts'
 import type { NeedsHumanItem, NeedsHumanReason } from '@/lib/needsHuman'
 
-/** stoat#141: the top bar's "waiting on you", in the order a person should take it. */
+/** The top bar's "waiting on you", in the order a person should take it. */
 const item = (reason: NeedsHumanReason, overrides: Partial<NeedsHumanItem> = {}): NeedsHumanItem => ({
   reason, key: `${reason}/${overrides.node ?? 'x'}`, title: reason, why: '', href: null,
   to: { name: 'plan', params: { slug: 'outbox' } }, plan: 'outbox', color: null, ...overrides,

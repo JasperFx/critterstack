@@ -19,7 +19,7 @@ import {
 } from '@/lib/memoriesApi'
 
 /**
- * What agents have learned (stoat#73): search it, filter it, read it, correct it. Every filter and
+ * What agents have learned: search it, filter it, read it, correct it. Every filter and
  * the open memory live in the URL, so a memory or a search can be linked. Memory pushes refetch
  * what is on screen, so a memory an agent records over MCP appears without a reload.
  */

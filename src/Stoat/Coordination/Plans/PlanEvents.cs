@@ -7,7 +7,7 @@ namespace Stoat.Coordination.Plans;
 // YAML is an import/export format only; every planning step is an MCP tool and a REST endpoint.
 
 /// <summary>
-/// A person's decision, which the plan's live lead may relay over MCP (stoat#244): <see cref="By"/> names the person whose
+/// A person's decision, which the plan's live lead may relay over MCP: <see cref="By"/> names the person whose
 /// decision it is, <see cref="RelayedBy"/> the lead that applied it, null when the person did it themselves. Stored on the
 /// event, so the audit trail is Stoat's and not the caller's honesty; null on every event written before it existed.
 /// </summary>
@@ -25,8 +25,8 @@ public record PlanCreated(
     string? Color = null, string? Branch = null, IReadOnlyDictionary<string, string>? RepoBranches = null);
 
 /// <summary>Title / anchor / repo aliases replaced wholesale — a header is small. Color null = unchanged.
-/// Branch null = unchanged, "" = cleared (stoat#100). RepoBranches, the branch each repository's pins are read
-/// from by "org/name" (stoat#156), is replaced wholesale like Repos; null on events from before it existed.</summary>
+/// Branch null = unchanged, "" = cleared. RepoBranches, the branch each repository's pins are read
+/// from by "org/name", is replaced wholesale like Repos; null on events from before it existed.</summary>
 public record PlanHeaderChanged(
     string Title, string? Anchor, IReadOnlyDictionary<string, string> Repos, string By, DateTimeOffset At,
     string? Color = null, string? Branch = null, IReadOnlyDictionary<string, string>? RepoBranches = null);
@@ -44,7 +44,7 @@ public record DependencyRemoved(string NodeId, string DependsOn, string By, Date
 
 /// <summary>An unrealized issue/pr node bound to the real thing — the "materialize" step an
 /// agent reports after creating the issue. Status stops being "unrealized" from here.</summary>
-/// <param name="Realized">Earlier versions' bind of an issue created from the node a person approved (stoat#193), which kept the go-ahead.
+/// <param name="Realized">Earlier versions' bind of an issue created from the node a person approved, which kept the go-ahead.
 /// Nothing writes it now; a stream that carries one folds as it did.</param>
 public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest, string By, DateTimeOffset At, bool Realized = false);
 
@@ -52,13 +52,13 @@ public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest
 public record PlanArchived(string By, DateTimeOffset At);
 
 /// <summary>
-/// A person's go-ahead for the agent loop to claim this node (stoat#68). It is the second human
+/// A person's go-ahead for the agent loop to claim this node. It is the second human
 /// checkpoint beside the merge: an issue is open-ended work, and the loop may not start on one
 /// unattended until someone has said it may. Recorded on the plan's stream with who and when.
 /// </summary>
 /// <remarks>
 /// ⚠️ A person's by construction: a REST endpoint and a button, and over MCP only the plan's live lead relaying a person's
-/// word (stoat#244, <see cref="RelayedBy"/>). An agent able to approve the work it is about to take is no checkpoint.
+/// word (<see cref="RelayedBy"/>). An agent able to approve the work it is about to take is no checkpoint.
 /// </remarks>
 public record NodeApprovedForAgents(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
@@ -71,46 +71,46 @@ public record NodeApprovedForAgents(string NodeId, string By, DateTimeOffset At,
 public record NodeMergePolicyChanged(string NodeId, MergePolicy Merge, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A node marked heavy (stoat#191) or exclusive (stoat#221) from its card, in earlier versions: the node's <c>uses</c> and
+/// A node marked heavy or exclusive from its card, in earlier versions: the node's <c>uses</c> and
 /// <c>exclusive</c> as they then stood. Nothing appends it now (plan authoring sets both); it still folds, since what it set
 /// is the node's own, and it kept the go-ahead a <see cref="NodeChanged"/> would have cleared.
 /// </summary>
 public record NodeMachineUseChanged(string NodeId, IReadOnlyList<string> Uses, string? Exclusive, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person allowed a test-run gate to be decided by an agent's ASSERTED result (stoat#98). Without
+/// A person allowed a test-run gate to be decided by an agent's ASSERTED result. Without
 /// it an asserted result is recorded and never moves the gate: status is observed. Kept with the
 /// plan like the go-ahead, never in the YAML, and cleared when the node changes.
 /// </summary>
 public record GateAssertionsAllowed(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>The plan's shared resources and their capacities, replaced whole (stoat#101). Empty: none. <paramref name="Machine"/> names the ones
-/// every plan on the machine shares (stoat#191); null on events written before it, which declared none.</summary>
+/// <summary>The plan's shared resources and their capacities, replaced whole. Empty: none. <paramref name="Machine"/> names the ones
+/// every plan on the machine shares; null on events written before it, which declared none.</summary>
 public record PlanResourcesDeclared(IReadOnlyDictionary<string, int> Resources, string By, DateTimeOffset At, IReadOnlyList<string>? Machine = null);
 
-/// <summary>What a session working the plan's nodes is asked to use (stoat#178), replaced whole: the model (null: whatever the
+/// <summary>What a session working the plan's nodes is asked to use, replaced whole: the model (null: whatever the
 /// session runs on) and the skills a node that names none uses. Like the resources, the YAML's <c>model:</c> and <c>skills:</c>.</summary>
 public record PlanWorkersDeclared(string? Model, IReadOnlyList<string> Skills, string By, DateTimeOffset At);
 
 /// <summary>
-/// A person's note on the plan, or on one node (stoat#119): a fact no poll can see ("merged by hand", "that PR replaces
-/// this", "waiting on X outside the plan"). ASSERTED, by a person, or relayed by the plan's live lead (stoat#244); a worker's
+/// A person's note on the plan, or on one node: a fact no poll can see ("merged by hand", "that PR replaces
+/// this", "waiting on X outside the plan"). ASSERTED, by a person, or relayed by the plan's live lead; a worker's
 /// notes ride its claim. It never moves derived status.
 /// </summary>
 public record PlanNoteAdded(string? NodeId, string Text, IReadOnlyList<string>? Links, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person asked for a done gate to be verified again (stoat#124): a pass from before this no longer
+/// <summary>A person asked for a done gate to be verified again: a pass from before this no longer
 /// counts. Clears nothing else. People only, like the go-ahead.</summary>
 public record GateReverifyRequested(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person accepted a gate's stale pass as it stands (stoat#256): one on a dirty tree, which
+/// A person accepted a gate's stale pass as it stands: one on a dirty tree, which
 /// otherwise reads <c>stale</c>. It counts for the pass it was made on, so a newer run replaces it. <paramref name="Commit"/> is the
-/// commit that pass proved, said on the Activity. People only, relayed by the plan's live lead (stoat#244); never exported.
+/// commit that pass proved, said on the Activity. People only, relayed by the plan's live lead; never exported.
 /// </summary>
 public record GateStalePassAccepted(string NodeId, string By, DateTimeOffset At, string? Commit = null, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person took an acceptance of a stale pass back (stoat#256): the gate reads stale again.</summary>
+/// <summary>A person took an acceptance of a stale pass back: the gate reads stale again.</summary>
 public record GateStalePassAcceptWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 public record GateAssertionsWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
@@ -126,36 +126,36 @@ public record NodeExpedited(string NodeId, string By, DateTimeOffset At, string?
 
 public record PlanRealizeIssuesSet(bool On, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person accepted a node's reported partial work as enough (stoat#200). Dependents go on, and what was left out stays said.</summary>
+/// <summary>A person accepted a node's reported partial work as enough. Dependents go on, and what was left out stays said.</summary>
 public record NodePartialAccepted(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person sent accepted partial work back (stoat#229): the node reads partial again and its dependents wait.</summary>
+/// <summary>A person sent accepted partial work back: the node reads partial again and its dependents wait.</summary>
 public record NodePartialAcceptWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// The pin-bump PR that moves a consume node's pin (stoat#226), recorded by whoever opened or found it. ASSERTED, and never
+/// The pin-bump PR that moves a consume node's pin, recorded by whoever opened or found it. ASSERTED, and never
 /// exported. The sweep then observes the PR, so the node's merge policy applies to it like an issue's.
 /// </summary>
 public record NodeBumpPrRecorded(string NodeId, string Repo, int Number, string Url, string By, DateTimeOffset At);
 
-/// <summary>The pin-bump PR a consume node's pin rides (stoat#226).</summary>
+/// <summary>The pin-bump PR a consume node's pin rides.</summary>
 public record BumpPr(string Repo, int Number, string Url, string By, DateTimeOffset At);
 
 /// <summary>
-/// A PR attached to an issue node however its body is worded (stoat#265): the sweep finds a node's PRs only through GitHub's closing keywords,
+/// A PR attached to an issue node however its body is worded: the sweep finds a node's PRs only through GitHub's closing keywords,
 /// so a "Part of #n" PR never attached and sat green for two hours. ASSERTED: by the worker holding the node (<c>report_node</c>'s <c>pr</c>),
 /// or by anyone else over REST. The sweep then observes it like a pr node's, and it rides the card and the node's merge
 /// policy. ⚠️ It never closes the node: the issue does. Never exported.
 /// </summary>
 public record NodePrLinked(string NodeId, string Repo, int Number, string Url, string By, DateTimeOffset At);
 
-/// <summary>A PR linked to an issue node (stoat#265).</summary>
+/// <summary>A PR linked to an issue node.</summary>
 public record LinkedPr(string Repo, int Number, string Url, string By, DateTimeOffset At);
 
-/// <summary>A person marked a node of theirs done (stoat#199). ASSERTED, and only ever for a person's node.</summary>
+/// <summary>A person marked a node of theirs done. ASSERTED, and only ever for a person's node.</summary>
 public record NodeMarkedDone(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person took that back (stoat#199).</summary>
+/// <summary>A person took that back.</summary>
 public record NodeMarkedDoneWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A setting earlier versions recorded on a plan. Nothing appends it now and it changes nothing: it stays so a stream that
@@ -190,30 +190,30 @@ public record NodeAnswerDelivered(string NodeId, string QuestionId, string How, 
 public record NodeCloudMarkWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// An agent session took the lead of the plan's run (stoat#120): the first responder for its workers' questions marked
+/// An agent session took the lead of the plan's run: the first responder for its workers' questions marked
 /// <c>agent</c>. ASSERTED, by the lead itself over <c>lead_plan</c>, and refused while another lead's session is alive.
-/// It holds no checkpoint of its own: it may RELAY a person's go-ahead, merge policy and the rest (stoat#244), each recorded
+/// It holds no checkpoint of its own: it may RELAY a person's go-ahead, merge policy and the rest, each recorded
 /// with the person's name and its own.
 /// </summary>
 public record PlanLeadTaken(string Session, string Agent, DateTimeOffset At);
 
-/// <summary>The plan has no lead again (stoat#120): the lead stepped down, or a person cleared it.</summary>
+/// <summary>The plan has no lead again: the lead stepped down, or a person cleared it.</summary>
 public record PlanLeadCleared(string? Reason, string By, DateTimeOffset At);
 
 /// <summary>
-/// A fix node proposed for a default branch a node's merge turned red (stoat#260, design #248 3.3): appended right after its
+/// A fix node proposed for a default branch a node's merge turned red (design #248 3.3): appended right after its
 /// <see cref="NodeAdded"/>. A person proposes one from the <c>fix-base</c> need's button, or the plan's lead relays theirs.
 /// </summary>
 /// <param name="BrokenBy">The node, in this plan, whose merge turned <paramref name="Branch"/> red.</param>
 public record BaseFixProposed(string NodeId, string Repo, string Branch, string Commit, string BrokenBy, string By, DateTimeOffset At,
     string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A base-fix proposal as the plan keeps it (stoat#260). <see cref="Touched"/> once anyone but its proposer changed, bound,
+/// <summary>A base-fix proposal as the plan keeps it. <see cref="Touched"/> once anyone but its proposer changed, bound,
 /// approved, linked or noted the node: from then on it is a person's too, and its proposer never withdraws it.</summary>
 public record BaseFixProposal(string Repo, string Branch, string Commit, string BrokenBy, string By, DateTimeOffset At, bool Touched = false,
     string? TouchedBy = null);
 
-/// <summary>The session leading a plan's run, as the plan keeps it (stoat#120).</summary>
+/// <summary>The session leading a plan's run, as the plan keeps it.</summary>
 public record PlanLead(string Session, string Agent, DateTimeOffset Since);
 
 /// <summary>Who gave a node's go-ahead, and when.</summary>
@@ -237,13 +237,13 @@ public class PlanRecord
     public string? Anchor { get; set; }
     public Dictionary<string, string> Repos { get; set; } = new();
 
-    /// <summary>The branch each repository's pins are read from, by "org/name" (stoat#156); empty for the default branch.</summary>
+    /// <summary>The branch each repository's pins are read from, by "org/name"; empty for the default branch.</summary>
     public Dictionary<string, string> RepoBranches { get; set; } = new();
 
     /// <summary>#rrggbb as stored; null for plans created before colours existed.</summary>
     public string? Color { get; set; }
 
-    /// <summary>The plan's integration branch (stoat#100), or null: where each finished node's work is
+    /// <summary>The plan's integration branch, or null: where each finished node's work is
     /// gathered. Never the default branch; the PR from it to main stays a person's.</summary>
     public string? Branch { get; set; }
 
@@ -252,54 +252,54 @@ public class PlanRecord
     public List<PlanNode> Nodes { get; set; } = new();
 
     /// <summary>
-    /// Nodes a person has approved for the agent loop (stoat#68), by node id. Kept BESIDE the nodes,
+    /// Nodes a person has approved for the agent loop, by node id. Kept BESIDE the nodes,
     /// not on them: it is a decision about the work, not part of the plan's structure, so it never
     /// rides an export and an import never clears it. A change to the node itself does — the
     /// go-ahead was for what the person saw.
     /// </summary>
     public Dictionary<string, AgentApproval> Approvals { get; set; } = new();
 
-    /// <summary>Gates a person allowed asserted results on (stoat#98), by node id. Like
+    /// <summary>Gates a person allowed asserted results on, by node id. Like
     /// <see cref="Approvals"/>: who and when, cleared by a change to the node, never exported.</summary>
     public Dictionary<string, AgentApproval> AssertionsAllowed { get; set; } = new();
 
-    /// <summary>Each gate's latest re-verify request (stoat#124).</summary>
+    /// <summary>Each gate's latest re-verify request.</summary>
     public Dictionary<string, AgentApproval> ReverifyRequested { get; set; } = new();
 
-    /// <summary>Stale gate passes a person accepted as they stand (stoat#256), by node id. Never exported; removed with the node.</summary>
+    /// <summary>Stale gate passes a person accepted as they stand, by node id. Never exported; removed with the node.</summary>
     public Dictionary<string, AgentApproval> StalePassAccepted { get; set; } = new();
 
-    /// <summary>The plan's shared resources and their capacities (stoat#101).</summary>
+    /// <summary>The plan's shared resources and their capacities.</summary>
     public Dictionary<string, int> Resources { get; set; } = new();
 
-    /// <summary>The resources among <see cref="Resources"/> the whole machine shares (stoat#191).</summary>
+    /// <summary>The resources among <see cref="Resources"/> the whole machine shares.</summary>
     public List<string> MachineResources { get; set; } = new();
 
-    /// <summary>The model the plan's workers ask for (stoat#178), or null.</summary>
+    /// <summary>The model the plan's workers ask for, or null.</summary>
     public string? Model { get; set; }
 
-    /// <summary>The user skills a lean worker gets (stoat#178).</summary>
+    /// <summary>The user skills a lean worker gets.</summary>
     public List<string> Skills { get; set; } = new();
 
-    /// <summary>Partial work a person accepted (stoat#200), by node id. Never exported; removed with the node and when it is rebound.</summary>
+    /// <summary>Partial work a person accepted, by node id. Never exported; removed with the node and when it is rebound.</summary>
     public Dictionary<string, AgentApproval> PartialAccepted { get; set; } = new();
 
-    /// <summary>A person's nodes they marked done (stoat#199), by node id. Never exported, and removed with the node.</summary>
+    /// <summary>A person's nodes they marked done, by node id. Never exported, and removed with the node.</summary>
     public Dictionary<string, AgentApproval> MarkedDone { get; set; } = new();
 
-    /// <summary>The pin-bump PR each consume node rides (stoat#226), by node id. Never exported, and removed with the node.</summary>
+    /// <summary>The pin-bump PR each consume node rides, by node id. Never exported, and removed with the node.</summary>
     public Dictionary<string, BumpPr> BumpPrs { get; set; } = new();
 
-    /// <summary>The PRs linked to each issue node (stoat#265), oldest first. Never exported; removed with the node and when it is rebound.</summary>
+    /// <summary>The PRs linked to each issue node, oldest first. Never exported; removed with the node and when it is rebound.</summary>
     public Dictionary<string, List<LinkedPr>> LinkedPrs { get; set; } = new();
 
-    /// <summary>The fix nodes proposed for a red default branch (stoat#260), by node id. Never exported; removed with the node.</summary>
+    /// <summary>The fix nodes proposed for a red default branch, by node id. Never exported; removed with the node.</summary>
     public Dictionary<string, BaseFixProposal> BaseFixes { get; set; } = new();
 
-    /// <summary>People's notes, oldest first (stoat#119). The plan's own have no node.</summary>
+    /// <summary>People's notes, oldest first. The plan's own have no node.</summary>
     public List<PlanNote> Notes { get; set; } = new();
 
-    /// <summary>The agent session leading the plan's run, or null (stoat#120). Whether it is alive is the session
+    /// <summary>The agent session leading the plan's run, or null. Whether it is alive is the session
     /// probe's answer, read with the status, never stored.</summary>
     public PlanLead? Lead { get; set; }
 
@@ -604,7 +604,7 @@ public class PlanRecord
         touch(e.By, e.At);
     }
 
-    /// <summary>Anyone but its proposer acting on a proposed base fix makes it theirs too (stoat#260): its proposer never withdraws it after.</summary>
+    /// <summary>Anyone but its proposer acting on a proposed base fix makes it theirs too: its proposer never withdraws it after.</summary>
     private void touchFix(string nodeId, string by)
     {
         if (BaseFixes.GetValueOrDefault(nodeId) is { Touched: false } fix && !string.Equals(fix.By, by, StringComparison.OrdinalIgnoreCase))
@@ -676,7 +676,7 @@ public class PlanRecord
             Color = EffectiveColor,
             Branch = Branch,
             Resources = new SortedDictionary<string, int>(Resources, StringComparer.Ordinal),
-            // heavy is the machine's whatever the event said (stoat#191).
+            // heavy is the machine's whatever the event said.
             MachineResources = new SortedSet<string>(MachineResources.Concat(Resources.Keys.Where(x => x == Claims.MachineResources.Heavy)), StringComparer.Ordinal),
             Model = Model,
             Skills = Skills.ToArray(),
@@ -700,5 +700,5 @@ public class PlanRecord
         => new(Slug, PlanSource.Store, ToDocument(), null, UpdatedAt, []);
 }
 
-/// <summary>A person's note (stoat#119), as the plan keeps it.</summary>
+/// <summary>A person's note, as the plan keeps it.</summary>
 public record PlanNote(string? NodeId, string Text, IReadOnlyList<string> Links, string By, DateTimeOffset At, string? RelayedBy = null);

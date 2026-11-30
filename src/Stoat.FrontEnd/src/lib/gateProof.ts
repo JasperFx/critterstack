@@ -1,5 +1,5 @@
 /**
- * What a done gate proved (stoat#228): the commit its runs passed on, and whether the tree was dirty. A gate whose proof is
+ * What a done gate proved: the commit its runs passed on, and whether the tree was dirty. A gate whose proof is
  * dirty is never a bare ✓: the card leads with this line, and the zoom says it under the title.
  */
 
@@ -15,7 +15,7 @@ interface ProvedNode {
 }
 
 /** `proven at 96b9202 · dirty`, the server's own sentence; null for anything but a done gate with a proof.
- * A stale one (stoat#256) says it in its detail already, so its card leads with the server's sentence instead. */
+ * A stale one says it in its detail already, so its card leads with the server's sentence instead. */
 export function proofLine(node: ProvedNode): string | null {
   if (node.kind !== 'test-run-gate' || node.status !== 'done' || !node.proof) return null
 

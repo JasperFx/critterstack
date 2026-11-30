@@ -12,7 +12,7 @@ import {
 } from '@/composables/specification'
 
 /**
- * One line of a rendered specification (stoat#58, #59, #60): a step that ran, with everything it
+ * One line of a rendered specification: a step that ran, with everything it
  * said about itself, or a planned step the run never reached.
  */
 const props = defineProps<{ line: SpecLine }>()
@@ -29,7 +29,7 @@ const GLYPHS: Record<SpecLine['status'], string> = {
 const glyph = computed(() => GLYPHS[props.line.status])
 
 /**
- * An empty keyword is a step that spells none — a `[Step]` grammar (stoat#59) — and renders as
+ * An empty keyword is a step that spells none — a `[Step]` grammar — and renders as
  * NO label. Falling back to a default here is the bug Bobcat's own console had: `Then` printed
  * over sentences that never claimed to be one.
  */
@@ -49,7 +49,7 @@ const step = computed(() => (props.line.kind === 'step' ? props.line.step : null
 
 /**
  * The cells to show: the step's own once it finished, and the ones made SO FAR while it is still
- * running (stoat#62) — a slow step fills in cell by cell instead of showing nothing until it ends.
+ * running — a slow step fills in cell by cell instead of showing nothing until it ends.
  */
 const cells = computed<StepCell[]>(() => {
   const s = step.value
@@ -121,7 +121,7 @@ function describe(cell: StepCell): string {
     </div>
     <div v-if="lineMessage" class="bm-error" data-testid="line-message">{{ lineMessage }}</div>
 
-    <!-- stoat#58: each cell judged on its own, green beside red. -->
+    <!-- each cell judged on its own, green beside red. -->
     <ul v-if="split.sentence.length" class="bm-cells" data-testid="cells">
       <li v-if="interim" class="bm-interim" data-testid="interim-cells">so far</li>
       <li
@@ -147,7 +147,7 @@ function describe(cell: StepCell): string {
         </tr>
       </thead>
       <tbody>
-        <!-- stoat#63: a row absent from one side is ONE failure, marked on the row. Its cells are
+        <!-- a row absent from one side is ONE failure, marked on the row. Its cells are
              `ok` on the wire only so the row counts once — they are the row's values, never passes. -->
         <tr
           v-for="row in split.table.rows"
@@ -217,7 +217,7 @@ function describe(cell: StepCell): string {
   color: var(--bm-state-running);
 }
 
-/* stoat#59: a step the run never reached is present — so a reader can tell "asserted four things"
+/* A step the run never reached is present — so a reader can tell "asserted four things"
    from "meant to assert six and fell over at the third" — and visibly not evidence. */
 .bm-line[data-status='not-run'],
 .bm-line[data-status='pending'] {
@@ -229,7 +229,7 @@ function describe(cell: StepCell): string {
   font-style: italic;
 }
 
-/* stoat#59: the data in a sentence, set apart from its prose the way Storyteller did. */
+/* The data in a sentence, set apart from its prose the way Storyteller did. */
 .bm-value {
   font-style: italic;
   color: var(--bm-link);
@@ -310,7 +310,7 @@ function describe(cell: StepCell): string {
   color: var(--bm-state-failed);
 }
 
-/* stoat#63: an absent row is a failure of the whole row. A missing row shows what was expected,
+/* An absent row is a failure of the whole row. A missing row shows what was expected,
    dimmed and italic — it is a description of a row that is not there; an extra row shows what was
    found, at full strength — it is a real row nobody asked for. */
 .bm-cell-grid tr[data-marker] td {

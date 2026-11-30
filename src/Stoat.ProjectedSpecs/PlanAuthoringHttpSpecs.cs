@@ -604,7 +604,7 @@ public class PlanAuthoringHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     // ------------------------------------------------------------------------------------------
-    // POST / DELETE /api/plans/{slug}/approve (stoat#127, a column's "approve all")
+    // POST / DELETE /api/plans/{slug}/approve (a column's "approve all")
     // ------------------------------------------------------------------------------------------
 
     [Fact]

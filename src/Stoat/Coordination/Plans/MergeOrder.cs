@@ -1,19 +1,19 @@
 namespace Stoat.Coordination.Plans;
 
-/// <summary>An upstream node whose PR is still open, which a dependent's merge should follow (stoat#267).</summary>
+/// <summary>An upstream node whose PR is still open, which a dependent's merge should follow.</summary>
 /// <param name="Node">The node as the dependent's plan spells a reference to it: bare at home, <c>plan/node</c> across plans.</param>
-/// <param name="Pr">Its open PR: the one it is landing (stoat#261), else its first open one.</param>
+/// <param name="Pr">Its open PR: the one it is landing, else its first open one.</param>
 /// <param name="Repository">The upstream's repository, as its pill spells it, or null when it names none.</param>
 public record MergeUpstream(string Node, int Pr, string Url, string? Repository);
 
-/// <summary>Where a node's open PR stands in its plan's merge order (stoat#267), on every node a person owes a merge.</summary>
+/// <summary>Where a node's open PR stands in its plan's merge order, on every node a person owes a merge.</summary>
 /// <param name="Rank">Its place among the plan's merges, 0 first: what the needs panel, the strip and anything else listing merges sort by.</param>
 /// <param name="After">The nearest upstream nodes, in any plan, whose PRs are still open: merge those first. Empty when nothing upstream is.</param>
 /// <param name="Words"><c>after #790 (weasel-tfm): this depends on it</c>, or null when <paramref name="After"/> is empty. What every view shows.</param>
 public record MergeOrderView(int Rank, IReadOnlyList<MergeUpstream> After, string? Words);
 
 /// <summary>
-/// The order a plan's PRs should merge in (stoat#267, design #248 case 1.5, request 6e). Under manual review Stoat cannot stop a person merging out of order
+/// The order a plan's PRs should merge in (design #248 case 1.5, request 6e). Under manual review Stoat cannot stop a person merging out of order
 /// on GitHub: weasel#792 (<c>weasel-deps</c>) merged ahead of weasel#790 (<c>weasel-tfm</c>), which it depends on, and made the TFM move conflict. So it
 /// says the order: a node owing a merge carries <see cref="NodeStatusView.MergeOrder"/>, ranked upstream first, and naming what upstream is still open.
 /// Pure, stamped in <see cref="PlanStatus.ForAll"/> after the stances, since the rank reads <see cref="NodeStatusView.Holds"/>.
@@ -24,7 +24,7 @@ public static class MergeOrder
     public const int MaxNamed = 3;
 
     /// <summary>
-    /// An upstream PR still to land: a not-done node with an open PR, or a done one still landing it (stoat#261). Done for its dependents, a node has
+    /// An upstream PR still to land: a not-done node with an open PR, or a done one still landing it. Done for its dependents, a node has
     /// nothing to land, and a done consume's open bump PR is its own business.
     /// </summary>
     public static (int Pr, string Url)? OpenPr(NodeStatusView view)

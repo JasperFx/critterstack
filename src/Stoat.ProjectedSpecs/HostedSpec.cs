@@ -12,7 +12,7 @@ public abstract class HostedSpec(SpecHost spec) : IAsyncLifetime
 
     /// <summary>
     /// Where a spec runs <c>critterstack gate exec</c>: an empty folder outside any checkout, so the run records no commit. Run from the spec's
-    /// own directory it recorded this repository's tree, and a pass on a working copy with uncommitted changes reads stale (stoat#256),
+    /// own directory it recorded this repository's tree, and a pass on a working copy with uncommitted changes reads stale,
     /// so the spec passed or failed on whether the person running it had committed yet.
     /// </summary>
     protected static string OutsideAnyCheckout { get; } = Directory.CreateTempSubdirectory("stoat-gate-spec").FullName;

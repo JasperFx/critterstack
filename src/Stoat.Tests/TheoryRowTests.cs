@@ -12,7 +12,7 @@ using Stoat.Coordination.Runs;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#134: each theory / [TestCase] / [DataRow] row is its own specification (bobcat#569), naming
+/// Each theory / [TestCase] / [DataRow] row is its own specification (bobcat#569), naming
 /// the method's identity in <c>ParentSpecId</c>. The Event Model and the plan still bind the method,
 /// so the parent is satisfied when every row passed and failed when any row failed, and rows are
 /// grouped by that field, never by parsing an identity. Each test is named for the wrong answer it
@@ -116,7 +116,7 @@ public class TheoryRowTests : IDisposable
     [Fact]
     public void a_row_another_nodes_agent_ran_never_speaks_for_this_nodes_method()
     {
-        // stoat#29's rule, per row: a run tagged for another node is evidence about a different tree.
+        // The run-tag rule, per row: a run tagged for another node is evidence about a different tree.
         var node = slice(row(Gold, "CleanPass"), row(Silver, "CleanPass"), row(Silver, "Failed", minute: 5, tag: "shop/other"));
 
         node.Status.ShouldBe("done");

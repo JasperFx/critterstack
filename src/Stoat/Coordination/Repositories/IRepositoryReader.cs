@@ -16,7 +16,7 @@ public sealed class RepositoryRegistry
     private readonly Dictionary<string, RepositoryRecord> _bySlug;
 
     /// <remarks>
-    /// Looked up whatever the case (stoat#105): `owner/name` is the one key everything joins on (stoat#64), and
+    /// Looked up whatever the case: `owner/name` is the one key everything joins on, and
     /// GitHub itself treats `JasperFx/Marten` and `jasperfx/marten` as one repository. Registration refuses a
     /// spelling that differs only in case, so one stream per repository holds from here on; a store that
     /// already split one keeps both in <see cref="All"/>, and a lookup finds the one registered first.

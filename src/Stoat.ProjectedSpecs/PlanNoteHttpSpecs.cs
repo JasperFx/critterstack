@@ -6,7 +6,7 @@ using Stoat.Coordination;
 
 namespace Stoat.ProjectedSpecs;
 
-/// <summary>stoat#119 over REST: a person's note on a plan or a node, shown and moving nothing.</summary>
+/// <summary>Over REST: a person's note on a plan or a node, shown and moving nothing.</summary>
 [BobcatFeature("Plan Notes Http"), BobcatScenario]
 public class PlanNoteHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {

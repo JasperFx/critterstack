@@ -57,8 +57,8 @@ public static class ObservationHandler
         RecordGitHubObservation command,
         [Entity(Required = false)] GitHubIssueState? current)
     {
-        // GitHub still computing a PR's mergeability is not news (stoat#132): keep what it last said. A head pushed while it conflicted is a
-        // resolution (stoat#268): only this transition shows it, so it is kept on the observation.
+        // GitHub still computing a PR's mergeability is not news: keep what it last said. A head pushed while it conflicted is a
+        // resolution: only this transition shows it, so it is kept on the observation.
         var observation = command.Observation.KeepingKnownFacts(current?.Latest);
         if (current is not null && current.Latest.SameAs(observation))
         {
@@ -104,7 +104,7 @@ public static class ObservationHandler
             return (new ObservationOutcome(false), null);
         }
 
-        // Only how the window moved (stoat#94): the snapshot already holds the rest.
+        // Only how the window moved: the snapshot already holds the rest.
         return (new ObservationOutcome(true),
             Storage.AppendEvents(command.Id, command.Observation.ChangesFrom(current?.Latest ?? BobcatObservation.None)));
     }
@@ -123,7 +123,7 @@ public static class ObservationHandler
             return (new ObservationOutcome(false), null);
         }
 
-        // Only the verdicts that move the fold (stoat#94), never the whole window again.
+        // Only the verdicts that move the fold, never the whole window again.
         return (new ObservationOutcome(true),
             Storage.AppendEvents(command.Id, new SpecEvidenceChanged(
                 merged.VerdictsChangedFrom(earlier), command.Observation.Error, command.Observation.ObservedAt)));

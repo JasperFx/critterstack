@@ -13,7 +13,7 @@ public record MemoryFilter(
 /// <summary>One value a filter can take and how many memories carry it.</summary>
 public record MemoryFacet(string Value, int Count);
 
-/// <summary>What the memories screen can filter by (stoat#73): the scopes, kinds and tags in use.</summary>
+/// <summary>What the memories screen can filter by: the scopes, kinds and tags in use.</summary>
 public record MemoryFacets(IReadOnlyList<MemoryFacet> Scopes, IReadOnlyList<MemoryFacet> Kinds, IReadOnlyList<MemoryFacet> Tags);
 
 /// <summary>

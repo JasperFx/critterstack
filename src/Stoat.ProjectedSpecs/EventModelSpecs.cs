@@ -23,7 +23,7 @@ namespace Stoat.ProjectedSpecs;
 /// Nothing here is planted. The disagreements these scenarios once pinned were REAL -- wolverine#4204 made
 /// the Derived rung claim the invoke-reply DTO as an emitted event on every claim slice, outranking the
 /// specs' truthful declarations -- and the tripwire scenario named the issue. The fix shipped and the spec
-/// tripped on the Wolverine 6.34.0 bump (stoat#35), so the assertions now hold the truth: no disagreement,
+/// tripped on the Wolverine 6.34.0 bump, so the assertions now hold the truth: no disagreement,
 /// EmittedEvents left to the specs.
 /// </para>
 /// <para>
@@ -63,7 +63,7 @@ public class EventModelSpecs(SpecHost spec) : HostedSpec(spec)
         ThenTheSliceIsTriggeredBy("CreatePlan", "A coordinator starts a plan");
     }
 
-    // stoat#17: the specs written in C# bind too. [BobcatFeature] keeps the feature names the old code-first
+    // The specs written in C# bind too. [BobcatFeature] keeps the feature names the old code-first
     // classes derived ("Observation", "Plan"), and a method name IS the scenario title, so the identities
     // carried over unchanged -- except where a title had punctuation a method name cannot spell.
     [Fact]
@@ -77,12 +77,12 @@ public class EventModelSpecs(SpecHost spec) : HostedSpec(spec)
         ThenTheSliceBindsTheSpecification("ImportPlan", "Plan/Importing the same document twice appends nothing the second time");
     }
 
-    // wolverine#4204 shipped (closed 2026-08-31; Stoat picked it up with Wolverine 6.34.0 in stoat#35): the Derived
+    // wolverine#4204 shipped (closed 2026-08-31; Stoat picked it up with Wolverine 6.34.0): the Derived
     // rung no longer misfiles the invoke-reply DTO as an emitted event. Wolverine 6.51.0 then read the source
     // generator's emitted-events manifest keyed by method NAME (jasperfx#1021), crediting every Handle overload of
     // ClaimHandler with the events of all of them; this spec was a tripwire for that until JasperFx 2.91.0 fixed it.
     // Now the chains and the specs agree again: ClaimNode derives NodeClaimed, ClaimRenewed and ClaimStepsDeclared
-    // (a gate claim seeds its steps, stoat#99) and PlanAgentSlotTaken (a machine resource, stoat#191), and NodeClaimSpecs has a spec for each.
+    // (a gate claim seeds its steps) and PlanAgentSlotTaken (a machine resource), and NodeClaimSpecs has a spec for each.
     [Fact]
     public async Task The_claim_slices_agree_on_their_emitted_events_now_that_jasperfx_1021_has_shipped()
     {

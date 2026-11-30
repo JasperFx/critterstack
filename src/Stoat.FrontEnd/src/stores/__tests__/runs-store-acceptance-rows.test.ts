@@ -6,8 +6,8 @@ import { outcomeOf, outcomesFor } from '../event-model-store'
 import { gateProgress } from '@/lib/gateProgress'
 
 /**
- * stoat#133 (bobcat#545): a failing Acceptance spec arrives as 'AcceptanceFailing', never 'Failed'.
- * stoat#134 (bobcat#569): each theory row is its own spec and names its method in parentSpecId.
+ * A failing Acceptance spec arrives as 'AcceptanceFailing', never 'Failed'.
+ * Each theory row is its own spec and names its method in parentSpecId.
  */
 const RUN = '9a1f1a1e-0000-0000-0000-000000000133'
 const PARENT = 'Discounts/Discount is applied'
@@ -34,7 +34,7 @@ function finish(store: Store, uid: string, outcome: string, extra: Record<string
 
 beforeEach(() => setActivePinia(createPinia()))
 
-describe('the Acceptance verdict (stoat#133)', () => {
+describe('the Acceptance verdict', () => {
   it('a failing Acceptance spec is its own status, never failed', () => {
     const store = useRunsStore()
     start(store)
@@ -82,7 +82,7 @@ describe('the Acceptance verdict (stoat#133)', () => {
   })
 })
 
-describe('theory rows under their method (stoat#134)', () => {
+describe('theory rows under their method', () => {
   it('a parent is failed when any row failed and green only when every row passed', () => {
     expect(foldRows(['CleanPass', 'Failed', 'PassOnRetry'])).toBe('Failed')
     expect(foldRows(['CleanPass', 'PassOnRetry'])).toBe('PassOnRetry')

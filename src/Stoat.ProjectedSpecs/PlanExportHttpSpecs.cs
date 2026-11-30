@@ -6,7 +6,7 @@ using Stoat.Coordination;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#65 over REST: a plan authored entirely through the API comes back out as a document, and
+/// Over REST: a plan authored entirely through the API comes back out as a document, and
 /// that document is one the import endpoint takes back without a change. The fidelity rules
 /// themselves are pinned in <c>PlanExportTests</c>; this pins the wire.
 /// </summary>
@@ -55,7 +55,7 @@ public class PlanExportHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [Fact]
     public async Task A_plan_with_non_ASCII_text_exports_whole()
     {
-        // Given a plan whose title, node title and brief carry characters of more than one UTF-8 byte (stoat#184)
+        // Given a plan whose title, node title and brief carry characters of more than one UTF-8 byte
         await Host.Scenario(x =>
         {
             x.Post.Json(new CreatePlanRequest("accents", "Café — déjà vu → encore", null, null, "spec")).ToUrl("/api/plans");

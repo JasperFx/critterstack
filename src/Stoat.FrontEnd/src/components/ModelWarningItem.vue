@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * One thing an Event Model tool could not decide (stoat#91): its code, what it said, the flag or line that settles it,
+ * One thing an Event Model tool could not decide: its code, what it said, the flag or line that settles it,
  * the evidence, and a person's dismissal. Dismissing asks why, since the next reader wants to know.
  */
 import { ref } from 'vue'

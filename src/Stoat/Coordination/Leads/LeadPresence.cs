@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Stoat.Coordination.Leads;
 
 /// <summary>
-/// Whether a plan's lead is there, read from the lead's own calls (stoat#120): <c>lead_plan</c>, <c>await_questions</c>,
+/// Whether a plan's lead is there, read from the lead's own calls: <c>lead_plan</c>, <c>await_questions</c>,
 /// <c>answer_question</c>, <c>escalate_question</c> and every relay mark its session as heard from. A lead is alive while it
 /// was heard from within <see cref="Window"/>; a lead parked on <c>await_questions</c> calls again well inside it.
 /// </summary>

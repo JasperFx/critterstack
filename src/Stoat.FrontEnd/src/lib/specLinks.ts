@@ -1,7 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 
 /**
- * The two directions of stoat#61, spelled once. The join needs no mapping table: a spec's
+ * The two directions between a spec and its slice, spelled once. The join needs no mapping table: a spec's
  * identity is `{Feature}/{Scenario}` everywhere — the uid a scenario_finished carries, the one
  * `SpecNodeMapping.Uid` produces, and the one a design-time `SpecificationDescriptor` holds.
  */

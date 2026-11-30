@@ -246,7 +246,7 @@ public class PlanToolsTests : IAsyncLifetime
             "agent-a", cancellationToken: ct));
         firstError(imported).ShouldContain("only a person can set merge-on-green");
 
-        // ...nor by the pill's twin, which only the plan's live lead may call, relaying a person (stoat#244); this plan has none.
+        // ...nor by the pill's twin, which only the plan's live lead may call, relaying a person; this plan has none.
         var relayed = parse(await Stoat.Coordination.Leads.LeadRelayTools.SetMergePolicy(_host.Bus, _host.Plans, _host.Reader, "tooled", "fix",
             "merge-on-green", "agent-a", "agent-a-session", "jeremy", ct));
         firstError(relayed).ShouldContain("has no lead");
@@ -590,7 +590,7 @@ public class PlanToolsTests : IAsyncLifetime
             .ShouldContain("state 'finished' is not one of");
     }
 
-    // ------------------------------------------------------------------- report_gate_result (stoat#98)
+    // ------------------------------------------------------------------- report_gate_result
 
     [Fact]
     public async Task report_gate_result_records_an_assertion_that_counts_only_once_a_person_allows_it()
@@ -621,7 +621,7 @@ public class PlanToolsTests : IAsyncLifetime
             .GetProperty("error").GetString().ShouldBe("no such gate");
     }
 
-    // ------------------------------------------------------------------- gate steps (stoat#99)
+    // ------------------------------------------------------------------- gate steps
 
     [Fact]
     public async Task add_plan_node_declares_a_gates_steps_and_refuses_them_on_any_other_kind()
@@ -638,7 +638,7 @@ public class PlanToolsTests : IAsyncLifetime
             .ShouldContain("'steps' does not apply to this node kind");
     }
 
-    // ------------------------------------------------------------------- integration branch (stoat#100)
+    // ------------------------------------------------------------------- integration branch
 
     [Fact]
     public async Task a_plan_names_its_integration_branch_and_never_a_default_one()

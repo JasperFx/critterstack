@@ -44,7 +44,7 @@ public class MemoryEmbedding: IVectorized<string>
     /// <remarks>
     ///     <para>
     ///         Denormalised so a scoped recall can narrow INSIDE the vector search rather than over what
-    ///         it returns (stoat#52). It duplicates state <see cref="MemoryRecord"/> owns, which is a
+    ///         it returns. It duplicates state <see cref="MemoryRecord"/> owns, which is a
     ///         real cost, and the alternative was measured rather than argued: filtering by the in-scope
     ///         ids instead (<c>x.Id.IsOneOf(...)</c>) is flat to about a thousand ids and then falls
     ///         off a cliff — 204ms at 5k, 690ms at 10k, 2.6s at 20k — where this scalar equality is
@@ -83,7 +83,7 @@ public class MemoryEmbedding: IVectorized<string>
 /// So the content comes from the <see cref="MemoryRecord"/> snapshot instead, which is the merged
 /// state and is written <b>inline</b> — committed before this projection's batch ever runs. That
 /// is the case <see cref="VectorProjectionMap{TId}.MapFromAggregate{TAggregate}"/> exists for, and
-/// since stoat#45 it is what this class declares rather than hand-rolls: the per-page fold, the
+/// it is what this class declares rather than hand-rolls: the per-page fold, the
 /// content hashing, the skipping of unchanged text and the one batched model call are all
 /// <see cref="VectorEmbeddingPlan{TId}"/>'s. What is left here is the two halves no shared type can
 /// supply — read the stored hashes, write the rows — plus the text itself.
@@ -104,7 +104,7 @@ public class MemoryEmbedding: IVectorized<string>
 /// </para>
 /// <para>
 /// It is <b>not</b> a bulk re-embedding of the corpus, which is what this note claimed when it was
-/// written (corrected in stoat#52). This projection is <c>Async</c> and the daemon resumes from its
+/// written (corrected since). This projection is <c>Async</c> and the daemon resumes from its
 /// stored progression — nothing replays on upgrade — so a memory is re-embedded the next time an
 /// EVENT touches it, and a memory nothing touches again is never re-embedded at all. A deliberate
 /// rebuild is the only thing that would turn this into a bulk cost, and nothing here asks for one.
@@ -113,7 +113,7 @@ public class MemoryEmbedding: IVectorized<string>
 /// ⚠️ The same fact bites anything that tries to add a FIELD to <see cref="MemoryEmbedding"/> and
 /// expects the store to fill it in: it will not. An untouched memory keeps whatever its embedding
 /// document was written with, indefinitely. Any new field needs a backfill of its own — see
-/// stoat#52, which is where that was found.
+/// Which is where that was found.
 /// </para>
 /// <para>
 /// <b>Every memory event triggers a re-read, not just the two that carry text.</b> The triggers are

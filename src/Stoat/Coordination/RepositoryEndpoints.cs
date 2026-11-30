@@ -21,7 +21,7 @@ public record RepositoryView(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     string LastChangedBy,
-    // stoat#55: the repository's own gates, which Stoat records and never runs.
+    // The repository's own gates, which Stoat records and never runs.
     IReadOnlyList<RepositoryGate>? Gates = null)
 {
     public static RepositoryView From(RepositoryRecord r) => new(
@@ -46,7 +46,7 @@ public static class RepositoryEndpoints
         => (await repositories.LoadAsync(ct)).All().Select(RepositoryView.From).ToArray();
 
     /// <summary>
-    /// The repository swimlanes (stoat#74): one lane per repository with every plan's items attributed
+    /// The repository swimlanes: one lane per repository with every plan's items attributed
     /// to it and its recent runs — <see cref="RepositoryLanes"/> over the same snapshots the plan pages read. One segment, so it never meets the
     /// <c>{owner}/{name}</c> route below.
     /// </summary>
@@ -60,8 +60,8 @@ public static class RepositoryEndpoints
                 r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt))),
             DateTimeOffset.UtcNow);
 
-    /// <summary>A person turns the repository's CI off on purpose (stoat#224), <c>reason</c> saying why. A person's; over MCP only a plan's
-    /// live lead relays it (stoat#244, <c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
+    /// <summary>A person turns the repository's CI off on purpose, <c>reason</c> saying why. A person's; over MCP only a plan's
+    /// live lead relays it (<c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/ci-off")]
     public static Task<IResult> CiOff(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
         => ciModeAsync($"{owner}/{name}", true, request, bus);
@@ -80,8 +80,7 @@ public static class RepositoryEndpoints
         return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
     }
 
-    /// <summary>A person lets a gate stand in for CI (stoat#189). A person's; over MCP only a plan's live lead relays it (stoat#244,
-    /// <c>set_gate_stand_in</c>).</summary>
+    /// <summary>A person lets a gate stand in for CI. A person's; over MCP only a plan's live lead relays it (/// <c>set_gate_stand_in</c>).</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
     public static Task<IResult> StandIn(string owner, string name, string gate, HttpRequest request, [NotBody] IMessageBus bus)
         => standInAsync($"{owner}/{name}", gate, true, request, bus);

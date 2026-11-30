@@ -1,6 +1,6 @@
 /**
- * The plan page's views (stoat#208): one switcher over one plan, and the choice rides the URL as `?view=` so a link opens
- * straight onto it. Graph is the default and leaves the URL clean. Table since stoat#243.
+ * The plan page's views: one switcher over one plan, and the choice rides the URL as `?view=` so a link opens
+ * straight onto it. Graph is the default and leaves the URL clean.
  */
 export const PLAN_VIEWS = [
   { key: 'graph', label: 'Graph' },

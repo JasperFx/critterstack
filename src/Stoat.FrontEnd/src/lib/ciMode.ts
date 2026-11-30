@@ -1,4 +1,4 @@
-/** A repository's CI off on purpose (stoat#224): who, when and why, and the commit gate a change is proved with instead. */
+/** A repository's CI off on purpose: who, when and why, and the commit gate a change is proved with instead. */
 export interface CiOff {
   reason?: string | null
   by: string
@@ -9,7 +9,7 @@ export interface CiOff {
   sentence: string
 }
 
-/** Turn a repository's CI off on purpose, or back on (stoat#224). A person's control. */
+/** Turn a repository's CI off on purpose, or back on. A person's control. */
 export async function setCiMode(
   repository: string,
   off: boolean,

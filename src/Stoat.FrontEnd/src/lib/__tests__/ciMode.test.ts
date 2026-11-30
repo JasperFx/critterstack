@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { setCiMode } from '../ciMode'
 
-describe('turning a repository\'s CI off and on (stoat#224)', () => {
+describe('turning a repository\'s CI off and on', () => {
   it('posts off with who and why, and deletes to turn it back on', async () => {
     const calls: { url: string; method?: string }[] = []
     const fetchImpl = (async (url: string, init?: { method?: string }) => {

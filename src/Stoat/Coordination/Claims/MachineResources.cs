@@ -3,28 +3,28 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Claims;
 
-/// <summary>Something holding a machine resource (stoat#191): a node with a live claim, or with a <c>critterstack gate exec</c> still running on this host.</summary>
-/// <param name="Kind"><see cref="MachineActivity.Claim"/> or <see cref="MachineActivity.GateRun"/>: a gate run holds even after its claim is gone (stoat#204).</param>
+/// <summary>Something holding a machine resource: a node with a live claim, or with a <c>critterstack gate exec</c> still running on this host.</summary>
+/// <param name="Kind"><see cref="MachineActivity.Claim"/> or <see cref="MachineActivity.GateRun"/>: a gate run holds even after its claim is gone.</param>
 /// <param name="Who">The claim's agent, or the gate run's step.</param>
 public record MachineResourceHolder(string Plan, string Node, string Kind, string? Who, DateTimeOffset Since)
 {
     public string Sentence(DateTimeOffset now) => $"{Plan}/{Node} for {MachineResources.Took(now - Since)}";
 }
 
-/// <summary>One machine resource (stoat#191): how many nodes may hold it at once, and who does.</summary>
+/// <summary>One machine resource: how many nodes may hold it at once, and who does.</summary>
 public record MachineResourceView(string Name, int Capacity, IReadOnlyList<MachineResourceHolder> Holders)
 {
     public bool Full => Holders.Count >= Capacity;
 }
 
 /// <summary>
-/// Resources every plan on the machine shares (stoat#191): a docker fleet, fixed ports, a suite heavy enough that two at once overload the box.
+/// Resources every plan on the machine shares: a docker fleet, fixed ports, a suite heavy enough that two at once overload the box.
 /// A plan declares one with <c>scope: machine</c>; <see cref="Heavy"/> is built in. Pure over every plan's statuses, so
 /// <see cref="PlanStatus.ForAll"/> stamps the wait and <see cref="ClaimHandler"/> and <see cref="GateHandler"/> refuse by the same answer.
 /// </summary>
 /// <remarks>
 /// A node holds a resource while it has a live claim, or while a <c>critterstack gate exec</c> of it is still
-/// running on this host, whoever started it and whether or not a claim is left (stoat#204): a worker that exited with its gate still running
+/// running on this host, whoever started it and whether or not a claim is left: a worker that exited with its gate still running
 /// must not hand the fleet to the next one. A gate run that is gone or abandoned holds nothing, by the probe the gate already uses.
 /// </remarks>
 public static class MachineResources

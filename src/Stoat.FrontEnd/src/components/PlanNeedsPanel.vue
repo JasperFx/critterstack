@@ -4,11 +4,11 @@ import PlanNeedLine from '@/components/PlanNeedLine.vue'
 import { PersonIcon } from '@/lib/cardIcons'
 
 /**
- * What a plan needs from a person (stoat#196), by action. The server says it, so this renders and decides nothing. With `plan` it stands on the ready
- * board and names the plan it is about, and its items go there instead of to a card here (stoat#206).
+ * What a plan needs from a person, by action. The server says it, so this renders and decides nothing. With `plan` it stands on the ready
+ * board and names the plan it is about, and its items go there instead of to a card here.
  */
 /**
- * `addsBaseFix` (stoat#260): which `fix-base` items carry the button that adds the fix node, decided by the page (nothing fixes
+ * `addsBaseFix`: which `fix-base` items carry the button that adds the fix node, decided by the page (nothing fixes
  * the red yet). Left out, as on the ready board, none does.
  */
 defineProps<{ needs: PlanNeeds; plan?: { slug: string; title: string }; addsBaseFix?: (node: string) => boolean }>()

@@ -10,7 +10,7 @@ using Stoat.Coordination.GitHub;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#269 (#248 case 2.1-2.2): a red gate step says what kind of failure it is (build, tests, timeout, mismatch, abandoned) and
+/// A red gate step says what kind of failure it is (build, tests, timeout, mismatch, abandoned) and
 /// which tests failed, so a card answers "build or tests, and which?" without a log. The kind is description: the step's state still
 /// comes from its exit code and its runs. Which tests is the run receiver's memory, read per load and never stored.
 /// </summary>

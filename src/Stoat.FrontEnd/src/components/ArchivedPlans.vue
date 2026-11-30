@@ -5,7 +5,7 @@ import { fetchArchived, purgePlan, type ArchivedPlan } from '@/lib/planPurge'
 import { formatAbsolute, formatRelative, useNow } from '@/composables/time'
 
 /**
- * The archived plans, and the one thing to do with one: purge it (stoat#96). Collapsed by default
+ * The archived plans, and the one thing to do with one: purge it. Collapsed by default
  * and fetched only when opened — this is housekeeping, not a board. `version` changes when the page
  * archives a plan, so an open list picks it up.
  */

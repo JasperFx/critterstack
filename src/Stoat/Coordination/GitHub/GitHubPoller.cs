@@ -10,7 +10,7 @@ public interface IGitHubQueryClient
 
     /// <summary>
     /// GET a REST path (relative to <c>https://api.github.com/</c>) as text, following a redirect: what a failing job's
-    /// log tail needs (stoat#139), which GraphQL does not serve. Null when the path has nothing; a client that cannot
+    /// log tail needs, which GraphQL does not serve. Null when the path has nothing; a client that cannot
     /// make the request answers null, so the node detail shows the check without its log.
     /// </summary>
     Task<string?> GetTextAsync(string path, CancellationToken ct) => Task.FromResult<string?>(null);
@@ -33,28 +33,28 @@ public class GitHubPoller
     private readonly GitHubSweepHealth? _health;
     private readonly TimeProvider _time;
 
-    // A failing check run's annotations, by its id (stoat#169). A completed run never changes, so each is asked for once;
+    // A failing check run's annotations, by its id. A completed run never changes, so each is asked for once;
     // what one sweep did not see again is dropped at the next, which keeps this to the runs failing now.
     private Dictionary<string, System.Text.Json.Nodes.JsonNode> _annotations = new(StringComparer.Ordinal);
     private Dictionary<string, System.Text.Json.Nodes.JsonNode> _annotationsSeen = new(StringComparer.Ordinal);
 
-    // What each reference was last seen as (stoat#169): a settled one is read only on a full sweep.
+    // What each reference was last seen as: a settled one is read only on a full sweep.
     private readonly Dictionary<string, bool> _settled = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _lastFullSweep = DateTimeOffset.MinValue;
 
     /// <summary>
     /// How often a SETTLED reference (a closed issue, a merged or closed PR, one GitHub says is missing) is read again
-    /// (stoat#169). Open ones are read every sweep. A plan keeps its done issues for good, and reading 109 closed issues a
+    ///. Open ones are read every sweep. A plan keeps its done issues for good, and reading 109 closed issues a
     /// minute was most of a repository's cost; a reopen is seen within this long.
     /// </summary>
     public TimeSpan SettledEvery { get; init; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>A single sweep query costing more than this is said in the log (stoat#169): one repository's once cost 594.</summary>
+    /// <summary>A single sweep query costing more than this is said in the log: one repository's once cost 594.</summary>
     public const int CostlyQuery = 100;
 
     /// <param name="checkCounts">Where each sweep leaves every open PR's CI counts, in memory only.
     /// Absent, the counts are simply not kept.</param>
-    /// <param name="health">Where a spent rate limit is kept (stoat#168): the sweep asks nothing until it resets, and a
+    /// <param name="health">Where a spent rate limit is kept: the sweep asks nothing until it resets, and a
     /// never-observed node says why. Absent, a rate-limited sweep is only logged.</param>
     public GitHubPoller(
         IPlanReader plans,
@@ -102,14 +102,14 @@ public class GitHubPoller
                 numbers.Add(number.Value);
             }
 
-            // The pin-bump PRs consume nodes ride (stoat#226): observed like a pr node's, so the node's merge policy can act on one.
+            // The pin-bump PRs consume nodes ride: observed like a pr node's, so the node's merge policy can act on one.
             foreach (var bump in document.BumpPrs.Values)
             {
                 if (!byRepo.TryGetValue(bump.Repo, out var numbers)) byRepo[bump.Repo] = numbers = [];
                 numbers.Add(bump.Number);
             }
 
-            // The PRs linked to issue nodes (stoat#265), however their bodies are worded: observed like a pr node's too.
+            // The PRs linked to issue nodes, however their bodies are worded: observed like a pr node's too.
             foreach (var linked in document.LinkedPrs.Values.SelectMany(x => x))
             {
                 if (!byRepo.TryGetValue(linked.Repo, out var numbers)) byRepo[linked.Repo] = numbers = [];
@@ -148,7 +148,7 @@ public class GitHubPoller
 
     /// <summary>
     /// Every (package, manifest) a consume node pins, grouped by repository and the branch it reads
-    /// (stoat#12, stoat#156): one query per group. The manifest is null for the conventional
+    /// One query per group. The manifest is null for the conventional
     /// <c>Directory.Packages.props</c> locations; the branch is null for the remote's default. <c>Implied</c> is
     /// whether any node in the group reads it as a plan's integration branch, and so may fall back to the default
     /// branch while the repository does not have it yet.
@@ -184,7 +184,7 @@ public class GitHubPoller
     /// </summary>
     public async Task<int> SweepAsync(CancellationToken ct)
     {
-        // A spent rate limit answers nothing until it resets (stoat#168): asking anyway only fills the log.
+        // A spent rate limit answers nothing until it resets: asking anyway only fills the log.
         if (_health?.PausedAt(_time.GetUtcNow()) == true) return 0;
 
         var plans = (await _plans.LoadAsync(ct)).All();
@@ -195,7 +195,7 @@ public class GitHubPoller
     }
 
     /// <summary>
-    /// The response with its failing check runs' annotations put back (stoat#143, #169): the ones already known from the
+    /// The response with its failing check runs' annotations put back: the ones already known from the
     /// cache, the rest in one query per hundred. Without them a failing check is still named, just not its failing tests,
     /// so anything but a spent rate limit leaves the response as it was.
     /// </summary>
@@ -284,7 +284,7 @@ public class GitHubPoller
                     foreach (var (pullRequest, live) in GitHubGraph.ParseLive(owner, name, response))
                         _checkCounts.Record(pullRequest, live);
 
-                    // The default branch's CI, memory only like the rest (stoat#143): red there is red in every PR cut from it.
+                    // The default branch's CI, memory only like the rest: red there is red in every PR cut from it.
                     if (GitHubGraph.ParseDefaultBranch(owner, name, response) is { } health) _checkCounts.RecordBase(health, DateTimeOffset.UtcNow);
                 }
             }

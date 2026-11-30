@@ -1,5 +1,5 @@
 /**
- * One node's conversation with its agents (stoat#141): what they asked, who answered, and what is waiting on an answer
+ * One node's conversation with its agents: what they asked, who answered, and what is waiting on an answer
  * now. A reply goes to the agent parked in ask_person, on its claim.
  */
 

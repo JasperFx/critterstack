@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#199: a node a person does. No agent gets near it, and it needs no go-ahead.</summary>
+/// <summary>A node a person does. No agent gets near it, and it needs no go-ahead.</summary>
 public class PersonNodeTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
@@ -128,7 +128,7 @@ public class PersonNodeTests : IAsyncLifetime
     [Fact]
     public void an_agent_that_is_not_the_plans_live_lead_can_never_mark_a_persons_node_done()
     {
-        // stoat#244: the mark's only MCP twin is the lead's relay, which LeadRelayTests refuses to anyone but the plan's live lead.
+        // The mark's only MCP twin is the lead's relay, which LeadRelayTests refuses to anyone but the plan's live lead.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("mark") || x.Contains("done")).ShouldContain("mark_person_node_done");
     }
 }

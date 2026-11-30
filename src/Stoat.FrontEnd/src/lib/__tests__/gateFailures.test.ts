@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FailingTest, GateStepView } from '@/stores/plans-store'
 import { failingHref, failingLine, failureChip, failureTitle, failureWords, zoomFailing } from '../gateSteps'
 
-/** stoat#269 — a red step says what kind of red it is and which tests failed, in the card's chip and the zoom. */
+/** A red step says what kind of red it is and which tests failed, in the card's chip and the zoom. */
 function step(overrides: Partial<GateStepView> = {}): GateStepView {
   return { id: 'core', title: null, run: null, state: 'failed', exitCode: 1, at: null, ...overrides }
 }

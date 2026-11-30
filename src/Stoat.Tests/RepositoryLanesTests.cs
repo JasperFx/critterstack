@@ -7,7 +7,7 @@ using Stoat.Coordination.Repositories;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#74: the repository lanes, as a pure join. Every rule here is a place the lanes could
+/// The repository lanes, as a pure join. Every rule here is a place the lanes could
 /// disagree with another view, or hide something, and each test is named for the answer it refuses.
 /// </summary>
 public class RepositoryLanesTests

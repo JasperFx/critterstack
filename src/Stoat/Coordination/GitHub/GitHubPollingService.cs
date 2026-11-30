@@ -8,7 +8,7 @@ namespace Stoat.Coordination.GitHub;
 /// <summary>
 /// The real <see cref="IGitHubQueryClient"/>: GitHub's GraphQL endpoint with a bearer token
 /// resolved from <c>Stoat:GitHubToken</c> configuration, then <c>GITHUB_TOKEN</c>, then
-/// <c>GH_TOKEN</c>, then <c>gh auth token</c> (stoat#168). Null token means "not configured" — the
+/// <c>GH_TOKEN</c>, then <c>gh auth token</c>. Null token means "not configured" — the
 /// polling service handles that.
 /// </summary>
 public sealed class GitHubQueryClient : IGitHubQueryClient
@@ -27,7 +27,7 @@ public sealed class GitHubQueryClient : IGitHubQueryClient
     }
 
     /// <summary>
-    /// The token, or null. With none configured, the GitHub CLI's own (stoat#168): a server restarted from a shell
+    /// The token, or null. With none configured, the GitHub CLI's own: a server restarted from a shell
     /// without <c>GITHUB_TOKEN</c> used to idle silently while every issue node read unknown. <c>Stoat:GitHubTokenFromGh</c>
     /// false turns that off, which the spec hosts do, so a suite never reads the box's real GitHub.
     /// </summary>
@@ -106,14 +106,14 @@ public sealed class GitHubQueryClient : IGitHubQueryClient
     }
 }
 
-/// <summary>GitHub said the token's rate limit is spent (stoat#168): nothing answers until <see cref="ResetAt"/>.</summary>
+/// <summary>GitHub said the token's rate limit is spent: nothing answers until <see cref="ResetAt"/>.</summary>
 public sealed class GitHubRateLimitedException(DateTimeOffset resetAt)
     : Exception($"GitHub's rate limit is spent until {resetAt:u}")
 {
     public DateTimeOffset ResetAt { get; } = resetAt;
 }
 
-/// <summary>Reading a spent rate limit off GitHub's answer (stoat#168). Pure, so it is tested without GitHub.</summary>
+/// <summary>Reading a spent rate limit off GitHub's answer. Pure, so it is tested without GitHub.</summary>
 public static class GitHubRateLimit
 {
     /// <summary>A pause is never shorter than this, so a reset stamped in the past (clock skew) cannot become a tight loop.</summary>
@@ -126,7 +126,7 @@ public static class GitHubRateLimit
     /// </summary>
     public static DateTimeOffset? SpentUntil(int status, string? remaining, string? reset, string? retryAfter, string payload, DateTimeOffset now)
     {
-        // A secondary limit (stoat#151) is a 403 whose body says so, often with points still left on the primary one.
+        // A secondary limit is a 403 whose body says so, often with points still left on the primary one.
         var limited = payload.Contains("\"RATE_LIMITED\"", StringComparison.Ordinal)
                       || (status is 403 or 429 && (remaining == "0" || retryAfter is not null
                                                    || payload.Contains("secondary rate limit", StringComparison.OrdinalIgnoreCase)));
@@ -164,7 +164,7 @@ public class GitHubPollingService : BackgroundService
     {
         if (_poller is null)
         {
-            // Said on every node that has never been observed, not only here, where nobody reads it (stoat#168).
+            // Said on every node that has never been observed, not only here, where nobody reads it.
             _health?.Unconfigured();
             _logger.LogWarning(
                 "No GitHub token found ({Config}, {Env}, {GhEnv}, or a signed-in `gh auth login`) — issue and PR nodes will read unknown until one is set and critterstack restarts",

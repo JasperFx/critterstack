@@ -10,7 +10,7 @@ using Wolverine;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#221: a node that keeps the machine to itself, waits for it to drain, and holds every other claim in every plan meanwhile.</summary>
+/// <summary>A node that keeps the machine to itself, waits for it to drain, and holds every other claim in every plan meanwhile.</summary>
 public class ExclusiveNodeTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
@@ -175,7 +175,7 @@ public class ExclusiveNodeTests : IAsyncLifetime
     }
 }
 
-/// <summary>stoat#221: an exclusive claim and an ordinary one landing together cannot both count an empty machine.</summary>
+/// <summary>An exclusive claim and an ordinary one landing together cannot both count an empty machine.</summary>
 public class ExclusiveNodeRaceTests : IAsyncLifetime
 {
     private sealed class RivalClaimAfterTheCount(IObservationReader inner, Func<IMessageBus> bus) : IObservationReader

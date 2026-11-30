@@ -36,7 +36,7 @@ namespace Stoat.Console.EventModel;
 public sealed class EventModelStore
 {
     /// <summary>
-    /// How far behind a sibling half a half may fall before it is flagged as stale (stoat#92): not pushed for this long
+    /// How far behind a sibling half a half may fall before it is flagged as stale: not pushed for this long
     /// while another half of the same model was. A flag, never a drop.
     /// </summary>
     public static readonly TimeSpan DefaultStaleAfter = TimeSpan.FromDays(7);
@@ -68,7 +68,7 @@ public sealed class EventModelStore
     private string? _name;
 
     /// <param name="repositoryOf">The <c>owner/name</c> of the checkout at a root, for a push that names its root and not its
-    /// repository (stoat#126). Defaults to reading the checkout's git remote, the way a run's path is resolved (stoat#64).</param>
+    /// repository. Defaults to reading the checkout's git remote, the way a run's path is resolved.</param>
     public EventModelStore(string dataPath, TimeSpan? staleAfter = null, Func<string, string?>? repositoryOf = null)
     {
         Directory.CreateDirectory(dataPath);
@@ -88,7 +88,7 @@ public sealed class EventModelStore
         {
         }
 
-        // When each half was pushed (stoat#92). Kept beside the halves, NOT as event-model*.json, or the
+        // When each half was pushed. Kept beside the halves, NOT as event-model*.json, or the
         // loop below would read it as a descriptor.
         try
         {
@@ -112,7 +112,7 @@ public sealed class EventModelStore
                 if (JsonSerializer.Deserialize<EventModelDescriptor>(File.ReadAllText(file), Wire) is { } d)
                 {
                     _bySource[source] = d;
-                    // A half pushed before stoat#92 has no recorded time: its file's is the best there is.
+                    // A half pushed before push times were kept has no recorded time: its file's is the best there is.
                     if (!_publishedAt.ContainsKey(source)) _publishedAt[source] = new DateTimeOffset(File.GetLastWriteTimeUtc(file), TimeSpan.Zero);
                     // #169 — recover the name across a restart, so the first broadcast after one is
                     // not anonymous.
@@ -183,7 +183,7 @@ public sealed class EventModelStore
     /// wire shape whatever casing the producer used. Returns the parse failure, or null on
     /// success.
     /// </summary>
-    /// <param name="provenance">Where the producer pushed from (stoat#126): its checkout's root, repository and branch, any of
+    /// <param name="provenance">Where the producer pushed from: its checkout's root, repository and branch, any of
     /// them. A push naming none clears what the source's last push said, so a half is only ever judged by its own push.</param>
     public string? TryStore(string json, string? source = null, DateTimeOffset? now = null, HalfProvenance? provenance = null)
     {
@@ -248,7 +248,7 @@ public sealed class EventModelStore
     private void savePublished() => File.WriteAllText(publishedFile, JsonSerializer.Serialize(_publishedAt));
 
     /// <summary>
-    /// Every half on disk, newest first (stoat#92): which source pushed it, the model it names, when, how many slices,
+    /// Every half on disk, newest first: which source pushed it, the model it names, when, how many slices,
     /// whether it is in the merge <see cref="Read"/> serves, and whether it looks stale.
     /// </summary>
     /// <remarks>
@@ -290,7 +290,7 @@ public sealed class EventModelStore
     }
 
     /// <summary>
-    /// A person takes a half out of the model (stoat#92): its file goes, and the next push from that source brings it back.
+    /// A person takes a half out of the model: its file goes, and the next push from that source brings it back.
     /// True when there was one.
     /// </summary>
     public bool Remove(string source)
@@ -318,7 +318,7 @@ public sealed class EventModelStore
     }
 
     /// <summary>
-    /// Why a half looks pushed from somewhere the model's newest half was not (stoat#126): another repository, or another
+    /// Why a half looks pushed from somewhere the model's newest half was not: another repository, or another
     /// checkout of the same one (a stale worktree, an old clone). Each side is judged only on what both pushes said, so a
     /// half that names no provenance, or a model whose newest half names none, is never judged by it.
     /// </summary>
@@ -341,16 +341,16 @@ public sealed class EventModelStore
         => span.TotalDays >= 2 ? $"{(int)span.TotalDays} days" : $"{(int)span.TotalHours} hours";
 }
 
-/// <summary>One producer's half of the Event Model, as the page lists it (stoat#92).</summary>
+/// <summary>One producer's half of the Event Model, as the page lists it.</summary>
 /// <param name="Merged">It names the current model, so <see cref="EventModelStore.Read"/> folds it in.</param>
 /// <param name="Stale">Why it looks stale, or null: not pushed for a week while another half of the same model was, or
-/// pushed from another repository or checkout than the newest half (stoat#126).</param>
-/// <param name="Root">The checkout the producer pushed from, when it said (stoat#126).</param>
+/// pushed from another repository or checkout than the newest half.</param>
+/// <param name="Root">The checkout the producer pushed from, when it said.</param>
 /// <param name="Repository">That checkout's <c>owner/name</c>, as the producer said or as resolved from its root.</param>
 /// <param name="Branch">The branch it pushed from, when it said.</param>
 public record EventModelHalf(string Source, string Model, DateTimeOffset PublishedAt, int Slices, bool Merged, string? Stale,
     string? Root = null, string? Repository = null, string? Branch = null);
 
-/// <summary>Where a producer pushed its half from (stoat#126): the optional <c>root</c>, <c>repository</c> and <c>branch</c>
+/// <summary>Where a producer pushed its half from: the optional <c>root</c>, <c>repository</c> and <c>branch</c>
 /// query parameters on <c>PUT /api/event-model[/{source}]</c>.</summary>
 public record HalfProvenance(string? Root, string? Repository, string? Branch);

@@ -135,7 +135,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
     public async Task A_field_that_does_not_apply_to_the_nodes_kind_is_refused_not_ignored()
     {
         // A publish node carrying a manifest is a misunderstanding of the model (a manifest is where a CONSUMER's pin lives), and it
-        // should surface at the command rather than render as a half-sensible node. A publish may name its repo since stoat#217.
+        // should surface at the command rather than render as a half-sensible node. A publish may name its repo.
 
         // Given a plan
         await GivenEvents(typeof(PlanRecord), stream("coord"), created("coord"));
@@ -327,7 +327,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
     public async Task A_directory_import_never_changes_a_plan_the_store_already_has()
     {
         // The store is the master copy: a stale file must neither delete work authored over the API
-        // or MCP (stoat#21) nor overwrite an edit made there since.
+        // or MCP nor overwrite an edit made there since.
 
         // Given an imported plan since retitled and given a node over the API
         await GivenEvents(typeof(PlanRecord), stream("imported"), created("imported", "Retitled over the API"), added("design"),

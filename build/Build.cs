@@ -61,7 +61,7 @@ partial class Build : NukeBuild
 
     AbsolutePath GeneratedCode => RootDirectory / "src" / "Stoat" / "Internal" / "Generated";
 
-    // Stoat runs on Static codegen (stoat#202), so a changed handler or endpoint means rewriting Internal/Generated. This
+    // Stoat runs on Static codegen, so a changed handler or endpoint means rewriting Internal/Generated. This
     // is that command, and the check below is what refuses an invalid chain: `codegen write` assembles every chain.
     Target Codegen => _ => _
         .Executes(writeGeneratedCode);

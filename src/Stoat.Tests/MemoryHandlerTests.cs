@@ -204,7 +204,7 @@ public class MemoryHandlerTests : IAsyncLifetime
     [Fact]
     public async Task a_word_finds_its_longer_forms_even_when_it_is_also_a_whole_word_somewhere()
     {
-        // stoat#82, seen on the memories screen: "wolverine" missed the WolverineFx memory, because
+        // Seen on the memories screen: "wolverine" missed the WolverineFx memory, because
         // the prefix search only ran when the plain one found nothing — and "Wolverine docs" is a
         // whole-word hit.
         await record("whole", "Read the docs first", "The Wolverine docs cover this.");
@@ -221,7 +221,7 @@ public class MemoryHandlerTests : IAsyncLifetime
     [Fact]
     public async Task query_syntax_in_raw_text_is_read_as_text_by_the_prefix_search()
     {
-        // The prefix search always runs now (stoat#82), so an agent's raw text always reaches it.
+        // The prefix search always runs now, so an agent's raw text always reaches it.
         await record("m", "Fisher is the SQLite store", "An embedded file database.");
 
         foreach (var raw in new[] { "sqlite & | ! (", "fisher:*", "'store'", "<-> sqlite", "\"sqlite", "NEAR(sqlite", "sqlite OR", "-sqlite", "sql*" })

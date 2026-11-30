@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.Plans;
 
 /// <summary>
-/// A node a person does (stoat#199): <c>kind: person</c>, or a node an agent could work with <c>assignee: person</c>. No
+/// A node a person does: <c>kind: person</c>, or a node an agent could work with <c>assignee: person</c>. No
 /// agent claims it, <c>next_ready_nodes</c> does not offer it, and it needs no go-ahead. Read in one place, so none of those can drift.
 /// </summary>
 public static class PersonNode
@@ -16,10 +16,10 @@ public static class PersonNode
 }
 
 /// <summary>
-/// A person's go-ahead (stoat#68), as every read model and every decision reads it: ONE place. The status derivation
+/// A person's go-ahead, as every read model and every decision reads it: ONE place. The status derivation
 /// stamps <see cref="NodeStatusView.ApprovedForAgents"/> and <see cref="NodeStatusView.Approvable"/> from here, and
 /// plan_status, next_ready_nodes, <c>/api/plans/ready</c> and the plan page's column all read those
-/// fields rather than a second copy of the rule (stoat#127: next_ready_nodes was once seen saying null for nodes
+/// fields rather than a second copy of the rule (next_ready_nodes was once seen saying null for nodes
 /// plan_status called approved).
 /// </summary>
 public static class GoAhead
@@ -51,13 +51,13 @@ public static class GoAhead
     }
 }
 
-/// <summary>Where a node's agent runs, as the plan page and the status read it (stoat#140).</summary>
+/// <summary>Where a node's agent runs, as the plan page and the status read it.</summary>
 /// <param name="By">Always <c>plan</c>: the plan's own <c>agent: cloud</c> says so.</param>
 /// <param name="Declared">Always true: the plan declares it, and it is changed by editing the node.</param>
 public record CloudMark(string By, DateTimeOffset? At, bool Declared);
 
 /// <summary>
-/// A node the plan keeps for a cloud agent (stoat#140): its own <c>agent: cloud</c>. No session on this machine should take it:
+/// A node the plan keeps for a cloud agent: its own <c>agent: cloud</c>. No session on this machine should take it:
 /// a cloud agent claims it with <c>where: cloud</c>.
 /// </summary>
 public static class CloudAgent

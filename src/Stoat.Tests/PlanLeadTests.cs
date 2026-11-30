@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#120: a lead agent owns a plan run, the first responder for its workers' questions and never the authority. Each
+/// A lead agent owns a plan run, the first responder for its workers' questions and never the authority. Each
 /// refusal has a test named for it.
 /// </summary>
 public class PlanLeadTests : IAsyncLifetime
@@ -221,7 +221,7 @@ public class PlanLeadTests : IAsyncLifetime
             .OfType<string>()
             .ToList();
 
-        // stoat#244: the go-ahead, merge policy, allow-asserted and re-verify have a twin only as the live lead RELAYING a person's
+        // The go-ahead, merge policy, allow-asserted and re-verify have a twin only as the live lead RELAYING a person's
         // word (LeadRelayTests refuses everyone else); dismissing a question and the runner's commands have none at all.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("allow") || x.Contains("merge") || x.Contains("reverify"))
             .Order().ShouldBe(["allow_asserted_results", "approve_for_agents", "reverify_gate", "set_merge_policy"]);

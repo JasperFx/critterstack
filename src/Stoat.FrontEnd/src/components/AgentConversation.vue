@@ -5,7 +5,7 @@ import { currentActor } from '@/lib/actor'
 import { fetchConversation, replyEffect, sendReply, when, type NodeConversation } from '@/lib/conversation'
 
 /**
- * The conversation with the agent on one node (stoat#141), the body the chat dialog and the queue (stoat#223) both show: the question it is waiting on with its options and its default, its
+ * The conversation with the agent on one node, the body the chat dialog and the queue both show: the question it is waiting on with its options and its default, its
  * recent context (its last report), every question and answer on the node so far, and a reply box. The agent parked in
  * ask_person gets the reply at once.
  */

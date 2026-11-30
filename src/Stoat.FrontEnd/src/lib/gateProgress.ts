@@ -2,7 +2,7 @@ import type { RunState } from '@/stores/runs-store'
 
 /**
  * A running gate's progress as the card shows it: finished of total, and how many are stalled. The
- * verdict split (stoat#157, from Bobcat's run_progress since bobcat#767) colours the zoom view's bar;
+ * verdict split (from Bobcat's run_progress since bobcat#767) colours the zoom view's bar;
  * each part is null when nothing said it, so an older publisher's bar is a count and no colours.
  */
 export interface GateProgress {
@@ -19,7 +19,7 @@ export interface GateProgress {
   startedAt: string | null
 }
 
-/** The server's live snapshot of a running gate's run (stoat#99), taken when the status was derived. */
+/** The server's live snapshot of a running gate's run, taken when the status was derived. */
 export interface LiveRunProgress {
   runId: string
   done: number
@@ -27,7 +27,7 @@ export interface LiveRunProgress {
   inFlight: number
   stalled: number
   longest: string | null
-  /** The verdict split and the busy workers (stoat#157); absent from an older server. */
+  /** The verdict split and the busy workers; absent from an older server. */
   passed?: number | null
   failed?: number | null
   retried?: number | null
@@ -35,13 +35,13 @@ export interface LiveRunProgress {
   elapsedMs?: number | null
 }
 
-// 'acceptance-failing' is settled too (stoat#133): an Acceptance spec not yet passing has its verdict.
+// 'acceptance-failing' is settled too: an Acceptance spec not yet passing has its verdict.
 const settled = new Set(['passed', 'passed-on-retry', 'failed', 'aborted', 'acceptance-failing'])
 const green = new Set(['passed', 'passed-on-retry'])
 const red = new Set(['failed', 'aborted'])
 
 /**
- * The freshest progress for a running gate (stoat#99). The run board's store is fed by every run
+ * The freshest progress for a running gate. The run board's store is fed by every run
  * event over SignalR, so it is newer than the status the plan page last fetched; the server's snapshot
  * (`fallback`) is used when the store has not seen the run, e.g. a page opened mid-run. Null once the
  * run has finished: a finished gate shows its verdict, not a count.

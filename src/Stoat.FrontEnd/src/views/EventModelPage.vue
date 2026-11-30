@@ -5,7 +5,7 @@
  * makes "the same descriptor renders identically in both viewers" true by construction —
  * colours slices from a run's evidence (issue #107), and drills down from a clicked slice to
  * its bound scenarios — each rendered as a whole specification through the same component the run
- * page uses, and linked to its own page (stoat#61).
+ * page uses, and linked to its own page.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -55,7 +55,7 @@ onMounted(() => {
   void model.loadHalves()
 })
 
-// ---------------------------------------------------------------- the producers' halves (stoat#92)
+// ---------------------------------------------------------------- the producers' halves
 
 const showHalves = ref(false)
 const banner = computed(() => staleBanner(staleHalves(model.halves)))
@@ -75,7 +75,7 @@ async function dropHalf(half: EventModelHalf) {
   await Promise.all([model.refresh(), model.loadHalves()])
 }
 
-// ---------------------------------------------------------------- the tools' warnings (stoat#91)
+// ---------------------------------------------------------------- the tools' warnings
 
 const showWarnings = ref(false)
 const showDismissed = ref(false)
@@ -95,7 +95,7 @@ function openSliceNamed(name: string) {
 
 // Evidence source: newest run first, user-switchable. The join is by spec identity, so any
 // run of the bound suite colours the canvas; an empty box means design-time only.
-// A link from a run (stoat#61) names it with `?run=`, so the canvas is coloured from the run the
+// A link from a run names it with `?run=`, so the canvas is coloured from the run the
 // reader came from rather than whichever happens to be newest.
 const selectedRunId = ref<string | null>(queryString('run'))
 const runChoices = computed<RunState[]>(() =>
@@ -114,13 +114,13 @@ const sliceOutcomes = computed(() =>
 const drilled = ref<EventModelSliceDescriptor | null>(null)
 
 /**
- * The specification a link arrived for (stoat#61): `?spec={Feature}/{Scenario}` opens the drill-down
+ * The specification a link arrived for: `?spec={Feature}/{Scenario}` opens the drill-down
  * on the slice that binds it and marks that spec. The model may not be loaded yet on a hard
  * navigation, so this waits for it rather than reading once.
  */
 const arrivedFor = ref<string | null>(queryString('spec'))
 
-/** A plan's slice card links here with `?slice=Name` (stoat#91), to that slice's drill-down and its warnings. */
+/** A plan's slice card links here with `?slice=Name`, to that slice's drill-down and its warnings. */
 const arrivedForSlice = ref<string | null>(queryString('slice'))
 
 watch(
@@ -176,7 +176,7 @@ function openElement(element: EventModelElement) {
 interface BoundSpec {
   identity: string
   scenario: ScenarioState | undefined
-  /** The method's rows when it ran as a data-driven specification (stoat#134); empty otherwise. */
+  /** The method's rows when it ran as a data-driven specification; empty otherwise. */
   rows: ScenarioState[]
   /** The verdict: the rows' folded when there are any, else the scenario's own. */
   outcome: string | null
@@ -200,7 +200,7 @@ const boundSpecs = computed<BoundSpec[]>(() =>
 function verdictType(outcome: string | null | undefined): 'success' | 'danger' | 'warning' | 'info' {
   if (!outcome) return 'warning' // not run (or still running) — the drift colour
   if (outcome === 'CleanPass') return 'success'
-  // bobcat#545 (stoat#133): an Acceptance spec not yet passing is unfinished work, not a red build.
+  // bobcat#545: an Acceptance spec not yet passing is unfinished work, not a red build.
   if (outcome === 'PassOnRetry' || outcome === 'AcceptanceFailing') return 'warning'
   return 'danger'
 }
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
           :label="`${run.suite} — ${new Date(run.startedAt).toLocaleString()}`"
         />
       </el-select>
-      <!-- stoat#92: the producers' halves this model is merged from. -->
+      <!-- the producers' halves this model is merged from. -->
       <el-button
         v-if="model.halves.length > 0"
         size="small"
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
       >
         {{ model.halves.length }} half{{ model.halves.length === 1 ? '' : 'ves' }}
       </el-button>
-      <!-- stoat#91: what the scaffold and the import could not decide, to work through and clear. -->
+      <!-- what the scaffold and the import could not decide, to work through and clear. -->
       <el-button
         v-if="model.warnings.sources.length > 0"
         size="small"
@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
       >
         ⚠ {{ openCount }} warning{{ openCount === 1 ? '' : 's' }}
       </el-button>
-      <!-- stoat#128: the canvas is bobcat ui's; this page stays for Stoat's warnings and halves. -->
+      <!-- the canvas is bobcat ui's; this page stays for Stoat's warnings and halves. -->
       <a :href="bobcatUiHref('/event-model')" target="_blank" rel="noopener" class="bm-em-bobcat-ui" data-testid="bobcat-ui-canvas">
         canvas in bobcat ui ↗
       </a>
@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
           :data-arrived="bound.identity === arrivedFor ? 'true' : undefined"
         >
           <div class="bm-em-spec-title">
-            <!-- Slice → specification (stoat#61): the rendered spec, on a page of its own. -->
+            <!-- Slice → specification: the rendered spec, on a page of its own. -->
             <router-link
               v-if="bound.scenario && evidenceRun"
               :to="specHref(evidenceRun.runId, bound.identity)"
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
             </el-tag>
           </div>
 
-          <!-- stoat#134: the method ran as rows; each is its own specification. -->
+          <!-- the method ran as rows; each is its own specification. -->
           <ul v-if="bound.rows.length > 0 && evidenceRun" class="bm-em-rows" data-testid="spec-rows">
             <li v-for="row in bound.rows" :key="row.uid">
               <router-link :to="specHref(evidenceRun.runId, row.uid)" class="bm-em-spec-link">{{ row.uid }}</router-link>

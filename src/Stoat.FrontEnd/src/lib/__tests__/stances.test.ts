@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blockerLine, withBlockers } from '@/lib/stances'
 
-describe('a waiting card names its root blocker (stoat#233)', () => {
+describe('a waiting card names its root blocker', () => {
   it('leads with the first blocker, its class and why', () => {
     const node = { stance: 'waiting' as const, blockedBy: [{ id: 'p0-sdk', plan: 'net11', stance: 'you' as const, why: 'your go-ahead', holds: 142 }], blockedByTotal: 1 }
 

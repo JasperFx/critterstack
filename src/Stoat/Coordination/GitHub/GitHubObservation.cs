@@ -4,18 +4,18 @@ namespace Stoat.Coordination.GitHub;
 /// is the head commit's statusCheckRollup state (success/failure/error/pending/expected),
 /// lower-case; null when the PR has no checks or the field predates observation.</summary>
 /// <remarks>
-/// The rest are the PR's settled facts (stoat#129, #130, #132), stored because each changes at the pace of a
+/// The rest are the PR's settled facts, stored because each changes at the pace of a
 /// person or an agent acting, never with every check: <paramref name="Mergeable"/> is GitHub's
 /// <c>mergeable</c> lower-cased (<c>mergeable</c> / <c>conflicting</c>; null while GitHub is still computing
 /// it, which is never news, see <see cref="GitHubObservation.KeepingKnownFacts"/>), <paramref name="Review"/> its
 /// <c>reviewDecision</c> (<c>approved</c> / <c>changes_requested</c> / <c>review_required</c>, null with no
 /// review policy), <paramref name="HeadSha"/> the head commit (a push is
 /// news), <paramref name="MergedAt"/> when it merged, <paramref name="Base"/> the branch it targets and
-/// <paramref name="MergeCommit"/> the commit its merge made on the base (stoat#259: a squash merge's one commit, or the merge
+/// <paramref name="MergeCommit"/> the commit its merge made on the base (a squash merge's one commit, or the merge
 /// commit; null until it merged, read only for a merged PR so GitHub's test merge of an open one is never news).
 /// What moves with each finished check (counts, the failing checks' names, <c>mergeStateStatus</c>) is the
 /// sweep's memory instead: <see cref="PullRequestLive"/>. <paramref name="ResolvedAt"/> is the head that resolved a
-/// conflict (stoat#268): a head pushed while the PR was <c>conflicting</c>, worked out from the last observation by
+/// conflict: a head pushed while the PR was <c>conflicting</c>, worked out from the last observation by
 /// <see cref="GitHubObservation.KeepingKnownFacts"/>, never read from GitHub.
 /// </remarks>
 public record ClosingPr(int Number, string State, bool Merged, string? Checks = null,
@@ -71,9 +71,9 @@ public record GitHubObservation(
     /// This observation with what only the last one can say filled from <paramref name="previous"/>. GitHub works out a
     /// PR's mergeability lazily and answers UNKNOWN (null here) for a sweep or two after the base moves. That is not
     /// news, and recording it would append an event each way for every open PR on every merge to main; the next
-    /// sweep's real answer is. A merged PR's merge commit (stoat#259) is settled the same way: a read that leaves it out
+    /// sweep's real answer is. A merged PR's merge commit is settled the same way: a read that leaves it out
     /// keeps the one known, so it is news once, when the PR merges. And a head pushed while the PR conflicted is a conflict
-    /// resolution (stoat#268), which no single sweep can see: it is the transition, so it is worked out here and kept.
+    /// resolution, which no single sweep can see: it is the transition, so it is worked out here and kept.
     /// </summary>
     public GitHubObservation KeepingKnownFacts(GitHubObservation? previous)
     {
@@ -100,7 +100,7 @@ public record GitHubObservation(
     }
 
     /// <summary>
-    /// The head a PR's conflict was last resolved at (stoat#268): a new head observed while GitHub last said <c>conflicting</c>
+    /// The head a PR's conflict was last resolved at: a new head observed while GitHub last said <c>conflicting</c>
     /// is one (a web-editor merge, a rebase, a merge of the base), and otherwise the one already known stands, through later
     /// pushes too, since the resolution is still in their history. A push to a PR that did not conflict resolves nothing.
     /// </summary>
@@ -148,16 +148,16 @@ public sealed class GitHubStatusCache
 }
 
 /// <summary>
-/// What the GitHub sweep last saw of one pull request that moves with every finished check (stoat#129, #130, #132):
+/// What the GitHub sweep last saw of one pull request that moves with every finished check:
 /// its counts, the names of the checks failing on its head, and GitHub's <c>mergeStateStatus</c> lower-cased
 /// (<c>clean</c>, <c>behind</c>, <c>blocked</c>, <c>dirty</c>, <c>unstable</c>, <c>draft</c>, …). Memory only, like the
 /// counts always were: recording any of it would make every sweep news.
 /// </summary>
-/// <param name="FailingTests">The failing tests the failing checks' annotations name (stoat#143); empty when none do.</param>
+/// <param name="FailingTests">The failing tests the failing checks' annotations name; empty when none do.</param>
 public record PullRequestLive(CheckCounts? Counts, IReadOnlyList<string> FailingChecks, string? MergeState, IReadOnlyList<string>? FailingTests = null);
 
 /// <summary>
-/// A repository's default branch and the CI on its latest commit (stoat#143), from the sweep that already reads the PRs. Memory
+/// A repository's default branch and the CI on its latest commit, from the sweep that already reads the PRs. Memory
 /// only. When it is red, a PR whose failing checks are the same checks is red because of main, not because of itself.
 /// </summary>
 public record DefaultBranchHealth(string Repo, string Branch, string? Sha, string? Headline, string? State,
@@ -167,10 +167,10 @@ public record DefaultBranchHealth(string Repo, string Branch, string? Sha, strin
 }
 
 /// <summary>
-/// A PR's base is the repository's default branch and it is red (stoat#143): which checks, and since which commit (the
+/// A PR's base is the repository's default branch and it is red: which checks, and since which commit (the
 /// first one the sweep saw red, which names the merge that broke it).
 /// </summary>
-/// <param name="Turned">The sweep saw this branch green before <paramref name="Since"/> (stoat#259), so it is where the branch
+/// <param name="Turned">The sweep saw this branch green before <paramref name="Since"/>, so it is where the branch
 /// turned red. False for a red that was already red when this process first looked (a restart): its <paramref name="Since"/>
 /// is only the latest commit then, and attributing the red to whoever merged it would blame the wrong node.</param>
 public record BaseRedView(string Branch, IReadOnlyList<string> Checks, IReadOnlyList<string> Tests, string? Since, string? SinceHeadline,
@@ -185,8 +185,8 @@ public record BaseRedView(string Branch, IReadOnlyList<string> Checks, IReadOnly
 /// <summary>
 /// A pull request's CI on its head commit, counted (#CI counts): checks still running, passed and
 /// failed, out of every check and status context GitHub reports. Held in memory only, like a running
-/// gate's progress (stoat#99): it moves every time a check finishes, and the store records state
-/// changes, never progress (stoat#93). The settled verdict stays on the observation as
+/// gate's progress: it moves every time a check finishes, and the store records state
+/// changes, never progress. The settled verdict stays on the observation as
 /// <see cref="GitHubObservation.Checks"/>.
 /// </summary>
 public record CheckCounts(int Running, int Passed, int Failed, int Total);
@@ -203,9 +203,9 @@ public sealed class CheckCountsCache
     private readonly Dictionary<string, (DefaultBranchHealth Health, BaseRedView? Red)> _bases = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The default branch's CI as the sweep last saw it (stoat#143). While it stays red the commit it first went red on is kept,
+    /// The default branch's CI as the sweep last saw it. While it stays red the commit it first went red on is kept,
     /// since that is the merge that broke it; green clears it. It is <see cref="BaseRedView.Turned"/> only when the sweep saw the
-    /// branch green just before (stoat#259).
+    /// branch green just before.
     /// </summary>
     public void RecordBase(DefaultBranchHealth health, DateTimeOffset at)
     {

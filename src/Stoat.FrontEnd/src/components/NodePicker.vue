@@ -4,7 +4,7 @@ import { searchNodes, type PickerCandidate } from '@/lib/nodeSearch'
 import { stanceIcons } from '@/lib/stances'
 
 /**
- * Finding a card (stoat#253) and choosing among a card's dependents (`⇧B`): one dialog over the board. As a search it shows
+ * Finding a card and choosing among a card's dependents (`⇧B`): one dialog over the board. As a search it shows
  * nothing until a person types; as a list it starts with every candidate and the box narrows them. `↑` `↓` pick, `↵` focuses the
  * card and opens its detail, `⇧↵` focuses it without opening. A card a lens mutes is still found, and the row says which lens.
  */

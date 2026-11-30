@@ -2,7 +2,7 @@ import type { NodeStatus } from '@/stores/plans-store'
 import { isWorked } from '@/lib/cardMotion'
 
 /**
- * The plan as a table (stoat#243): the board's cards as rows, with what needs a person at the top. Three groups: every card
+ * The plan as a table: the board's cards as rows, with what needs a person at the top. Three groups: every card
  * that needs a person or is stuck (the ✋ and ⨯ classes, a question, a need), then the cards being worked (a claim, a running
  * gate, an open PR), then the rest, each group in the board's reading order (band by band, upstream first). Pure.
  */
@@ -21,7 +21,7 @@ export function tableGroupOf(node: Grouped): TableGroup {
   if ((node.needs?.length ?? 0) > 0 || node.question) return 'attention'
   if (node.stance === 'moving' || isWorked(node as NodeStatus)) return 'active'
   if (node.status === 'running' || node.status === 'claimed' || node.claimedBy) return 'active'
-  // A done card still landing its PR (stoat#261) is being worked like any open PR: what depends on it waits.
+  // A done card still landing its PR is being worked like any open PR: what depends on it waits.
   if ((node.status !== 'done' || node.landing) && ((node.prs ?? []).some((p) => p.state === 'open' || p.state === 'draft') || (node.openPrs?.length ?? 0) > 0)) return 'active'
   return 'rest'
 }

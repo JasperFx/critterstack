@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 namespace Stoat.Coordination.Claims;
 
 /// <summary>
-/// How long one <c>ask_person</c> call parks before it answers <c>pending</c> (stoat#264). The 300s workers hit on the critter-stack
+/// How long one <c>ask_person</c> call parks before it answers <c>pending</c>. The 300s workers hit on the critter-stack
 /// train was their client's tool timeout, not Stoat's: a call parked for hours was cut off by the client, and the worker went with its
 /// recommendation. So each call parks at most this long and says the question is still pending; the worker calls again with the
 /// questionId. <c>Stoat:AskPersonParkSeconds</c>, default 240, under the 300s a client commonly allows.

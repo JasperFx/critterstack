@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#259 (design #248, case 3.1-3.2), from bobcat#819 on nov-11: <c>bobcat-core-tfm</c> moved Bobcat to net11.0 without touching the
+/// From bobcat#819 on nov-11: <c>bobcat-core-tfm</c> moved Bobcat to net11.0 without touching the
 /// workflows, main went red with NETSDK1045 and every later Bobcat PR failed the same checks. The runner said "main is red since 7c438f1"
 /// in a terminal and the card that did it read done. Now the card says its merge turned main red, and a person owes a fix until one
 /// exists. Each test refuses one wrong answer that attribution could give.

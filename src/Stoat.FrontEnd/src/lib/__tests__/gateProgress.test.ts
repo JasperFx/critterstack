@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RunState } from '@/stores/runs-store'
 import { describeProgress, describeSplit, elapsedMs, gateProgress, progressPercent, shortDuration, type GateProgress } from '../gateProgress'
 
-/** stoat#99 — a running gate's live count, preferring the store's live run to the server snapshot; stoat#157 — its verdict split. */
+/** A running gate's live count, preferring the store's live run to the server snapshot; and its verdict split. */
 function run(overrides: Partial<RunState> = {}): RunState {
   return {
     runId: 'run-1', suite: 'CoreTests', repository: '/code/wolverine', branch: 'main', mode: 'supervised',
@@ -35,7 +35,7 @@ describe('gateProgress', () => {
     expect(live).toMatchObject({ done: 37, total: 120, stalled: 0, inFlight: 4 })
   })
 
-  it('carries the heartbeat’s verdict split, busy workers and clock (stoat#157)', () => {
+  it('carries the heartbeat’s verdict split, busy workers and clock', () => {
     const live = gateProgress(run({ progress: heartbeat({ elapsedMs: 252_000, completed: 143, total: 275, passed: 140, failed: 3, retried: 2, workersBusy: 4 }) }), null)
     expect(live).toMatchObject({ done: 143, total: 275, passed: 140, failed: 3, retried: 2, workersBusy: 4, elapsedMs: 252_000, startedAt: '2026-10-14T12:00:00Z' })
   })

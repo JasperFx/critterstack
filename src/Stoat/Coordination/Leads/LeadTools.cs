@@ -10,12 +10,12 @@ using Wolverine;
 namespace Stoat.Coordination.Leads;
 
 /// <summary>
-/// The lead agent's surface (stoat#120): take a plan's lead, park until a worker asks something an agent may answer,
+/// The lead agent's surface: take a plan's lead, park until a worker asks something an agent may answer,
 /// answer it or hand it to a person. Every decision is a command through Wolverine, like <see cref="PlanTools"/>; the
 /// rules live in <see cref="ClaimHandler"/> and <see cref="PlanHandler"/>, so a tool here cannot be the way round them.
 /// </summary>
 /// <remarks>
-/// ⚠️ A lead holds none of a person's checkpoints of its own. Since stoat#244 it RELAYS a person's: the go-ahead, merge policy,
+/// ⚠️ A lead holds none of a person's checkpoints of its own. It RELAYS a person's: the go-ahead, merge policy,
 /// allow-asserted, re-verify and the rest are in <see cref="LeadRelayTools"/>, callable only by the plan's live lead, recorded as
 /// the person's with the lead beside them, and never on a node the lead holds. A question marked for a person and a
 /// purge stay a person's alone.

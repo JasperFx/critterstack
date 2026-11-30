@@ -22,7 +22,7 @@ const mode = computed<'cards' | 'table'>({
   set: (value) => void router.replace({ query: { ...route.query, view: value === 'table' ? 'table' : undefined } }),
 })
 
-// Statuses carry the activity signals (stoat#71) and the claims (stoat#72). They are pushed live
+// Statuses carry the activity signals and the claims. They are pushed live
 // after this first load, so the list reorders and the spinners move without a poll.
 onMounted(() => {
   void plans.fetchPlans().then(() =>
@@ -131,7 +131,7 @@ async function rescan(): Promise<void> {
         </el-popconfirm>
       </div>
 
-      <!-- Which repositories the plan touches, done/total each (stoat#70). A pill spins while one of
+      <!-- Which repositories the plan touches, done/total each. A pill spins while one of
            its nodes has a live claim. -->
       <div v-if="plans.statusOf(plan.slug)?.repositories?.length" class="bm-plan-pills">
         <span

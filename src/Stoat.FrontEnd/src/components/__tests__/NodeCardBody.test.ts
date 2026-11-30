@@ -7,7 +7,7 @@ import type { NodeStatus } from '@/stores/plans-store'
 import type { GateProgress } from '@/lib/gateProgress'
 
 /**
- * The card's progress parts on their own (stoat#273): what the plan board and the Agents page both draw from one
+ * The card's progress parts on their own: what the plan board and the Agents page both draw from one
  * `NodeStatus`. The board's own rendering is pinned whole in PlanViewCards.test.ts; this is the body's contract.
  */
 function node(overrides: Partial<NodeStatus> = {}): NodeStatus {

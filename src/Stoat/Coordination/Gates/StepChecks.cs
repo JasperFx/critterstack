@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// Is the command a <c>critterstack gate exec --step</c> run recorded the one the step declares (stoat#122)?
+/// Is the command a <c>critterstack gate exec --step</c> run recorded the one the step declares?
 /// </summary>
 /// <remarks>
 /// On the serverless-with-outbox run a step declared <c>-f net9.0</c> for a net10.0-only project. Two agents
@@ -27,9 +27,8 @@ public static class GateCommands
     public static string Mismatch(string step, string declared, string ran)
         => $"step {step} ran a different command than declared — ran `{ran}`, declared `{declared}`: run the declared command, or edit the step to accept what ran";
 
-    /// <summary>The exact command that runs one declared step so its gate sees the result (stoat#157): what the gate
-    /// prompt gives an agent, with the step's declared <c>--cwd</c>/<c>--env</c>/<c>--timeout</c> (stoat#154,
-    /// <see cref="GateExec.Flags"/>), spelled with the gate named so a person can paste it from anywhere. Null for a
+    /// <summary>The exact command that runs one declared step so its gate sees the result: what the gate
+    /// prompt gives an agent, with the step's declared <c>--cwd</c>/<c>--env</c>/<c>--timeout</c> (/// <see cref="GateExec.Flags"/>), spelled with the gate named so a person can paste it from anywhere. Null for a
     /// step that declares no command, where only the shape can be given.</summary>
     public static string? Rerun(string correlation, GateStep step)
         => string.IsNullOrWhiteSpace(step.Run)
@@ -38,7 +37,7 @@ public static class GateCommands
 }
 
 /// <summary>
-/// The check a gate step gets when it is written (stoat#122): a <c>dotnet test</c> step's project exists in
+/// The check a gate step gets when it is written: a <c>dotnet test</c> step's project exists in
 /// the plan's checkout, is a test project, and targets the framework the step asks for.
 /// </summary>
 /// <remarks>
@@ -67,7 +66,7 @@ public static class StepChecks
         if (DotnetTest(step.Run) is not { } test || test.Project is null) return [];
 
         var where = $"{nodeId}/{step.Id}";
-        // The command runs in the step's cwd (stoat#154), so that is where a relative project path starts.
+        // The command runs in the step's cwd, so that is where a relative project path starts.
         var project = resolveProject(Path.Combine(checkout, step.Cwd ?? "", test.Project));
         if (project is null) return [$"{where}: '{test.Project}' is not a project in {Path.Combine(checkout, step.Cwd ?? "")}"];
 
@@ -182,7 +181,7 @@ public static class StepChecks
 }
 
 /// <summary>
-/// Where a plan's steps can be checked (stoat#122): the checkout the author named, when it is on this machine. Null otherwise,
+/// Where a plan's steps can be checked: the checkout the author named, when it is on this machine. Null otherwise,
 /// and then nothing is checked.
 /// </summary>
 public static class PlanCheckouts

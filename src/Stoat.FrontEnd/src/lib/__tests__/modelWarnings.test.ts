@@ -13,7 +13,7 @@ import {
   type ModelWarningView,
 } from '@/lib/modelWarnings'
 
-/** stoat#91: what the Event Model tools could not decide, worked through on the Event Model page and a plan's slice cards. */
+/** What the Event Model tools could not decide, worked through on the Event Model page and a plan's slice cards. */
 describe('model warnings', () => {
   const warning = (over: Partial<ModelWarning>): ModelWarning => ({
     key: 'k', tool: 'bobcat-import', kind: 'Callout', code: 'inferred-against', slice: 'RequestHomeCheck', message: 'm',

@@ -7,7 +7,7 @@ using Stoat.Coordination.GitHub;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#71: the two plan-level signals the plans list is ordered and decorated by, kept apart.
+/// The two plan-level signals the plans list is ordered and decorated by, kept apart.
 /// <c>Live</c> is "an agent is working this right now"; <c>LastActivityAt</c> is "when did this plan
 /// last move". Each refuses a specific wrong answer, and the tests are named for those.
 /// </summary>

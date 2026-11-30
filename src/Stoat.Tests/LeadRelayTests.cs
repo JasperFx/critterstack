@@ -13,7 +13,7 @@ using Stoat.Coordination.Repositories;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#244: a person's controls have MCP twins that only the plan's declared, live lead may call, each recorded as the person's
+/// A person's controls have MCP twins that only the plan's declared, live lead may call, each recorded as the person's
 /// decision with the lead beside it. Each refusal has a test named for it.
 /// </summary>
 public class LeadRelayTests : IAsyncLifetime

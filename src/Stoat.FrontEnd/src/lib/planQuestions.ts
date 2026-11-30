@@ -1,6 +1,6 @@
 /**
- * What an agent asked from inside its run (stoat#114), and the answer. The agent parks in `ask_person` until it is
- * answered. A person answers any question here. The plan's lead agent (stoat#120) answers only one marked `agent`, over
+ * What an agent asked from inside its run, and the answer. The agent parks in `ask_person` until it is
+ * answered. A person answers any question here. The plan's lead agent answers only one marked `agent`, over
  * MCP, and only while Stoat sees its session alive; a question marked `person` is never an agent's to answer.
  */
 
@@ -11,24 +11,24 @@ export interface ClaimQuestion {
   agent: string
   session: string | null
   askedAt: string
-  /** Who may answer it (stoat#120): `agent` (the plan's lead) or `person`. */
+  /** Who may answer it: `agent` (the plan's lead) or `person`. */
   needs?: 'agent' | 'person'
   /** The lead that handed it on to a person, and why. */
   escalatedBy?: string | null
   escalationReason?: string | null
-  /** What the agent goes with if nobody answers (stoat#141). */
+  /** What the agent goes with if nobody answers. */
   recommended?: string | null
-  /** When the agent stopped waiting with it unanswered (stoat#141); the question is still open. */
+  /** When the agent stopped waiting with it unanswered; the question is still open. */
   timedOutAt?: string | null
 }
 
-/** The agent session leading a plan's run (stoat#120). `live` is the session probe's answer, never the lead's word. */
+/** The agent session leading a plan's run. `live` is the session probe's answer, never the lead's word. */
 export interface PlanLead {
   session: string
   agent: string
   since: string
   live: boolean
-  /** When the lead last called (stoat#120): it is alive while it keeps calling. Null when it has not since the server started. */
+  /** When the lead last called: it is alive while it keeps calling. Null when it has not since the server started. */
   heardAt: string | null
 }
 
@@ -49,7 +49,7 @@ export function leadLabel(lead: PlanLead): string {
   return lead.live ? `lead: ${lead.agent}` : `lead: ${lead.agent} (gone)`
 }
 
-/** A person clears the plan's lead (stoat#120); its questions are theirs from then on. */
+/** A person clears the plan's lead; its questions are theirs from then on. */
 export async function clearLead(
   slug: string,
   by: string,

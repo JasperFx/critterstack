@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.GitHub;
 
 /// <summary>
-/// A node whose own merge turned its repository's default branch red (stoat#259): the branch, the commit its PR's merge made,
+/// A node whose own merge turned its repository's default branch red: the branch, the commit its PR's merge made,
 /// the PR, what fails there, and since when.
 /// </summary>
 /// <param name="Repo">The repository, <c>owner/name</c>.</param>
@@ -22,7 +22,7 @@ public record BrokeBaseView(string Repo, string Branch, string Commit, int Pr, s
 }
 
 /// <summary>
-/// Which node turned a default branch red (stoat#259, design #248 case 3.1). Pure: the node whose merged PR's merge commit is exactly the
+/// Which node turned a default branch red (design #248 case 3.1). Pure: the node whose merged PR's merge commit is exactly the
 /// commit the sweep saw the branch turn red on. A squash merge's commit is its merge commit, so both shapes match. Anything looser would
 /// blame a node for a red it did not cause: a red that began at a commit no node merged is attributed to nothing, and so is a red the sweep
 /// never saw turn (<see cref="BaseRedView.Turned"/>), whose <see cref="BaseRedView.Since"/> is only the latest commit when this process
@@ -34,7 +34,7 @@ public static class BaseBreaks
 
     /// <summary>
     /// What a fix node's brief carries for one red (<c>stoat-base-red:{repo}@{sha}</c>): a node whose brief has it is the fix, so
-    /// <c>fix-base</c> stops being a person's need, and proposing a fix (stoat#260) never adds a second. It must never change.
+    /// <c>fix-base</c> stops being a person's need, and proposing a fix never adds a second. It must never change.
     /// </summary>
     public static string Marker(string repo, string sha) => $"{MarkerPrefix}{repo}@{sha}";
 

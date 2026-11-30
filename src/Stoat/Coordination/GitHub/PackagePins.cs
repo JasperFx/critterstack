@@ -9,7 +9,7 @@ namespace Stoat.Coordination.GitHub;
 /// reference the package (yet): for a consume node that's "the upgrade hasn't happened",
 /// which is a normal state, not an error.
 /// </summary>
-/// <param name="Branch">The branch the config was read from (stoat#156), or null for the remote's default
+/// <param name="Branch">The branch the config was read from, or null for the remote's default
 /// branch. Part of the pin's identity: the same package on main and on a release train's integration
 /// branch are two observations, so one going stale never hides behind the other.</param>
 /// <param name="Worktree">A checkout on this machine the file was read from, on an observation recorded by an earlier version.
@@ -89,9 +89,9 @@ public static class PackagePins
 
     /// <summary>
     /// The query for a repository's pin files: the two conventional locations, plus any
-    /// <paramref name="manifests"/> a consume node names (stoat#12) — one GraphQL round trip
+    /// <paramref name="manifests"/> a consume node names — one GraphQL round trip
     /// either way. Manifests are aliased by position (<c>m0</c>, <c>m1</c>, …) because a path is
-    /// not a valid GraphQL name. The files come from <paramref name="branch"/>'s head (stoat#156), or
+    /// not a valid GraphQL name. The files come from <paramref name="branch"/>'s head, or
     /// <c>HEAD</c>, the remote's default branch, when none is named.
     /// </summary>
     public static string BuildQuery(string owner, string name, IReadOnlyList<string>? manifests = null, string? branch = null)
@@ -175,7 +175,7 @@ public static class PackagePins
     }
 
     /// <summary>
-    /// The pin one named manifest declares for a package (stoat#12). A <c>package.json</c> is read
+    /// The pin one named manifest declares for a package. A <c>package.json</c> is read
     /// as npm dependencies; any other file as MSBuild XML, by the same rules as
     /// <see cref="FindPin"/>. Source is the manifest whenever the file was there — so a null
     /// Source means the FILE is missing, which is a wiring fault, and a null Version with a Source

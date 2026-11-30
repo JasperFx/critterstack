@@ -137,7 +137,7 @@ public class ContractRoundTripTests
     {
         // bobcat#389 stamps CLAUDE_CODE_SESSION_ID as "session", bobcat#392 the resident runner's
         // command id as "command" — both trailing optionals on run_started, both released in 0.29.0.
-        // A real round trip now, where it used to be hand-spelled JSON (stoat#80).
+        // A real round trip now, where it used to be hand-spelled JSON.
         var started = roundTrip(new Client.RunStarted(runId, "Suite", "/repo", "main", "in-process",
                 DateTimeOffset.UtcNow, 3, "train/build", Session: "s-abc", Command: "6f1c7a64-1b1e-4c55-9d1a-2f5b8e0a9c11"))
             .ShouldBeOfType<Wire.RunStarted>();
@@ -322,7 +322,7 @@ public class ContractRoundTripTests
     [Fact]
     public void the_plan_rides_the_announcement_and_each_step_names_its_place_in_it()
     {
-        // stoat#59/#60 on Bobcat's own records (0.28.0): the plan is known before a line runs, a
+        // On Bobcat's own records (0.28.0): the plan is known before a line runs, a
         // step names which planned call site it came from, and which runs of its text were inputs.
         var started = roundTrip(new Client.ScenarioStarted(runId, "F/s", "F", "s", 1, DateTimeOffset.UtcNow, TotalSteps: 2,
                 PlannedSteps:
@@ -397,7 +397,7 @@ public class ContractRoundTripTests
     [Fact]
     public void a_step_report_round_trips_cells_logs_diagnostics_and_its_exception()
     {
-        // stoat#58: everything a finished step can say, each field apart from the message.
+        // Everything a finished step can say, each field apart from the message.
         var wire = roundTrip(new Client.StepFinished(runId, "F/s", "Check", "failed", 2, "Sum: expected '6', got '8'",
                 ScenarioElapsedMs: 5,
                 Cells:

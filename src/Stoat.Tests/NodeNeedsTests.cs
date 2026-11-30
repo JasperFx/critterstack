@@ -8,7 +8,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#210: what a person owes on one node, decided by the rule the plan's panel reads, so the card and the panel give one answer and a
+/// What a person owes on one node, decided by the rule the plan's panel reads, so the card and the panel give one answer and a
 /// filter built on the card loses nothing to the panel's <c>MaxItems</c>.
 /// </summary>
 public class NodeNeedsTests
@@ -161,7 +161,7 @@ public class NodeNeedsTests
     [Fact]
     public void a_pin_with_its_bump_pr_open_is_never_asked_of_a_person_as_a_bump()
     {
-        // stoat#226: the pin rides the runner's pin-bump PR. Under manual review that is a merge for a person, never a second ask to bump.
+        // The pin rides the runner's pin-bump PR. Under manual review that is a merge for a person, never a second ask to bump.
         var due = node("wv-take-weasel", "waiting", kind: "consume", merge: null) with { BumpDue = "9.49.0" };
         PlanNeeds.Of(due).ShouldBe([NodeNeeds.Bump]);
 

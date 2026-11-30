@@ -8,7 +8,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#233: every card is in one of five classes, and a waiting card names what it is ultimately waiting on. Found on a 207-node plan,
+/// Every card is in one of five classes, and a waiting card names what it is ultimately waiting on. Found on a 207-node plan,
 /// where "waiting" answered neither why nothing moved nor what a person should do.
 /// </summary>
 public class NodeStanceTests
@@ -82,7 +82,7 @@ public class NodeStanceTests
     [Fact]
     public void a_node_waiting_for_heavy_work_elsewhere_reads_held_and_names_the_resource()
     {
-        // stoat#191 stamps a machine resource as the launch and as WaitingOn, which names it.
+        // Stamps a machine resource as the launch and as WaitingOn, which names it.
         stanceOf(node("wv-gate", kind: "test-run-gate", merge: null) with
             {
                 Launch = new NodeLaunch(LaunchReasons.MachineResource, ""), WaitingOn = ["heavy"]

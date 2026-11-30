@@ -22,7 +22,7 @@ export interface PlanSummary {
   loadedAt: string
 }
 
-/** One declared step of a test-run gate (stoat#99): pending | running | passed | failed | mismatch, or stale (stoat#256: it passed on a
+/** One declared step of a test-run gate: pending | running | passed | failed | mismatch, or stale (it passed on a
  * dirty tree, and proves nothing until it runs again or a person accepts the pass). */
 export interface GateStepView {
   id: string
@@ -31,37 +31,37 @@ export interface GateStepView {
   state: string
   exitCode: number | null
   at: string | null
-  /** What decided the step (stoat#99): run (a Bobcat run under its own tag) | exec; null while pending. */
+  /** What decided the step: run (a Bobcat run under its own tag) | exec; null while pending. */
   evidence?: string | null
   runId?: string | null
-  /** Why a failed gate-exec step failed, from the end of its output (stoat#121): description only. */
+  /** Why a failed gate-exec step failed, from the end of its output: description only. */
   reason?: string | null
-  /** The exact command that runs this step again under its gate (stoat#157); null when it declares no command. */
+  /** The exact command that runs this step again under its gate; null when it declares no command. */
   rerun?: string | null
-  /** How long the step's deciding critterstack gate exec run took (stoat#157); null for a Bobcat run and while running. */
+  /** How long the step's deciding critterstack gate exec run took; null for a Bobcat run and while running. */
   durationMs?: number | null
-  /** The server's live snapshot of the step's in-flight Bobcat run (stoat#157); null otherwise. */
+  /** The server's live snapshot of the step's in-flight Bobcat run; null otherwise. */
   progress?: import('@/lib/gateProgress').LiveRunProgress | null
-  /** The step's declared working directory, environment and timeout (stoat#154); the timeout as hh:mm:ss. */
+  /** The step's declared working directory, environment and timeout; the timeout as hh:mm:ss. */
   cwd?: string | null
   env?: Record<string, string> | null
   timeout?: string | null
-  /** Its deciding exec run was killed at the declared timeout (stoat#154): `state` stays failed, this says which kind. */
+  /** Its deciding exec run was killed at the declared timeout: `state` stays failed, this says which kind. */
   timedOut?: boolean
-  /** The step ran a Bobcat Gate (stoat#167): one run per unit under `{plan}/{node}/{step}/`, and `runId` is null when there are several. */
+  /** The step ran a Bobcat Gate: one run per unit under `{plan}/{node}/{step}/`, and `runId` is null when there are several. */
   units?: GateUnitView[] | null
-  /** What kind of red it is (stoat#269): build | tests | timeout | mismatch | abandoned. Description only: it never decides the step. */
+  /** What kind of red it is: build | tests | timeout | mismatch | abandoned. Description only: it never decides the step. */
   failure?: GateFailureKind | null
-  /** How many tests failed, for `tests ✕ 12` (stoat#269). */
+  /** How many tests failed, for `tests ✕ 12`. */
   failedTests?: number | null
-  /** The failing tests (stoat#269): at most five on a pushed card, every one in the zoom's read. From the receiver's memory, never stored. */
+  /** The failing tests: at most five on a pushed card, every one in the zoom's read. From the receiver's memory, never stored. */
   failing?: FailingTest[] | null
 }
 
-/** What kind of red a gate step is (stoat#269). */
+/** What kind of red a gate step is. */
 export type GateFailureKind = 'build' | 'tests' | 'timeout' | 'mismatch' | 'abandoned'
 
-/** One failing test (stoat#269): its spec identity (or a plain test's display name) and the first line of its message, when the run carried one. */
+/** One failing test: its spec identity (or a plain test's display name) and the first line of its message, when the run carried one. */
 export interface FailingTest {
   name: string
   message?: string | null
@@ -70,7 +70,7 @@ export interface FailingTest {
   uid: string
 }
 
-/** A repository gate on one node's work (stoat#189): a pass counts on the commit it ran on. */
+/** A repository gate on one node's work: a pass counts on the commit it ran on. */
 export interface LocalGate {
   name: string
   command: string
@@ -85,7 +85,7 @@ export interface LocalGate {
   sentence: string
 }
 
-/** What a plan needs from a person (stoat#196). */
+/** What a plan needs from a person. */
 export interface PlanNeeds {
   stalled: boolean
   headline: string
@@ -93,7 +93,7 @@ export interface PlanNeeds {
     kind: string
     title: string
     count: number
-    /** `repository` is the item's node's, as its pill spells it (stoat#237); null when it names none. */
+    /** `repository` is the item's node's, as its pill spells it; null when it names none. */
     items: {
       label: string
       node?: string | null
@@ -101,13 +101,13 @@ export interface PlanNeeds {
       link?: string | null
       holds?: number | null
       repository?: string | null
-      /** On a merge (stoat#267): the upstream PRs still open that it should follow, in the server's words. */
+      /** On a merge: the upstream PRs still open that it should follow, in the server's words. */
       after?: string | null
     }[]
   }[]
 }
 
-/** One unit of a step that ran a Bobcat Gate (stoat#167): its own run, verdict and, while in flight, live count. */
+/** One unit of a step that ran a Bobcat Gate: its own run, verdict and, while in flight, live count. */
 export interface GateUnitView {
   /** `{project}.{framework}`; null for a run under the step's own tag. */
   name: string | null
@@ -129,7 +129,7 @@ export interface CheckCounts {
 }
 
 /**
- * One pull request on an issue or pr node (stoat#130), the shape the card's PR line and the "needs a human" strip both
+ * One pull request on an issue or pr node, the shape the card's PR line and the "needs a human" strip both
  * read. Settled facts come from the stored observation; `checkCounts`, `failingChecks` and `mergeState`
  * from the GitHub sweep's memory, so they are empty for a minute after a restart.
  */
@@ -153,25 +153,25 @@ export interface PullRequest {
   base: string | null
   conflicts?: boolean
   behind?: boolean
-  /** The failing tests its failing checks name (stoat#143); absent from older servers. */
+  /** The failing tests its failing checks name; absent from older servers. */
   failingTests?: string[] | null
-  /** Its base is the default branch and that is red (stoat#143): which checks, and since which commit. */
+  /** Its base is the default branch and that is red: which checks, and since which commit. */
   baseRed?: { branch: string; checks: string[]; tests: string[]; since: string | null; sinceHeadline: string | null; sinceAt: string; turned?: boolean } | null
-  /** The commit its merge made on the base (stoat#259), once merged; absent from older servers. */
+  /** The commit its merge made on the base, once merged; absent from older servers. */
   mergeCommit?: string | null
-  /** Red because its base is: every check failing on it fails on the default branch too (stoat#143). */
+  /** Red because its base is: every check failing on it fails on the default branch too. */
   redOnBase?: boolean
-  /** The head that last resolved a conflict on it (stoat#268); absent from older servers. */
+  /** The head that last resolved a conflict on it; absent from older servers. */
   resolvedAt?: string | null
-  /** CI is off and the commit gate has not passed on its head since that resolution: merge-on-green waits (stoat#268). */
+  /** CI is off and the commit gate has not passed on its head since that resolution: merge-on-green waits. */
   resolvedUntested?: boolean
 }
 
-/** What a person can owe on one node (stoat#210). */
+/** What a person can owe on one node. */
 export type NodeNeed = 'question' | 'go-ahead' | 'fix-base' | 'merge' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
 
 /**
- * This node's own merge turned its repository's default branch red (stoat#259): the merge commit the sweep saw it turn on, the PR,
+ * This node's own merge turned its repository's default branch red: the merge commit the sweep saw it turn on, the PR,
  * what fails there and since when. `fixNode` is the plan node (`plan/node`) whose brief carries the red's marker, once one exists.
  */
 export interface BrokeBase {
@@ -187,7 +187,7 @@ export interface BrokeBase {
 }
 
 /**
- * Where a node's open PR stands in its plan's merge order (stoat#267), on a node a person owes a merge: `rank` 0 merges first, `after` the upstream PRs still
+ * Where a node's open PR stands in its plan's merge order, on a node a person owes a merge: `rank` 0 merges first, `after` the upstream PRs still
  * open, and `words` the server's sentence (`after #790 (weasel-tfm): this depends on it`), null when nothing upstream is open. The server decides; views render.
  */
 export interface MergeOrder {
@@ -197,7 +197,7 @@ export interface MergeOrder {
 }
 
 /**
- * This node is a proposed fix for a red default branch (stoat#260): which red, who proposed it, whether anyone else touched it
+ * This node is a proposed fix for a red default branch: which red, who proposed it, whether anyone else touched it
  * since, and whether the red is over.
  */
 export interface BaseFix {
@@ -212,10 +212,10 @@ export interface BaseFix {
   resolved: boolean
 }
 
-/** The five classes a card is in (stoat#233); a done card that needs nothing has none. */
+/** The five classes a card is in; a done card that needs nothing has none. */
 export type Stance = 'you' | 'broken' | 'held' | 'moving' | 'waiting'
 
-/** What a waiting card is ultimately waiting on (stoat#233). `id` is spelled as the card's plan would reference it. */
+/** What a waiting card is ultimately waiting on. `id` is spelled as the card's plan would reference it. */
 export interface NodeBlocker {
   id: string
   plan: string
@@ -251,11 +251,11 @@ export interface NodeStatus {
    * sweep has counted them (and absent from older servers).
    */
   checkCounts?: CheckCounts | null
-  /** Every PR on an issue or pr node, one each (stoat#130); null on other kinds and absent from older servers. */
+  /** Every PR on an issue or pr node, one each; null on other kinds and absent from older servers. */
   prs?: PullRequest[] | null
-  /** The repository's own gates on this work (stoat#189). */
+  /** The repository's own gates on this work. */
   localGates?: LocalGate[] | null
-  /** Set on an issue or pr node whose repository has CI off on purpose (stoat#224): nothing waits for checks. */
+  /** Set on an issue or pr node whose repository has CI off on purpose: nothing waits for checks. */
   ciOff?: CiOff | null
   /** Agent holding a live monitor claim (leased assertion — expires if the agent dies). */
   claimedBy: string | null
@@ -263,45 +263,45 @@ export interface NodeStatus {
   note: string | null
   /** The session the claimant named, as it said it; null when it named none. */
   claimSession: string | null
-  /** A person's go-ahead for the agent loop to claim this issue node (stoat#68). */
+  /** A person's go-ahead for the agent loop to claim this issue node. */
   approvedForAgents?: { by: string; at: string } | null
-  /** A person could give this node its go-ahead now (stoat#127): a bound issue, not done, not yet approved. The
+  /** A person could give this node its go-ahead now: a bound issue, not done, not yet approved. The
    * server's rule, stamped beside approvedForAgents; what a column's "approve all" picks. */
   approvable?: boolean
-  /** Uses `heavy` (stoat#191): one heavy node at a time on the machine. Marked on the card. */
+  /** Uses `heavy`: one heavy node at a time on the machine. Marked on the card. */
   heavy?: boolean
-  /** Keeps the machine to itself while it runs (stoat#221). Marked on the card. */
+  /** Keeps the machine to itself while it runs. Marked on the card. */
   exclusive?: boolean
-  /** Kept for a cloud agent (stoat#140): the plan's own `agent: cloud` (`declared`, by 'plan'). Null once the node is done. */
+  /** Kept for a cloud agent: the plan's own `agent: cloud` (`declared`, by 'plan'). Null once the node is done. */
   cloud?: { by: string; at: string | null; declared: boolean } | null
-  /** `cloud` when the claim's holder is a cloud agent (stoat#140): no probe here sees it, so its lease is its health. */
+  /** `cloud` when the claim's holder is a cloud agent: no probe here sees it, so its lease is its health. */
   claimWhere?: string | null
-  /** Where a person watches the claim's holder: a cloud session's page (stoat#140). */
+  /** Where a person watches the claim's holder: a cloud session's page. */
   claimLink?: string | null
-  /** A person allowed this test-run gate to be decided by an agent's asserted result (stoat#98). */
+  /** A person allowed this test-run gate to be decided by an agent's asserted result. */
   assertionsAllowed?: { by: string; at: string } | null
-  /** A review node's findings and the decisions on them (stoat#125). */
+  /** A review node's findings and the decisions on them. */
   review?: import('@/lib/reviews').ReviewRecord | null
-  /** The dependencies that are not done, as the plan spells them (stoat#227): what a merge-on-green PR waits on. */
+  /** The dependencies that are not done, as the plan spells them: what a merge-on-green PR waits on. */
   unmet?: string[] | null
   /** Why a ready node nobody is on is not free to be claimed, or that nothing holds it. Null for a node that is not ready or is
    * claimed. */
   launch?: import('@/lib/launchHold').NodeLaunch | null
-  /** What the node's worker reported leaving out (stoat#200). */
+  /** What the node's worker reported leaving out. */
   partial?: { leftOut: string[]; done?: number | null; total?: number | null; by: string; at: string; label: string } | null
-  /** A person does this node (stoat#199): no agent is offered it, and it is an action for them when ready. */
+  /** A person does this node: no agent is offered it, and it is an action for them when ready. */
   forPerson?: boolean
-  /** A publish on a folder feed (stoat#217): the next -local.N to pack, the feed folder and the repository's way of packing. */
+  /** A publish on a folder feed: the next -local.N to pack, the feed folder and the repository's way of packing. */
   pack?: { feed: string; folder: string; release: string | null; next: string | null; why: string | null; repository: string | null; recipe: string | null } | null
-  /** A real publish a local pack rehearses (stoat#220): the rehearsal's id. */
+  /** A real publish a local pack rehearses: the rehearsal's id. */
   rehearsedBy?: string | null
-  /** A version diamond on a consume node's pin (stoat#231): what an upstream release in the plan needs above this pin. A warning, never a status. */
+  /** A version diamond on a consume node's pin: what an upstream release in the plan needs above this pin. A warning, never a status. */
   versionSkew?: string[] | null
-  /** Its own merge turned its repository's default branch red (stoat#259); the card leads with it in amber. */
+  /** Its own merge turned its repository's default branch red; the card leads with it in amber. */
   brokeBase?: BrokeBase | null
-  /** It is a proposed fix for a red default branch (stoat#260); absent from older servers. */
+  /** It is a proposed fix for a red default branch; absent from older servers. */
   baseFix?: BaseFix | null
-  /** Which of five classes the card is in, and why in a few words (stoat#233). */
+  /** Which of five classes the card is in, and why in a few words. */
   stance?: Stance | null
   stanceWhy?: string | null
   /** A waiting card's root blockers, most urgent first, at most five; `blockedByTotal` says how many there were. */
@@ -309,56 +309,56 @@ export interface NodeStatus {
   blockedByTotal?: number | null
   /** On a card that needs a person, is broken or held: how many not-done nodes wait on it. */
   holds?: number | null
-  /** A consume node's pin (stoat#218), and where a rehearsed pin stands in the replay (stoat#220). */
+  /** A consume node's pin, and where a rehearsed pin stands in the replay. */
   pin?: { package: string; manifest: string | null; branch: string | null; pinned: string | null; rehearsal: string | null; replay: 'local' | 'due' | 'replayed' | null; real: string | null; checkout: string | null; bumpedBy?: string | null } | null
-  /** Who marked this node of theirs done, and when (stoat#199). */
+  /** Who marked this node of theirs done, and when. */
   markedDone?: { by: string; at: string } | null
-  /** Who accepted the node's partial work (stoat#200), while it stands: a person can send it back (stoat#229). */
+  /** Who accepted the node's partial work, while it stands: a person can send it back. */
   partialAccepted?: { by: string; at: string } | null
-  /** A done issue whose closing PR is still open (stoat#261): done on its card, not for what depends on it until the PR merges or is closed. */
+  /** A done issue whose closing PR is still open: done on its card, not for what depends on it until the PR merges or is closed. */
   landing?: { pr: number } | null
-  /** Why a passed gate reads stale (stoat#256): `dirty`. A person may accept it as it stands. */
+  /** Why a passed gate reads stale: `dirty`. A person may accept it as it stands. */
   stalePass?: string | null
-  /** Who accepted the gate's stale pass as it stands (stoat#256), while that pass is still its newest. */
+  /** Who accepted the gate's stale pass as it stands, while that pass is still its newest. */
   stalePassAccepted?: { by: string; at: string; relayedBy?: string | null } | null
-  /** On a node a person owes a merge (stoat#267): its place in the plan's merge order and what open PR upstream it should follow. */
+  /** On a node a person owes a merge: its place in the plan's merge order and what open PR upstream it should follow. */
   mergeOrder?: MergeOrder | null
-  /** The skills this node's work uses (stoat#185), resolved from the node, its plan and its kind. */
+  /** The skills this node's work uses, resolved from the node, its plan and its kind. */
   skills?: string[] | null
-  /** What the holder asked and is parked on (stoat#114). */
+  /** What the holder asked and is parked on. */
   question?: import('@/lib/planQuestions').ClaimQuestion | null
-  /** Where the question waits (stoat#120): `lead` (the plan's live lead agent) or `person`. A person can answer either. */
+  /** Where the question waits: `lead` (the plan's live lead agent) or `person`. A person can answer either. */
   questionRoute?: 'lead' | 'person' | null
-  /** A slice node's Event Modeling slice name (stoat#91): what the Event Model tools' warnings join on. */
+  /** A slice node's Event Modeling slice name: what the Event Model tools' warnings join on. */
   slice?: string | null
-  /** The latest note a person left on this node (stoat#119): their word, moving nothing. */
+  /** The latest note a person left on this node: their word, moving nothing. */
   personNote?: { nodeId: string | null; text: string; links: string[]; by: string; at: string } | null
   /** What decided a test-run gate: run (Bobcat) | exec (critterstack gate exec) | asserted. Null otherwise. */
   evidence?: string | null
-  /** A test-run gate's declared steps and where each stands (stoat#99); null when it declares none. */
+  /** A test-run gate's declared steps and where each stands; null when it declares none. */
   steps?: GateStepView[] | null
-  /** A gate with no steps whose suite was a Bobcat Gate (stoat#182): one run per unit under `{plan}/{node}/`. */
+  /** A gate with no steps whose suite was a Bobcat Gate: one run per unit under `{plan}/{node}/`. */
   units?: GateUnitView[] | null
-  /** The one clean commit a done gate's critterstack gate exec evidence passed on (stoat#111); null otherwise. */
+  /** The one clean commit a done gate's critterstack gate exec evidence passed on; null otherwise. */
   provenAt?: string | null
-  /** What a done gate proved (stoat#228): its commit, a dirty tree, and how far its release branch has moved past it. */
+  /** What a done gate proved: its commit, a dirty tree, and how far its release branch has moved past it. */
   proof?: import('@/lib/gateProof').GateProof | null
-  /** The server's live snapshot of the gate's running Bobcat run (stoat#99); null unless one is in flight. */
+  /** The server's live snapshot of the gate's running Bobcat run; null unless one is in flight. */
   progress?: import('@/lib/gateProgress').LiveRunProgress | null
-  /** A failed gate with no steps: what kind of red it is, how many tests failed and which (stoat#269); a gate with steps says it per step. */
+  /** A failed gate with no steps: what kind of red it is, how many tests failed and which; a gate with steps says it per step. */
   failure?: GateFailureKind | null
   failedTests?: number | null
   failing?: FailingTest[] | null
-  /** An issue or pr node's merge policy: manual-review | merge-on-green (stoat#66). */
+  /** An issue or pr node's merge policy: manual-review | merge-on-green. */
   merge?: string | null
   /** The plan that OWNS the node — differs from the page's plan on a borrowed node. */
   plan: string
   /** The owning plan's colour. */
   color: string
-  /** The repository the node belongs to, spelled as its pill is (stoat#210). Null is the plan-level pill. The server's rule:
+  /** The repository the node belongs to, spelled as its pill is. Null is the plan-level pill. The server's rule:
    * never work it out from `ref`. Absent from older servers. */
   repository?: string | null
-  /** What a person owes on this node (stoat#210): the plan's `needs` with nothing cut off, so filter on this. `merge` is an
+  /** What a person owes on this node: the plan's `needs` with nothing cut off, so filter on this. `merge` is an
    * open PR under manual-review, never the policy. Absent from older servers. */
   needs?: NodeNeed[]
   /** Leverage: how many nodes across every plan transitively wait on this one. */
@@ -375,19 +375,19 @@ export interface PlanStatus {
   ready: string[]
   /** Nodes owned by other plans that this plan's nodes depend on — drawn as ghost cards. */
   borrowed: NodeStatus[]
-  /** What the plan needs from a person, grouped by action (stoat#196); null when it needs nothing. */
+  /** What the plan needs from a person, grouped by action; null when it needs nothing. */
   needs?: PlanNeeds | null
-  /** Every repository the plan's cards name, upstream first (stoat#240): the order of the bands. */
+  /** Every repository the plan's cards name, upstream first: the order of the bands. */
   repositoryOrder?: string[]
-  /** When the plan last moved — an edit, a claim event, an observed change (stoat#71). */
+  /** When the plan last moved — an edit, a claim event, an observed change. */
   lastActivityAt?: string | null
   /** An agent is working it right now: some node's claim is held by a running session. */
   live?: boolean
-  /** Per repository: nodes done out of total (stoat#70). A null repository is the plan-level pill. */
+  /** Per repository: nodes done out of total. A null repository is the plan-level pill. */
   repositories?: RepositoryPill[]
-  /** The agent session leading the plan's run, and whether Stoat sees it alive (stoat#120). */
+  /** The agent session leading the plan's run, and whether Stoat sees it alive. */
   lead?: import('@/lib/planQuestions').PlanLead | null
-  /** Why Stoat cannot read GitHub right now (stoat#151): no token, a spent rate limit and its reset, or a failing sweep. */
+  /** Why Stoat cannot read GitHub right now: no token, a spent rate limit and its reset, or a failing sweep. */
   gitHubProblem?: string | null
 }
 

@@ -5,7 +5,7 @@ using Stoat.Coordination.Observations;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#94: the Bobcat observation events carry what changed, not the whole window, and the
+/// The Bobcat observation events carry what changed, not the whole window, and the
 /// one property that makes that safe is that folding the changes gives back exactly what
 /// folding the whole window did. Every test here is that property from one direction.
 /// </summary>

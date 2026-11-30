@@ -3,7 +3,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import GateProgressBar from '../GateProgressBar.vue'
 import type { GateProgress } from '@/lib/gateProgress'
 
-/** stoat#157 — one in-flight run's bar: the count, the split's colours when the publisher sends one, and the clock. */
+/** One in-flight run's bar: the count, the split's colours when the publisher sends one, and the clock. */
 enableAutoUnmount(afterEach)
 
 function progress(overrides: Partial<GateProgress> = {}): GateProgress {

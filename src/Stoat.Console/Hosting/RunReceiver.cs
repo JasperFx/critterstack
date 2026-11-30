@@ -3,7 +3,7 @@ using Microsoft.Extensions.Configuration;
 namespace Stoat.Console.Hosting;
 
 /// <summary>
-/// Where Stoat receives Bobcat runs (stoat#128): its own port, <b>5527</b> by default, and never
+/// Where Stoat receives Bobcat runs: its own port, <b>5527</b> by default, and never
 /// 5525.
 /// </summary>
 /// <remarks>

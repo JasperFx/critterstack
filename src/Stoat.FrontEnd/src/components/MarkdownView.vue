@@ -3,7 +3,7 @@ import { defineComponent, h, type VNode } from 'vue'
 import { marked, type Token, type Tokens } from 'marked'
 
 /**
- * Markdown, rendered as Vue nodes from marked's token tree (stoat#73). Only the lexer is used:
+ * Markdown, rendered as Vue nodes from marked's token tree. Only the lexer is used:
  * nothing a memory says ever reaches the page as HTML, so an agent-written body cannot inject
  * markup however it is phrased. Raw HTML in the source renders as the literal text it is.
  */

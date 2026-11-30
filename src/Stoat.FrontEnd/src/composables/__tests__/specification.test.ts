@@ -13,7 +13,7 @@ import type { PlannedStepInfo } from '@/messages/monitor-events'
 import type { ScenarioState, StepState } from '@/stores/runs-store'
 
 /**
- * stoat#58–#61 — the one rendering model every specification view goes through. The rules under
+ * The one rendering model every specification view goes through. The rules under
  * test are the ones a viewer gets wrong by guessing: which planned steps were reached (a set
  * difference, never a text match), where the input values are (carried, never searched for), and
  * which failures are exceptions (the wire says; the message is never sniffed).
@@ -55,7 +55,7 @@ function describeLines(lines: SpecLine[]): string[] {
   )
 }
 
-describe('linesOf — planned steps a run never reached (stoat#59)', () => {
+describe('linesOf — planned steps a run never reached', () => {
   it('renders the steps after an exception as not run, with their templates unresolved', () => {
     const lines = linesOf(
       source({
@@ -215,7 +215,7 @@ describe('specificationFor', () => {
   })
 })
 
-describe('segmentsOf — input values (stoat#59)', () => {
+describe('segmentsOf — input values', () => {
   it('marks the value where the span says, not where the text first matches', () => {
     // The case that makes the spans travel: "3 of them cost 3", where the value is the SECOND 3.
     const segments = segmentsOf('3 of them cost 3', [{ start: 15, length: 1 }])
@@ -250,7 +250,7 @@ describe('segmentsOf — input values (stoat#59)', () => {
   })
 })
 
-describe('cellsOf — cells as a sentence and as a grid (stoat#58)', () => {
+describe('cellsOf — cells as a sentence and as a grid', () => {
   it('keeps sentence cells apart from table cells', () => {
     const { sentence, table } = cellsOf(
       [
@@ -280,7 +280,7 @@ describe('cellsOf — cells as a sentence and as a grid (stoat#58)', () => {
     ])
   })
 
-  // stoat#62, found live: a decision table's literal cell comes first and the comparison for the
+  // Found live: a decision table's literal cell comes first and the comparison for the
   // same column after it. Showing the first hid every verdict behind the literal.
   it('lets the comparison for a column supersede the literal cell sent before it', () => {
     const { table } = cellsOf(
@@ -304,7 +304,7 @@ describe('cellsOf — cells as a sentence and as a grid (stoat#58)', () => {
   })
 })
 
-describe('cellsOf — a set verification’s absent rows (stoat#63)', () => {
+describe('cellsOf — a set verification’s absent rows', () => {
   // Bobcat's convention (bobcat 602d7f4): one marker cell carries the verdict, and `ok` siblings
   // carry the row's values so the row counts as exactly one failure.
   const cell = (name: string, status: string, rowIndex: number, values: { expected?: string; actual?: string } = {}) => ({

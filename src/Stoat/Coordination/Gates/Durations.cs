@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// A duration as a plan author writes one (stoat#154): <c>20m</c>, <c>90s</c>, <c>1h30m</c>, or the
+/// A duration as a plan author writes one: <c>20m</c>, <c>90s</c>, <c>1h30m</c>, or the
 /// <c>hh:mm:ss</c> form (<c>00:20:00</c>). What a gate step's <c>timeout:</c> and <c>critterstack gate exec --timeout</c> take.
 /// </summary>
 public static partial class Durations

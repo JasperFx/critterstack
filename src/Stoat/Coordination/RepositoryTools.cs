@@ -294,7 +294,7 @@ public class RepositoryTools
         r.Consumes,
         ciWorkflows = r.CiWorkflows,
         dependsOn = r.DependsOn.OrderBy(x => x.Key).Select(x => new { Repository = x.Key, x.Value }).ToArray(),
-        // The gates an agent names in declare_node_steps (stoat#55). Missing here, no MCP read showed
+        // The gates an agent names in declare_node_steps. Missing here, no MCP read showed
         // them, not even declare_repository_gate's own answer; only the REST view did.
         r.Gates,
         r.Notes,

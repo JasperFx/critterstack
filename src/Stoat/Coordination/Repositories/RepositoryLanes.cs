@@ -7,7 +7,7 @@ public record LaneRunView(
     Guid RunId, string Suite, string? Branch, string Verdict, int? Passed, int? Failed,
     DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt);
 
-/// <summary>A run the console holds, with the repository it resolved to (stoat#64) — the lanes' input.</summary>
+/// <summary>A run the console holds, with the repository it resolved to — the lanes' input.</summary>
 public record RunSighting(string? RepositorySlug, LaneRunView Run);
 
 /// <summary>One plan item attributed to a repository, with whoever holds it and the steps they declared.</summary>
@@ -17,7 +17,7 @@ public record LaneItemView(
     IReadOnlyList<ClaimStepView>? Steps);
 
 /// <summary>
-/// One repository's lane (stoat#74): what every plan wants of it, and what it last ran.
+/// One repository's lane: what every plan wants of it, and what it last ran.
 /// Items are split by where they stand — being worked, ready, waiting — and finished ones are only
 /// counted, because a lane is for what is still to do.
 /// </summary>
@@ -35,12 +35,12 @@ public record RepositoryLaneView(
 public record RepositoryLanesView(IReadOnlyList<RepositoryLaneView> Lanes);
 
 /// <summary>
-/// The repository swimlanes (stoat#74) — a pure derivation, like <see cref="PlanStatus"/>, and built FROM it rather than beside
+/// The repository swimlanes — a pure derivation, like <see cref="PlanStatus"/>, and built FROM it rather than beside
 /// it: node status and readiness are <see cref="PlanStatus.ForAll"/>'s, steps are the claims' own, and a node belongs to a
 /// repository by <see cref="RepositoryAttribution"/> alone. So the lanes cannot disagree with the plan page or #70's pills.
 /// </summary>
 /// <remarks>
-/// Everything joins on the canonical <c>owner/name</c> (stoat#64): a node's repository and a run's. A lane exists for any
+/// Everything joins on the canonical <c>owner/name</c>: a node's repository and a run's. A lane exists for any
 /// repository that is registered, owns a plan item, or ran a suite. Slices and gates name no repository and appear in no lane.
 /// </remarks>
 public static class RepositoryLanes

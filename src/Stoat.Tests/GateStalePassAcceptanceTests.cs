@@ -11,8 +11,8 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#256: accepting a gate's stale pass as it stands is a person's control, over REST, relayed over MCP only by the plan's live lead
-/// (stoat#244). Against a real host: the evidence is appended the way <c>critterstack gate exec</c> appends it.
+/// Accepting a gate's stale pass as it stands is a person's control, over REST, relayed over MCP only by the plan's live lead
+///. Against a real host: the evidence is appended the way <c>critterstack gate exec</c> appends it.
 /// </summary>
 public class GateStalePassAcceptanceTests : IAsyncLifetime
 {

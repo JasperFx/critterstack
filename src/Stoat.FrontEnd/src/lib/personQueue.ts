@@ -2,7 +2,7 @@ import type { NeedsHumanItem } from '@/lib/needsHuman'
 import { answerable } from '@/lib/personAlerts'
 
 /**
- * Working through what waits on a person (stoat#223), one item at a time, over the ⚑'s own list (`alertItems`), so the queue can
+ * Working through what waits on a person, one item at a time, over the ⚑'s own list (`alertItems`), so the queue can
  * never disagree with the badge. What is on the list is live: items clear as they are answered, approved or marked done, and new
  * ones arrive. So the cursor is an item's KEY, never an index: an item arriving ahead of the one a person is reading must never
  * move them off it. Pure; the dialog is a thin shell over it.
@@ -38,7 +38,7 @@ export function follow(before: NeedsHumanItem[], after: NeedsHumanItem[], key: s
   return { key: next?.key ?? after[0]?.key ?? null, cleared: true }
 }
 
-/** What a person can do about an item in place (stoat#223), or `open` for one handled on its own page. */
+/** What a person can do about an item in place, or `open` for one handled on its own page. */
 export type QueueAction = 'answer' | 'approve' | 'mark-done' | 'open'
 
 export function actionOf(item: NeedsHumanItem): QueueAction {

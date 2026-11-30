@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.Repositories;
 
 /// <summary>
-/// Which repository a plan node belongs to, in the canonical <c>owner/name</c> (stoat#64) — the one
+/// Which repository a plan node belongs to, in the canonical <c>owner/name</c> — the one
 /// rule the per-repository views (#70's pills, #74's lanes) count through, so they cannot disagree.
 /// </summary>
 /// <remarks>
@@ -25,7 +25,7 @@ public static class RepositoryAttribution
             case PlanNodeKind.Consume:
                 return node.Repo;
 
-            // A publish that names its repository (stoat#217) is that repository's, whatever is registered.
+            // A publish that names its repository is that repository's, whatever is registered.
             case PlanNodeKind.Publish when node.Repo is not null:
                 return node.Repo;
 
@@ -43,7 +43,7 @@ public static class RepositoryAttribution
 
     /// <summary>
     /// Every node of a plan with its repository, one spelling per repository: the first the plan uses. Case never splits a repository, and
-    /// <see cref="For"/> hands a node's own spelling back, so without this a card could name its repository differently from its pill (stoat#210).
+    /// <see cref="For"/> hands a node's own spelling back, so without this a card could name its repository differently from its pill.
     /// </summary>
     public static IReadOnlyDictionary<string, string?> ForPlan(PlanDocument document, RepositoryRegistry repositories)
     {

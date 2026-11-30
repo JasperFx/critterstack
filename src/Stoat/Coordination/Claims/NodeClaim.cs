@@ -9,26 +9,26 @@ namespace Stoat.Coordination.Claims;
 /// <summary>An agent took (or re-took, after a release or expiry) the node.</summary>
 /// <param name="Session">The Claude Code session id the agent claimed from, when it said —
 /// <c>CLAUDE_CODE_SESSION_ID</c>, passed through <c>claim_node</c>. Optional, and kept as the claimant said it.</param>
-/// <param name="Where"><c>cloud</c> for an agent running in the cloud (stoat#140); null for a local one.</param>
-/// <param name="Link">Where a person watches the agent: a cloud session's page (stoat#140). Asserted, shown as a link.</param>
+/// <param name="Where"><c>cloud</c> for an agent running in the cloud; null for a local one.</param>
+/// <param name="Link">Where a person watches the agent: a cloud session's page. Asserted, shown as a link.</param>
 public record NodeClaimed(
     string Plan, string NodeId, string Agent, DateTimeOffset At, DateTimeOffset ExpiresAt, string? Session = null,
     string? Where = null, string? Link = null, string? Repository = null);
 
 /// <summary>The holder renewed the lease, optionally replacing the note — report_node, or a
 /// same-agent re-claim.</summary>
-/// <param name="Link">A cloud agent's session page, said on a renewal once it knows it (stoat#140).</param>
+/// <param name="Link">A cloud agent's session page, said on a renewal once it knows it.</param>
 public record ClaimRenewed(
     string Agent, DateTimeOffset At, DateTimeOffset ExpiresAt, string? Note, string? Session = null, string? Link = null);
 
 /// <summary>
-/// The holder declared the steps it means to take on the node (stoat#55) — its own checklist,
+/// The holder declared the steps it means to take on the node — its own checklist,
 /// finer-grained than any node and visible to nothing external, so ASSERTED. Re-declaring replaces
 /// the list; a step whose id survives keeps the state it had reached.
 /// </summary>
 public record ClaimStepsDeclared(string Agent, IReadOnlyList<ClaimStepSpec> Steps, DateTimeOffset At);
 
-/// <summary>The holder reported where one of its steps stands (stoat#55).</summary>
+/// <summary>The holder reported where one of its steps stands.</summary>
 /// <param name="ExitCode">For a step that ran a repository gate: what the gate returned, in the
 /// agent's words. Stoat never runs a gate, so this is asserted like everything else on the step.</param>
 public record ClaimStepReported(
@@ -67,36 +67,36 @@ public static class ClaimStepStates
 }
 
 /// <summary>
-/// The holder asked a question from inside its run (stoat#114): <c>ask_person</c>, which then parks until it is
+/// The holder asked a question from inside its run: <c>ask_person</c>, which then parks until it is
 /// answered. ASSERTED, holder-only and live-only, like its steps, and it dies with the claim.
 /// </summary>
-/// <param name="Needs">Who may answer it (stoat#120): <see cref="QuestionNeeds.Agent"/> (the plan's live lead may) or
+/// <param name="Needs">Who may answer it: <see cref="QuestionNeeds.Agent"/> (the plan's live lead may) or
 /// <see cref="QuestionNeeds.Person"/>. Resolved when asked, never left open; null on a question asked before #120, which
 /// was a person's.</param>
-/// <param name="Recommended">What the agent would do if nobody answers (stoat#141): said up front, so a person sees the
+/// <param name="Recommended">What the agent would do if nobody answers: said up front, so a person sees the
 /// default it goes with, and an agent that stops waiting goes with that rather than quietly with the smallest option.</param>
 public record QuestionAsked(
     string QuestionId, string Text, IReadOnlyList<string>? Options, string Agent, string? Session, DateTimeOffset At,
     string? Needs = null, string? Recommended = null);
 
 /// <summary>
-/// The asker stopped waiting (stoat#141): <c>ask_person</c> reached its timeout with nothing answered. Recorded, so the
+/// The asker stopped waiting: <c>ask_person</c> reached its timeout with nothing answered. Recorded, so the
 /// card and the chat say so instead of a question that looks parked while nobody is listening. The question stays open: a
 /// person can still answer it, and the agent can park on it again.
 /// </summary>
 public record QuestionWaitTimedOut(string QuestionId, string Agent, DateTimeOffset At);
 
-/// <summary>The asker parked on its open question again after a timeout (stoat#141): it is listening once more.</summary>
+/// <summary>The asker parked on its open question again after a timeout: it is listening once more.</summary>
 public record QuestionWaitResumed(string QuestionId, string Agent, DateTimeOffset At);
 
-/// <summary>Answered (stoat#114). By a person, or by the plan's live lead for a question marked
-/// <see cref="QuestionNeeds.Agent"/> (stoat#120), which <paramref name="ByLead"/> says.</summary>
+/// <summary>Answered. By a person, or by the plan's live lead for a question marked
+/// <see cref="QuestionNeeds.Agent"/>, which <paramref name="ByLead"/> says.</summary>
 public record QuestionAnswered(string QuestionId, string Answer, string By, DateTimeOffset At, bool ByLead = false);
 
-/// <summary>The plan's lead handed a question on to a person (stoat#120): from here on only a person answers it.</summary>
+/// <summary>The plan's lead handed a question on to a person: from here on only a person answers it.</summary>
 public record QuestionEscalated(string QuestionId, string? Reason, string By, DateTimeOffset At);
 
-/// <summary>Who may answer a question (stoat#120).</summary>
+/// <summary>Who may answer a question.</summary>
 public static class QuestionNeeds
 {
     /// <summary>The plan's live lead may answer it: a technical question, a wrong gate step, whether to retry.</summary>
@@ -115,21 +115,21 @@ public record ClaimQuestion(
 {
     public bool Open => Answer is null;
 
-    /// <summary><see cref="QuestionNeeds.Agent"/> or <see cref="QuestionNeeds.Person"/> (stoat#120).</summary>
+    /// <summary><see cref="QuestionNeeds.Agent"/> or <see cref="QuestionNeeds.Person"/>.</summary>
     public string Needs { get; init; } = QuestionNeeds.Person;
 
-    /// <summary>The lead that handed it on to a person, and why (stoat#120).</summary>
+    /// <summary>The lead that handed it on to a person, and why.</summary>
     public string? EscalatedBy { get; init; }
 
     public string? EscalationReason { get; init; }
 
-    /// <summary>The plan's lead answered it, not a person (stoat#120).</summary>
+    /// <summary>The plan's lead answered it, not a person.</summary>
     public bool AnsweredByLead { get; init; }
 
-    /// <summary>What the agent goes with if nobody answers (stoat#141), or null when it said nothing.</summary>
+    /// <summary>What the agent goes with if nobody answers, or null when it said nothing.</summary>
     public string? Recommended { get; init; }
 
-    /// <summary>When the asker last stopped waiting with it unanswered (stoat#141); null while it is parked on it.</summary>
+    /// <summary>When the asker last stopped waiting with it unanswered; null while it is parked on it.</summary>
     public DateTimeOffset? TimedOutAt { get; init; }
 }
 
@@ -139,12 +139,12 @@ public record ClaimQuestion(
 public record ClaimReleased(string Agent, DateTimeOffset At);
 
 /// <summary>
-/// What a worker says it left out of its node (stoat#200). ASSERTED, and it only ever holds a node back: a worker's word never makes one
+/// What a worker says it left out of its node. ASSERTED, and it only ever holds a node back: a worker's word never makes one
 /// done, but its word that the work is unfinished is believed. An empty list clears an earlier report, once the rest is done.
 /// </summary>
 public record ClaimScopeReported(string Agent, IReadOnlyList<string> LeftOut, int? Done, int? Total, DateTimeOffset At);
 
-/// <summary>What a node's worker left out (stoat#200).</summary>
+/// <summary>What a node's worker left out.</summary>
 public record ScopeReport(IReadOnlyList<string> LeftOut, int? Done, int? Total, string By, DateTimeOffset At)
 {
     public string Label => Done is { } done && Total is { } total ? $"partial: {done} of {total}" : "partial";
@@ -197,21 +197,21 @@ public class NodeClaim
 
     public bool Released { get; set; }
 
-    /// <summary>The repository the claim was made from (stoat#197), for a node that names none: a gate or a slice counts against the limit of the checkout it runs in.</summary>
+    /// <summary>The repository the claim was made from, for a node that names none: a gate or a slice counts against the limit of the checkout it runs in.</summary>
     public string? Repository { get; set; }
 
-    /// <summary>What the node's worker reported leaving out (stoat#200), or null. It outlives the claim: a fresh claim keeps it.</summary>
+    /// <summary>What the node's worker reported leaving out, or null. It outlives the claim: a fresh claim keeps it.</summary>
     public ScopeReport? Scope { get; set; }
 
-    /// <summary><c>cloud</c> when the holder is a cloud agent (stoat#140), else null.</summary>
+    /// <summary><c>cloud</c> when the holder is a cloud agent, else null.</summary>
     public string? Where { get; set; }
 
-    /// <summary>Where a person watches the holder: a cloud session's page (stoat#140), or null.</summary>
+    /// <summary>Where a person watches the holder: a cloud session's page, or null.</summary>
     public string? Link { get; set; }
 
     /// <summary>
     /// When anything last happened on this claim — taken, renewed, a step declared or reported,
-    /// released (stoat#71). Null on a snapshot written before the field existed;
+    /// released. Null on a snapshot written before the field existed;
     /// <see cref="ActivityAt"/> falls back to <see cref="ClaimedAt"/> for those.
     /// </summary>
     public DateTimeOffset? LastActivityAt { get; set; }
@@ -220,19 +220,19 @@ public class NodeClaim
     public DateTimeOffset ActivityAt() => LastActivityAt ?? ClaimedAt;
 
     /// <summary>
-    /// The holder's declared steps (stoat#55), in its order. They live and die with the claim: a
+    /// The holder's declared steps, in its order. They live and die with the claim: a
     /// fresh claim starts with none, so a lapsed agent's half-done checklist is never inherited by
     /// the next agent to take the node.
     /// </summary>
     public List<ClaimStep> Steps { get; set; } = new();
 
     /// <summary>
-    /// What the holder asked a person (stoat#114), oldest first. Like the steps, they die with the claim: a fresh claim
+    /// What the holder asked a person, oldest first. Like the steps, they die with the claim: a fresh claim
     /// starts with none, so a lapsed agent's unanswered question is never inherited by the next agent on the node.
     /// </summary>
     public List<ClaimQuestion> Questions { get; set; } = new();
 
-    /// <summary>The question still waiting on a person, when the claim is live (stoat#114).</summary>
+    /// <summary>The question still waiting on a person, when the claim is live.</summary>
     public ClaimQuestion? OpenQuestionAt(DateTimeOffset now) => IsLiveAt(now) ? Questions.LastOrDefault(x => x.Open) : null;
 
     /// <summary>Live = not released and not expired. Expiry IS the release for a dead agent.</summary>

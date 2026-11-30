@@ -15,7 +15,7 @@ const PlanView = Object.values(import.meta.glob<Component>('../PlanView.vue', { 
 
 /**
  * The plan page: the DAG of one plan, the cards a person reads it by, the go-ahead a person gives
- * the agent loop (stoat#68), and the plan as a document (stoat#65). The wire is stubbed per URL with
+ * the agent loop, and the plan as a document. The wire is stubbed per URL with
  * the shapes PlanStatus.cs serves; what is pinned is what the page does with them.
  */
 enableAutoUnmount(afterEach)
@@ -182,7 +182,7 @@ describe('PlanView', () => {
   })
 
   describe('the GitHub sweep', () => {
-    it('says on the plan when Stoat cannot read GitHub, and nothing when it can (stoat#151)', async () => {
+    it('says on the plan when Stoat cannot read GitHub, and nothing when it can', async () => {
       expect((await render()).find('[data-testid="github-problem"]').exists()).toBe(false)
 
       status = { ...trainStatus(), gitHubProblem: "GitHub's rate limit is spent: the sweep resumes at 18:42" }
@@ -238,8 +238,8 @@ describe('PlanView', () => {
       expect(page.findAll('path.bm-edge')).toHaveLength(2)
     })
 
-    it('counts on its band the ready cards no agent is on (stoat#235)', async () => {
-      // docs is ready by derivation, and held by codex's running session (stoat#121): taken, not offered.
+    it('counts on its band the ready cards no agent is on', async () => {
+      // docs is ready by derivation, and held by codex's running session: taken, not offered.
       let page = await render()
       expect(page.get('[data-test="band-ready"]').text()).toBe('0 ready')
       expect(card(page, 'Title of docs').find('.bm-node-ready').exists()).toBe(false)
@@ -250,7 +250,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of docs').find('.bm-node-ready').exists()).toBe(true)
     })
 
-    it('bands the cards by repository, keeping each in its dependency column (stoat#235)', async () => {
+    it('bands the cards by repository, keeping each in its dependency column', async () => {
       status = trainStatus({
         nodes: [
           node('sdk', { repository: null }),
@@ -275,7 +275,7 @@ describe('PlanView', () => {
       expect(page.find('.bm-ready-tag').exists()).toBe(false)
     })
 
-    it('a gate whose proof is behind its release branch never shows a bare check (stoat#228)', async () => {
+    it('a gate whose proof is behind its release branch never shows a bare check', async () => {
       status = trainStatus({
         nodes: [
           ...trainStatus().nodes,
@@ -293,7 +293,7 @@ describe('PlanView', () => {
       expect(detail.classes()).toContain('is-proof-warn')
     })
 
-    it('a repository pinning a package below what one of its upstream releases needs is never silent (stoat#231)', async () => {
+    it('a repository pinning a package below what one of its upstream releases needs is never silent', async () => {
       status = trainStatus({
         nodes: [
           ...trainStatus().nodes,
@@ -311,7 +311,7 @@ describe('PlanView', () => {
       expect(detail.classes()).toContain('is-proof-warn')
     })
 
-    it('a waiting card never hides what it is ultimately waiting on (stoat#233)', async () => {
+    it('a waiting card never hides what it is ultimately waiting on', async () => {
       status = trainStatus({
         nodes: [
           ...trainStatus().nodes,
@@ -326,7 +326,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of wv-gate').find('.bm-node-detail').text()).toBe('waits on p0-sdk (✋ your go-ahead) + 2 more — no run observed')
     })
 
-    it('reads a failed gate an agent is still on as failing, and says why it failed (stoat#121)', async () => {
+    it('reads a failed gate an agent is still on as failing, and says why it failed', async () => {
       status = trainStatus({
         nodes: [
           ...trainStatus().nodes,
@@ -355,7 +355,7 @@ describe('PlanView', () => {
       expect(page.get('[data-test="band-ready"]').text()).toBe('1 ready')
     })
 
-    it('marks a node a person left a note on, with the note as the tooltip, and its status unchanged (stoat#119)', async () => {
+    it('marks a node a person left a note on, with the note as the tooltip, and its status unchanged', async () => {
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'gate'
           ? { ...n, personNote: { nodeId: 'gate', text: 'Ran it by hand: green.', links: [], by: 'jeremy', at: '2026-10-15T12:00:00Z' } }
@@ -371,7 +371,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of docs').find('.bm-node-person-note').exists()).toBe(false)
     })
 
-    it('answers what the agent on a card asked, as the person at the page (stoat#114)', async () => {
+    it('answers what the agent on a card asked, as the person at the page', async () => {
       localStorage.setItem('stoat.by', 'jeremy')
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'docs'
@@ -392,7 +392,7 @@ describe('PlanView', () => {
       expect(answered).toEqual({ url: '/api/plans/train/nodes/docs/questions/q1/answer', method: 'POST', body: { answer: '15 minutes', by: 'jeremy' } })
     })
 
-    it('sends accepted partial work back, and offers it only on a card whose partial was accepted (stoat#229)', async () => {
+    it('sends accepted partial work back, and offers it only on a card whose partial was accepted', async () => {
       const partial = { leftOut: ['the docs page'], by: 'agent', at: 'x', label: 'partial' }
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'docs'
@@ -495,7 +495,7 @@ describe('PlanView', () => {
       expect(ci.attributes('title')).toBe('CI: pending — 3 passed, 1 failed, 2 running of 6 checks')
     })
 
-    it('shows an issue card’s PRs as one line each, the number linking to the PR (stoat#130)', async () => {
+    it('shows an issue card’s PRs as one line each, the number linking to the PR', async () => {
       const prs = [
         { number: 3301, url: 'https://github.com/JasperFx/marten/pull/3301', state: 'open', checks: 'failure',
           checkCounts: { running: 0, passed: 5, failed: 1, total: 6 }, failingChecks: ['test'], review: 'review_required',
@@ -595,7 +595,7 @@ describe('PlanView', () => {
       expect(page.find('.bm-activity-count').text()).toBe('1 of 4')
     })
 
-    it('offers every valid plan from the dropdown, with this one marked current (stoat#209)', async () => {
+    it('offers every valid plan from the dropdown, with this one marked current', async () => {
       const page = await render()
 
       const options = page.findAll('.bm-plan-option')
@@ -623,7 +623,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('zooming into a card (stoat#139)', () => {
+  describe('zooming into a card', () => {
     it('opens the node through its deep link when the card itself is clicked, and not for one of its buttons', async () => {
       const page = await render()
 
@@ -670,7 +670,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of needs-upstream').find('.bm-node-approve').exists()).toBe(true)
       expect(card(page, 'Title of fix-codegen').find('.bm-node-approve').exists()).toBe(false)
       expect(card(page, 'Title of upstream-issue').find('.bm-node-approve').exists()).toBe(false)
-      // A gate takes no go-ahead; its one person's control is "allow asserted" (stoat#98).
+      // A gate takes no go-ahead; its one person's control is "allow asserted".
       expect(card(page, 'Title of gate').text()).not.toContain('approve for agents')
     })
 
@@ -681,7 +681,7 @@ describe('PlanView', () => {
       requests = []
 
       const pill = card(page, 'Title of docs').find('.bm-node-merge')
-      // 🔎, never 👤: that is the icon of a step a person does (stoat#238).
+      // 🔎, never 👤: that is the icon of a step a person does.
       expect(pill.text()).toBe('🔎')
       expect(pill.attributes('aria-label')).toBe('manual review')
       expect(pill.classes()).toContain('is-manual-review')
@@ -716,7 +716,7 @@ describe('PlanView', () => {
       expect(requestsTo('/merge')[0].body).toEqual({ merge: 'manual-review', by: 'jeremy' })
     })
 
-    it('shows a consume’s pin-bump PR and pills its merge policy, only once it has one (stoat#226)', async () => {
+    it('shows a consume’s pin-bump PR and pills its merge policy, only once it has one', async () => {
       localStorage.setItem('stoat.by', 'jeremy')
       const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
       const bumpPr = { number: 40, url: 'https://github.com/JasperFx/wolverine/pull/40', state: 'open', checks: 'success',
@@ -821,7 +821,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('a band\'s go-ahead (stoat#235, a column\'s in stoat#127)', () => {
+  describe('a band\'s go-ahead', () => {
     function columnStatus(): PlanStatus {
       return trainStatus({
         nodes: [
@@ -904,7 +904,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('what a card is marked with (stoat#140, #191, #221, #236)', () => {
+  describe('what a card is marked with', () => {
     it('marks a heavy or exclusive card, as marks and not controls', async () => {
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, heavy: true, exclusive: true } : n)),
@@ -926,7 +926,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of publish-core').find('[data-testid="person-step"]').exists()).toBe(false)
     })
 
-    it('says a done card is still landing its PR (stoat#261), and keeps the done pill', async () => {
+    it('says a done card is still landing its PR, and keeps the done pill', async () => {
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'fix-codegen' ? { ...n, landing: { pr: 790 }, openPrs: [790] } : n)),
       })
@@ -939,7 +939,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('cloud agents (stoat#140)', () => {
+  describe('cloud agents', () => {
     it("marks a card the plan keeps for a cloud agent", async () => {
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, cloud: { by: 'plan', at: null, declared: true } } : n)),
@@ -963,7 +963,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('what the plan needs (stoat#206)', () => {
+  describe('what the plan needs', () => {
     const needs = {
       stalled: true,
       headline: 'Nothing is running. To continue:',
@@ -984,7 +984,7 @@ describe('PlanView', () => {
       return (entry: { isIntersecting: boolean; bottom: number }) => report([{ isIntersecting: entry.isIntersecting, boundingClientRect: { bottom: entry.bottom } }])
     }
 
-    it('says how many cards a need unblocks (stoat#233)', async () => {
+    it('says how many cards a need unblocks', async () => {
       status = trainStatus({
         needs: { ...needs, actions: [{ kind: 'go-ahead', title: 'Give a go-ahead', count: 1, items: [{ label: 'Install the SDK', node: 'bump-marten', holds: 142 }] }] },
       })
@@ -993,7 +993,7 @@ describe('PlanView', () => {
       expect(page.get('.bm-plan-needs [data-test="need-holds"]').text()).toBe('unblocks 142')
     })
 
-    it('says what a dependent’s merge should follow, on the panel, the card and the table row (stoat#267)', async () => {
+    it('says what a dependent’s merge should follow, on the panel, the card and the table row', async () => {
       const words = 'after #790 (fix-codegen): this depends on it'
       const withOrder = (view?: string) => {
         status = trainStatus({
@@ -1094,7 +1094,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the views of a plan (stoat#208)', () => {
+  describe('the views of a plan', () => {
     function views(page: Awaited<ReturnType<typeof render>>) {
       return page.findAll('.bm-plan-view')
     }
@@ -1203,7 +1203,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('a gate decided by an asserted result (stoat#98)', () => {
+  describe('a gate decided by an asserted result', () => {
     function gateWith(overrides: Partial<NodeStatus>) {
       return trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'gate' ? { ...n, status: 'waiting', ...overrides } : n)),
@@ -1250,7 +1250,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of gate').findAll('.bm-node-approve').map((b) => b.text())).toEqual(['⟲ re-verify'])
     })
 
-    it('re-verifies a done gate only after a confirm, with a POST that says who (stoat#124)', async () => {
+    it('re-verifies a done gate only after a confirm, with a POST that says who', async () => {
       localStorage.setItem('stoat.by', 'jeremy')
       status = gateWith({ status: 'done', evidence: 'exec' })
       const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
@@ -1301,7 +1301,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('a gate\'s declared steps and live progress (stoat#99)', () => {
+  describe('a gate\'s declared steps and live progress', () => {
     function gateWith(overrides: Partial<NodeStatus>) {
       return trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'gate' ? { ...n, ...overrides } : n)),
@@ -1356,7 +1356,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('bands per repository (stoat#235)', () => {
+  describe('bands per repository', () => {
     const order = ['JasperFx/marten', 'JasperFx/polecat']
 
     /** Marten's card needs you; Polecat's only waits. */
@@ -1371,7 +1371,7 @@ describe('PlanView', () => {
       borrowed: [],
     } as Partial<PlanStatus>)
 
-    it('folds a band with nothing in the lens to its header, and opens it on a click (stoat#238)', async () => {
+    it('folds a band with nothing in the lens to its header, and opens it on a click', async () => {
       status = lensed()
       const page = await render({ lens: 'you' })
 
@@ -1386,7 +1386,7 @@ describe('PlanView', () => {
       expect(page.findAll('.bm-band')[1]!.find('[data-test="band-fold"]').exists()).toBe(true)
     })
 
-    it('never folds a band under All (stoat#238)', async () => {
+    it('never folds a band under All', async () => {
       status = lensed()
       const allPage = await render()
       await allPage.get('[data-test="lens-all"]').trigger('click')
@@ -1394,7 +1394,7 @@ describe('PlanView', () => {
       expect(allPage.findAll('.bm-band').every((b) => b.attributes('data-folded') === undefined)).toBe(true)
     })
 
-    it('lays each band out on only its own columns (stoat#238)', async () => {
+    it('lays each band out on only its own columns', async () => {
       status = trainStatus({
         repositoryOrder: order,
         nodes: [
@@ -1411,7 +1411,7 @@ describe('PlanView', () => {
       expect(page.get('[data-node-id="marten-take"]').attributes('style')).toContain('left: 0px')
     })
 
-    it('says CI in one toggle that switches it, read from the band’s own cards (stoat#238)', async () => {
+    it('says CI in one toggle that switches it, read from the band’s own cards', async () => {
       status = trainStatus({
         repositoryOrder: order,
         nodes: [
@@ -1537,13 +1537,13 @@ describe('PlanView', () => {
       expect(green.find('.bm-node-status').text()).toBe('done')
       expect(green.find('[data-testid="gate-tally"]').text()).toBe('2✓')
 
-      // A gate with no steps has no tally: its pill and its own bar say everything (stoat#99).
+      // A gate with no steps has no tally: its pill and its own bar say everything.
       expect(card(page, 'Title of gate').find('[data-testid="gate-tally"]').exists()).toBe(false)
       expect(card(page, 'Title of gate').find('.bm-node-status').text()).toBe('running')
     })
   })
 
-  describe('cards read at a glance (stoat#237)', () => {
+  describe('cards read at a glance', () => {
     it('gives a title too long for one line its second line, and the card the height for it', async () => {
       status = trainStatus({
         nodes: [
@@ -1599,7 +1599,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the lens (stoat#234)', () => {
+  describe('the lens', () => {
     /** A stalled train: docs needs a go-ahead, bump-marten broke, and the gate waits on bump-marten. */
     function stalledStatus(overrides: Partial<PlanStatus> = {}): PlanStatus {
       return trainStatus({
@@ -1619,7 +1619,7 @@ describe('PlanView', () => {
       })
     }
 
-    it('a stalled plan opens showing what needs you, and lands on the first such card (stoat#238)', async () => {
+    it('a stalled plan opens showing what needs you, and lands on the first such card', async () => {
       status = stalledStatus()
       const page = await render()
       await flushPromises()
@@ -1705,7 +1705,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the focus and the search (stoat#253)', () => {
+  describe('the focus and the search', () => {
     function cursorTitle(page: Awaited<ReturnType<typeof render>>) {
       return page.find('.bm-node[data-cursor="true"] .bm-node-title').text()
     }
@@ -1729,7 +1729,7 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the table (stoat#243)', () => {
+  describe('the table', () => {
     function tableStatus(): PlanStatus {
       return trainStatus({
         nodes: trainStatus().nodes.map((n) => {

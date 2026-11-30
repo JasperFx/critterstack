@@ -2,7 +2,7 @@ using JasperFx.Events;
 
 namespace Stoat.Coordination.Memories;
 
-/// <summary>The memory events the store relays to Wolverine (stoat#39). Kept OFF
+/// <summary>The memory events the store relays to Wolverine. Kept OFF
 /// <see cref="Live.CoordinationEvents.All"/>: none of them changes a plan's derived status, so
 /// none should wake the status broadcaster or an <c>await_dependencies</c>; they wake
 /// <see cref="MemoryChangeSignal"/> instead.</summary>

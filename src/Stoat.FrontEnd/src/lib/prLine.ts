@@ -13,11 +13,11 @@ export interface PrPart {
 }
 
 /**
- * One pull request as the card's PR line (stoat#130): `⇄ #587  open · CI ✓ 6/6 · review: approved`. The number is the
+ * One pull request as the card's PR line: `⇄ #587  open · CI ✓ 6/6 · review: approved`. The number is the
  * link; each part is a word or two with its own tone. Pure, so the card, the strip and a test all read it the same way.
  *
  * Mergeability comes before CI on purpose: a PR that conflicts with its base cannot merge however green it is, and
- * that is what a person scanning a column needs first (stoat#132).
+ * that is what a person scanning a column needs first.
  */
 export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null): PrPart[] {
   const parts: PrPart[] = [stateOf(pr, now)]
@@ -29,9 +29,9 @@ export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | n
     parts.push({ text: `behind ${pr.base ?? 'its base'}`, tone: 'running' })
   }
 
-  // Red because main is (stoat#143): said as main's, so nobody restarts an agent that cannot fix it.
-  // CI off on purpose (stoat#224): said as such, so a PR with no checks never reads as one waiting for them. A conflict resolution
-  // under CI off (stoat#268) says it in that place, since it is what the merge waits for: the commit gate on that head.
+  // Red because main is: said as main's, so nobody restarts an agent that cannot fix it.
+  // CI off on purpose: said as such, so a PR with no checks never reads as one waiting for them. A conflict resolution
+  // under CI off says it in that place, since it is what the merge waits for: the commit gate on that head.
   const untested = resolvedPart(pr, ciOff)
   const ci = pr.redOnBase && pr.baseRed ? mainRedPart(pr) : ciPart(pr) ?? untested ?? (ciOff ? { text: 'CI off', tone: 'muted' as const, title: ciOff.sentence } : null)
   if (ci) parts.push(ci)
@@ -47,7 +47,7 @@ export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | n
   return parts
 }
 
-/** An open PR as the next action on a card (stoat#195): the link, and whose move it is. */
+/** An open PR as the next action on a card: the link, and whose move it is. */
 export interface PrAction {
   label: string
   href: string
@@ -67,7 +67,7 @@ export function prAction(prs: PullRequest[] | null | undefined, merge?: string |
   return { label: `Open PR #${pr.number}`, href: pr.url, ...moveOf(pr, merge, gates?.filter((x) => x.standsIn) ?? []) }
 }
 
-/** A gate a person trusts stands in for CI (stoat#189): a PR with no CI is not ready until it passed on this head. */
+/** A gate a person trusts stands in for CI: a PR with no CI is not ready until it passed on this head. */
 function gateMove(gates: LocalGate[]): { move: string; tone: PrTone } | null {
   const red = gates.find((x) => x.state === 'failed' || x.state === 'mismatch')
   if (red) return { move: `${red.name} failed`, tone: 'failed' }
@@ -123,8 +123,8 @@ function ciPart(pr: PullRequest): PrPart | null {
   const glyph = failing ? '✕' : running ? '●' : '✓'
   const counts = pr.checkCounts
 
-  // The failing check's name is what tells a person where to look (stoat#129): "CI ✕ 1 failed (test)".
-  // The failing test, when the check names it (stoat#143): "test" alone sends a person into a 2,000-line log.
+  // The failing check's name is what tells a person where to look: "CI ✕ 1 failed (test)".
+  // The failing test, when the check names it: "test" alone sends a person into a 2,000-line log.
   const tests = pr.failingTests?.length ? `: ${names(pr.failingTests)}` : ''
   const text = failing
     ? `CI ✕ ${counts ? `${counts.failed} failed` : 'failing'}${pr.failingChecks.length ? ` (${names(pr.failingChecks)}${tests})` : tests ? ` (${tests.slice(2)})` : ''}`
@@ -139,7 +139,7 @@ function ciPart(pr: PullRequest): PrPart | null {
   }
 }
 
-/** "resolved at 1a2b3c4, not tested" (stoat#268): its head resolved a conflict, CI is off, and the commit gate has not passed on it. */
+/** "resolved at 1a2b3c4, not tested": its head resolved a conflict, CI is off, and the commit gate has not passed on it. */
 function resolvedPart(pr: PullRequest, ciOff: CiOff | null): PrPart | null {
   if (!pr.resolvedUntested || !pr.resolvedAt) return null
   return {

@@ -7,7 +7,7 @@ using Stoat.Coordination.Repositories;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#70: a plan's per-repository pills, <c>done/total</c>. They count through
+/// A plan's per-repository pills, <c>done/total</c>. They count through
 /// <see cref="RepositoryAttribution"/>, the same rule as the repository lanes, so a pill and a lane
 /// can never disagree about what belongs to a repository.
 /// </summary>

@@ -11,7 +11,7 @@ using Stoat.Coordination.Runs;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#133: Bobcat's Acceptance lifecycle (bobcat#545). A failing Acceptance spec arrives as
+/// Bobcat's Acceptance lifecycle (bobcat#545). A failing Acceptance spec arrives as
 /// <c>AcceptanceFailing</c>, never <c>Failed</c>; the run exits 0 because of it, not despite it. Each
 /// test is named for the wrong answer it refuses.
 /// </summary>
@@ -102,7 +102,7 @@ public class AcceptanceVerdictTests : IDisposable
     [Fact]
     public async Task an_acceptance_spec_not_yet_passing_leaves_its_slice_waiting_never_failed_and_never_done()
     {
-        // An untagged run (a person, or CI): the gate's tagged run is not this slice's evidence (stoat#29).
+        // An untagged run (a person, or CI): the gate's tagged run is not this slice's evidence.
         record(Guid.NewGuid(), tag: null);
 
         var slice = (await statusFromTheRegistry()).Nodes.Single(x => x.Id == "coupons");

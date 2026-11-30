@@ -11,7 +11,7 @@ using Stoat.Coordination.Sessions;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#141: an agent waiting on a person can be answered from Stoat. A parked agent on its claim; an exited one by the
+/// An agent waiting on a person can be answered from Stoat. A parked agent on its claim; an exited one by the
 /// runner resuming its session with the answer; through one chat per node and, relayed by the plan's lead, over MCP. And a
 /// question that times out says so, with the agent's own default, instead of looking parked while nobody listens.
 /// </summary>
@@ -117,7 +117,7 @@ public class PersonAnswerTests : IAsyncLifetime
     }
 }
 
-/// <summary>stoat#141's rules that need no host. Apart from <see cref="PersonAnswerTests"/> so they boot no host each.</summary>
+/// <summary>The answering rules that need no host. Apart from <see cref="PersonAnswerTests"/> so they boot no host each.</summary>
 public class PersonAnswerRuleTests
 {
     [Fact]

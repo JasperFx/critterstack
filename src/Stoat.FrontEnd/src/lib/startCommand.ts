@@ -1,5 +1,5 @@
 /**
- * The command a person pastes to open a session on a node (stoat#186). Stoat launches nothing: this is the same kind of line as the
+ * The command a person pastes to open a session on a node. Stoat launches nothing: this is the same kind of line as the
  * resume button, for a node nobody has started. Run it from a checkout of the node's repository.
  */
 export function startCommand(plan: string, node: { id: string; skills?: string[] | null }): string {

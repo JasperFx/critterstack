@@ -8,7 +8,7 @@ using Stoat.Coordination.Repositories;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#55 — an agent's declared steps on the node it holds, and the repository gates they run,
+/// An agent's declared steps on the node it holds, and the repository gates they run,
 /// against the REAL store: the decisions, the stream they leave, and the lifetime of a checklist.
 /// </summary>
 public class ClaimStepsHandlerTests : IAsyncLifetime
@@ -156,7 +156,7 @@ public class ClaimStepsHandlerTests : IAsyncLifetime
     }
 }
 
-/// <summary>stoat#55, the read side: what the roster makes of a claim's steps, and what it must not.</summary>
+/// <summary>The read side: what the roster makes of a claim's steps, and what it must not.</summary>
 public class ClaimStepsDerivationTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
@@ -251,7 +251,7 @@ public class ClaimStepsDerivationTests
     }
 }
 
-/// <summary>stoat#99: a fresh claim on a gate that declares steps starts with them as its own checklist.</summary>
+/// <summary>A fresh claim on a gate that declares steps starts with them as its own checklist.</summary>
 public class GateStepSeedingTests : IAsyncLifetime
 {
     private StoatHost _host = null!;

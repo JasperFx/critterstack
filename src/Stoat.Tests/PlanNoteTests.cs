@@ -9,7 +9,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#119: a person's note on a plan or a node — on the record, marked as their word, never moving status. Each
+/// A person's note on a plan or a node — on the record, marked as their word, never moving status. Each
 /// refusal has a test named for it.
 /// </summary>
 public class PlanNoteTests : IAsyncLifetime
@@ -108,7 +108,7 @@ public class PlanNoteTests : IAsyncLifetime
     [Fact]
     public void a_note_over_mcp_is_only_ever_a_persons_word_relayed_by_the_live_lead()
     {
-        // A person's channel: an agent's own notes ride its claim (report_node), and the lead relays a person's (stoat#244).
+        // A person's channel: an agent's own notes ride its claim (report_node), and the lead relays a person's.
         typeof(PlanTools).Assembly.GetTypes()
             .SelectMany(x => x.GetMethods(BindingFlags.Public | BindingFlags.Static))
             .Select(x => x.GetCustomAttribute<McpServerToolAttribute>()?.Name)

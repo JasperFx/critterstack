@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bandApproveLabel, bandLayout, bandName, bandOrder, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
 
-describe('the plan board in bands (stoat#235)', () => {
+describe('the plan board in bands', () => {
   const repositories: Record<string, string | null> = {
     sdk: null,
     'jfx-pack': 'JasperFx/jasperfx',
@@ -36,7 +36,7 @@ describe('the plan board in bands (stoat#235)', () => {
     expect(bands[4]).toEqual({ repository: null, cards: [{ id: 'sdk', col: 0, slot: 0, row: 0 }], rows: 1, cols: 1 })
   })
 
-  it('lays a band out on only the columns its own cards use, in the plan\'s column order (stoat#238)', () => {
+  it('lays a band out on only the columns its own cards use, in the plan\'s column order', () => {
     // ai-skills on critter-stack-net11: its cards sat in plan columns 15, 16 and 29, about 4,700 px from the left edge.
     const [band] = bandLayout(
       [
@@ -74,7 +74,7 @@ describe('the plan board in bands (stoat#235)', () => {
   })
 })
 
-describe('bands folded under a lens (stoat#238)', () => {
+describe('bands folded under a lens', () => {
   const bands = bandLayout(
     [
       { id: 'wv-sdk', col: 0, row: 0 },
@@ -115,7 +115,7 @@ describe('bands folded under a lens (stoat#238)', () => {
   })
 })
 
-describe('an edge between two cards (stoat#238)', () => {
+describe('an edge between two cards', () => {
   it('runs forward as a gentle curve between the two cards', () => {
     expect(edgeCurve(260, 50, 572, 150)).toBe('M 260 50 C 416 50, 416 150, 572 150')
   })
@@ -136,7 +136,7 @@ describe('an edge between two cards (stoat#238)', () => {
   })
 })
 
-describe('the bands read upstream first (stoat#240)', () => {
+describe('the bands read upstream first', () => {
   it("takes the server's repositoryOrder", () => {
     const status = { repositoryOrder: ['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'] }
     expect(bandOrder(status)).toEqual(['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'])

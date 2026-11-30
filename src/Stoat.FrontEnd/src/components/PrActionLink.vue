@@ -4,7 +4,7 @@ import type { LocalGate, PullRequest } from '@/stores/plans-store'
 import { prAction } from '@/lib/prLine'
 
 /**
- * An open pull request as the next action (stoat#195): a real link to GitHub, and whose move it is. A plain link in a new
+ * An open pull request as the next action: a real link to GitHub, and whose move it is. A plain link in a new
  * tab, so it works the same from a card, a board row or a notification. Renders nothing without an open PR.
  */
 const props = defineProps<{ prs?: PullRequest[] | null; merge?: string | null; compact?: boolean; gates?: LocalGate[] | null }>()

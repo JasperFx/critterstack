@@ -7,7 +7,7 @@ using Stoat.Coordination.Reviews;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#125: a review node before a plan's PR, whose findings become fix nodes only when a person accepts them. Each
+/// A review node before a plan's PR, whose findings become fix nodes only when a person accepts them. Each
 /// refusal has a test named for it.
 /// </summary>
 public class ReviewNodeTests : IAsyncLifetime
@@ -80,7 +80,7 @@ public class ReviewNodeTests : IAsyncLifetime
         (await _host.Bus.InvokeAsync<ReviewCommandResult>(new SignOffReview("outbox", "review", "jeremy"), ct)).Appended.ShouldBeTrue();
         (await node("review")).ShouldSatisfyAllConditions(x => x.Status.ShouldBe("done"), x => x.Detail.ShouldBe("found nothing; signed off by jeremy"));
 
-        // And no agent but the plan's live lead, relaying a person's word (stoat#244), can decide a finding or sign a review off.
+        // And no agent but the plan's live lead, relaying a person's word, can decide a finding or sign a review off.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("finding") || x.Contains("sign_off") || x.Contains("accept") || x.Contains("review")
                                                 && x != "submit_review")
             .ShouldContain("decide_review");
@@ -94,7 +94,7 @@ public class ReviewNodeTests : IAsyncLifetime
         await claim("codex");
         (await submit(Loss)).Errors.Single().ShouldContain("only the holder submits");
 
-        // A test-run gate takes findings too (stoat#270), from its holder alone; any other kind takes none.
+        // A test-run gate takes findings too, from its holder alone; any other kind takes none.
         (await _host.Bus.InvokeAsync<ReviewCommandResult>(new SubmitReview("outbox", "branch-green", "claude", null, [Loss]), ct))
             .Errors.Single().ShouldContain("claim_node first");
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new AddPlanNode("outbox", new NodeSpec { Id = "xcode", Kind = "person", Title = "Install Xcode" }, "seed"), ct))

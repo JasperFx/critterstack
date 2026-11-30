@@ -7,7 +7,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#260 (design #248, case 3.3-3.6, decisions 8-11), from bobcat#819 on nov-11: main went red on <c>bobcat-core-tfm</c>'s merge, the
+/// From bobcat#819 on nov-11: main went red on <c>bobcat-core-tfm</c>'s merge, the
 /// runner said so in a terminal and resumed nobody, and the lead opened the workflow PR by hand. Now the runner in that repository adds
 /// the fix as a node a person approves, ahead of the PRs the red holds. Each test refuses one wrong answer.
 /// </summary>
@@ -152,7 +152,7 @@ public class BaseFixTests : IAsyncLifetime
         brief.ShouldContain("`workflow` scope");
         brief.ShouldEndWith(BaseBreaks.Marker(Repo, SquashSha));
 
-        // The marker takes the person's need away (stoat#259), and the attribution stays on the card.
+        // The marker takes the person's need away, and the attribution stays on the card.
         var broke = (await status()).Nodes.Single(x => x.Id == "bobcat-core-tfm");
         broke.BrokeBase!.FixNode.ShouldBe($"{Plan}/bobcat-core-tfm-fix-main");
         broke.Needs.ShouldNotContain(NodeNeeds.FixBase);

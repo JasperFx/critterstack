@@ -8,10 +8,10 @@ public record SkewConsume(string Key, string Repository, string Package, string?
 public record SkewPublish(string NodeId, string Package, string Repository, string? Version);
 
 /// <summary>
-/// A version diamond in one plan (stoat#231), pure. Repository R takes package Q, Q's own repository pins package P at b, and R pins P at a below b:
+/// A version diamond in one plan, pure. Repository R takes package Q, Q's own repository pins package P at b, and R pins P at a below b:
 /// NuGet lifts P to b under R's projects that reference Q, and whatever R built against a (a source generator, on nov-5-releases) is left behind.
 /// A warning on R's pin of P, never a status change. Read from the plan's own consume pins and the repository each publish belongs to, so a pin the
-/// plan does not model is not seen; a <c>-local.N</c> pin on either side is the package train's to move (stoat#220), so it is left out.
+/// plan does not model is not seen; a <c>-local.N</c> pin on either side is the package train's to move, so it is left out.
 /// </summary>
 public static class VersionSkew
 {

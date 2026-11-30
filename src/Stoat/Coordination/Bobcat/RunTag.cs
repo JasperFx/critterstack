@@ -19,7 +19,7 @@ public static class RunTag
 
     public static string For(string plan, string nodeId) => $"{plan}/{nodeId}";
 
-    /// <summary>One declared step of a test-run gate (stoat#99): <c>{plan}/{node}/{step}</c>. A run under
+    /// <summary>One declared step of a test-run gate: <c>{plan}/{node}/{step}</c>. A run under
     /// it proves that step only, never the whole gate (whose tag it does not match exactly), and never a
     /// slice (<see cref="Matches"/> is exact too).</summary>
     public static string ForStep(string plan, string nodeId, string stepId) => $"{plan}/{nodeId}/{stepId}";

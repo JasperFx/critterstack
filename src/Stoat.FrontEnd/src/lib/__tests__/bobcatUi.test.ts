@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bobcatUiHref, bobcatUiReachable, bobcatUiUrl } from '../bobcatUi'
 
-describe('bobcat ui (stoat#128)', () => {
+describe('bobcat ui', () => {
   it('is on 5525, the port every Bobcat publisher probes, not Stoat', () => {
     expect(bobcatUiUrl).toBe('http://localhost:5525')
   })

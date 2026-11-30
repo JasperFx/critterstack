@@ -7,7 +7,7 @@ using Stoat.Coordination.GitHub;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#99: a test-run gate's declared steps, and its live progress. With steps declared, the gate
+/// A test-run gate's declared steps, and its live progress. With steps declared, the gate
 /// is done only when EVERY one has passed under its own <c>--step</c>; a running Bobcat run's count
 /// comes from memory and is never stored.
 /// </summary>
@@ -56,7 +56,7 @@ public class GateStepsTests
         gate.Steps[2].ShouldBe(new GateStep("docs", null, null));
     }
 
-    // ------------------------------------------------------------------- stoat#154: repo on the gate, cwd / env / timeout on a step
+    // ------------------------------------------------------------------- repo on the gate, cwd / env / timeout on a step
 
     [Fact]
     public void a_gate_may_name_the_repository_its_steps_run_in_by_alias_or_in_full()
@@ -246,7 +246,7 @@ public class GateStepsTests
 
     // ------------------------------------------------------------------- the verdict against declared steps
 
-    // The command each declared step runs, as an agent following the prompt runs it: since stoat#122 a run of
+    // The command each declared step runs, as an agent following the prompt runs it: a run of
     // anything else does not pass its step.
     private static GateRun run(string step, int? exitCode)
         => new(Guid.NewGuid(), step, step switch
@@ -257,7 +257,7 @@ public class GateStepsTests
             }, "abcdef1", false, "box", Noon.AddMinutes(-5),
             exitCode is null ? null : Noon.AddMinutes(-4), exitCode);
 
-    // The same gate with no steps declared: the one shape a Bobcat run under the gate's own tag still decides (stoat#153).
+    // The same gate with no steps declared: the one shape a Bobcat run under the gate's own tag still decides.
     private const string WholeGatePlan =
         """
         schema: 1
@@ -310,7 +310,7 @@ public class GateStepsTests
     [Fact]
     public void every_declared_step_passing_on_one_clean_commit_puts_that_commit_on_the_node()
     {
-        // stoat#111: the runner compares it with the node branch's tip.
+        // The runner compares it with the node branch's tip.
         gate(evidence(run("core", 0), run("postgres", 0), run("docs", 0))).ProvenAt.ShouldBe("abcdef1");
     }
 
@@ -346,7 +346,7 @@ public class GateStepsTests
         => new(runId, "CoreTests", Finished: false, Orphaned: false, ExitCode: null, Noon.AddMinutes(-5), "epic/suite-green",
             TotalScenarios: 120, ScenariosFinished: 0, Passed: null, Failed: null, PassedOnRetry: null, Indeterminate: null);
 
-    // On a gate with no steps: a run under the bare tag decides nothing for a gate that declares them (stoat#153, below).
+    // On a gate with no steps: a run under the bare tag decides nothing for a gate that declares them (below).
     [Fact]
     public void a_running_gate_carries_its_live_count_back_from_the_run_console()
     {
@@ -367,7 +367,7 @@ public class GateStepsTests
         node.Progress.ShouldBeNull();
     }
 
-    // ------------------------------------------------------------------- per-step Bobcat runs (stoat#99)
+    // ------------------------------------------------------------------- per-step Bobcat runs
 
     // Three minutes ago by default: newer than the exec runs `run` records, which start five minutes ago.
     private static BobcatRun stepRun(string step, int exitCode, bool finished = true, int minutesAgo = 3)
@@ -390,7 +390,7 @@ public class GateStepsTests
         }).Nodes.Single(x => x.Id == "suite-green");
     }
 
-    // ------------------------------------------------------------------- the zoom view's steps (stoat#157)
+    // ------------------------------------------------------------------- the zoom view's steps
 
     [Fact]
     public void every_step_carries_the_exact_command_that_runs_it_again_under_its_gate()
@@ -408,7 +408,7 @@ public class GateStepsTests
     [Fact]
     public void a_steps_rerun_command_carries_its_declared_cwd_env_and_timeout()
     {
-        // stoat#154's flags, spelled by GateExec.Flags exactly as the runner's prompt spells them.
+        // A step's flags, spelled by GateExec.Flags exactly as the runner's prompt spells them.
         const string withFlags =
             """
             schema: 1
@@ -537,7 +537,7 @@ public class GateStepsTests
     [Fact]
     public void a_step_decided_by_a_bobcat_run_never_proves_a_commit()
     {
-        // stoat#111: Bobcat stamps no commit, so a step its run decided says nothing about which tree
+        // Bobcat stamps no commit, so a step its run decided says nothing about which tree
         // ran green, however clean the exec runs beside it were.
         var node = gateWithRuns(evidence(run("core", 0), run("postgres", 0), run("docs", 0)), stepRun("core", 0));
 
@@ -569,7 +569,7 @@ public class GateStepsTests
         PlanStatus.For(plan, ObservationStores.Empty() with { Runs = observed }).Nodes.Single().Status.ShouldBe("waiting");
     }
 
-    // ------------------------------------------------------------------- stoat#182: a gate with no steps that ran a Bobcat Gate
+    // ------------------------------------------------------------------- a gate with no steps that ran a Bobcat Gate
 
     private const string PlanWithoutSteps =
         """
@@ -685,7 +685,7 @@ public class GateStepsTests
         node.Detail.ShouldContain("BOBCAT_MONITOR_URL");
     }
 
-    // ------------------------------------------------------------------- stoat#153: with steps declared, the steps are the verdict
+    // ------------------------------------------------------------------- with steps declared, the steps are the verdict
 
     // A run under the gate's OWN tag, {plan}/{node}: what an agent that ran the whole suite with the
     // inherited BOBCAT_RUN_TAG produces, on a gate that asked for one run per step.
@@ -730,7 +730,7 @@ public class GateStepsTests
         node.Detail.ShouldContain("BOBCAT_RUN_TAG=epic/suite-green/<step>");
     }
 
-    // ------------------------------------------------------------------- stoat#153: the newest evidence decides a step
+    // ------------------------------------------------------------------- the newest evidence decides a step
 
     [Fact]
     public void a_newer_gate_exec_pass_outranks_an_older_failed_bobcat_run_on_the_same_step()
@@ -767,7 +767,7 @@ public class GateStepsTests
         node.Steps!.Single(x => x.Id == "core").Evidence.ShouldBe("run");
     }
 
-    // ------------------------------------------------------------------- stoat#225: the exec run's exit code is the command's
+    // ------------------------------------------------------------------- the exec run's exit code is the command's
 
     [Fact]
     public void a_red_exec_run_never_passes_its_step_on_a_green_bobcat_run_it_launched()
@@ -806,7 +806,7 @@ public class GateStepsTests
         node.Status.ShouldBe("done");
     }
 
-    // ------------------------------------------------------------------- stoat#167: a step that runs a Bobcat Gate
+    // ------------------------------------------------------------------- a step that runs a Bobcat Gate
 
     // A Bobcat Gate under BOBCAT_RUN_TAG={plan}/{node}/{step} publishes each unit as {plan}/{node}/{step}/{project}.{framework}.
     private static BobcatRun unitRun(string step, string unit, int exitCode, bool finished = true, int minutesAgo = 3, bool orphaned = false)

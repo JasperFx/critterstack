@@ -42,7 +42,7 @@ public sealed class StoatConsoleHost
 
         var builder = WebApplication.CreateBuilder(args);
 
-        // Stoat's run receiver (stoat#128), never 5525: that port is `bobcat ui`'s now, and the address
+        // Stoat's run receiver, never 5525: that port is `bobcat ui`'s now, and the address
         // every publisher probes by default. A run reaches this host because BOBCAT_MONITOR_URL lists it.
         //
         // A default, not an override: ASPNETCORE_URLS still wins. It has to, because the command line

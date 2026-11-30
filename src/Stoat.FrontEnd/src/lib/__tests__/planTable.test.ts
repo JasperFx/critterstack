@@ -7,7 +7,7 @@ function row(overrides: Partial<Row> = {}): Row {
   return { stance: 'waiting', needs: [], question: null, status: 'open', claimedBy: null, prs: null, openPrs: null, kind: 'issue', checks: null, ...overrides } as Row
 }
 
-describe('the plan as a table (stoat#243)', () => {
+describe('the plan as a table', () => {
   it('puts what needs a person or is stuck first', () => {
     expect(tableGroupOf(row({ stance: 'you' }))).toBe('attention')
     expect(tableGroupOf(row({ stance: 'broken' }))).toBe('attention')
@@ -28,7 +28,7 @@ describe('the plan as a table (stoat#243)', () => {
     expect(tableGroupOf(row())).toBe('rest')
   })
 
-  it('a done card still landing its PR is being worked, never the rest (stoat#261)', () => {
+  it('a done card still landing its PR is being worked, never the rest', () => {
     expect(tableGroupOf(row({ stance: null, status: 'done', landing: { pr: 790 }, prs: [{ state: 'open' }] as never }))).toBe('active')
     expect(tableGroupOf(row({ stance: 'you', status: 'done', landing: { pr: 790 }, needs: ['merge'] }))).toBe('attention')
   })

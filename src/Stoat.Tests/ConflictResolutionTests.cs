@@ -10,7 +10,7 @@ using Wolverine;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#268 (design #248 case 1.4, decision 5): with CI off, a head that resolved a conflict is never merged on green until the repository's
+/// With CI off, a head that resolved a conflict is never merged on green until the repository's
 /// commit gate passed on it. weasel#802: a web-editor merge dropped a line and only the gate caught it.
 /// </summary>
 public class ConflictResolutionTests
@@ -74,7 +74,7 @@ public class ConflictResolutionTests
     }
 }
 
-/// <summary>stoat#268 through the store: the sweep's transition, the gate's evidence and the derived status.</summary>
+/// <summary>Through the store: the sweep's transition, the gate's evidence and the derived status.</summary>
 public class ConflictResolutionStatusTests : IAsyncLifetime
 {
     private const string Conflicted = "aaaaaaa1111111";

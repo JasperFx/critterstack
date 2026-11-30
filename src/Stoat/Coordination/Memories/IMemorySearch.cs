@@ -11,12 +11,12 @@ public record MemoryQuery(
     bool IncludeArchived = false);
 
 /// <summary>
-/// What the search hands its prefix search (stoat#82): the query's words and nothing else.
+/// What the search hands its prefix search: the query's words and nothing else.
 /// </summary>
 /// <remarks>
 /// ⚠️ The store's prefix search is not safe for raw text, though its plain search is: given an agent's
 /// <c>&amp;</c>, <c>(</c> or <c>:</c> it does not throw, and finds nothing. The prefix search ran only as a
-/// fallback before stoat#82, so it was rarely reached; it now runs on every recall.
+/// fallback once, so it was rarely reached; it now runs on every recall.
 /// <c>query_syntax_in_raw_text_is_read_as_text_by_the_prefix_search</c> is named for it.
 /// </remarks>
 public static partial class MemorySearchText
@@ -41,7 +41,7 @@ public record MemoryHit(MemoryRecord Memory, int Rank, string[] MatchedBy);
 /// be named, and everything else (tools, endpoints, handlers) sees only this interface.
 ///
 /// <para>
-/// "Still" narrowed in stoat#45: vector and hybrid search moved onto the document contract
+/// "Still" narrowed since: vector and hybrid search moved onto the document contract
 /// (<c>IDocumentReadOperations.Search</c>), so the semantic half no longer names its store. The
 /// lexical half does: bm25 column weights and the prefix search have no spelling on the contract.
 /// </para>

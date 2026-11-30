@@ -2,7 +2,7 @@ namespace Stoat.Coordination.Plans;
 
 /// <summary>
 /// The one write the JasperFx.Events seam has no spelling for: deleting streams and every event in
-/// them (stoat#96). The seam can archive a stream and compact one; Fisher can tombstone one, and
+/// them. The seam can archive a stream and compact one; Fisher can tombstone one, and
 /// Marten has no public equivalent. So this is a Stoat seam with the Fisher half in
 /// <c>Persistence/</c>, the same shape as <see cref="Memories.IMemorySearch"/>.
 /// </summary>

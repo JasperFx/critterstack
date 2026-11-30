@@ -3,11 +3,11 @@ using Wolverine;
 
 namespace Stoat.Coordination.Claims;
 
-/// <summary>A fresh claim, or a gate run's start, took a slot on the machine (stoat#191, #221).</summary>
+/// <summary>A fresh claim, or a gate run's start, took a slot on the machine.</summary>
 public record PlanAgentSlotTaken(string NodeId, string Agent, DateTimeOffset At);
 
 /// <summary>
-/// The one stream every claim that needs the machine's word appends to (stoat#191, #221): a claim on a node that uses a machine
+/// The one stream every claim that needs the machine's word appends to: a claim on a node that uses a machine
 /// resource, and every fresh claim while an exclusive node exists. It is what makes those rules a guarantee.
 /// </summary>
 /// <remarks>

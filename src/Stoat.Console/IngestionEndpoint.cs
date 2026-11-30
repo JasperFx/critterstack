@@ -14,10 +14,10 @@ public record IngestBatch(MonitorEvent[] Events);
 
 public record PingResponse(string Tool, string Version);
 
-/// <summary>What <c>POST /api/ingest</c> answers (stoat#157): what it folded, and what it skipped and why.</summary>
+/// <summary>What <c>POST /api/ingest</c> answers: what it folded, and what it skipped and why.</summary>
 public record IngestReceipt(int Accepted, int Skipped, string[] UnknownKinds, int Malformed);
 
-/// <summary>The skipped-record counters since this console started (stoat#157).</summary>
+/// <summary>The skipped-record counters since this console started.</summary>
 public record IngestSkipsView(IReadOnlyDictionary<string, long> Unknown, long Malformed);
 
 public static class IngestionEndpoint
@@ -38,7 +38,7 @@ public static class IngestionEndpoint
     /// fire-and-forget for the publisher, and nothing downstream of the queue can fail the POST.
     /// </summary>
     /// <remarks>
-    /// The body is read here rather than bound as <c>MonitorEvent[]</c> (stoat#157): STJ's polymorphic
+    /// The body is read here rather than bound as <c>MonitorEvent[]</c>: STJ's polymorphic
     /// binding of the whole array threw on the first record whose <c>type</c> it did not know, and the
     /// 400 took every known record in the batch with it. A newer Bobcat adds record kinds additively,
     /// and this console must keep reading the kinds it knows beside them. An unknown kind is skipped,
@@ -83,7 +83,7 @@ public static class IngestionEndpoint
         }
     }
 
-    /// <summary>What ingestion has skipped since this console started (stoat#157), by record kind.</summary>
+    /// <summary>What ingestion has skipped since this console started, by record kind.</summary>
     [WolverineGet("/api/ingest/skipped")]
     public static IngestSkipsView Skipped(IngestionSkips skips) => new(skips.Unknown, skips.Malformed);
 }

@@ -7,7 +7,7 @@ using Wolverine.Http;
 namespace Stoat.Coordination;
 
 /// <summary>
-/// One node, zoomed in (stoat#139): the plan page's and ready board's node modal, and the <c>get_node</c> MCP tool's
+/// One node, zoomed in: the plan page's and ready board's node modal, and the <c>get_node</c> MCP tool's
 /// twin. Two reads on purpose: the detail answers from the store at once, and the GitHub prose, which costs a GitHub
 /// request or two, fills in after.
 /// Concrete nullable returns are Wolverine's 200-or-404, as for the plan reads beside them.

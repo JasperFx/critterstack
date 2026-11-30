@@ -38,13 +38,13 @@ public sealed class NodeSpec
     public string? Version { get; set; }
     public string? Manifest { get; set; }
 
-    /// <summary>A local publish node's real publish (stoat#220): the node id it rehearses.</summary>
+    /// <summary>A local publish node's real publish: the node id it rehearses.</summary>
     public string? Rehearses { get; set; }
 
-    /// <summary>A consume node's own branch to read the pin from (stoat#156), over the one its repo declares.</summary>
+    /// <summary>A consume node's own branch to read the pin from, over the one its repo declares.</summary>
     public string? Branch { get; set; }
 
-    /// <summary>A consume node whose pin another node of the plan moves (stoat#226), e.g. a release PR.</summary>
+    /// <summary>A consume node whose pin another node of the plan moves, e.g. a release PR.</summary>
     public string? BumpedBy { get; set; }
 
     public string? Slice { get; set; }
@@ -52,43 +52,43 @@ public sealed class NodeSpec
     public string? Domain { get; set; }
     public List<string>? Specs { get; set; }
 
-    /// <summary>A test-run gate's declared steps (stoat#99).</summary>
+    /// <summary>A test-run gate's declared steps.</summary>
     public List<GateStepSpec>? Steps { get; set; }
 
-    /// <summary>The author's instructions for the node, markdown, any kind (stoat#123).</summary>
+    /// <summary>The author's instructions for the node, markdown, any kind.</summary>
     public string? Brief { get; set; }
 
-    /// <summary>When a done test-run gate is checked again (stoat#124): <c>on-branch-change</c>, or nothing.</summary>
+    /// <summary>When a done test-run gate is checked again: <c>on-branch-change</c>, or nothing.</summary>
     public string? Reverify { get; set; }
 
-    /// <summary>The plan's declared resources this node holds while it runs (stoat#101), e.g. <c>[postgres]</c>.</summary>
+    /// <summary>The plan's declared resources this node holds while it runs, e.g. <c>[postgres]</c>.</summary>
     public List<string>? Uses { get; set; }
 
-    /// <summary>Where the node's agent runs (stoat#140): <c>cloud</c>, or nothing.</summary>
+    /// <summary>Where the node's agent runs: <c>cloud</c>, or nothing.</summary>
     public string? Agent { get; set; }
 
-    /// <summary>The model this node's worker asks for (stoat#178), over the run's and the plan's.</summary>
+    /// <summary>The model this node's worker asks for, over the run's and the plan's.</summary>
     public string? Model { get; set; }
 
-    /// <summary>The skills this node's work uses (stoat#185), over the plan's.</summary>
+    /// <summary>The skills this node's work uses, over the plan's.</summary>
     public List<string>? Skills { get; set; }
 
-    /// <summary><c>person</c> keeps the node for a person (stoat#199): no agent claims it.</summary>
+    /// <summary><c>person</c> keeps the node for a person: no agent claims it.</summary>
     public string? Assignee { get; set; }
 
-    /// <summary><c>machine</c> when the node must run alone on the machine (stoat#221).</summary>
+    /// <summary><c>machine</c> when the node must run alone on the machine.</summary>
     public string? Exclusive { get; set; }
 
     public List<string>? DependsOn { get; set; }
 }
 
-/// <summary>One declared resource on the wire (stoat#101): <c>postgres: { capacity: 1 }</c>, or <c>docker-fleet: { capacity: 1, scope: machine }</c>
-/// for one held across every plan and repository on the machine (stoat#191).</summary>
+/// <summary>One declared resource on the wire: <c>postgres: { capacity: 1 }</c>, or <c>docker-fleet: { capacity: 1, scope: machine }</c>
+/// for one held across every plan and repository on the machine.</summary>
 public sealed class ResourceSpec
 {
     public int? Capacity { get; set; }
 
-    /// <summary><c>machine</c> for a resource every plan on this machine shares (stoat#191); left out for the plan's own.</summary>
+    /// <summary><c>machine</c> for a resource every plan on this machine shares; left out for the plan's own.</summary>
     public string? Scope { get; set; }
 }
 
@@ -99,13 +99,13 @@ public sealed class GateStepSpec
     public string? Title { get; set; }
     public string? Run { get; set; }
 
-    /// <summary>Where the command runs, relative to the repository root (stoat#154).</summary>
+    /// <summary>Where the command runs, relative to the repository root.</summary>
     public string? Cwd { get; set; }
 
-    /// <summary>Environment the command gets (stoat#154). Never <c>BOBCAT_RUN_TAG</c>, which Stoat stamps itself.</summary>
+    /// <summary>Environment the command gets. Never <c>BOBCAT_RUN_TAG</c>, which Stoat stamps itself.</summary>
     public Dictionary<string, string?>? Env { get; set; }
 
-    /// <summary>How long the command may run (stoat#154): <c>20m</c>, <c>90s</c>, <c>1h30m</c> or <c>00:20:00</c>.</summary>
+    /// <summary>How long the command may run: <c>20m</c>, <c>90s</c>, <c>1h30m</c> or <c>00:20:00</c>.</summary>
     public string? Timeout { get; set; }
 }
 
@@ -209,7 +209,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// A plan's declared resources and their capacities (stoat#101): each name a lower-case slug, each capacity at least
+    /// A plan's declared resources and their capacities: each name a lower-case slug, each capacity at least
     /// one, one when not said. What two parallel nodes must not both hold beyond capacity — a database they both reset.
     /// </summary>
     public static IReadOnlyDictionary<string, int> ResourcesFrom(IReadOnlyDictionary<string, ResourceSpec?>? declared, List<string> errors)
@@ -227,7 +227,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// The declared resources the whole machine shares (stoat#191): <c>scope: machine</c>, and <see cref="Claims.MachineResources.Heavy"/>
+    /// The declared resources the whole machine shares: <c>scope: machine</c>, and <see cref="Claims.MachineResources.Heavy"/>
     /// always. Any other scope is an error rather than a plan resource by default: a typo would quietly give back the overload it exists to stop.
     /// </summary>
     public static IReadOnlySet<string> MachineScopedFrom(IReadOnlyDictionary<string, ResourceSpec?>? declared, List<string> errors)
@@ -253,7 +253,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// The plan's repositories (stoat#156): each alias either the plain <c>org/name</c> string or
+    /// The plan's repositories: each alias either the plain <c>org/name</c> string or
     /// <c>{ repo: org/name, branch: net11 }</c>, where <c>branch</c> is the one a consume node's pin is read
     /// from instead of the remote's default branch. Two maps come back because everything else keys on the
     /// alias → repo one: the branches are keyed by the resolved repo, so a node naming the repo literally
@@ -314,7 +314,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// Branches named on the wire by alias or by <c>org/name</c> (REST and MCP, stoat#156), resolved to the
+    /// Branches named on the wire by alias or by <c>org/name</c> (REST and MCP), resolved to the
     /// repo-keyed map the document carries. An alias the plan does not declare is an error, as it is on a node.
     /// </summary>
     public static Dictionary<string, string> ResolveRepoBranches(
@@ -338,8 +338,8 @@ public static partial class PlanParser
         return resolved;
     }
 
-    /// <summary>A node uses only resources the plan declares (stoat#101): a typo is a lease nobody would ever contend for. <see cref="Claims.MachineResources.Heavy"/>
-    /// needs no declaration (stoat#191): it is the machine's own, one at a time unless a plan declares another capacity.</summary>
+    /// <summary>A node uses only resources the plan declares: a typo is a lease nobody would ever contend for. <see cref="Claims.MachineResources.Heavy"/>
+    /// needs no declaration: it is the machine's own, one at a time unless a plan declares another capacity.</summary>
     public static void ValidateUses(PlanNode node, IReadOnlyDictionary<string, int> resources, List<string> errors)
     {
         foreach (var used in node.Uses.Where(x => !resources.ContainsKey(x) && x != Claims.MachineResources.Heavy))
@@ -348,7 +348,7 @@ public static partial class PlanParser
 
     /// <summary>The plan-level rules: slug shape, anchor shape, repo alias shapes.</summary>
     /// <summary>
-    /// An integration branch (stoat#100) has to be a name git takes, and never a default branch: finished
+    /// An integration branch has to be a name git takes, and never a default branch: finished
     /// work is gathered on it before a person's PR, and landing it on main is the one thing that must not happen.
     /// </summary>
     public static void ValidateBranch(string? branch, List<string> errors)
@@ -366,10 +366,10 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// A name git takes for a branch: what a pin is read from (stoat#156) needs only this, not the
+    /// A name git takes for a branch: what a pin is read from needs only this, not the
     /// integration branch's refusal of a default branch, because reading <c>main</c> by name is harmless.
     /// </summary>
-    /// <summary>A model name as an agent tool takes it (stoat#178): one word, no spaces. Not checked against a list: the names
+    /// <summary>A model name as an agent tool takes it: one word, no spaces. Not checked against a list: the names
     /// move faster than Stoat does, and the tool is the one that knows (<c>claude-sonnet-5-5</c>, <c>opus</c>,
     /// <c>claude-opus-5-5[1m]</c>, a provider's <c>us.anthropic.…</c> id).</summary>
     public static void ValidateModel(string? model, string where, List<string> errors)
@@ -379,7 +379,7 @@ public static partial class PlanParser
         if (!ModelRegex().IsMatch(model.Trim())) errors.Add($"{where}: model '{model}' is not one word");
     }
 
-    /// <summary>A plan's lean-worker skills (stoat#178): names of directories under <c>~/.claude/skills</c>, so no path in them.</summary>
+    /// <summary>A plan's lean-worker skills: names of directories under <c>~/.claude/skills</c>, so no path in them.</summary>
     public static IReadOnlyList<string> SkillsFrom(IEnumerable<string>? skills, List<string> errors)
     {
         var result = new List<string>();
@@ -460,11 +460,11 @@ public static partial class PlanParser
         // What each kind requires — and just as deliberately, what it refuses. A publish node
         // carrying a repo, or a test gate carrying a package, is a misunderstanding of the
         // model that should surface at parse time, not render as a half-sensible node.
-        // Steps belong to a test-run gate alone (stoat#99): no other kind's done is a run of anything.
+        // Steps belong to a test-run gate alone: no other kind's done is a run of anything.
         if (kind != PlanNodeKind.TestRunGate && raw.Steps is { Count: > 0 })
             errors.Add($"{where}: 'steps' does not apply to this node kind");
 
-        // A branch to read the pin from is a consume node's alone (stoat#156): no other kind reads a file.
+        // A branch to read the pin from is a consume node's alone: no other kind reads a file.
         if (raw.Branch is not null)
         {
             if (kind != PlanNodeKind.Consume) errors.Add($"{where}: 'branch' is for consume nodes");
@@ -492,12 +492,12 @@ public static partial class PlanParser
                 // today", never "the one that already landed". A plan spanning finished and
                 // unfinished work needs both, which is exactly what the first real plan document
                 // (the critterwatch-1-0 plan, once a file in this repository) turned up.
-                // A rehearsal (stoat#220) takes its version from the publish it rehearses.
+                // A rehearsal takes its version from the publish it rehearses.
                 if (raw.Bump is null && raw.Version is null && raw.Rehearses is null)
                     errors.Add($"{where}: publish nodes need a 'bump' ({PlanWire.BumpNames}), an exact 'version' or the publish it 'rehearses'");
                 if (raw.Version is not null && NuGet.PackageVersion.TryParse(raw.Version) is null)
                     errors.Add($"{where}: '{raw.Version}' is not a parseable package version");
-                // A publish may name its repository (stoat#217): the checkout that packs it, over the one registered repository
+                // A publish may name its repository: the checkout that packs it, over the one registered repository
                 // whose publishes lists the package.
                 refuse(where, errors, ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()), ("merge", raw.Merge), ("manifest", raw.Manifest));
                 refuseSliceFields(where, errors, raw);
@@ -508,13 +508,13 @@ public static partial class PlanParser
                 if (string.IsNullOrWhiteSpace(raw.Package)) errors.Add($"{where}: consume nodes need a 'package'");
                 if (raw.Manifest is not null && manifestProblem(raw.Manifest) is { } problem)
                     errors.Add($"{where}: manifest '{raw.Manifest}' {problem}");
-                // A consume may say how its pin-bump PR lands (stoat#226): manual review unless a person said merge-on-green.
+                // A consume may say how its pin-bump PR lands: manual review unless a person said merge-on-green.
                 refuse(where, errors, ("feed", raw.Feed), ("bump", raw.Bump), ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()), ("version", raw.Version));
                 refuseSliceFields(where, errors, raw);
                 break;
 
             case PlanNodeKind.TestRunGate:
-                // A gate may name its repository (stoat#154): in a plan spanning several, it is which checkout
+                // A gate may name its repository: in a plan spanning several, it is which checkout
                 // the steps run in. It needs nothing else an issue carries.
                 refuse(where, errors,
                     ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()),
@@ -525,7 +525,7 @@ public static partial class PlanParser
                 break;
 
             case PlanNodeKind.Person:
-                // Work only a person does (stoat#199): a title and a brief, and a person marks it done.
+                // Work only a person does: a title and a brief, and a person marks it done.
                 refuse(where, errors,
                     ("repo", raw.Repo), ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()),
                     ("merge", raw.Merge), ("package", raw.Package), ("feed", raw.Feed), ("bump", raw.Bump),
@@ -535,7 +535,7 @@ public static partial class PlanParser
                 break;
 
             case PlanNodeKind.Review:
-                // A review of the integration branch (stoat#125): its brief says what to look at, and nothing else
+                // A review of the integration branch: its brief says what to look at, and nothing else
                 // applies. What proves it is a person deciding every finding, not anything the node names.
                 refuse(where, errors,
                     ("repo", raw.Repo), ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()),
@@ -635,7 +635,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// A brief as stored (stoat#123): line endings made <c>\n</c> and trailing whitespace dropped, blank as
+    /// A brief as stored: line endings made <c>\n</c> and trailing whitespace dropped, blank as
     /// none. Idempotent, which is what keeps the export round trip exact: a YAML <c>|</c> block adds a final
     /// newline the store never keeps, so the same brief always compares equal however it was written.
     /// </summary>
@@ -707,7 +707,7 @@ public static partial class PlanParser
 
     /// <summary>A gate's steps: each needs an id a command line can carry (<c>--step id</c>), and no
     /// two may share one, or one step's evidence would stand in for another's. Its <c>cwd</c>, <c>env</c>
-    /// and <c>timeout</c> (stoat#154) are checked here too, all at once like everything else.</summary>
+    /// and <c>timeout</c> are checked here too, all at once like everything else.</summary>
     private static void validateSteps(string where, List<string> errors, List<GateStepSpec>? steps)
     {
         if (steps is null) return;
@@ -813,7 +813,7 @@ public static partial class PlanParser
         validateBumpedBy(nodes, errors);
     }
 
-    /// <summary>A consume's <c>bumped_by</c> names another node of the same plan (stoat#226): the one that moves its pin.</summary>
+    /// <summary>A consume's <c>bumped_by</c> names another node of the same plan: the one that moves its pin.</summary>
     private static void validateBumpedBy(IReadOnlyList<PlanNode> nodes, List<string> errors)
     {
         var ids = nodes.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
@@ -825,7 +825,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// A rehearsal names a real publish of the same package on another feed, in the same plan (stoat#220): the replay moves
+    /// A rehearsal names a real publish of the same package on another feed, in the same plan: the replay moves
     /// pins from what the rehearsal packed to what that node shipped, so anything else would move them to the wrong package or
     /// to another local pack.
     /// </summary>
@@ -920,7 +920,7 @@ public static partial class PlanParser
             base.Emit(eventInfo, emitter);
         }
 
-        // A multi-line value (a node's brief, stoat#123) as a literal block, so the export reads as the
+        // A multi-line value (a node's brief) as a literal block, so the export reads as the
         // markdown it is rather than one quoted line of \n escapes.
         public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
         {
@@ -930,7 +930,7 @@ public static partial class PlanParser
     }
 
     /// <summary>
-    /// A stored plan back to a schema-1 document (stoat#65) — the only way a plan authored over the
+    /// A stored plan back to a schema-1 document — the only way a plan authored over the
     /// UI, REST or MCP can be read or shared as a document again. Importing the export into the
     /// plan it came from appends NOTHING: that is the contract, and <c>PlanExportTests</c> holds it.
     /// </summary>
@@ -972,7 +972,7 @@ public static partial class PlanParser
                 })
                 : null,
             // An alias whose repo reads its pins from a branch is written in the mapping form, the rest as the
-            // plain string: the two shapes the parser takes, each used where a person would (stoat#156).
+            // plain string: the two shapes the parser takes, each used where a person would.
             Repos = plan.Repos.Count > 0
                 ? plan.Repos.ToDictionary(x => x.Key, x => plan.RepoBranches.TryGetValue(x.Value, out var branch)
                     ? new Dictionary<string, string> { ["repo"] = x.Value, ["branch"] = branch }
@@ -1082,10 +1082,10 @@ public static partial class PlanParser
         public string? Branch { get; set; }
         public Dictionary<string, ResourceSpec?>? Resources { get; set; }
 
-        /// <summary>The model the plan's workers ask for (stoat#178).</summary>
+        /// <summary>The model the plan's workers ask for.</summary>
         public string? Model { get; set; }
 
-        /// <summary>The skills the plan's work uses, for a node that names none (stoat#178, #185).</summary>
+        /// <summary>The skills the plan's work uses, for a node that names none.</summary>
         public List<string>? Skills { get; set; }
 
         /// <summary>Each alias a string (<c>org/name</c>) or a mapping (<c>{ repo, branch }</c>), told apart

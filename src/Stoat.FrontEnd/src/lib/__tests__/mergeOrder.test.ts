@@ -3,7 +3,7 @@ import { mergeAfterLine, mergeRank, withMergeAfter } from '@/lib/mergeOrder'
 import type { MergeOrder } from '@/stores/plans-store'
 
 /**
- * stoat#267: weasel#792 merged ahead of weasel#790, which it depends on, and made the TFM move conflict. The server says the order; the card leads
+ * Weasel#792 merged ahead of weasel#790, which it depends on, and made the TFM move conflict. The server says the order; the card leads
  * its detail line with the words, in amber, on the line it already has.
  */
 describe('mergeOrder', () => {

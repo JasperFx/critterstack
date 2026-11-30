@@ -1,11 +1,11 @@
 import type { PlacedNode } from '@/lib/dagLayout'
 
 /**
- * The plan board in horizontal bands, one per repository (stoat#235). Each band stacks the cards of its repository, keeping
+ * The plan board in horizontal bands, one per repository. Each band stacks the cards of its repository, keeping
  * their order within a column. A band's header is that repository's counts and controls. Pure: the page turns bands into
  * pixels with the same row arithmetic it always used.
  *
- * Since stoat#238 a band is compact: it lays out only the dependency columns its own cards occupy, in the plan's column order,
+ * A band is compact: it lays out only the dependency columns its own cards occupy, in the plan's column order,
  * so a card's x is its `slot` in its band. With the columns shared by the whole plan, a 207-card plan was about 11,000 px wide
  * and most of every band was empty. Within a band a card is still right of everything it depends on; across bands an edge
  * may run right to left, which `edgeCurve` draws as an S.
@@ -31,7 +31,7 @@ export interface Band {
 }
 
 /**
- * The order the bands read in: the server's upstream-first `repositoryOrder` (stoat#240, JasperFx above Marten above Wolverine).
+ * The order the bands read in: the server's upstream-first `repositoryOrder` (JasperFx above Marten above Wolverine).
  */
 export function bandOrder(status: { repositoryOrder?: string[] } | null | undefined): (string | null)[] {
   return status?.repositoryOrder ?? []
@@ -79,7 +79,7 @@ export function bandLayout(placed: PlacedNode[], repositoryOf: (id: string) => s
 
 /**
  * The bands folded to their header line. A person folds a band (`folded`, one at a time or Collapse all), under any lens; and a lens
- * folds a band with no card at full strength (highlighted, or on a trace), since it says nothing the person asked to see (stoat#238).
+ * folds a band with no card at full strength (highlighted, or on a trace), since it says nothing the person asked to see.
  * A band a person opened (`open`, one at a time or Expand all) never folds.
  */
 export function collapsedBands(

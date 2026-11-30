@@ -1,7 +1,7 @@
 import type { NodeStatus } from '@/stores/plans-store'
 
 /**
- * Finding a card on the plan page (stoat#253): by its id (`wv-hc-api-identity`), its title, or an issue or PR number (`5139`,
+ * Finding a card on the plan page: by its id (`wv-hc-api-identity`), its title, or an issue or PR number (`5139`,
  * `#5139`, `wolverine#5139`, `JasperFx/wolverine#5139`), fuzzy on the id and title. Client side over the loaded plan, so a
  * 250-card plan answers as fast as a person types. Pure.
  */
@@ -117,7 +117,7 @@ export function searchNodes(candidates: SearchCandidate[], query: string, limit 
     .map((x) => x.hit)
 }
 
-/** The `?focus=` a link carries (stoat#253): focus a card without opening it. Opening is the `/nodes/{id}` route's. */
+/** The `?focus=` a link carries: focus a card without opening it. Opening is the `/nodes/{id}` route's. */
 export function focusOf(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }

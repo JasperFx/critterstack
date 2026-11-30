@@ -1,5 +1,5 @@
 /**
- * A version diamond on a consume node's pin (stoat#231): an upstream release in the plan needs this package at a higher
+ * A version diamond on a consume node's pin: an upstream release in the plan needs this package at a higher
  * version than this repository pins, so NuGet lifts it under the projects that take that release. The server's own
  * sentences; the card leads with them, so a one-line clamp still shows the warning, and never changes the status.
  */

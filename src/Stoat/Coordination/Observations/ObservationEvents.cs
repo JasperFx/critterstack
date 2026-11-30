@@ -21,24 +21,24 @@ public record PackagePinObserved(PackagePin Pin);
 
 /// <summary>
 /// The Bobcat viewer's run list, or why we couldn't ask, carrying the WHOLE list. Written before
-/// stoat#94 and kept only so those streams still fold; nothing appends it now (see
+/// And kept only so those streams still fold; nothing appends it now (see
 /// <see cref="BobcatRunsChanged"/>).
 /// </summary>
 public record BobcatRunsObserved(BobcatObservation Observation);
 
-/// <summary>The whole folded verdict window. Written before stoat#94 and kept only so those streams
+/// <summary>The whole folded verdict window. Written before the change events and kept only so those streams
 /// still fold; nothing appends it now (see <see cref="SpecEvidenceChanged"/>).</summary>
 public record SpecEvidenceObserved(SpecEvidenceObservation Observation);
 
 /// <summary>
-/// What changed in the Bobcat viewer's run list since the last change (stoat#94). One stream
+/// What changed in the Bobcat viewer's run list since the last change. One stream
 /// (<c>bobcat/runs</c>), mirroring the wire's recent-runs window rather than inventing per-run
 /// history — the history of a run is Bobcat's to keep, and drill-in links there. So a run Bobcat
 /// forgets (a viewer restart, a run scrolling off) is <see cref="Removed"/> and drops out of the
 /// evidence, exactly as it does on the wire.
 /// </summary>
 /// <remarks>
-/// It carried the whole window until stoat#94, appended again on every change: 8 GB on one box.
+/// It carried the whole window until the change events, appended again on every change: 8 GB on one box.
 /// The snapshot already holds the window, so the event only needs to say how it moved.
 /// <see cref="Changed"/> holds runs <see cref="Bobcat.BobcatRun.Settled"/>, the same form the
 /// snapshot keeps.
@@ -50,7 +50,7 @@ public record BobcatRunsChanged(
     DateTimeOffset ObservedAt);
 
 /// <summary>
-/// The verdicts that move the folded spec evidence (stoat#94): exactly the ones that win
+/// The verdicts that move the folded spec evidence: exactly the ones that win
 /// <see cref="SpecEvidenceObservation.MergedWith"/> and differ from what the snapshot holds, so
 /// folding them gives the same evidence folding the whole window would. The window is up to 5 MB;
 /// this is usually a handful of verdicts.
@@ -110,7 +110,7 @@ public class PackageFeedState
 
 public class PackagePinState
 {
-    /// <summary>One stream per (repo, package) on the default branch, as before stoat#156; a pin read from a named branch
+    /// <summary>One stream per (repo, package) on the default branch, as before named branches; a pin read from a named branch
     /// is its own stream, so a stale default-branch read and a stale integration-branch read are never one fact.</summary>
     public static string KeyFor(string repo, string package, string? branch = null) => $"pin/{PackagePin.KeyFor(repo, package, branch)}";
 

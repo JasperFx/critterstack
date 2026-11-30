@@ -9,7 +9,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#168: a server with no token idled silently while every issue node read unknown, and a spent rate limit was asked
+/// A server with no token idled silently while every issue node read unknown, and a spent rate limit was asked
 /// again every sweep with a stack trace per repository. The sweep now finds the GitHub CLI's token, pauses until the limit
 /// resets, and a never-observed node says why.
 /// </summary>
@@ -186,7 +186,7 @@ public class GitHubSweepHealthTests : IDisposable
         seen.Status.ShouldBe("done");
     }
 
-    // ------------------------------------------------------------------- stoat#151: a throttled or failing sweep, on the plan
+    // ------------------------------------------------------------------- a throttled or failing sweep, on the plan
 
     [Fact]
     public void a_secondary_limit_is_a_spent_limit_even_with_primary_points_left()

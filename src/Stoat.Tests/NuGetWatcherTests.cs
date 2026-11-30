@@ -20,7 +20,7 @@ public class PackageVersionTests
     [InlineData("2.37.0", "2.37.0.1")] // four-part revision
     [InlineData("2.0.0-beta.2", "2.0.0")] // release outranks its prerelease
     [InlineData("2.0.0-alpha", "2.0.0-beta")]
-    // SemVer 2 prerelease precedence (stoat#152): identifier by identifier, numeric identifiers
+    // SemVer 2 prerelease precedence: identifier by identifier, numeric identifiers
     // compare numerically, not as text.
     [InlineData("1.0.0-local.9", "1.0.0-local.10")]
     [InlineData("1.0.0-rc.2", "1.0.0-rc.10")]
@@ -95,7 +95,7 @@ public class NuGetFeedsTests
     [Fact]
     public void a_feed_configured_after_the_first_miss_resolves_without_a_restart()
     {
-        // stoat#158: the miss was cached, so Stoat__Feeds__local__Path added after startup stayed
+        // The miss was cached, so Stoat__Feeds__local__Path added after startup stayed
         // "not configured" until a restart.
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
         var feeds = new NuGetFeeds(configuration, new NoHttpFactory());
@@ -372,7 +372,7 @@ public class NuGetPollerTests : IDisposable
     [Fact]
     public async Task a_feed_configured_after_the_first_sweep_resolves_on_the_next_without_a_restart()
     {
-        // stoat#158: the miss was cached in NuGetFeeds, so a feed added to configuration after
+        // The miss was cached in NuGetFeeds, so a feed added to configuration after
         // startup stayed a wiring fault until the monitor restarted.
         var world = build(
             """

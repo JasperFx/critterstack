@@ -4,7 +4,7 @@ import { agentsOn } from '@/lib/planActivity'
 import type { PlanStatus } from '@/stores/plans-store'
 
 /**
- * Who is working a plan (stoat#72): each agent holding one of its nodes, by the name it claimed under, and the nodes it
+ * Who is working a plan: each agent holding one of its nodes, by the name it claimed under, and the nodes it
  * holds. A claim is held while its holder renews the lease.
  */
 const props = defineProps<{ status: Pick<PlanStatus, 'nodes'> }>()

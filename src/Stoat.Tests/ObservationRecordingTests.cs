@@ -63,7 +63,7 @@ public class ObservationRecordingTests : IAsyncLifetime
     [Fact]
     public async Task bobcat_events_carry_what_changed_and_the_snapshot_still_reads_the_whole_window()
     {
-        // stoat#94: the run window and the verdict window were appended whole on every change.
+        // The run window and the verdict window were appended whole on every change.
         var ct = TestContext.Current.CancellationToken;
         var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var at = DateTimeOffset.UtcNow;
@@ -259,7 +259,7 @@ public class ObservationRecordingTests : IAsyncLifetime
         await _host.Recorder.CaptureBaselineAsync("p", "n", "1.0.0", ct);
         await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode("p/n", "p", "n", "a", TimeSpan.FromMinutes(1)), ct);
         await _host.Bus.InvokeAsync<ReportResult>(new ReportNode("p/n", "a", "note", TimeSpan.FromMinutes(1)), ct);
-        // stoat#55's steps ride the claim's stream, so they need the live claim above.
+        // A claim's steps ride the claim's stream, so they need the live claim above.
         await _host.Bus.InvokeAsync<ClaimStepsResult>(new DeclareClaimSteps("p/n", "a", [new ClaimStepSpec("s", "step")]), ct);
         await _host.Bus.InvokeAsync<ClaimStepsResult>(new ReportClaimStep("p/n", "a", "s", ClaimStepStates.Done), ct);
         await _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode("p/n", "a"), ct);
@@ -270,7 +270,7 @@ public class ObservationRecordingTests : IAsyncLifetime
         await _host.Bus.InvokeAsync<MemoryCommandResult>(new LinkMemories("m1", "m2", "explains", "a"), ct);
         await _host.Bus.InvokeAsync<MemoryCommandResult>(new ArchiveMemory("m1", null, "a"), ct);
         await _host.Bus.InvokeAsync<MemoryCommandResult>(new RestoreMemory("m1", "a"), ct);
-        // stoat#55's repository gates.
+        // Repository gates.
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new RegisterRepository("o/gated", null, null, "a"), ct);
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new DeclareRepositoryGate("o/gated", "CommitGate", "./build.sh CommitGate", null, null, "a"), ct);
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new RetractRepositoryGate("o/gated", "CommitGate", "a"), ct);

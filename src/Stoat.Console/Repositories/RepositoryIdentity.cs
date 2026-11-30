@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace Stoat.Console.Repositories;
 
 /// <summary>
-/// One canonical name for a repository (stoat#64): <c>owner/name</c>, the shape plan nodes, issue
+/// One canonical name for a repository: <c>owner/name</c>, the shape plan nodes, issue
 /// refs and the repository records already use. Plans, agent sessions and test runs used to answer
 /// "which repository is this?" three different ways (<c>JasperFx/bobcat</c>, <c>bobcat</c>, a local
 /// path) and every screen that joins them needs the same answer. This is where a local path becomes

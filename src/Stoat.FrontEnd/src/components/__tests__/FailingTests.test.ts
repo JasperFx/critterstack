@@ -3,7 +3,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import FailingTests from '../FailingTests.vue'
 import type { FailingTest } from '@/stores/plans-store'
 
-/** stoat#269 — the zoom's list of a red step's failing tests, each linked to the failing_spec read of it. */
+/** The zoom's list of a red step's failing tests, each linked to the failing_spec read of it. */
 enableAutoUnmount(afterEach)
 
 function test(name: string, message: string | null = null): FailingTest {

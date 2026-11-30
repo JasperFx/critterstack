@@ -3,16 +3,16 @@ import { externalLink } from '@/lib/nodeLinks'
 import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
 
 /**
- * The work waiting on a PERSON rather than an agent (stoat#66), for the strip at the top of the
+ * The work waiting on a PERSON rather than an agent, for the strip at the top of the
  * ready board. Pure, like the board itself: derived from the pushed plan statuses, never stored.
  *
  * The reasons, most urgent first:
- * - an agent parked in ask_person on a question for a person (stoat#114);
+ * - an agent parked in ask_person on a question for a person;
  * - a ready node waits for a person's go-ahead before an agent may take it (the server's `go-ahead` need);
  * - a PR is open under manual review, or a review's or a red gate's findings wait to be decided:
  *   the review is the human's ready work. A merge-on-green PR is not here;
- * - a node a person does (stoat#199), once it is ready: no agent will ever take it;
- * - partial work to accept or send back (stoat#200).
+ * - a node a person does, once it is ready: no agent will ever take it;
+ * - partial work to accept or send back.
  */
 export type NeedsHumanReason = 'question' | 'go-ahead' | 'review' | 'person' | 'partial'
 
@@ -27,9 +27,9 @@ export interface NeedsHumanItem {
   /** A route in Stoat: the plan. */
   to: { name: string; params: Record<string, string> } | null
   plan: string | null
-  /** The node the row is about, when it is about one: what a question's chat opens on (stoat#141). */
+  /** The node the row is about, when it is about one: what a question's chat opens on. */
   node?: string | null
-  /** A merge's place in its plan's merge order (stoat#267), the server's: the strip lists a plan's merges upstream first. */
+  /** A merge's place in its plan's merge order, the server's: the strip lists a plan's merges upstream first. */
   order?: number
   color: string | null
 }
@@ -87,7 +87,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>): NeedsHuma
           color: status.color,
         })
       }
-      // A review's findings wait on a person (stoat#125), and so do a red gate's (stoat#270): the plan page is where each is decided.
+      // A review's findings wait on a person, and so do a red gate's: the plan page is where each is decided.
       if ((node.kind === 'review' || node.kind === 'test-run-gate') && node.status === 'findings') {
         items.push({
           reason: 'review',
@@ -100,8 +100,8 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>): NeedsHuma
           color: status.color,
         })
       }
-      // An agent parked in ask_person (stoat#114): alive and waiting, and the page is where it is answered.
-      // One with the plan's live lead agent is not waiting on a person (stoat#120); the moment the lead is gone it is.
+      // An agent parked in ask_person: alive and waiting, and the page is where it is answered.
+      // One with the plan's live lead agent is not waiting on a person; the moment the lead is gone it is.
       if (node.question && node.questionRoute !== 'lead') {
         items.push({
           reason: 'question',
@@ -131,15 +131,15 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>): NeedsHuma
 function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   if (node.merge !== 'manual-review') return []
 
-  // Upstream first, and a dependent says what it should follow (stoat#267): both the server's, on the node.
+  // Upstream first, and a dependent says what it should follow: both the server's, on the node.
   const base = { reason: 'review' as const, title: node.title, to: null, plan: status.slug, color: status.color, order: mergeRank(node) }
   const after = mergeAfterLine(node)
   const ordered = (why: string): string => (after ? `${why} — ${after}` : why)
 
-  // With the PRs themselves (stoat#130), one row per open PR saying what a reviewer would hit first: a conflict, red CI
+  // With the PRs themselves, one row per open PR saying what a reviewer would hit first: a conflict, red CI
   // with the failing check named, a review decision. A PR that cannot merge is not simply "waiting for review".
   const open = (node.prs ?? []).filter((pr) => pr.state === 'open' || pr.state === 'draft')
-  // A done issue still landing its PR (stoat#261) owes the same review: what depends on it waits for that merge.
+  // A done issue still landing its PR owes the same review: what depends on it waits for that merge.
   if (open.length > 0 && (node.kind === 'pr' ? node.status === 'open' : node.status === 'pr-open' || !!node.landing)) {
     return open.map((pr) => ({
       ...base,
@@ -176,11 +176,11 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   return []
 }
 
-/** "waiting for review", or what stands in the way first (stoat#130, #132). */
+/** "waiting for review", or what stands in the way first. */
 function prState(pr: PullRequest): string {
   const conflicts = pr.conflicts ?? (pr.mergeable === 'conflicting' || pr.mergeState === 'dirty')
   const failing = pr.checks === 'failure' || pr.checks === 'error'
-  // Red because its base is (stoat#143): not this PR's to fix, and not a reason it cannot be reviewed.
+  // Red because its base is: not this PR's to fix, and not a reason it cannot be reviewed.
   if (failing && !conflicts && pr.redOnBase && pr.baseRed) {
     return `waiting for review — ${pr.baseRed.branch} is red (${(pr.baseRed.tests.length ? pr.baseRed.tests : pr.baseRed.checks).slice(0, 2).join(', ')}), not this PR`
   }

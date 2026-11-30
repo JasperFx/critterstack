@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace Stoat.Coordination.NuGet;
 
 /// <summary>
-/// Whether a restore in a checkout can see a folder feed (stoat#218), read from the NuGet config files the way NuGet reads them, pure. The
+/// Whether a restore in a checkout can see a folder feed, read from the NuGet config files the way NuGet reads them, pure. The
 /// feed is registered machine-wide by <c>critterstack setup</c>, never in a committed <c>nuget.config</c>; a repository whose own config clears the
 /// inherited sources, or maps packages to sources, hides it, and a pin moved to a version nothing can restore is a broken build.
 /// </summary>

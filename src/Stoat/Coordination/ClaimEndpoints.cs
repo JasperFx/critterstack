@@ -11,29 +11,29 @@ namespace Stoat.Coordination;
 // `session` is the Claude Code session id ($CLAUDE_CODE_SESSION_ID), kept on the claim as the
 // claimant said it; leaseMinutes defaults to the claim model's 30 and clamps to 240.
 
-/// <param name="Where"><c>cloud</c> for a cloud agent (stoat#140), whose lease it renews itself through <c>report</c>.</param>
-/// <param name="Link">A cloud agent's session page, shown on the card (stoat#140).</param>
+/// <param name="Where"><c>cloud</c> for a cloud agent, whose lease it renews itself through <c>report</c>.</param>
+/// <param name="Link">A cloud agent's session page, shown on the card.</param>
 public record ClaimNodeRequest(string Agent, double? LeaseMinutes = null, string? Session = null, string? Where = null, string? Link = null, string? Repository = null);
 
-/// <param name="Pr">The pull request the holder opened for an issue node, in its repository (stoat#265): linked however its body is worded.</param>
+/// <param name="Pr">The pull request the holder opened for an issue node, in its repository: linked however its body is worded.</param>
 public record ReportNodeRequest(string Agent, string? Note = null, double? LeaseMinutes = null, string? Session = null, string? Link = null,
     IReadOnlyList<string>? LeftOut = null, int? ScopeDone = null, int? ScopeTotal = null, int? Pr = null);
 
-/// <summary>A PR to link to an issue node (stoat#265). <c>Repo</c> left out is the node's.</summary>
+/// <summary>A PR to link to an issue node. <c>Repo</c> left out is the node's.</summary>
 public record LinkPrRequest(int Number, string? Repo = null, string? Url = null, string? By = null);
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>stoat#68: who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
+/// <summary>Who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
 public record NodeApprovalRequest(string? By);
 
-/// <summary>stoat#127: a column's "approve all" — the nodes a person confirmed, and who.</summary>
+/// <summary>A column's "approve all" — the nodes a person confirmed, and who.</summary>
 public record NodesApprovalRequest(IReadOnlyList<string>? Nodes, string? By);
 
 /// <summary>Who, a person, is making a decision on a node: accepting partial work, marking their node done.</summary>
 public record PersonRequest(string? By);
 
-/// <summary>The pin-bump PR a consume node rides (stoat#226).</summary>
+/// <summary>The pin-bump PR a consume node rides.</summary>
 public record BumpPrRequest(string Repo, int Number, string Url, string? By);
 
 /// <summary>A node the batch go-ahead left alone, and why.</summary>
@@ -45,23 +45,23 @@ public record NodesApprovalResult(IReadOnlyList<string> Approved, IReadOnlyList<
 /// <summary>How a node's PR lands: <c>manual-review</c> or <c>merge-on-green</c>.</summary>
 public record NodeMergePolicyRequest(string Merge, string? By);
 
-/// <summary>stoat#55: the holder's steps, each { id, title, gate?, runTag? }.</summary>
+/// <summary>The holder's steps, each { id, title, gate?, runTag? }.</summary>
 public record DeclareNodeStepsRequest(string Agent, IReadOnlyList<ClaimStepSpec> Steps);
 
 public record ReportNodeStepRequest(string Agent, string State, string? Note = null, int? ExitCode = null);
 
-/// <summary>The holder asks a person something (stoat#114). The REST twin does not park: poll the node, or use ask_person.</summary>
+/// <summary>The holder asks a person something. The REST twin does not park: poll the node, or use ask_person.</summary>
 public record AskPersonRequest(string Agent, string Text, IReadOnlyList<string>? Options = null, string? Session = null, string? Needs = null,
     string? Recommended = null);
 
-/// <summary>A person's answer to a question (stoat#114).</summary>
+/// <summary>A person's answer to a question.</summary>
 public record AnswerQuestionRequest(string Answer, string? By);
 
 /// <summary>One ready node across plans — <c>Node.Plan</c> names the home plan.</summary>
 public record ReadyView(IReadOnlyList<NodeStatusView> Ready);
 
 /// <summary>
-/// REST twins of the MCP work loop (stoat#19): next-ready / claim / report / release for an
+/// REST twins of the MCP work loop: next-ready / claim / report / release for an
 /// agent that can reach the HTTP API but has no MCP client — without these, such an agent can
 /// author and observe plans yet works UNCLAIMED, and the board's claims column lies by
 /// omission. Same commands, same handlers, same lease semantics as the tools; the endpoints
@@ -171,14 +171,14 @@ public static class ClaimEndpoints
         if (!result.Succeeded)
             return Results.Conflict(new { errors = new[] { $"no live claim on '{slug}/{id}' held by '{request.Agent}' — claim first" } });
 
-        // report_node's pr (stoat#265): the holder links the PR it opened.
+        // report_node's pr: the holder links the PR it opened.
         var linked = request.Pr is { } number ? await bus.InvokeAsync<PlanCommandResult>(new LinkNodePr(slug, id, number, request.Agent), ct) : null;
         return linked is { Succeeded: false }
             ? Results.Ok(new { reported = true, expiresAt = result.Claim!.ExpiresAt, gateRunning = result.GateRunning, prLinked = false, prErrors = linked.Errors })
             : Results.Ok(new { reported = true, expiresAt = result.Claim!.ExpiresAt, gateRunning = result.GateRunning, prLinked = linked is not null ? true : (bool?)null });
     }
 
-    /// <summary>Declare the holder's steps on its claim (stoat#55). 409 when someone else holds the
+    /// <summary>Declare the holder's steps on its claim. 409 when someone else holds the
     /// node or nobody does — the same answer a report gets.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/steps")]
     public static async Task<IResult> DeclareSteps(
@@ -188,7 +188,7 @@ public static class ClaimEndpoints
             new DeclareClaimSteps(NodeClaim.KeyFor(slug, id), request.Agent, request.Steps ?? []), ct));
     }
 
-    /// <summary>The holder asks a person something (stoat#114): 200 with the question, 409 when the asker does not hold
+    /// <summary>The holder asks a person something: 200 with the question, 409 when the asker does not hold
     /// the node. Does not wait — <c>ask_person</c> is the parking twin.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/questions")]
     public static async Task<IResult> Ask(string slug, string id, AskPersonRequest request, IMessageBus bus, CancellationToken ct)
@@ -198,8 +198,8 @@ public static class ClaimEndpoints
                 request.Recommended), ct));
     }
 
-    /// <summary>A person answers (stoat#114), whichever way the question is routed. The lead's MCP twin
-    /// (<c>answer_question</c>, stoat#120) answers only a question marked for an agent; this one is a person's.</summary>
+    /// <summary>A person answers, whichever way the question is routed. The lead's MCP twin
+    /// (<c>answer_question</c>) answers only a question marked for an agent; this one is a person's.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/questions/{questionId}/answer")]
     public static async Task<IResult> Answer(
         string slug, string id, string questionId, AnswerQuestionRequest request, IMessageBus bus, CancellationToken ct)
@@ -213,7 +213,7 @@ public static class ClaimEndpoints
             ? Results.Ok(new { recorded = result.Appended, question = result.Question })
             : Results.Conflict(new { errors = result.Errors });
 
-    /// <summary>Report where one declared step stands (stoat#55).</summary>
+    /// <summary>Report where one declared step stands.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/steps/{stepId}")]
     public static async Task<IResult> ReportStep(
         string slug, string id, string stepId, ReportNodeStepRequest request, IMessageBus bus, CancellationToken ct)
@@ -237,9 +237,9 @@ public static class ClaimEndpoints
     /// <summary>Release your claim. Status stays whatever observation says — finishing is
     /// proven by the issue closing or the suite passing, never by this call.</summary>
     /// <summary>
-    /// A person's go-ahead for the agent loop to claim this issue node (stoat#68). 200 with the
+    /// A person's go-ahead for the agent loop to claim this issue node. 200 with the
     /// node's plan; 400 for a node that takes none. Over MCP only the plan's live lead relays a person's
-    /// go-ahead (stoat#244, <c>approve_for_agents</c>): an agent that can approve its own work is no checkpoint.
+    /// go-ahead (<c>approve_for_agents</c>): an agent that can approve its own work is no checkpoint.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/approve")]
     public static async Task<IResult> Approve(
@@ -249,7 +249,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person's go-ahead for several issue nodes at once: a board column's "approve all" (stoat#127). Each node
+    /// A person's go-ahead for several issue nodes at once: a board column's "approve all". Each node
     /// is judged against the status as it stands (<see cref="GoAhead.WhyNot"/>): one that went done, lost its
     /// binding or was approved since the person confirmed is skipped and named, never approved behind their back.
     /// The rest get one <see cref="NodeApprovedForAgents"/> each, with the same by and at. 400 for an empty list,
@@ -271,7 +271,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// The batch go-ahead's decision, for the endpoint and the lead's relay (stoat#244) alike: each node judged against the status as it
+    /// The batch go-ahead's decision, for the endpoint and the lead's relay alike: each node judged against the status as it
     /// stands, the rest approved with one by and at. The status code says how it went (200, 400, 404, 409).
     /// </summary>
     public static async Task<(NodesApprovalResult? Approved, IReadOnlyList<string> Errors, int Status)> ApproveManyAsync(
@@ -310,7 +310,7 @@ public static class ClaimEndpoints
         return (new NodesApprovalResult(approve, skipped), [], StatusCodes.Status200OK);
     }
 
-    /// <summary>Take several nodes' go-ahead back (a column's "withdraw all", stoat#127): <c>?node=a&amp;node=b&amp;by=</c>.
+    /// <summary>Take several nodes' go-ahead back (a column's "withdraw all"): <c>?node=a&amp;node=b&amp;by=</c>.
     /// A node without one is left alone.</summary>
     [WolverineDelete("/api/plans/{slug}/approve")]
     public static async Task<IResult> WithdrawMany(string slug, HttpRequest request, [NotBody] IMessageBus bus)
@@ -323,8 +323,8 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person accepts a node's partial work as enough (stoat#200): it counts as done, its dependents go on, and what was left out stays
-    /// said. A person's, relayed over MCP only by the plan's live lead (stoat#244): a worker able to accept its own partial is no check at all.
+    /// A person accepts a node's partial work as enough: it counts as done, its dependents go on, and what was left out stays
+    /// said. A person's, relayed over MCP only by the plan's live lead: a worker able to accept its own partial is no check at all.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-partial")]
     public static async Task<IResult> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
@@ -332,7 +332,7 @@ public static class ClaimEndpoints
         return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
-    /// <summary>A person sends accepted partial work back (stoat#229): the node reads partial again and its dependents wait. People only.</summary>
+    /// <summary>A person sends accepted partial work back: the node reads partial again and its dependents wait. People only.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-partial")]
     public static async Task<IResult> WithdrawPartialAccept(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
     {
@@ -341,7 +341,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person says a node of theirs is done (stoat#199). A person's (the lead relays it, stoat#244), and refused for anything but a person's node:
+    /// A person says a node of theirs is done. A person's (the lead relays it), and refused for anything but a person's node:
     /// every other node is done by what was observed, and an asserted done there would break that.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/done")]
@@ -358,7 +358,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// Set how an issue or pr node's PR lands, from the card's pill. A person's, like the go-ahead (the lead relays it, stoat#244): an
+    /// Set how an issue or pr node's PR lands, from the card's pill. A person's, like the go-ahead (the lead relays it): an
     /// agent that could switch its own PR to merge-on-green would skip the review it is waiting for.
     /// Plan authoring (<c>change_plan_node</c>) can still set it when a plan is written.
     /// </summary>
@@ -398,7 +398,7 @@ public static class ClaimEndpoints
             : Results.Conflict(new { errors = new[] { $"no live claim on '{slug}/{id}' held by '{request.Agent}'" } });
     }
 
-    /// <summary>The pin-bump PR a consume node's pin rides (stoat#226), recorded by whoever opened or found it, so the sweep observes it and
+    /// <summary>The pin-bump PR a consume node's pin rides, recorded by whoever opened or found it, so the sweep observes it and
     /// the node's merge policy applies.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/bump-pr")]
     public static async Task<IResult> RecordPinBumpPr(string slug, string id, BumpPrRequest request, IMessageBus bus, CancellationToken ct)
@@ -407,7 +407,7 @@ public static class ClaimEndpoints
             new RecordBumpPr(slug, id, request.Repo, request.Number, request.Url, request.By ?? "agent"), ct));
     }
 
-    /// <summary>A PR linked to an issue node (stoat#265) by someone other than the claim's holder, with no claim, like the pin-bump PR's.
+    /// <summary>A PR linked to an issue node by someone other than the claim's holder, with no claim, like the pin-bump PR's.
     /// The holder's own way is <c>report_node</c>'s <c>pr</c>.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/linked-pr")]
     public static async Task<IResult> LinkPr(string slug, string id, LinkPrRequest request, IMessageBus bus, CancellationToken ct)

@@ -10,7 +10,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// Hard archive (stoat#96) against the real store: an archived plan is purged with its claims and
+/// Hard archive against the real store: an archived plan is purged with its claims and
 /// baselines, its YAML is written out first, and nothing brings it back that a person did not ask for.
 /// Each refusal has a test named for the answer it refuses.
 /// </summary>

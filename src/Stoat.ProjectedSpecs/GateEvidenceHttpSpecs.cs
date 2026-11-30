@@ -10,7 +10,7 @@ using Stoat.Coordination.Gates;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#98 over REST, and <c>critterstack gate exec</c> end to end against the booted host: a gate whose
+/// Over REST, and <c>critterstack gate exec</c> end to end against the booted host: a gate whose
 /// suite reports to no Bobcat monitor is still proven by observation, and an agent's word moves it
 /// only where a person said it may.
 /// </summary>
@@ -275,7 +275,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [Fact]
     public async Task A_gate_of_declared_steps_is_done_only_when_every_step_has_passed_under_gate_exec()
     {
-        // Given a gate that declares two steps (stoat#99)
+        // Given a gate that declares two steps
         await Host.Scenario(x =>
         {
             x.Post.Json(new CreatePlanRequest("stepped", "Stepped", null, null, "spec")).ToUrl("/api/plans");
@@ -338,7 +338,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [Fact]
     public async Task Gate_run_runs_every_declared_step_side_by_side_and_records_each_one()
     {
-        // Given a gate of six steps that all finish at the same moment (stoat#155)
+        // Given a gate of six steps that all finish at the same moment
         var steps = Enumerable.Range(1, 6).Select(i => new GateStepSpec { Id = $"step{i}", Run = "/bin/sh -c 'sleep 0.3'" }).ToArray();
         await givenAGateOfStepsAsync(steps);
         var log = new StringWriter();
@@ -394,7 +394,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [Fact]
     public async Task A_step_passed_under_another_command_than_declared_does_not_count()
     {
-        // Given a gate whose one step declares its command (stoat#122)
+        // Given a gate whose one step declares its command
         await Host.Scenario(x =>
         {
             x.Post.Json(new CreatePlanRequest("declared", "Declared", null, null, "spec")).ToUrl("/api/plans");

@@ -7,7 +7,7 @@ import MemoriesView from '../MemoriesView.vue'
 import { useMemoriesStore } from '@/stores/memories-store'
 
 /**
- * stoat#73 — the memories screen against a stubbed wire. What is worth pinning is the screen's
+ * The memories screen against a stubbed wire. What is worth pinning is the screen's
  * own behaviour: the URL is the state, a revision sends only what changed and says who, and a
  * memory an agent changes elsewhere refreshes here.
  */

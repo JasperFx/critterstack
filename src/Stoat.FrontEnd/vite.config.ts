@@ -5,7 +5,7 @@ import vue from "@vitejs/plugin-vue";
 
 // The /api proxy targets the critterstack host's fixed dev port. ws: true carries the SignalR
 // websocket upgrade for /api/messages through the same proxy. critterstack binds 5526 (coordination) and
-// 5527 (its run receiver); 5525 is `bobcat ui`'s (stoat#128), and the two run side by side.
+// 5527 (its run receiver); 5525 is `bobcat ui`'s, and the two run side by side.
 // CRITTERSTACK_URL (or the earlier STOAT_URL) points a second dev server at a second host, beside the one on 5526.
 const stoatUrl = process.env.CRITTERSTACK_URL ?? process.env.STOAT_URL ?? "http://localhost:5526";
 
@@ -27,7 +27,7 @@ export default defineConfig({
         target: stoatUrl,
         ws: true,
         changeOrigin: true,
-        // A runner Start must come from Stoat's own origin (stoat#245). Through this proxy the page's origin is the dev
+        // A runner Start must come from Stoat's own origin. Through this proxy the page's origin is the dev
         // server's, so a request the dev server's own page sent is said to come from the target. Any other origin passes
         // through unchanged, and Stoat refuses it.
         configure: (proxy) => {

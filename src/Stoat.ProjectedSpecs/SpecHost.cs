@@ -42,7 +42,7 @@ public sealed class SpecHost : IAsyncLifetime
         // start — found 2026-10-02 as a "Calculator.Specs" run from /code/somewhere on the real board.
         Environment.SetEnvironmentVariable("BOBCAT_MONITOR_DATA", Path.Combine(dataPath, "runs"));
 
-        // ...and never the box's real purged folder (stoat#96). Unset, a spec that purges a plan
+        // ...and never the box's real purged folder. Unset, a spec that purges a plan
         // writes its YAML into ~/.critterstack/purged, beside the exports of plans a person actually purged.
         Environment.SetEnvironmentVariable("Stoat__PurgedPath", Path.Combine(dataPath, "purged"));
 
@@ -54,7 +54,7 @@ public sealed class SpecHost : IAsyncLifetime
         // session driving the specs (dogfood log, 2026-08-31).
         Environment.SetEnvironmentVariable("Stoat__Pollers", "false");
 
-        // ...and no reading this box's GitHub through `gh auth token` (stoat#168) for the node detail's prose.
+        // ...and no reading this box's GitHub through `gh auth token` for the node detail's prose.
         Environment.SetEnvironmentVariable("Stoat__GitHubTokenFromGh", "false");
 
         // No daemon and no store->Wolverine relay: every projection the specs read is Inline, and

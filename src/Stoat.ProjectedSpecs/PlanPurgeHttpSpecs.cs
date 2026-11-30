@@ -6,7 +6,7 @@ using Stoat.Coordination;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#96 over REST: the purge route's answers, and the archived list the plans page reads.
+/// Over REST: the purge route's answers, and the archived list the plans page reads.
 /// What a purge deletes, and what stops it coming back, is pinned in <c>PlanPurgeTests</c>; this
 /// pins the wire, status code by status code.
 /// </summary>

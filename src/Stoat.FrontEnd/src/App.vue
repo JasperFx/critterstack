@@ -15,7 +15,7 @@ import { loadRepoIcons } from '@/lib/repoIcons'
 const connectionStore = useConnectionStore()
 const route = useRoute()
 const { connect } = useSignalR()
-// stoat#141: one chat for the whole app, opened from the alert, the ready board's strip or a card's question.
+// One chat for the whole app, opened from the alert, the ready board's strip or a card's question.
 const chat = useChatStore()
 
 const showAbout = ref(false)
@@ -51,17 +51,17 @@ const onBoard = computed(
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
         <router-link to="/plans" class="bm-tab" :class="{ 'is-active': onPlans }">Plans</router-link>
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
-        <!-- The run board is `bobcat ui`'s (stoat#128). -->
+        <!-- The run board is `bobcat ui`'s. -->
         <a :href="bobcatUiHref('/runs')" target="_blank" rel="noopener" class="bm-tab" :class="{ 'is-active': onRuns }">Runs ↗</a>
         <router-link to="/memories" class="bm-tab" :class="{ 'is-active': onMemories }">Memories</router-link>
         <router-link to="/event-model" class="bm-tab" :class="{ 'is-active': onEventModel }">Event Model</router-link>
       </nav>
-      <!-- stoat#141: what waits on a person, reachable from every page. -->
+      <!-- what waits on a person, reachable from every page. -->
       <NeedsHumanAlert class="bm-topbar-alert" />
       <ActorName />
       <a :href="docs.href" target="_blank" rel="noopener" class="bm-topbar-docs" :title="`Docs: ${docs.title}`" data-testid="page-docs">Docs ↗</a>
       <button type="button" class="bm-about-trigger" title="About critterstack" aria-label="About critterstack" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
-      <!-- stoat#239: below 1280px the word gives way to its dot, and the tooltip keeps it. -->
+      <!-- below 1280px the word gives way to its dot, and the tooltip keeps it. -->
       <div class="bm-connection" :data-status="connectionStore.status" :title="connectionStore.status" data-testid="connection">
         <span class="bm-connection-dot" aria-hidden="true"></span>
         <span class="bm-connection-word">{{ connectionStore.status }}</span>
@@ -183,7 +183,7 @@ const onBoard = computed(
 }
 
 /*
- * stoat#239: at a 1,024px window the bar wanted 1,224px once the machine controls joined it (#236), so Docs, ⓘ and the connection
+ * At a 1,024px window the bar wanted 1,224px once the machine controls joined it (#236), so Docs, ⓘ and the connection
  * spilled past the edge. Below 1280px the tabs and gaps tighten and the connection is its dot; the ⚑ and the machine's count never go.
  */
 @media (max-width: 1279px) {

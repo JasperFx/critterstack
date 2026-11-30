@@ -34,11 +34,11 @@ public sealed class StoatObservationReader : IObservationReader
     private readonly Leads.LeadPresence? _leads;
 
     /// <param name="runs">The run console's registry, when it is composed into this host: the source of
-    /// a running gate's live progress (stoat#99). Absent, gates simply carry none.</param>
+    /// a running gate's live progress. Absent, gates simply carry none.</param>
     /// <param name="checkCounts">Open PRs' CI counts from the GitHub sweep, in memory. Absent, a PR
     /// carries its verdict and no counts.</param>
-    /// <param name="gitHubHealth">Why the GitHub sweep cannot see GitHub (stoat#168). Absent, a never-observed node says nothing.</param>
-    /// <param name="leads">The plans' leads heard from lately (stoat#120), in memory. Absent, no lead is alive.</param>
+    /// <param name="gitHubHealth">Why the GitHub sweep cannot see GitHub. Absent, a never-observed node says nothing.</param>
+    /// <param name="leads">The plans' leads heard from lately, in memory. Absent, no lead is alive.</param>
     public StoatObservationReader(IDocumentSessionFactory store, Stoat.Console.Runs.MonitorRunRegistry? runs = null,
         CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null)
     {
@@ -95,7 +95,7 @@ public sealed class StoatObservationReader : IObservationReader
         var repositories = new RepositoryRegistry(
             (await session.Query<RepositoryRecord>().ToListAsync(ct)).Where(x => !x.Archived));
 
-        // A run whose critterstack gate exec process is gone is abandoned now, not six hours from now (stoat#107).
+        // A run whose critterstack gate exec process is gone is abandoned now, not six hours from now.
         var machine = Environment.MachineName;
         var gates = new Gates.GateEvidenceCache(await session.Query<Gates.GateEvidence>().ToListAsync(ct), DateTimeOffset.UtcNow,
             run => Gates.GateRunLiveness.IsGone(run, machine, Gates.GateRunLiveness.IsAlive));
@@ -110,7 +110,7 @@ public sealed class StoatObservationReader : IObservationReader
             Repositories = repositories,
             Gates = gates,
             LiveRuns = live,
-            // Which tests a red gate's runs failed (stoat#269): memory, read only for the runs a red gate names, never stored.
+            // Which tests a red gate's runs failed: memory, read only for the runs a red gate names, never stored.
             FailingTests = _runs is { } registry
                 ? new Gates.FailingTestCache(runId => registry.Read(runId, Gates.GateFailures.From))
                 : new Gates.FailingTestCache(),

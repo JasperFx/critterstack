@@ -3,7 +3,7 @@ import type { ScenarioState, StepState } from '@/stores/runs-store'
 import { narrativeFor, type NarrativeStatus } from './narrative'
 
 /**
- * One rendered specification (stoat#61), whichever lane authored it.
+ * One rendered specification, whichever lane authored it.
  *
  * A `.feature` scenario and a projected xUnit/TUnit test are the same artifact seen from two
  * authoring styles, and Bobcat renders both through one model (`SpecRender`) for exactly that
@@ -19,9 +19,9 @@ import { narrativeFor, type NarrativeStatus } from './narrative'
 /**
  * `errored` is a step that ended in an exception, kept apart from `failed` (an assertion that
  * disagreed) because the two render differently: an exception's stack goes to the bottom of the
- * specification, a disagreement's message stays on the line (stoat#60).
+ * specification, a disagreement's message stays on the line.
  *
- * `not-run` and `pending` are PLANNED steps no recorded step reached (stoat#59). Which one depends
+ * `not-run` and `pending` are PLANNED steps no recorded step reached. Which one depends
  * on the scenario, not the step: once it has a verdict the rest of the plan was not run; while it
  * is still going, the rest of the plan simply has not happened yet.
  */
@@ -48,7 +48,7 @@ export interface SpecRow {
   lines: SpecLine[]
 }
 
-/** An exception, rendered once, at the bottom of the specification (stoat#60). */
+/** An exception, rendered once, at the bottom of the specification. */
 export interface ExceptionPanel {
   key: string
   /** The sentence of the step that threw — what the reader scans the panel list by. */
@@ -207,7 +207,7 @@ export function specificationFor(scenario: SpecSource): Specification {
   const explained = lines.some(
     (line) => line.kind === 'step' && (line.status === 'failed' || line.status === 'errored'),
   )
-  // An Acceptance spec not yet passing (stoat#133) explains itself the same way: its message is why.
+  // An Acceptance spec not yet passing explains itself the same way: its message is why.
   const failedScenario =
     scenario.status === 'failed' || scenario.status === 'aborted' || scenario.status === 'acceptance-failing'
 
@@ -221,7 +221,7 @@ export function specificationFor(scenario: SpecSource): Specification {
 
 export interface TextSegment {
   text: string
-  /** True when this run of characters came from an input value (stoat#59). */
+  /** True when this run of characters came from an input value. */
   value: boolean
 }
 
@@ -254,7 +254,7 @@ export type CellVerdict = 'passed' | 'failed' | 'errored' | 'other'
 
 /**
  * `missing` and `invalid` are failures — they are two of ResultStatus's six words, and a cell
- * carrying either did not match (stoat#63). Folding them into `other` left them uncoloured, which
+ * carrying either did not match. Folding them into `other` left them uncoloured, which
  * on a set verification read as "not a failure".
  */
 export function verdictOf(cell: StepCell): CellVerdict {
@@ -274,7 +274,7 @@ export function verdictOf(cell: StepCell): CellVerdict {
 }
 
 /**
- * A row a set verification reported as absent from one side (stoat#63): `missing` — the
+ * A row a set verification reported as absent from one side: `missing` — the
  * specification expected it and it was not found — or `extra` — it was found and the
  * specification does not describe it.
  */
@@ -309,12 +309,12 @@ export interface CellTable {
 }
 
 /**
- * A step's cells split the way they render (stoat#58): the ones that belong to the sentence
+ * A step's cells split the way they render: the ones that belong to the sentence
  * (`rowIndex < 0`), and the ones that form a table, reassembled into a grid from the step's
  * `columns` and each cell's row. A table cell whose name the columns do not list still gets a
  * column — dropping a comparison because a publisher forgot to announce it would hide exactly the
  * cell someone needs. A row marker (`missing-row` / `extra-row`) is the exception: it becomes the
- * row's `marker`, never a column (stoat#63).
+ * row's `marker`, never a column.
  */
 function lastNamed(cells: StepCell[], name: string): StepCell | null {
   for (let i = cells.length - 1; i >= 0; i--) {
@@ -351,7 +351,7 @@ export function cellsOf(cells: StepCell[], columns: string[]): { sentence: StepC
       // The LAST cell for a column wins: a decision table sends the literal's `ok` cell first and
       // the comparison for the same column after it, which supersedes it — the README's own words.
       // Taking the first showed the empty literal over a red "expected '5', got '4'" (found live on
-      // a slow table, stoat#62).
+      // a slow table).
       return { index, marker, cells: names.map((name) => lastNamed(values, name)) }
     })
 

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { bobcatUiHref, bobcatUiReachable, bobcatUiUrl } from '@/lib/bobcatUi'
 
 /**
- * What `/runs`, `/runs/:runId` and a run's specification page are now (stoat#128): a link to the
+ * What `/runs`, `/runs/:runId` and a run's specification page are now: a link to the
  * same page on `bobcat ui`. The run board was a copy of Bobcat's, and Bobcat keeps it; Stoat keeps
  * the runs themselves, for gates and the run tools, on its own receiver.
  *

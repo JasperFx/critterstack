@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { detailText, detailTitle, detailWarns, gateRow, liveProgress, progressWidth } from '@/lib/cardProgress'
 import type { NodeStatus } from '@/stores/plans-store'
 
-/** The card's progress helpers (stoat#273): what NodeCardBody draws, from a NodeStatus and the run store's lookup alone. */
+/** The card's progress helpers: what NodeCardBody draws, from a NodeStatus and the run store's lookup alone. */
 function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'n', kind: 'issue', title: 'N', status: 'open', ready: false, ref: null, detail: null, observedTitle: null, assignees: null,

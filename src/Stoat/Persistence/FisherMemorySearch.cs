@@ -15,7 +15,7 @@ namespace Stoat.Persistence;
 /// <para>
 /// It still names the store — but no longer for the reason it was written. This class said "the
 /// document contract has no search", and that was the use case jasperfx#842 was written from;
-/// since stoat#45 the vector leg goes through <see cref="IDocumentSearchOperations"/> on the
+/// the vector leg goes through <see cref="IDocumentSearchOperations"/> on the
 /// contract's own <c>Search</c> accessor and names nothing. What is left store-named is the
 /// LEXICAL leg: bm25 column weights, a <c>PrefixSearch</c> fallback and an <c>IsOneOf</c> the
 /// translator insists on have no spelling on the contract. That, and not vector search, is what
@@ -30,7 +30,7 @@ namespace Stoat.Persistence;
 /// deliberate label; a body mention is just a mention.
 /// </para>
 /// <para>
-/// ⚠️ <b>The prefix search always runs</b> (stoat#82). It used to be a fallback for when the plain
+/// ⚠️ <b>The prefix search always runs</b>. It used to be a fallback for when the plain
 /// search found NOTHING, so one whole-word hit anywhere — a memory mentioning "Wolverine docs" —
 /// hid every memory that only said "WolverineFx". Fusing the two keeps whole-word hits first
 /// without a rule saying so: a whole word is also a prefix of itself, so it is found by both
@@ -47,7 +47,7 @@ namespace Stoat.Persistence;
 /// LINQ translates alike, and the set is small.
 /// </para>
 /// <para>
-/// <b>The fusion is <see cref="ReciprocalRankFusion"/>'s, not this class's</b> (stoat#45). This
+/// <b>The fusion is <see cref="ReciprocalRankFusion"/>'s, not this class's</b>. This
 /// held a fourth copy of <c>1/(k + rank)</c> alongside the three the stores each had; the shared
 /// one fuses BY KEY, which is the shape here — the FTS5 index is on the record and the vector on
 /// <see cref="MemoryEmbedding"/>, so the two legs meet on the memory id rather than on a document.
@@ -159,7 +159,7 @@ public sealed class FisherMemorySearch : IMemorySearch
         ///         <see cref="MemoryVectorProjection"/> sets out.
         ///     </para>
         ///     <para>
-        ///         <b>Scope and archived narrow INSIDE the search</b> (stoat#52). They could not until
+        ///         <b>Scope and archived narrow INSIDE the search</b>. They could not until
         ///         <see cref="MemoryEmbedding"/> carried them: the filter is over the document being
         ///         searched, and those two live on <see cref="MemoryRecord"/>, the document this joins
         ///         to afterwards. So the recall used to lose its ENTIRE semantic leg whenever the
@@ -168,12 +168,12 @@ public sealed class FisherMemorySearch : IMemorySearch
         ///     </para>
         ///     <para>
         ///         ⚠️ <b>Null scope is tolerated on purpose, and is not dead weight.</b> An embedding
-        ///         written before stoat#52 has no scope until <see cref="MemoryNarrowingBackfill"/>
+        ///         written before the narrowing fields has no scope until <see cref="MemoryNarrowingBackfill"/>
         ///         reaches it, and a filter that excluded nulls would drop those memories from every
         ///         scoped recall — turning a degraded leg into a wrong one, which is worse than the bug
         ///         being fixed. Letting them through and leaving them to the post-filter below is
         ///         exactly the old behaviour for exactly those documents, and converges as the backfill
-        ///         runs. Drop the clause when no store predating stoat#52 is left.
+        ///         runs. Drop the clause when no store predating the narrowing fields is left.
         ///     </para>
         ///     <para>
         ///         <b>Tags still narrow after the fact</b>, as they do in the lexical leg above and for
@@ -217,7 +217,7 @@ public sealed class FisherMemorySearch : IMemorySearch
 
             var vector = await _embeddings.GenerateEmbeddingAsync(text, ct).ConfigureAwait(false);
 
-            // Through the document contract's own Search accessor (stoat#45). This used to cast the
+            // Through the document contract's own Search accessor. This used to cast the
             // session to Fisher's IQuerySession, because vector search hung off each store's session
             // and the contract had none; the accessor is what jasperfx#842 added, and Stoat is the
             // use case it was written from. The lexical leg above still names the store, and says why.

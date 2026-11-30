@@ -135,7 +135,7 @@ public class IdleShutdownTests
 }
 
 /// <summary>
-/// Stoat's run receiver must never be the address a publisher probes by default (stoat#128): that
+/// Stoat's run receiver must never be the address a publisher probes by default: that
 /// is `bobcat ui`'s, and a Stoat squatting on it is the "either Stoat or the UI, not both" the issue
 /// was opened to end. The two constants live on each side of the layering rule (the console does
 /// not reference Bobcat's publisher outside this test), so this pins them against each other.

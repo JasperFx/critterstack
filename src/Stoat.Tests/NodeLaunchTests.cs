@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#176: a ready node nobody is on says whether it is free to take, or what holds it.</summary>
+/// <summary>A ready node nobody is on says whether it is free to take, or what holds it.</summary>
 public class NodeLaunchTests
 {
     private static readonly DateTimeOffset Noon = new(2026, 10, 26, 12, 0, 0, TimeSpan.Zero);

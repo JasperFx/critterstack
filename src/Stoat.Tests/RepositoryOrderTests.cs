@@ -7,7 +7,7 @@ using Stoat.Coordination.Repositories;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#240: a plan's repositories, and so its runner rows and bands, read upstream first.</summary>
+/// <summary>A plan's repositories, and so its runner rows and bands, read upstream first.</summary>
 public class RepositoryOrderTests
 {
     private static PlanStatusView status(string yaml, RepositoryRegistry? repositories = null)

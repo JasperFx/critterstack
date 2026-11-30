@@ -124,7 +124,7 @@ export function relayToStore(message: unknown): void {
       void model.loadHalves()
       break
     }
-    // stoat#91 — a tool's warnings were pushed, or one was dismissed or restored. Same shape as the model: a name, and
+    // A tool's warnings were pushed, or one was dismissed or restored. Same shape as the model: a name, and
     // the page re-reads its GET.
     case 'model_warnings_changed':
       void useEventModelStore().loadWarnings()
@@ -137,7 +137,7 @@ export function relayToStore(message: unknown): void {
       if (update?.slug && update.status) usePlansStore().applyStatus(update.slug, update.status)
       break
     }
-    // A memory was recorded, revised, refiled, linked, archived or restored (stoat#39) — by an
+    // A memory was recorded, revised, refiled, linked, archived or restored — by an
     // agent over MCP as often as by this screen. Hand-written below the marker for the same reason
     // as event_model_changed: it is not a MonitorEvent.
     case 'memory_changed':

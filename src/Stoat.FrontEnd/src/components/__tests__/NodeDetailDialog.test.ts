@@ -7,7 +7,7 @@ import { useRunsStore } from '@/stores/runs-store'
 import type { NodeDetail, NodeGitHub } from '@/lib/nodeDetail'
 
 /**
- * stoat#139: a card zoomed in. The wire is stubbed with the shapes NodeDetails.cs and GitHubProse.cs serve; what is
+ * A card zoomed in. The wire is stubbed with the shapes NodeDetails.cs and GitHubProse.cs serve; what is
  * pinned is what the modal makes of them: the readiness and binding up top, GitHub's Markdown rendered without ever
  * injecting HTML, a failing check's log tail, neighbours that zoom, the card's actions, and live updates.
  */
@@ -209,7 +209,7 @@ describe('NodeDetailDialog', () => {
     expect(reads()).toBe(2)
   })
 
-  /** stoat#157: a test-run gate zoomed in — its steps as a list, each step's run, the bar while one is in flight. */
+  /** A test-run gate zoomed in — its steps as a list, each step's run, the bar while one is in flight. */
   describe('a test-run gate', () => {
     const RUNNING = '9a1f1a1e-0000-0000-0000-000000000002'
     const FINISHED = '9a1f1a1e-0000-0000-0000-000000000001'
@@ -268,7 +268,7 @@ describe('NodeDetailDialog', () => {
       expect(steps[2]!.text()).toContain('critterstack gate exec outbox/fix --step docs -- <command>')
     })
 
-    it('lists a card per unit for a step that ran a Bobcat Gate, the running unit with its own bar (stoat#167)', async () => {
+    it('lists a card per unit for a step that ran a Bobcat Gate, the running unit with its own bar', async () => {
       const units = [
         { name: 'CoreTests.net10.0', runId: FINISHED, suite: 'CoreTests', state: 'passed', exitCode: 0, at: '2026-10-16T08:58:30Z' },
         { name: 'PostgresqlTests.net9.0', runId: RUNNING, suite: 'PostgresqlTests', state: 'running', exitCode: null, at: '2026-10-16T09:05:00Z' },
@@ -363,7 +363,7 @@ describe('NodeDetailDialog', () => {
       expect(done.find('[data-test="gate-incomplete"]').exists()).toBe(true)
     })
 
-    it('says a step killed at its declared timeout timed out, with its limit (stoat#154)', async () => {
+    it('says a step killed at its declared timeout timed out, with its limit', async () => {
       answers = {
         detail: detail({
           node: gate({

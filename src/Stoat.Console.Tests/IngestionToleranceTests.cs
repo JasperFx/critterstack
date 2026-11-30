@@ -6,7 +6,7 @@ using Stoat.Console.Runs;
 namespace Stoat.Console.Tests;
 
 /// <summary>
-/// stoat#157: a record kind this console has no contract for never costs the batch it came in. Binding
+/// A record kind this console has no contract for never costs the batch it came in. Binding
 /// the batch as <c>MonitorEvent[]</c> rejected all of it when one record's <c>type</c> was unknown — a
 /// newer Bobcat's additive record (bobcat#771 found it) took run_started and run_finished down with it.
 /// Beside it, the fields bobcat#771 adds to run_progress and run_finished, read from raw JSON: first because the

@@ -3,7 +3,7 @@ import { addBaseFix, baseFixTitle, brokeBaseLine, brokeBaseTitle, offersBaseFix,
 import type { BrokeBase } from '@/stores/plans-store'
 
 /**
- * stoat#259: bobcat#819 moved Bobcat to net11.0, main went red with NETSDK1045, and the card that did it read a calm done. The card
+ * Bobcat#819 moved Bobcat to net11.0, main went red with NETSDK1045, and the card that did it read a calm done. The card
  * leads with which merge turned main red, in amber, on the detail line it already has.
  */
 describe('brokeBaseLine', () => {
@@ -22,7 +22,7 @@ describe('brokeBaseLine', () => {
     expect(brokeBaseTitle({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } })).toContain('Its fix is bobcat-net11/bobcat-core-tfm-fix-main')
   })
 
-  // stoat#260: the need carries a button that adds the fix node.
+  // The need carries a button that adds the fix node.
   it('offers the fix node only while nothing fixes the red', () => {
     expect(offersBaseFix({ brokeBase: broke })).toBe(true)
     expect(offersBaseFix({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } })).toBe(false)

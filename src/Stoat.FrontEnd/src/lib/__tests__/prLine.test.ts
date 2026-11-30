@@ -10,19 +10,19 @@ function pr(overrides: Partial<PullRequest> = {}): PullRequest {
   }
 }
 
-describe('the PR line (stoat#130)', () => {
+describe('the PR line', () => {
   it('reads a green, approved PR at a glance', () => {
     expect(prLineText(pr({ review: 'approved' }))).toBe('⇄ #587  open · CI ✓ 6/6 · review: approved')
   })
 
-  it('names the failing check, which is what tells a person where to look (stoat#129)', () => {
+  it('names the failing check, which is what tells a person where to look', () => {
     const line = prLine(pr({ number: 585, state: 'draft', checks: 'failure', failingChecks: ['test'],
       checkCounts: { running: 0, passed: 5, failed: 1, total: 6 } }))
     expect(line.map((x) => x.text)).toEqual(['draft', 'CI ✕ 1 failed (test)'])
     expect(line[1].tone).toBe('failed')
   })
 
-  it('says a conflict before CI, because a conflicting PR cannot merge however green it is (stoat#132)', () => {
+  it('says a conflict before CI, because a conflicting PR cannot merge however green it is', () => {
     const line = prLine(pr({ mergeable: 'conflicting', mergeState: 'dirty' }))
     expect(line.map((x) => x.text)).toEqual(['open', 'conflicts with main', 'CI ✓ 6/6'])
     expect(line[1].tone).toBe('failed')
@@ -40,13 +40,13 @@ describe('the PR line (stoat#130)', () => {
     expect(prLineText(pr({ checks: null, checkCounts: null }))).toBe('⇄ #587  open')
   })
 
-  it('names the failing test when the check does, so nobody goes digging through warnings for it (stoat#143)', () => {
+  it('names the failing test when the check does, so nobody goes digging through warnings for it', () => {
     const line = prLine(pr({ checks: 'failure', failingChecks: ['test'], failingTests: ['RunBoard.shows_retries'],
       checkCounts: { running: 0, passed: 5, failed: 1, total: 6 } }))
     expect(line[1].text).toBe('CI ✕ 1 failed (test: RunBoard.shows_retries)')
   })
 
-  it("says main is red, not this PR, when every check failing here fails on main too (stoat#143)", () => {
+  it("says main is red, not this PR, when every check failing here fails on main too", () => {
     const line = prLine(pr({
       checks: 'failure', failingChecks: ['test'], checkCounts: { running: 0, passed: 5, failed: 1, total: 6 }, redOnBase: true,
       baseRed: { branch: 'main', checks: ['test'], tests: ['Retries.count_twice'], since: '1a2b3c4d', sinceHeadline: 'Merge #639', sinceAt: '2026-10-16T19:00:00Z' },
@@ -58,7 +58,7 @@ describe('the PR line (stoat#130)', () => {
 })
 
 
-// stoat#195: an open PR is a card's next action, and it says whose move it is.
+// An open PR is a card's next action, and it says whose move it is.
 describe('prAction', () => {
   it('leads with the open PR and its link', () => {
     expect(prAction([pr()], 'manual-review')).toEqual({
@@ -89,7 +89,7 @@ describe('prAction', () => {
   })
 })
 
-describe('a PR in a repository with CI off on purpose (stoat#224)', () => {
+describe('a PR in a repository with CI off on purpose', () => {
   const off = { by: 'jeremy', at: '2026-11-05T15:00:00Z', reason: 'Actions queue', sentence: 'CI is off on purpose, set by jeremy: Actions queue' }
 
   it('says CI off where a PR with no checks would say nothing, so it never reads as waiting for them', () => {
@@ -103,7 +103,7 @@ describe('a PR in a repository with CI off on purpose (stoat#224)', () => {
   })
 })
 
-describe('a conflict resolution with CI off (stoat#268)', () => {
+describe('a conflict resolution with CI off', () => {
   const off = { by: 'jeremy', at: '2026-11-12T09:00:00Z', reason: 'Actions queue', sentence: 'CI is off on purpose, set by jeremy: Actions queue' }
   const resolved = pr({ checks: null, checkCounts: null, headSha: '1a2b3c4d5e6f70', resolvedAt: '1a2b3c4d5e6f70', resolvedUntested: true })
 

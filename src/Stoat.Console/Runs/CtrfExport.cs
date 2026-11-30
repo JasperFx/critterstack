@@ -37,7 +37,7 @@ public static class CtrfExport
             "Failed" => "failed",
             "Aborted" => "other",
             // bobcat#545: an Acceptance spec not yet passing is what the test platform reported it, a
-            // skip. Never "failed": the run exited 0 because of it, not despite it (stoat#133).
+            // skip. Never "failed": the run exited 0 because of it, not despite it.
             SpecOutcomes.AcceptanceFailing => "skipped",
             _ => "pending"
         };

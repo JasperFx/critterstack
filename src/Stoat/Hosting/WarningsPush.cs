@@ -6,7 +6,7 @@ using Stoat.Coordination.Gates;
 namespace Stoat.Hosting;
 
 /// <summary>
-/// <c>critterstack warnings push [--source name] [--url url] [file]</c> (stoat#91): hand Stoat what <c>wolverine scaffold --json</c>
+/// <c>critterstack warnings push [--source name] [--url url] [file]</c>: hand Stoat what <c>wolverine scaffold --json</c>
 /// or <c>bobcat import-event-model --json</c> wrote, from a file or a pipe, and print the warnings as text, since
 /// <c>--json</c> took the tool's own report off the terminal. Answered in <c>Program.cs</c> before any host is built.
 /// Stoat never runs either tool: this is the person's push, the same as an Event Model half.

@@ -76,7 +76,7 @@ public abstract class ViewerSpec(MonitorHost host) : IAsyncLifetime
     internal Task GivenARunStartedMinutesAgo(string suite, int minutes)
         => startRun(suite, totalScenarios: null, tag: null, startedAt: DateTimeOffset.UtcNow.AddMinutes(-minutes));
 
-    /// <summary>A run from a real checkout -- this one -- so its repository resolves to a slug (stoat#83).
+    /// <summary>A run from a real checkout -- this one -- so its repository resolves to a slug.
     /// Every other run here comes from <c>/repo/bobcat</c>, which is no checkout, and is unattributed.</summary>
     [Given("a run \"{suite}\" in this checkout has started")]
     internal Task GivenARunInThisCheckoutHasStarted(string suite)
@@ -281,7 +281,7 @@ public abstract class ViewerSpec(MonitorHost host) : IAsyncLifetime
             }
             """, source);
 
-    /// <summary>stoat#126 -- the spec half again, pushed with where it came from in the query, as a producer that knows says it.</summary>
+    /// <summary>The spec half again, pushed with where it came from in the query, as a producer that knows says it.</summary>
     [When("the source \"{source}\" publishes the event model \"{name}\" with slice \"{slice}\" from the repository \"{repository}\"")]
     internal Task WhenTheSourcePublishesTheEventModelFrom(string source, string name, string slice, string repository)
         => putEventModel($$"""
@@ -455,7 +455,7 @@ public abstract class ViewerSpec(MonitorHost host) : IAsyncLifetime
     [When("every run but \"{suite}\" is ejected")]
     internal Task WhenEveryRunButIsEjected(string suite) => ejectMany($"/api/runs?exceptRunId={_runs[suite]}");
 
-    /// <summary>stoat#83: the slug is sent upper-cased, because case never splits a repository.</summary>
+    /// <summary>The slug is sent upper-cased, because case never splits a repository.</summary>
     [When("every run in this checkout's repository is ejected")]
     internal Task WhenEveryRunInThisRepositoryIsEjected()
         => ejectMany($"/api/runs?repository={Uri.EscapeDataString(GitRemotes.SlugForRoot(thisCheckout())!.ToUpperInvariant())}");
@@ -594,7 +594,7 @@ public abstract class ViewerSpec(MonitorHost host) : IAsyncLifetime
         _lastStatus = result.Context.Response.StatusCode;
     }
 
-    /// <summary>stoat#157: a newer publisher's record kind, one this console has no contract for, in the same
+    /// <summary>A newer publisher's record kind, one this console has no contract for, in the same
     /// batch as the run's start. Posted as raw JSON because no typed event can spell a kind the mirror lacks.</summary>
     [When("a run \"{suite}\" starts in a batch that also carries a record kind this console does not know")]
     internal async Task WhenARunStartsInABatchWithAnUnknownRecordKind(string suite)

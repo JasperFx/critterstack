@@ -111,7 +111,7 @@ public class EjectionSpecs(MonitorHost host) : ViewerSpec(host)
         await ThenTheRunIsNotInTheRunList("Drop");
     }
 
-    // stoat#83: a board filtered to one repository ejects what it shows. The slug is sent upper-cased,
+    // A board filtered to one repository ejects what it shows. The slug is sent upper-cased,
     // because case never splits a repository.
     [Fact]
     public async Task Ejecting_all_within_one_repository_leaves_every_other_run_on_the_board()

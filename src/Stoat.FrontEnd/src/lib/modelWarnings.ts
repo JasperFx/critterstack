@@ -1,5 +1,5 @@
 /**
- * What the Event Model's own tools could not decide (stoat#91): `wolverine scaffold --json` notices and
+ * What the Event Model's own tools could not decide: `wolverine scaffold --json` notices and
  * `bobcat import-event-model --json` callouts, pushed with `critterstack warnings push`. A warning is cleared by fixing it and
  * running the tool again, which is observed; a person can also dismiss one they checked and judged fine, which is kept
  * only while the tool still reports it.
@@ -99,7 +99,7 @@ export function forSlice(warnings: ModelWarnings, slice: string | null | undefin
     .sort((a, b) => Number(a.dismissed !== null) - Number(b.dismissed !== null))
 }
 
-/** A slice card's badge (stoat#91): its open warnings, and the words for its tooltip. Null when there are none. */
+/** A slice card's badge: its open warnings, and the words for its tooltip. Null when there are none. */
 export function sliceBadge(warnings: ModelWarnings, slice: string | null | undefined): { count: number; title: string } | null {
   const waiting = forSlice(warnings, slice).filter((x) => x.dismissed === null)
   if (waiting.length === 0) return null

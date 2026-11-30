@@ -1,9 +1,9 @@
 import type { Stance } from '@/stores/plans-store'
 
 /**
- * The plan page's lens (stoat#234): highlight the cards that need a person, are stuck, or are moving, and mute the rest, so a
- * 200-card plan answers "what do I do to keep this going" at a glance. A card's class is the server's (`NodeStatusView.Stance`,
- * stoat#233); nothing here re-derives it. Pure, so the page is a thin shell over it.
+ * The plan page's lens: highlight the cards that need a person, are stuck, or are moving, and mute the rest, so a
+ * 200-card plan answers "what do I do to keep this going" at a glance. A card's class is the server's (`NodeStatusView.Stance`);
+ * nothing here re-derives it. Pure, so the page is a thin shell over it.
  */
 export type Lens = 'all' | 'you' | 'stuck' | 'moving'
 
@@ -66,7 +66,7 @@ export function openingLens(query: unknown, stalled: boolean, stalledDefault: bo
 }
 
 /**
- * Whether a page that has just opened lands on the lens's first card (stoat#238): in a lens, on the board, and not while a node is
+ * Whether a page that has just opened lands on the lens's first card: in a lens, on the board, and not while a node is
  * zoomed (a deep link to a node is what the person came for). Asked once per plan visit, with `openingLens`, never on an update.
  */
 export function landsOnFirstCard(lens: Lens, view: string, zoomed: string | undefined | null): boolean {
@@ -93,7 +93,7 @@ export function saveStalledDefault(on: boolean): void {
 }
 
 /**
- * The path from a card to its root blockers (stoat#233's `blockedBy`), for the trace a person asks for on a muted waiting card:
+ * The path from a card to its root blockers (the stance's `blockedBy`), for the trace a person asks for on a muted waiting card:
  * every card upstream of it from which one of the blockers can be reached by walking further upstream, the blockers themselves,
  * the card, and the edges between them. A blocker not drawn on this page has no path to light, so it lights nothing.
  */
@@ -145,8 +145,8 @@ export function edgeKey(from: string, to: string): string {
 }
 
 /**
- * Stepping through the highlighted cards with `j` and `k` (stoat#251; `n` and `p` until then). The cursor is a card's id, never an index, like the ⚑ queue's
- * (stoat#223): a card joining the lens ahead of the one in view never moves a person off it. It stops at either end; from
+ * Stepping through the highlighted cards with `j` and `k` (`n` and `p` until then). The cursor is a card's id, never an index, like the ⚑ queue's
+ *: a card joining the lens ahead of the one in view never moves a person off it. It stops at either end; from
  * nowhere (or a card that left the lens) it starts at the first.
  */
 export function stepIds(ids: string[], current: string | null, direction: 1 | -1): string | null {

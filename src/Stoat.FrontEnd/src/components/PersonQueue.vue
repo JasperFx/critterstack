@@ -11,7 +11,7 @@ import { fetchNodeDetail, nodeControl } from '@/lib/nodeDetail'
 import { actionOf, follow, headline, position, step } from '@/lib/personQueue'
 
 /**
- * What waits on you, one at a time (stoat#223): the ⚑'s own list, walked with Previous and Next (or ← → / j k), and each item ready
+ * What waits on you, one at a time: the ⚑'s own list, walked with Previous and Next (or ← → / j k), and each item ready
  * to act on in place. A question shows its agent's conversation and reply box, a go-ahead has Approve, a node of yours has Mark done
  * with its brief. Anything else says what it is and links to where it is handled. When the item in front clears, for whatever
  * reason, the queue moves to the next one by itself.

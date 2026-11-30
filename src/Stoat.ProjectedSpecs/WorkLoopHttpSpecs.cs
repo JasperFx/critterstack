@@ -6,7 +6,7 @@ using Stoat.Coordination;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#19 — the coordination work loop over REST alone. The finding: an agent session that
+/// The coordination work loop over REST alone. The finding: an agent session that
 /// can reach the HTTP API but has no MCP client could author and observe plans yet not claim,
 /// report, or release — so the plan's ready nodes were worked UNCLAIMED and the board lied by
 /// omission. These specs drive the new twins end to end through Alba against the booted host:
@@ -149,7 +149,7 @@ public class WorkLoopHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [Fact]
     public async Task A_report_over_REST_links_the_pr_its_holder_opened_to_the_issue_node()
     {
-        // Given an issue node agent-a has claimed over REST (stoat#265)
+        // Given an issue node agent-a has claimed over REST
         await Host.Scenario(x =>
         {
             x.Post.Json(new CreatePlanRequest("linked", "Linked PRs", null, null, "spec")).ToUrl("/api/plans");

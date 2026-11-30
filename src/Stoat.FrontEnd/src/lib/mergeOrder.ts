@@ -1,7 +1,7 @@
 import type { MergeOrder } from '@/stores/plans-store'
 
 /**
- * A dependent's merge says what it should follow (stoat#267, design #248 case 1.5): weasel#792 merged ahead of weasel#790, which it depends on, and
+ * A dependent's merge says what it should follow (design #248 case 1.5): weasel#792 merged ahead of weasel#790, which it depends on, and
  * made the TFM move conflict. The server decides the order and the words (`NodeStatusView.MergeOrder`); this only renders them, leading the card's
  * detail line the way a version diamond does (lib/versionSkew.ts), so the card's arithmetic height never moves.
  */

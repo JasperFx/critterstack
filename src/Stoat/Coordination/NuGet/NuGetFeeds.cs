@@ -22,14 +22,14 @@ public interface INuGetFeed
 ///    <c>Password</c> alone becomes a bearer token.
 ///  - <c>Path</c> — a local folder of .nupkg files, the "Publish Nuget Locally" step.
 ///
-///  - <c>Registry</c> — an npm registry (stoat#12), e.g. a private one; <c>Password</c> becomes the
+///  - <c>Registry</c> — an npm registry, e.g. a private one; <c>Password</c> becomes the
 ///    bearer token npm calls an auth token.
 ///
 /// "nuget.org" resolves to the public service index and "npmjs.org" to the public npm registry,
 /// unless configuration overrides either.
 /// Unknown names resolve to null — the poller reports that as a wiring fault on the node,
 /// because a plan naming a feed nobody configured must surface, not idle as unknown. A miss is
-/// never remembered (stoat#158): configuration is read again on the next sweep, so a feed
+/// never remembered: configuration is read again on the next sweep, so a feed
 /// configured after startup (<c>Stoat__Feeds__local__Path</c> in the environment, a reloaded
 /// settings file) resolves without a restart. Only a feed that DID resolve is kept, because a
 /// <see cref="FlatContainerFeed"/> carries its resolved base address and an
@@ -61,15 +61,15 @@ public sealed class NuGetFeeds
         {
             if (_resolved.TryGetValue(name, out var known)) return known;
 
-            // A miss is not cached: the name may be configured before the next sweep (stoat#158).
+            // A miss is not cached: the name may be configured before the next sweep.
             var feed = build(name);
             if (feed is not null) _resolved[name] = feed;
             return feed;
         }
     }
 
-    /// <summary>The configured folder feeds by name (stoat#217): <c>Stoat:Feeds:{name}:Path</c>, read now, so one configured after
-    /// startup counts (stoat#158).</summary>
+    /// <summary>The configured folder feeds by name: <c>Stoat:Feeds:{name}:Path</c>, read now, so one configured after
+    /// startup counts.</summary>
     public IReadOnlyDictionary<string, string> FolderFeeds()
         => _configuration.GetSection("Stoat:Feeds").GetChildren()
             .Where(x => !string.IsNullOrWhiteSpace(x["Path"]))
@@ -200,7 +200,7 @@ public sealed class FlatContainerFeed : INuGetFeed
 }
 
 /// <summary>
-/// An npm registry (stoat#12): <c>GET {registry}/{name}</c>, with a scoped name's slash
+/// An npm registry: <c>GET {registry}/{name}</c>, with a scoped name's slash
 /// URL-encoded (<c>@jasperfx%2fevent-model-vue</c>), read through the abbreviated metadata
 /// document — the one <c>npm install</c> uses, a fraction of the full packument. Its
 /// <c>versions</c> is an object keyed by version. A 404 is "not published yet", exactly like a

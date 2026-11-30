@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import AgentConversation from '@/components/AgentConversation.vue'
 
 /**
- * A chat with the agent on one node (stoat#141), in a dialog of its own: its question with the options and the default, its recent
+ * A chat with the agent on one node, in a dialog of its own: its question with the options and the default, its recent
  * context, every question and answer so far, and a reply box. The conversation itself is AgentConversation, which the queue shows too.
  */
 const props = defineProps<{ plan: string; node: string; open: boolean }>()

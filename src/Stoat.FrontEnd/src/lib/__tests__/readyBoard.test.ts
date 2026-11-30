@@ -70,7 +70,7 @@ describe('readyBoard', () => {
     expect(board.blocking.map((r) => `${r.plan}/${r.node.id}`)).toEqual(['up/publish', 'cw/consume'])
   })
 
-  it('counts a done node still landing its PR as a junction (stoat#261)', () => {
+  it('counts a done node still landing its PR as a junction', () => {
     const landing = plan('weasel', '#0ea5e9', [node('weasel-tfm', 'weasel', '#0ea5e9', { status: 'done', landing: { pr: 790 }, unblocks: 5 })])
     const landed = plan('weasel', '#0ea5e9', [node('weasel-tfm', 'weasel', '#0ea5e9', { status: 'done', unblocks: 5 })])
 

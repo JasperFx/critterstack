@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import BobcatUiView from '../BobcatUiView.vue'
 
-/** stoat#128: Stoat's old run routes are one page linking to the same path on `bobcat ui`. */
+/** Stoat's old run routes are one page linking to the same path on `bobcat ui`. */
 let current = { name: 'run', fullPath: '/runs/run-9' }
 vi.mock('vue-router', () => ({ useRoute: () => current }))
 

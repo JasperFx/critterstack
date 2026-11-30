@@ -8,7 +8,7 @@ using Stoat.Coordination.NuGet;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#12 — npm as a publish/consume source. Nothing new in the model: a publish node whose
+/// Npm as a publish/consume source. Nothing new in the model: a publish node whose
 /// feed is <c>npmjs.org</c> is done when the version is observed on the registry, and a consume
 /// node whose <c>manifest</c> is a <c>package.json</c> is done when the committed pin reaches it.
 /// The same two observations that drive a NuGet release train, from two new places.

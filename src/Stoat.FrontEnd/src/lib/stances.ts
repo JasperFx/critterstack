@@ -1,7 +1,7 @@
 import type { NodeBlocker, Stance } from '@/stores/plans-store'
 
 /**
- * A card's class and its root blockers (stoat#233), as the server stamped them: the five icons, and the line a waiting card leads its detail
+ * A card's class and its root blockers, as the server stamped them: the five icons, and the line a waiting card leads its detail
  * with, so a one-line clamp still says what it is ultimately waiting on. The lens that highlights and mutes by class is #234's.
  */
 

@@ -8,7 +8,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#178 in the store: what a plan's workers start with (its <c>model:</c> and lean <c>skills:</c>, a node's own
+/// In the store: what a plan's workers start with (its <c>model:</c> and lean <c>skills:</c>, a node's own
 /// <c>model:</c>), and what they cost, recorded per attempt and totalled on the plan's status.
 /// </summary>
 public class PlanWorkersTests : IAsyncLifetime

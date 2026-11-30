@@ -7,7 +7,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#124, #228: a done gate says the commit it proved, and a person asking for it to be verified again makes a pass from
+/// A done gate says the commit it proved, and a person asking for it to be verified again makes a pass from
 /// before the request stale.
 /// </summary>
 public class GateStalenessTests
@@ -63,7 +63,7 @@ public class GateStalenessTests
         clean.Proof.ShouldBe(new GateProofView("abc1234def", false));
         clean.Proof!.Describe().ShouldBe("proven at abc1234");
 
-        // A dirty pass is not done at all since stoat#256, and still says what it proved.
+        // A dirty pass is not done at all, and still says what it proved.
         var dirty = derive(dirty: true).Single(x => x.Id == "slice-green");
         dirty.Status.ShouldBe("stale");
         dirty.ProvenAt.ShouldBeNull();

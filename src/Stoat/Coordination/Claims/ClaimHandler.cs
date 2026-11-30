@@ -11,24 +11,24 @@ namespace Stoat.Coordination.Claims;
 // Commands. NodeClaimId is the stream key ("{plan}/{nodeId}") — named so by convention so that
 // [WriteModel] finds the identity on the command without being told ({modelTypeName}Id).
 
-/// <param name="Where"><c>cloud</c> for a cloud agent (stoat#140); null for a local one.</param>
-/// <param name="Link">A cloud agent's session page (stoat#140).</param>
+/// <param name="Where"><c>cloud</c> for a cloud agent; null for a local one.</param>
+/// <param name="Link">A cloud agent's session page.</param>
 public record ClaimNode(string NodeClaimId, string Plan, string NodeId, string Agent, TimeSpan Lease, string? Session = null,
     string? Where = null, string? Link = null, string? Repository = null)
 {
-    /// <summary>The stream a fresh claim that needs the machine's word collides on (stoat#191, #221).</summary>
+    /// <summary>The stream a fresh claim that needs the machine's word collides on.</summary>
     public string MachineSlotsId => MachineSlots.Key;
 }
 
-/// <param name="LeftOut">What the holder left out (stoat#200): null says nothing, and an empty list clears an earlier report.</param>
+/// <param name="LeftOut">What the holder left out: null says nothing, and an empty list clears an earlier report.</param>
 public record ReportNode(string NodeClaimId, string Agent, string? Note, TimeSpan Lease, string? Session = null, string? Link = null,
     IReadOnlyList<string>? LeftOut = null, int? ScopeDone = null, int? ScopeTotal = null)
 {
-    /// <summary>The node's gate runs (stoat#204), to say when one is still going.</summary>
+    /// <summary>The node's gate runs, to say when one is still going.</summary>
     public string GateEvidenceId => "gate/" + NodeClaimId;
 }
 
-/// <summary>Where a claim's holder runs (stoat#140): the one rule every wire checks a <c>where</c> and a <c>link</c> by.</summary>
+/// <summary>Where a claim's holder runs: the one rule every wire checks a <c>where</c> and a <c>link</c> by.</summary>
 public static class ClaimPlacement
 {
     /// <summary>Why this placement is refused, or null.</summary>
@@ -43,7 +43,7 @@ public static class ClaimPlacement
 
 public record ReleaseNode(string NodeClaimId, string Agent)
 {
-    /// <summary>The node's gate runs (stoat#204), to say when one is still going.</summary>
+    /// <summary>The node's gate runs, to say when one is still going.</summary>
     public string GateEvidenceId => "gate/" + NodeClaimId;
 }
 
@@ -52,41 +52,41 @@ public record ClaimResult(NodeClaim? Claim, NodeClaim? Conflict, string? Held = 
     public bool Succeeded => Claim is not null;
 }
 
-/// <param name="GateRunning">The node's gate is still running (stoat#204): the report renews the lease and finishes nothing, and this says so.</param>
+/// <param name="GateRunning">The node's gate is still running: the report renews the lease and finishes nothing, and this says so.</param>
 public record ReportResult(NodeClaim? Claim, string? GateRunning = null)
 {
     public bool Succeeded => Claim is not null;
 }
 
-/// <param name="GateRunning">The node's gate is still running (stoat#204). The release stands, and the
+/// <param name="GateRunning">The node's gate is still running. The release stands, and the
 /// gate keeps any machine resource it holds until it finishes; this says the gate has no result yet.</param>
 public record ReleaseResult(bool Released, string? GateRunning = null);
 
-/// <summary>Declare (or replace) the holder's steps on its claim (stoat#55).</summary>
+/// <summary>Declare (or replace) the holder's steps on its claim.</summary>
 public record DeclareClaimSteps(string NodeClaimId, string Agent, IReadOnlyList<ClaimStepSpec> Steps);
 
-/// <summary>Report where one declared step stands (stoat#55).</summary>
+/// <summary>Report where one declared step stands.</summary>
 public record ReportClaimStep(
     string NodeClaimId, string Agent, string StepId, string State, string? Note = null, int? ExitCode = null);
 
-/// <summary>The holder asks a question (stoat#114). <paramref name="Needs"/> says who may answer it (stoat#120): null takes
+/// <summary>The holder asks a question. <paramref name="Needs"/> says who may answer it: null takes
 /// the plan's live lead if it has one, else a person.</summary>
-/// <param name="Recommended">What the agent goes with if nobody answers (stoat#141).</param>
+/// <param name="Recommended">What the agent goes with if nobody answers.</param>
 public record AskPerson(
     string NodeClaimId, string Agent, string Text, IReadOnlyList<string>? Options = null, string? Session = null, string? Needs = null,
     string? Recommended = null);
 
-/// <summary>The asker stopped waiting on its open question (stoat#141). Holder-only; the question stays open.</summary>
+/// <summary>The asker stopped waiting on its open question. Holder-only; the question stays open.</summary>
 public record NoteQuestionTimeout(string NodeClaimId, string QuestionId, string Agent);
 
-/// <summary>The asker parks on its open question again (stoat#141): clears the timeout the card shows. Holder-only.</summary>
+/// <summary>The asker parks on its open question again: clears the timeout the card shows. Holder-only.</summary>
 public record ResumeQuestionWait(string NodeClaimId, string QuestionId, string Agent);
 
-/// <summary>An answer to a question (stoat#114). From a person (the plan page), or, with <paramref name="LeadSession"/>,
-/// from the plan's live lead over MCP, and then only for a question marked for an agent (stoat#120).</summary>
+/// <summary>An answer to a question. From a person (the plan page), or, with <paramref name="LeadSession"/>,
+/// from the plan's live lead over MCP, and then only for a question marked for an agent.</summary>
 public record AnswerQuestion(string NodeClaimId, string QuestionId, string Answer, string By, string? LeadSession = null);
 
-/// <summary>The plan's lead hands a question on to a person (stoat#120).</summary>
+/// <summary>The plan's lead hands a question on to a person.</summary>
 public record EscalateQuestion(string NodeClaimId, string QuestionId, string Agent, string LeadSession, string? Reason = null);
 
 /// <summary>A question command's answer: the question as it now stands, or why not.</summary>
@@ -122,7 +122,7 @@ public static class ClaimHandler
 {
     /// <summary>Claim or renew. Refused when another agent holds an unexpired lease — the
     /// conflict is returned so the caller can say WHO to the agent.</summary>
-    /// <remarks>A fresh claim on a test-run gate that declares steps starts with those steps as its own (stoat#99), each
+    /// <remarks>A fresh claim on a test-run gate that declares steps starts with those steps as its own, each
     /// with its step's run tag, so the agent view shows the checklist before the agent says a word; the agent can still
     /// re-declare, and a step whose id survives keeps its state.</remarks>
     public static async Task<ClaimResult> Handle(
@@ -168,7 +168,7 @@ public static class ClaimHandler
             var statuses = PlanStatus.ForAll(registry, stores);
             var status = statuses.GetValueOrDefault(command.Plan);
 
-            // An exclusive node keeps the machine (stoat#221): every other claim waits for the one that holds it, and its own claim waits for
+            // An exclusive node keeps the machine: every other claim waits for the one that holds it, and its own claim waits for
             // the machine to drain.
             if (exclusive)
             {
@@ -184,7 +184,7 @@ public static class ClaimHandler
                 }
             }
 
-            // A resource the whole machine shares (stoat#191), held by another node of any plan, a running gate included: the claim waits for it.
+            // A resource the whole machine shares, held by another node of any plan, a running gate included: the claim waits for it.
             if (machineUsed.Count > 0
                 && MachineResources.Blocking(status?.MachineResources ?? [], machineUsed, command.Plan, command.NodeId) is { Count: > 0 } blocking)
                 return new ClaimResult(null, null, Held: MachineResources.Waiting(blocking, now));
@@ -258,7 +258,7 @@ public static class ClaimHandler
     }
 
     /// <summary>
-    /// The holder's checklist (stoat#55). Holder-only and live-only, like a report: a step is a
+    /// The holder's checklist. Holder-only and live-only, like a report: a step is a
     /// statement about work IN FLIGHT on a claim, and a claim nobody holds has no work in flight.
     /// </summary>
     /// <remarks>
@@ -329,9 +329,9 @@ public static class ClaimHandler
         return new ClaimStepsResult(claim, [], true);
     }
 
-    /// <summary>Holder-only and live-only, like the steps (stoat#114). A question asked again while one is open is the
+    /// <summary>Holder-only and live-only, like the steps. A question asked again while one is open is the
     /// same question, not a second one, so a retried tool call never stacks them.</summary>
-    /// <remarks>Who may answer it is settled HERE, when it is asked (stoat#120), so the record says what the asker was
+    /// <remarks>Who may answer it is settled HERE, when it is asked, so the record says what the asker was
     /// told: a question that does not say goes to the plan's lead while one is alive, and to a person otherwise.</remarks>
     public static async Task<ClaimQuestionResult> Handle(
         AskPerson command, [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
@@ -362,9 +362,9 @@ public static class ClaimHandler
         return new ClaimQuestionResult(claim.Questions[^1], [], true);
     }
 
-    /// <summary>An answer (stoat#114). Only on the live claim it was asked under: a question dies with its claim.</summary>
+    /// <summary>An answer. Only on the live claim it was asked under: a question dies with its claim.</summary>
     /// <remarks>
-    /// ⚠️ Over MCP only the plan's live lead answers, and only a question marked for an agent (stoat#120). A question
+    /// ⚠️ Over MCP only the plan's live lead answers, and only a question marked for an agent. A question
     /// marked for a person is never answerable from there (<c>a_question_marked_person_is_never_answerable_over_mcp</c>):
     /// it is a decision only a person makes, and an agent answering it would be an agent passing its own checkpoint.
     /// </remarks>
@@ -400,7 +400,7 @@ public static class ClaimHandler
         return new ClaimQuestionResult(claim.Questions.First(x => x.Id == question.Id), [], true);
     }
 
-    /// <summary>The asker stopped waiting (stoat#141). Only on its own open question; said once per wait.</summary>
+    /// <summary>The asker stopped waiting. Only on its own open question; said once per wait.</summary>
     public static ClaimQuestionResult Handle(
         NoteQuestionTimeout command, [WriteModel(Required = false)] IEventStream<NodeClaim> stream, DateTimeOffset now)
     {
@@ -416,7 +416,7 @@ public static class ClaimHandler
         return new ClaimQuestionResult(claim.Questions.First(x => x.Id == question.Id), [], true);
     }
 
-    /// <summary>The asker parks on its own open question again (stoat#141). Records only when it had stopped waiting: then
+    /// <summary>The asker parks on its own open question again. Records only when it had stopped waiting: then
     /// the card stops saying nobody is listening.</summary>
     public static ClaimQuestionResult Handle(
         ResumeQuestionWait command, [WriteModel(Required = false)] IEventStream<NodeClaim> stream, DateTimeOffset now)
@@ -433,7 +433,7 @@ public static class ClaimHandler
         return new ClaimQuestionResult(claim.Questions.First(x => x.Id == question.Id), [], true);
     }
 
-    /// <summary>The lead hands a question to a person (stoat#120). Escalating one a person already has records nothing.</summary>
+    /// <summary>The lead hands a question to a person. Escalating one a person already has records nothing.</summary>
     public static async Task<ClaimQuestionResult> Handle(
         EscalateQuestion command, [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
         IPlanReader plans, IObservationReader observations, DateTimeOffset now, CancellationToken ct)

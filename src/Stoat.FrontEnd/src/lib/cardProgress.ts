@@ -10,14 +10,14 @@ import { mergeAfterLine, withMergeAfter } from '@/lib/mergeOrder'
 import { withBlockers } from '@/lib/stances'
 
 /**
- * The card's progress parts (stoat#273, #246's "one card, two pages"): what NodeCardBody.vue draws from a `NodeStatus`
+ * The card's progress parts (#246's "one card, two pages"): what NodeCardBody.vue draws from a `NodeStatus`
  * alone, so the plan board and the Agents page read one answer. Nothing here is page state and nothing derives a status:
  * every word is the server's `NodeStatus`, the run store's live count, or a sentence built from them.
  */
 
 /**
- * A running gate's live count (stoat#99): the run store's, which SignalR keeps current, else the snapshot the status
- * carried. The gate's own run when it declares no steps; the running step's run when it does (stoat#157). Null for
+ * A running gate's live count: the run store's, which SignalR keeps current, else the snapshot the status
+ * carried. The gate's own run when it declares no steps; the running step's run when it does. Null for
  * anything not running a Bobcat run. `runById` is the run store's lookup.
  */
 export function liveProgress(node: NodeStatus, runById: (runId: string) => RunState | undefined): GateProgress | null {
@@ -27,7 +27,7 @@ export function liveProgress(node: NodeStatus, runById: (runId: string) => RunSt
   return running ? gateProgress(runById(running.runId), running.progress) : null
 }
 
-/** A gate's steps tallied (stoat#157): the card's "3 of 12 steps, 1 failed" while one runs, the compact tally otherwise. */
+/** A gate's steps tallied: the card's "3 of 12 steps, 1 failed" while one runs, the compact tally otherwise. */
 export function gateTally(node: NodeStatus): StepTally | null {
   return node.kind === 'test-run-gate' ? stepTally(node.steps) : null
 }
@@ -39,7 +39,7 @@ export function progressWidth(progress: GateProgress): string {
 
 /**
  * Whether a gate card needs its extra row: declared steps, a live count, or a gate with no steps saying what kind of red
- * it is (stoat#269). The row takes a line from the detail (`is-short`), so the card's arithmetic height never changes.
+ * it is. The row takes a line from the detail (`is-short`), so the card's arithmetic height never changes.
  */
 export function gateRow(node: NodeStatus, progress: GateProgress | null): boolean {
   return node.kind === 'test-run-gate' && (!!node.steps?.length || progress !== null || failureChip(node) !== null)

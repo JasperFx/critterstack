@@ -1,6 +1,6 @@
 namespace Stoat.Coordination.Memories;
 
-// Memories (decided 2026-09-11, stoat#35): the ASSERTED half of agent memory, general rather
+// Memories (decided 2026-09-11): the ASSERTED half of agent memory, general rather
 // than session-only — the shape issue #4 describes the session slice of. One stream per memory,
 // string identity like everything else in Stoat, fine-grained asserted events with By/At on
 // every one. Scope is a FIELD, not part of the key, so re-filing is an event. Version history,

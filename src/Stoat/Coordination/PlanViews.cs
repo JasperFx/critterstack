@@ -33,31 +33,31 @@ public record PlanNodeView(
     string? Domain,
     IReadOnlyList<string>? Specs,
     IReadOnlyList<string> DependsOn,
-    // The consume node's pin file (stoat#12); null for every other kind and for the default.
+    // The consume node's pin file; null for every other kind and for the default.
     string? Manifest = null,
-    // A test-run gate's declared steps (stoat#99); null when it declares none.
+    // A test-run gate's declared steps; null when it declares none.
     IReadOnlyList<GateStep>? Steps = null,
-    // The author's instructions for the node, markdown (stoat#123); null when there are none.
+    // The author's instructions for the node, markdown; null when there are none.
     string? Brief = null,
-    // When a done gate is checked again (stoat#124): on-branch-change, or null.
+    // When a done gate is checked again: on-branch-change, or null.
     string? Reverify = null,
-    // The plan's shared resources this node holds while it runs (stoat#101); null for none.
+    // The plan's shared resources this node holds while it runs; null for none.
     IReadOnlyList<string>? Uses = null,
-    // Where its agent runs, as the plan declares it (stoat#140): cloud, or null.
+    // Where its agent runs, as the plan declares it: cloud, or null.
     string? Agent = null,
-    // A consume node's own branch to read its pin from (stoat#156); null when it defers to its repo's or the default.
+    // A consume node's own branch to read its pin from; null when it defers to its repo's or the default.
     string? Branch = null,
-    // The model a session working it is asked to use (stoat#178); null for the plan's, or whatever the session runs on.
+    // The model a session working it is asked to use; null for the plan's, or whatever the session runs on.
     string? Model = null,
-    // The skills its work uses (stoat#185); null when it names none and takes the plan's or its kind's.
+    // The skills its work uses; null when it names none and takes the plan's or its kind's.
     IReadOnlyList<string>? Skills = null,
-    // person when the node is kept for a person (stoat#199); null otherwise.
+    // person when the node is kept for a person; null otherwise.
     string? Assignee = null,
-    // The real publish a local publish rehearses (stoat#220); null otherwise.
+    // The real publish a local publish rehearses; null otherwise.
     string? Rehearses = null,
-    // machine when the node runs alone on the machine (stoat#221); null otherwise.
+    // machine when the node runs alone on the machine; null otherwise.
     string? Exclusive = null,
-    // The node that moves a consume's pin (stoat#226); null otherwise.
+    // The node that moves a consume's pin; null otherwise.
     string? BumpedBy = null);
 
 public record PlanDetail(
@@ -73,17 +73,17 @@ public record PlanDetail(
     IReadOnlyDictionary<string, string>? Repos,
     IReadOnlyList<PlanNodeView>? Nodes,
     IReadOnlyList<string>? DependencyOrder,
-    // The plan's integration branch (stoat#100); null for none.
+    // The plan's integration branch; null for none.
     string? Branch = null,
-    // What a write found wrong with a gate step it kept (stoat#122): warnings, never refusals. Null on a read.
+    // What a write found wrong with a gate step it kept: warnings, never refusals. Null on a read.
     IReadOnlyList<string>? Warnings = null,
-    // The plan's shared resources and their capacities (stoat#101); null for none.
+    // The plan's shared resources and their capacities; null for none.
     IReadOnlyDictionary<string, int>? Resources = null,
-    // The branch each repository's pins are read from, by "org/name" (stoat#156); null when every repo reads its default.
+    // The branch each repository's pins are read from, by "org/name"; null when every repo reads its default.
     IReadOnlyDictionary<string, string>? RepoBranches = null,
-    // The model a session working the plan's nodes is asked to use (stoat#178); null for whatever the session runs on.
+    // The model a session working the plan's nodes is asked to use; null for whatever the session runs on.
     string? Model = null,
-    // The skills the plan's nodes use unless a node names its own (stoat#185); null for none.
+    // The skills the plan's nodes use unless a node names its own; null for none.
     IReadOnlyList<string>? Skills = null);
 
 public static class PlanViews

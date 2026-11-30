@@ -6,9 +6,9 @@ import { prLine, prLineText } from '@/lib/prLine'
 import PrActionLink from '@/components/PrActionLink.vue'
 
 /**
- * An issue card's pull requests, one line each (stoat#130): `⇄ #587  open · CI ✓ 6/6 · review: approved`. The number
+ * An issue card's pull requests, one line each: `⇄ #587  open · CI ✓ 6/6 · review: approved`. The number
  * links to the PR in a new tab, so a person reviewing a column goes from a card to its PR in one click and sees which
- * are ready, red (with the failing check named, stoat#129) or conflicting (stoat#132) without opening GitHub.
+ * are ready, red (with the failing check named) or conflicting without opening GitHub.
  */
 const props = defineProps<{ prs: PullRequest[]; merge?: string | null; gates?: LocalGate[] | null; ciOff?: CiOff | null }>()
 

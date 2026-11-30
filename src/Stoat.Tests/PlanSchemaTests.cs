@@ -263,7 +263,7 @@ public class PlanSchemaTests
             .Anchor.ShouldBe("JasperFx/bobcat#90");
     }
 
-    // ------------------------------------------------------- stoat#156: the branch a consume node's pin is read from
+    // ------------------------------------------------------- the branch a consume node's pin is read from
 
     private const string Train =
         """

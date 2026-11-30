@@ -4,7 +4,7 @@ import { failingHref, failureWords } from '@/lib/gateSteps'
 import type { FailingTest, GateFailureKind } from '@/stores/plans-store'
 
 /**
- * A red gate step's (or a gate with no steps') kind of failure and every failing test, in the zoom view (stoat#269). Each test links
+ * A red gate step's (or a gate with no steps') kind of failure and every failing test, in the zoom view. Each test links
  * the `failing_spec` read of it, its specification page in the run it failed in. A test whose run carried no message (a supervised
  * suite's, until JasperFx/bobcat#825) is its name alone. Description only: nothing here decided the step.
  */

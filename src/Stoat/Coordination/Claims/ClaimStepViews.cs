@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.Claims;
 
 /// <summary>
-/// One step the holder declared on its claim (stoat#55), with the holder's word (<see cref="State"/>) kept apart from anything
+/// One step the holder declared on its claim, with the holder's word (<see cref="State"/>) kept apart from anything
 /// observed (<see cref="Evidence"/>). The two are different claims, and a person reading them needs to be able to tell them apart.
 /// </summary>
 /// <param name="Stalled">Reported running and not updated for <see cref="ClaimStepViews.StepStallAfter"/>.</param>

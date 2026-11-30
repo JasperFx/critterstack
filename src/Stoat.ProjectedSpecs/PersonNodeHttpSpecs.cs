@@ -5,7 +5,7 @@ using Stoat.Coordination;
 
 namespace Stoat.ProjectedSpecs;
 
-/// <summary>stoat#199 over HTTP: the work loop's routes are what an agent actually reaches.</summary>
+/// <summary>Over HTTP: the work loop's routes are what an agent actually reaches.</summary>
 [BobcatFeature("Person Node Http"), BobcatScenario]
 public class PersonNodeHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {

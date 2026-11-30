@@ -14,8 +14,8 @@ namespace Stoat.Coordination.Bobcat;
 /// which is the ordinary case and keeps its old meaning: evidence about everything.
 /// </param>
 /// <param name="Parent">
-/// The method's identity when this verdict is one ROW of a data-driven specification (bobcat#569,
-/// stoat#134), from the scenario's <c>ParentSpecId</c>; null otherwise. A slice binds the method, so
+/// The method's identity when this verdict is one ROW of a data-driven specification (bobcat#569),
+/// from the scenario's <c>ParentSpecId</c>; null otherwise. A slice binds the method, so
 /// <see cref="SpecEvidenceCache.VerdictFor"/> folds the rows under it. Never derived from Identity.
 /// </param>
 public record SpecVerdict(string Identity, string Outcome, Guid RunId, DateTimeOffset? FinishedAt,
@@ -28,7 +28,7 @@ public record SpecVerdict(string Identity, string Outcome, Guid RunId, DateTimeO
     /// </summary>
     public bool Green => Stoat.Console.Runs.SpecOutcomes.IsGreen(Outcome);
 
-    /// <summary>An Acceptance spec not yet passing (bobcat#545, stoat#133): not green, and not a failure either.</summary>
+    /// <summary>An Acceptance spec not yet passing (bobcat#545): not green, and not a failure either.</summary>
     public bool AcceptanceFailing => Stoat.Console.Runs.SpecOutcomes.IsAcceptanceFailing(Outcome);
 }
 
@@ -111,7 +111,7 @@ public record SpecEvidenceObservation(
 
     /// <summary>
     /// The verdicts of this (merged) evidence that are not already in <paramref name="earlier"/>,
-    /// verbatim, per identity and tag (stoat#94). Every one of them won the merge, so its
+    /// verbatim, per identity and tag. Every one of them won the merge, so its
     /// <c>FinishedAt</c> is no older than the one it replaces, and folding just these over
     /// <paramref name="earlier"/> with <see cref="MergedWith"/> gives back this evidence exactly.
     /// </summary>
@@ -178,7 +178,7 @@ public sealed class SpecEvidenceCache
     /// slice's work, so it is not weak evidence, it is evidence about a different tree.
     /// </para>
     /// <para>
-    /// A data-driven method's identity (stoat#134) has no verdict of its own since its rows became
+    /// A data-driven method's identity has no verdict of its own since its rows became
     /// specifications (bobcat#569): each row reports under its own identity and names the method in
     /// <see cref="SpecVerdict.Parent"/>. So the method's verdict is its rows', each row read by the
     /// rules above, folded with <see cref="Stoat.Console.Runs.SpecOutcomes.Fold"/>: failed when any

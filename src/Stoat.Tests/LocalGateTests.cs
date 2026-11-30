@@ -12,7 +12,7 @@ using Stoat.Coordination.Repositories;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#189: a repository's own gates, proved on the commit they ran on, and standing in for CI once a person says so.</summary>
+/// <summary>A repository's own gates, proved on the commit they ran on, and standing in for CI once a person says so.</summary>
 public class LocalGateTests
 {
     private const string Head = "abc1234def5678";
@@ -89,7 +89,7 @@ public class LocalGateTests
     [Fact]
     public void an_agent_that_is_not_the_plans_live_lead_has_no_tool_that_makes_a_gate_stand_in_for_ci()
     {
-        // merge-on-green trusts a stand-in, so its only MCP twin is the plan's live lead relaying a person's word (stoat#244).
+        // merge-on-green trusts a stand-in, so its only MCP twin is the plan's live lead relaying a person's word.
         var tools = typeof(PlanTools).Assembly.GetTypes()
             .SelectMany(x => x.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance))
             .Where(x => x.GetCustomAttribute<McpServerToolAttribute>() is not null)

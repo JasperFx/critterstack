@@ -29,12 +29,12 @@ public static class EventModelEndpoints
             ? Results.Content(json, "application/json")
             : Results.NotFound();
 
-    /// <summary>Every producer's half, newest first, with when it was pushed and whether it looks stale (stoat#92).</summary>
+    /// <summary>Every producer's half, newest first, with when it was pushed and whether it looks stale.</summary>
     [WolverineGet("/api/event-model/halves")]
     public static IReadOnlyList<EventModelHalf> Halves([NotBody] EventModelStore store) => store.Halves();
 
     /// <summary>
-    /// A person takes one producer's half out of the model (stoat#92): an old build's half that keeps merging into today's
+    /// A person takes one producer's half out of the model: an old build's half that keeps merging into today's
     /// canvas. 404 when there is none. The next push from that source brings it back, which is the point: a half still
     /// being pushed is not stale.
     /// </summary>
@@ -78,7 +78,7 @@ public static class EventModelEndpoints
         using var reader = new StreamReader(request.Body);
         var body = await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
 
-        // Where the producer pushed from (stoat#126), when it says: optional, and a push naming none is never judged by it.
+        // Where the producer pushed from, when it says: optional, and a push naming none is never judged by it.
         string? query(string name) => request.Query.TryGetValue(name, out var value) ? value.ToString() : null;
         var provenance = new HalfProvenance(query("root"), query("repository"), query("branch"));
 

@@ -8,7 +8,7 @@ using Wolverine.Tracking;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// The repository knowledge base and the repository lanes (stoat#74) over REST. The REST surface is
+/// The repository knowledge base and the repository lanes over REST. The REST surface is
 /// read-only, so every repository here is arranged through the same commands the MCP tools send;
 /// the decisions themselves are pinned in <c>RepositoryHandlerTests</c> and the join in
 /// <c>RepositoryLanesTests</c>. This pins what the console sees on the wire.

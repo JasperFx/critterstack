@@ -11,7 +11,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#139: one node, zoomed in. The detail is one read over what the store already holds (the card's own view, the
+/// One node, zoomed in. The detail is one read over what the store already holds (the card's own view, the
 /// claim, notes, the Activity, the neighbours across plans), served alike by <c>GET /api/plans/{slug}/nodes/{id}</c>
 /// and the <c>get_node</c> MCP tool; GitHub's prose is a separate on-demand read.
 /// </summary>

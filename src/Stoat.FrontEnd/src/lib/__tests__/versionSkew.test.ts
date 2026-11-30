@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { skewLine, withSkew } from '@/lib/versionSkew'
 
 /**
- * stoat#231: Polecat 5.49.0 took JasperFx 2.100.1 mid-train while Wolverine pinned 2.100.0, and Wolverine's take card read
+ * Polecat 5.49.0 took JasperFx 2.100.1 mid-train while Wolverine pinned 2.100.0, and Wolverine's take card read
  * a calm done. The card leads with the warning.
  */
 describe('skewLine', () => {

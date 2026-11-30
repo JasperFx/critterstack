@@ -98,7 +98,7 @@ export function visibleScenarios(run: RunState): ScenarioState[] {
 }
 
 /**
- * A run's Acceptance specs not yet passing (bobcat#545, stoat#133): what run_finished reported, else
+ * A run's Acceptance specs not yet passing (bobcat#545): what run_finished reported, else
  * what the board saw (a supervisor's run_finished carries no count). Null when nothing said so, so an
  * older run never reads as "0 acceptance failing".
  */
@@ -125,7 +125,7 @@ export function statusOf(outcome: string | null | undefined): ScenarioStatus {
 }
 
 /**
- * One parent's verdict from its rows' outcomes (stoat#134) — the same fold as the server's
+ * One parent's verdict from its rows' outcomes — the same fold as the server's
  * SpecOutcomes.Fold: null while any row is still running; failed when any row failed (aborted when
  * that is all that went wrong); then acceptance failing; green only when every row passed.
  */
@@ -140,7 +140,7 @@ export function foldRows(outcomes: (string | null)[]): string | null {
 }
 
 /**
- * A run's scenarios as the specifications they belong to (stoat#134): a row under its parentSpecId,
+ * A run's scenarios as the specifications they belong to: a row under its parentSpecId,
  * every other scenario on its own. Order is the order the scenarios were given in, by first appearance.
  */
 export type SpecEntry =
@@ -182,14 +182,14 @@ export interface StepProgressState {
   /** Milliseconds since the step started, as of this update. */
   elapsedMs: number
   /**
-   * The comparisons the step has made SO FAR (stoat#62) — the whole set each time, so latest wins
+   * The comparisons the step has made SO FAR — the whole set each time, so latest wins
    * like everything else here. Empty from a publisher that does not send them yet.
    */
   cells: StepCell[]
 }
 
 /**
- * The exception a step ended in (stoat#60). Null on a step that passed AND on one whose assertion
+ * The exception a step ended in. Null on a step that passed AND on one whose assertion
  * merely disagreed — nothing was thrown there, so there is no stack, and the message belongs on
  * the step's own line. The wire says which case it is; nothing here sniffs the message.
  */
@@ -225,16 +225,16 @@ export interface StepState {
   declaredStepNumber: number | null
   /**
    * 1-based index into `ScenarioState.plannedSteps` of the call site this step came from
-   * (stoat#59) — which is what makes "which planned steps were reached" a set difference. Null for
+   * — which is what makes "which planned steps were reached" a set difference. Null for
    * a step with no plan behind it, which is every `.feature` step today.
    */
   plannedStepNumber: number | null
   /**
-   * Where the INPUT values sit in `text` (stoat#59). Carried, never recomputed: searching the
+   * Where the INPUT values sit in `text`. Carried, never recomputed: searching the
    * sentence for a value marks the wrong characters when the value also occurs in the prose.
    */
   values: StepValueSpan[]
-  /** The step's named expected/actual comparisons, each judged on its own (stoat#58). */
+  /** The step's named expected/actual comparisons, each judged on its own. */
   cells: StepCell[]
   /** Column order when the cells form a table; empty for an ordinary sentence. */
   columns: string[]
@@ -246,7 +246,7 @@ export interface StepState {
 }
 
 /**
- * 'acceptance-failing' (bobcat#545, stoat#133): an Acceptance spec not yet passing — recorded in full,
+ * 'acceptance-failing' (bobcat#545): an Acceptance spec not yet passing — recorded in full,
  * and not a failure. The run exits 0 because of it, not despite it.
  */
 export type ScenarioStatus =
@@ -294,7 +294,7 @@ export interface ScenarioState {
    */
   declaredSteps: DeclaredStepInfo[]
   /**
-   * Every step the scenario is GOING to take, in source order (stoat#59): a projected test's plan,
+   * Every step the scenario is GOING to take, in source order: a projected test's plan,
    * read off its syntax tree at compile time. A planned step nothing in `steps` points back at was
    * never reached — "not run" once the scenario has a verdict, "pending" while it is still going.
    * Empty for a scenario with no plan behind it.
@@ -332,7 +332,7 @@ export interface ScenarioState {
   displayName: string | null
   /**
    * The method's spec identity when this scenario is one row of a data-driven specification
-   * (bobcat#569, stoat#134); null otherwise. Rows group under it — never by parsing the uid.
+   * (bobcat#569); null otherwise. Rows group under it — never by parsing the uid.
    */
   parentSpecId: string | null
   /** 'Acceptance' for an Acceptance spec (bobcat#545), null for the default, Regression. */
@@ -402,7 +402,7 @@ export interface RunProgressState {
   peakWorkerRssBytes: number | null
   at: string
   /**
-   * The verdict split of `completed` (bobcat#767, stoat#157): tests whose latest verdict passed, tests
+   * The verdict split of `completed` (bobcat#767): tests whose latest verdict passed, tests
    * whose latest verdict failed with no retry pending, and tests retried at least once. Null from a
    * publisher that predates it — the bar then shows a count and no colours.
    */
@@ -429,7 +429,7 @@ export interface RunCounts {
   passedOnRetry: number
   indeterminate: number
   /**
-   * Acceptance specs not yet passing (bobcat#545, stoat#133), counted in neither passed nor failed.
+   * Acceptance specs not yet passing (bobcat#545), counted in neither passed nor failed.
    * Null when the publisher did not say.
    */
   acceptanceFailing: number | null
@@ -463,7 +463,7 @@ export interface RunState {
   /** The supervisor's latest progress heartbeat (issue #148); null until one arrives. */
   progress: RunProgressState | null
   /**
-   * Events the publisher dropped under backpressure on the way here (bobcat#767, stoat#157): the
+   * Events the publisher dropped under backpressure on the way here (bobcat#767): the
    * per-test detail may be short while the final counts are complete. Null until run_finished says,
    * and when nothing was dropped.
    */
@@ -482,7 +482,7 @@ export const useRunsStore = defineStore('runs', () => {
   const allRuns = computed(() => Object.values(runs.value))
 
   /**
-   * Local checkout path → canonical owner/name (stoat#64, #76). Runs arrive as events carrying
+   * Local checkout path → canonical owner/name. Runs arrive as events carrying
    * only the publisher's path; the server resolves the slug, so the board learns it from the run
    * summaries. A path the server could not resolve maps to null — known, and unattributed.
    */
@@ -642,9 +642,9 @@ export const useRunsStore = defineStore('runs', () => {
     // Assign, never clear — mirrors the touchedTypes fold and the C# one: a publisher that says
     // nothing about the narrative is not saying there isn't one.
     if (e.declaredSteps) scenario.declaredSteps = e.declaredSteps
-    // The plan (stoat#59), by the same rule.
+    // The plan, by the same rule.
     if (e.plannedSteps) scenario.plannedSteps = e.plannedSteps
-    // A row's method (stoat#134), by the same rule: assign, never clear.
+    // A row's method, by the same rule: assign, never clear.
     if (e.parentSpecId) scenario.parentSpecId = e.parentSpecId
   }
 
@@ -741,7 +741,7 @@ export const useRunsStore = defineStore('runs', () => {
     step.status = stepStatusOf(e.status)
     step.durationMs = e.durationMs
     step.errorMessage = e.errorMessage
-    // The step's own report (stoat#58, #60), assigned whole from the one event that carries it —
+    // The step's own report, assigned whole from the one event that carries it —
     // a replayed finish lands the same report, never a doubled one.
     step.cells = e.cells ?? []
     step.columns = e.columns ?? []

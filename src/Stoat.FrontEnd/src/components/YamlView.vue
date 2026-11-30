@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { highlightYaml } from '@/lib/yamlHighlight'
 
 /**
- * A read-only YAML document with copy and download (stoat#65). The document is tokenized and
+ * A read-only YAML document with copy and download. The document is tokenized and
  * rendered as spans — never injected as HTML — so it can show anything the server sends.
  */
 const props = defineProps<{ yaml: string; fileName: string }>()

@@ -55,7 +55,7 @@ export function buildReadyBoard(statuses: Record<string, PlanStatus>, blockingLi
     .sort((a, b) => b.node.unblocks - a.node.unblocks || a.plan.localeCompare(b.plan) || a.node.id.localeCompare(b.node.id))
 
   const blocking = rows
-    // A done node still landing its PR (stoat#261) is a junction too: what depends on it waits for the merge.
+    // A done node still landing its PR is a junction too: what depends on it waits for the merge.
     .filter((r) => !r.node.ready && (!TERMINAL.has(r.node.status) || !!r.node.landing) && r.node.unblocks > 0)
     .sort((a, b) => b.node.unblocks - a.node.unblocks || a.plan.localeCompare(b.plan) || a.node.id.localeCompare(b.node.id))
     .slice(0, blockingLimit)

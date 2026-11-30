@@ -5,7 +5,7 @@ using Stoat.Coordination.GitHub;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#143, from bobcat-1-0 on 2026-10-16: two merge-on-green PRs, each green alone, merged into a red main; every PR cut
+/// From bobcat-1-0 on 2026-10-16: two merge-on-green PRs, each green alone, merged into a red main; every PR cut
 /// from it went red on the same test, and "its agent is fixing it" meant two agents alive and silent for 25 minutes. Each test
 /// refuses one way that story could repeat.
 /// </summary>
@@ -52,7 +52,7 @@ public class RedMainTests
         var query = GitHubGraph.BuildQuery("JasperFx", "bobcat", [641]);
 
         query.ShouldContain("defaultBranch: defaultBranchRef { name target { ... on Commit { oid messageHeadline statusCheckRollup");
-        // stoat#169: annotations in the sweep made one repository's query cost 594 points, every minute.
+        // Annotations in the sweep made one repository's query cost 594 points, every minute.
         query.ShouldNotContain("annotations");
         query.ShouldContain("... on CheckRun { id name conclusion status }");
     }

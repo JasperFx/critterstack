@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { describeProgress, describeSplit, elapsedMs, progressPercent, shortDuration, type GateProgress } from '@/lib/gateProgress'
 
 /**
- * One in-flight Bobcat run's bar (stoat#157): finished of total, coloured by the verdict split when the
+ * One in-flight Bobcat run's bar: finished of total, coloured by the verdict split when the
  * publisher sends one (bobcat#767), the split and the busy workers in words, and how long it has been
  * going. `now` is the page's clock, so the elapsed count moves between heartbeats; the bar itself moves
  * with every run_progress the SignalR relay folds into the run store.

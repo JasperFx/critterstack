@@ -11,7 +11,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#114: an agent asks a person from inside its run and parks until answered. Each refusal has a test named for it.
+/// An agent asks a person from inside its run and parks until answered. Each refusal has a test named for it.
 /// </summary>
 public class ClaimQuestionTests : IAsyncLifetime
 {
@@ -138,7 +138,7 @@ public class ClaimQuestionTests : IAsyncLifetime
     [Fact]
     public async Task ask_person_never_outlasts_the_clients_tool_timeout()
     {
-        // stoat#264: the 300s workers hit was their client's tool timeout, and a worker cut off there went with its recommendation.
+        // The 300s workers hit was their client's tool timeout, and a worker cut off there went with its recommendation.
         AskPersonWait.Default.Limit.ShouldBeLessThan(TimeSpan.FromSeconds(300));
         await claim();
         var wait = new AskPersonWait(TimeSpan.FromSeconds(1));
@@ -173,7 +173,7 @@ public class ClaimQuestionTests : IAsyncLifetime
     [Fact]
     public async Task an_answer_is_never_accepted_from_an_agent_that_is_not_the_plans_live_lead()
     {
-        // stoat#120 relaxed #114's "no MCP tool answers" to exactly one: the plan lead's, and only for a question marked for
+        // Relaxed #114's "no MCP tool answers" to exactly one: the plan lead's, and only for a question marked for
         // an agent (PlanLeadTests pins both halves). Any other answering tool would let a node approve its own question.
         typeof(PlanTools).Assembly.GetTypes()
             .SelectMany(x => x.GetMethods(BindingFlags.Public | BindingFlags.Static))

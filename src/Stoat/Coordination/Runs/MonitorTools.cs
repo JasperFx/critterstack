@@ -68,9 +68,9 @@ public class MonitorTools
                 {
                     uid = s.Uid,
                     status = s.Outcome ?? "running",
-                    // stoat#134: a theory row names its method; null for any other scenario.
+                    // A theory row names its method; null for any other scenario.
                     parentSpecId = s.ParentSpecId,
-                    // stoat#133: "Acceptance" for an Acceptance spec, null for Regression.
+                    // "Acceptance" for an Acceptance spec, null for Regression.
                     lifecycle = s.Lifecycle,
                     attempt = s.Attempt,
                     attempts = s.Attempts,
@@ -89,7 +89,7 @@ public class MonitorTools
                         : null
                 })
                 .ToArray(),
-            // Data-driven specifications (stoat#134): each method's rows grouped by ParentSpecId, with
+            // Data-driven specifications: each method's rows grouped by ParentSpecId, with
             // the rows' verdicts folded — failed when any row failed, green only when every row passed.
             parents = parentsOf(run),
             // The supervisor's topology (issue #84), folded server-side from the same events
@@ -172,7 +172,7 @@ public class MonitorTools
                 runId = run.RunId,
                 suite = run.Suite,
                 finished = run.Finished,
-                // A parent is failing when ANY row failed (stoat#134), so a theory with one red row of
+                // A parent is failing when ANY row failed, so a theory with one red row of
                 // twelve is listed, with that row under it, rather than twelve times or not at all.
                 failing = groups
                     .Where(g => g.HasRows ? g.Rows.Any(r => SpecOutcomes.IsFailure(r.Outcome)) : SpecOutcomes.IsFailure(g.Self?.Outcome))
@@ -187,7 +187,7 @@ public class MonitorTools
                         }
                         : failingEntry(g.Self!))
                     .ToArray(),
-                // bobcat#545 (stoat#133): not yet passing, recorded in full, and not a failure.
+                // bobcat#545: not yet passing, recorded in full, and not a failure.
                 acceptanceFailing = groups
                     .Where(g => g.HasRows
                         ? g.Rows.Any(r => SpecOutcomes.IsAcceptanceFailing(r.Outcome))
@@ -219,7 +219,7 @@ public class MonitorTools
                 name = nameOf(step),
                 status = step.Status,
                 errorMessage = step.ErrorMessage,
-                // The named comparisons that disagreed (stoat#58) — "expected 6, got 8"
+                // The named comparisons that disagreed — "expected 6, got 8"
                 // per cell is the diagnosis a flattened message could never carry.
                 failedCells = failedCellsOf(step),
                 exception = exceptionOf(step)
@@ -227,7 +227,7 @@ public class MonitorTools
             .ToArray()
     };
 
-    /// <summary>The run's data-driven specifications (stoat#134), each with its rows' folded verdict.</summary>
+    /// <summary>The run's data-driven specifications, each with its rows' folded verdict.</summary>
     private static object[] parentsOf(RunProjection run)
         => SpecOutcomes.Group(run.Scenarios)
             .Where(g => g.HasRows)
@@ -252,7 +252,7 @@ public class MonitorTools
 
         static bool flaky(ScenarioProjection s) => s.Outcome == SpecOutcomes.PassOnRetry || s.RetryReasons.Count > 0;
 
-        // A theory's flaky rows are one entry under the method's identity (stoat#134), so the ledger
+        // A theory's flaky rows are one entry under the method's identity, so the ledger
         // keeps the history the method had before its rows became specifications, rather than
         // starting a new line per row.
         return registry.ReadAll(runs => toJson(runs
@@ -463,7 +463,7 @@ public class MonitorTools
                 g => g.Key,
                 g => g.OrderByDescending(e => e.FinishedAt ?? DateTimeOffset.MinValue).First()));
 
-        // A data-driven method's rows (stoat#134): the model binds the method, so its verdict is its
+        // A data-driven method's rows: the model binds the method, so its verdict is its
         // rows' latest, folded — failed when any row failed, green only when every one passed.
         var rowsByParent = evidence.Values
             .Where(e => e.Parent != null)
@@ -545,7 +545,7 @@ public class MonitorTools
                 scenario = run.Scenarios.FirstOrDefault(s => s.Uid == uid);
                 if (scenario == null)
                 {
-                    // A data-driven method's identity (stoat#134): its rows ran, the method did not.
+                    // A data-driven method's identity: its rows ran, the method did not.
                     var parent = groups.FirstOrDefault(g => g.Identity == uid && g.HasRows);
                     return parent is null
                         ? error($"run {run.RunId} has no scenario '{uid}'")
@@ -583,7 +583,7 @@ public class MonitorTools
         runId = run.RunId,
         suite = run.Suite,
         uid = scenario.Uid,
-        // stoat#134: a row names its method, and the slices below are the method's.
+        // A row names its method, and the slices below are the method's.
         parentSpecId = scenario.ParentSpecId,
         lifecycle = scenario.Lifecycle,
         feature = scenario.Feature,
@@ -614,7 +614,7 @@ public class MonitorTools
     };
 
     /// <summary>
-    /// A data-driven method (stoat#134): its rows' folded verdict, every row's outcome, and the full
+    /// A data-driven method: its rows' folded verdict, every row's outcome, and the full
     /// detail of each row that did not pass — the rows are where the failure is, the method is what the
     /// Event Model binds.
     /// </summary>
@@ -638,7 +638,7 @@ public class MonitorTools
         status = step.Status,
         durationMs = step.DurationMs,
         errorMessage = step.ErrorMessage,
-        // Every cell, green ones included (stoat#58): a wrong product must not hide a right sum,
+        // Every cell, green ones included: a wrong product must not hide a right sum,
         // for an agent reading this any more than for a person reading the run view.
         cells = step.Cells.Count == 0
             ? null
@@ -657,7 +657,7 @@ public class MonitorTools
     };
 
     /// <summary>
-    /// A step's name as a sentence. An empty kind is a step that spells no keyword (stoat#59), so
+    /// A step's name as a sentence. An empty kind is a step that spells no keyword, so
     /// it contributes nothing — not a leading space, and never a borrowed "Then".
     /// </summary>
     private static string nameOf(StepProjection step)
@@ -682,7 +682,7 @@ public class MonitorTools
 
     /// <summary>
     /// Bobcat reports a set verification's absent row as ONE marker cell — <c>missing-row</c> or
-    /// <c>extra-row</c> — beside an <c>ok</c> cell per column carrying the row's values (stoat#63).
+    /// <c>extra-row</c> — beside an <c>ok</c> cell per column carrying the row's values.
     /// The siblings are <c>ok</c> so the row counts once, which is exactly why a failed-cells list
     /// drops them; without folding them back in, an agent learns THAT a row was missing and never
     /// which one.
@@ -704,7 +704,7 @@ public class MonitorTools
             .ToDictionary(g => g.Key, g => marker == "missing" ? g.First().Expected : g.First().Actual);
 
     /// <summary>
-    /// The filtered frames, not the raw stack (stoat#60): Bobcat already removed its own plumbing and
+    /// The filtered frames, not the raw stack: Bobcat already removed its own plumbing and
     /// the runner's, and says how many it removed, so an agent reads the frames that matter.
     /// </summary>
     private static object? exceptionOf(StepProjection step) => step.Exception is not { } exception
@@ -727,7 +727,7 @@ public class MonitorTools
         string? Parent = null);
 
     /// <summary>
-    /// A bound identity's verdict: its own, or its rows' folded (stoat#134), whichever is newer — so a
+    /// A bound identity's verdict: its own, or its rows' folded, whichever is newer — so a
     /// method that ran whole before its rows became specifications keeps its history until rows arrive.
     /// </summary>
     private static SpecEvidence? latestFor(
@@ -788,7 +788,7 @@ public class MonitorTools
             runId = run.RunId,
             suite = run.Suite,
             repository = run.Repository,
-            // stoat#64: the canonical owner/name, so an agent can match a run to its plan's repository.
+            // The canonical owner/name, so an agent can match a run to its plan's repository.
             repositorySlug = run.RepositorySlug,
             branch = run.Branch,
             mode = run.Mode,
@@ -804,11 +804,11 @@ public class MonitorTools
                 passed = scenarios.Count(s => s.Outcome is "CleanPass" or "PassOnRetry"),
                 failed = scenarios.Count(s => s.Outcome is "Failed" or "Aborted"),
                 passedOnRetry = scenarios.Count(s => s.Outcome == "PassOnRetry"),
-                // bobcat#545 (stoat#133): Acceptance specs not yet passing — neither passed nor failed.
+                // bobcat#545: Acceptance specs not yet passing — neither passed nor failed.
                 acceptanceFailing = scenarios.Count(s => SpecOutcomes.IsAcceptanceFailing(s.Outcome)),
                 running = scenarios.Count(s => s.Outcome == null)
             },
-            // What the publisher reported, else what was seen; null when nothing said (stoat#133).
+            // What the publisher reported, else what was seen; null when nothing said.
             acceptanceFailing = run.AcceptanceFailingCount
         };
     }

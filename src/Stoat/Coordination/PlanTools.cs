@@ -541,7 +541,7 @@ public class PlanTools
             cancellationToken);
         if (!result.Succeeded) return error($"no live claim on '{plan}/{node}' held by '{agent}' — claim_node first");
 
-        // Only the holder links a PR, so it rides the report and its claim check (stoat#265).
+        // Only the holder links a PR, so it rides the report and its claim check.
         var linked = pr is { } number ? await bus.InvokeAsync<PlanCommandResult>(new LinkNodePr(plan, node, number, agent), cancellationToken) : null;
         return linked is { Succeeded: false }
             ? toJson(new { reported = true, expiresAt = result.Claim!.ExpiresAt, gateRunning = result.GateRunning, prLinked = false, prErrors = linked.Errors })
@@ -623,7 +623,7 @@ public class PlanTools
 
         var id = asked.Question!.Id;
         var said = asked.Question.Recommended;
-        // ⚠️ One call never parks past the park limit (stoat#264, ask_person_never_outlasts_the_clients_tool_timeout): a client
+        // ⚠️ One call never parks past the park limit (ask_person_never_outlasts_the_clients_tool_timeout): a client
         // cuts a tool call off at its own timeout (300s is common), and the worker then guessed. Past it the question is pending.
         var started = DateTimeOffset.UtcNow;
         var willing = TimeSpan.FromSeconds(Math.Clamp(timeoutSeconds, 1, 14_400));
@@ -661,7 +661,7 @@ public class PlanTools
             }
             if (DateTimeOffset.UtcNow >= deadline)
             {
-                // Said on the question (stoat#141), so the card and the chat do not show a parked agent nobody is listening for.
+                // Said on the question, so the card and the chat do not show a parked agent nobody is listening for.
                 await bus.InvokeAsync<ClaimQuestionResult>(new NoteQuestionTimeout(key, id, agent), cancellationToken);
                 return toJson(new
                 {
@@ -966,7 +966,7 @@ public class PlanTools
         "A checkout of the work (your working directory) to check gate steps against: a `dotnet test` step's project exists, is a test project and targets the framework it names. " +
         "Left out, nothing is checked. Problems come back as warnings, never a refusal.";
 
-    /// <summary>A planning command's answer: the plan as it now is, with any step warnings (stoat#122), or the refusal.</summary>
+    /// <summary>A planning command's answer: the plan as it now is, with any step warnings, or the refusal.</summary>
     private static string relay(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
         => result.Succeeded
             ? toJson(new

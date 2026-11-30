@@ -8,7 +8,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#265 (design #248, case 1.6): GitHub attaches a PR to its issue only through a closing keyword, so wolverine#5475, whose body said
+/// GitHub attaches a PR to its issue only through a closing keyword, so wolverine#5475, whose body said
 /// "Part of #5470", never reached its node and sat green for two hours where merge-on-green could not see it. A worker links the PR it opened
 /// through report_node's pr, the runner links what its worker opened, and the sweep observes it like a pr node's.
 /// </summary>

@@ -5,7 +5,7 @@ import {
 } from '@/lib/nodeDetail'
 import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
 
-/** stoat#139: the node modal's reads, its controls, and the small decisions it makes about what to show. */
+/** The node modal's reads, its controls, and the small decisions it makes about what to show. */
 function respond(status: number, body: unknown) {
   return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) } as Response)
 }

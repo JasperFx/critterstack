@@ -7,7 +7,7 @@ using Wolverine;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#224: CI off on purpose, per repository. Nothing waits for checks, and only a card a person put on merge-on-green merges without them.</summary>
+/// <summary>CI off on purpose, per repository. Nothing waits for checks, and only a card a person put on merge-on-green merges without them.</summary>
 public class CiModeTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
@@ -53,7 +53,7 @@ public class CiModeTests : IAsyncLifetime
     public void an_agent_that_is_not_the_plans_live_lead_can_never_turn_ci_off()
     {
         // A person's control: an agent able to turn CI off could have a merge-on-green PR merged with nothing run. Its only MCP twin
-        // is the plan's live lead relaying a person's word (stoat#244).
+        // is the plan's live lead relaying a person's word.
         RelayedControls.OnlyTheLeadRelays(x => (x.StartsWith("set_") && x.EndsWith("_ci")) || x.Contains("ci_mode") || x.Contains("ci_off") || x.Contains("disable_ci"))
             .ShouldBe(["set_repository_ci"]);
     }

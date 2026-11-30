@@ -3,7 +3,7 @@ import type { ClaimQuestion } from '@/lib/planQuestions'
 import type { PersonNote } from '@/lib/planNotes'
 
 /**
- * One node, zoomed in (stoat#139): `GET /api/plans/{slug}/nodes/{id}` (everything Stoat knows, from the store, at once)
+ * One node, zoomed in: `GET /api/plans/{slug}/nodes/{id}` (everything Stoat knows, from the store, at once)
  * and `GET .../github` (the issue and PR prose, fetched on demand and cached a minute by the server). The modal opens on
  * the first and fills in from the second. The card's own view rides along as `node`, and the page prefers the plans
  * store's copy of it, which SignalR keeps current, so the modal is as live as the board.

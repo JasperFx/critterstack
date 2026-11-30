@@ -4,7 +4,7 @@ using JasperFx.Events;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// Retries an append to a gate's evidence stream that lost a race (stoat#155).
+/// Retries an append to a gate's evidence stream that lost a race.
 /// </summary>
 /// <remarks>
 /// <para>

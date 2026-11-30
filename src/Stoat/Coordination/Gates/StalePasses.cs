@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// What a person's acceptance of a stale gate pass would accept (stoat#256), read from the derived status so the REST control and the
+/// What a person's acceptance of a stale gate pass would accept, read from the derived status so the REST control and the
 /// lead's relay refuse alike: a gate whose pass is stale because it ran on a dirty tree or behind its release branch. The acceptance
 /// records the commit that pass proved, which the Activity says.
 /// </summary>

@@ -7,7 +7,7 @@ using Stoat.Coordination.Reviews;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#270 (design #248 case 2.3-2.5, decisions 6 and 7): a red gate's worker diagnoses it into findings, a person accepts each into
+/// A red gate's worker diagnoses it into findings, a person accepts each into
 /// fix work or rejects it, and the gate waits on its fixes rather than being retried into the same red. Each refusal has a test named for it.
 /// </summary>
 public class GateFindingsTests : IAsyncLifetime

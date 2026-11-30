@@ -70,7 +70,7 @@ public class PlanStatusTests
     [Fact]
     public void an_issue_or_pr_node_carries_its_merge_policy_and_no_other_kind_does()
     {
-        // stoat#66: the ready board's "needs a human" strip tells a manual-review PR from one
+        // The ready board's "needs a human" strip tells a manual-review PR from one
         // GitHub merges on green, and manual review is the default.
         var view = statusFor(plan(
             """

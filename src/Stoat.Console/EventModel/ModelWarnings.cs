@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Stoat.Console.EventModel;
 
-// The warnings the Event Model's own tools raise (stoat#91): what `wolverine scaffold` and `bobcat import-event-model`
+// The warnings the Event Model's own tools raise: what `wolverine scaffold` and `bobcat import-event-model`
 // could not decide on their own. Both write them as --json (wolverine#4928, bobcat#454), and a person pipes that here,
 // exactly as an Event Model half is pushed: Stoat never runs either tool. Each tool's report is OBSERVED and replaces the
 // last one from the same source, so fixing a warning and running the tool again is what clears it. A person's dismissal

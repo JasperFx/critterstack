@@ -12,7 +12,7 @@ import { stanceIcons, withBlockers } from '@/lib/stances'
 import { mergeAfterLine } from '@/lib/mergeOrder'
 
 /**
- * The plan as rows (stoat#243): the same facts and cues as the cards (status colour, the needs, claim health, the PR line,
+ * The plan as rows: the same facts and cues as the cards (status colour, the needs, claim health, the PR line,
  * a gate's steps, the ⚑ for a question), with what needs a person first. A toggle beside the board, not a replacement.
  *
  * Bulk go-aheads: tick rows (or `x`), and the bar above approves or withdraws every selected card that can take it, through
@@ -197,7 +197,7 @@ const clearTitle = 'Clear the selection'
             </td>
             <td class="bm-col-needs">
               <span v-for="need in node(id).needs ?? []" :key="need" class="bm-table-need" :class="`is-${need}`">{{ NEED_LABELS[need] ?? need }}</span>
-              <!-- A merge that should follow an upstream PR still open (stoat#267), in the server's words. -->
+              <!-- A merge that should follow an upstream PR still open, in the server's words. -->
               <div v-if="mergeAfterLine(node(id))" class="bm-table-after" data-test="row-merge-after">{{ mergeAfterLine(node(id)) }}</div>
             </td>
             <td class="bm-col-agent">

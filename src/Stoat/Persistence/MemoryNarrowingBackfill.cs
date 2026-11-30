@@ -8,7 +8,7 @@ namespace Stoat.Persistence;
 
 /// <summary>
 /// Fills <see cref="MemoryEmbedding.ScopePath"/> and <see cref="MemoryEmbedding.Archived"/> in for
-/// embeddings written before those fields existed (stoat#52).
+/// embeddings written before those fields existed.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,7 +32,7 @@ namespace Stoat.Persistence;
 /// </para>
 /// <para>
 /// It is not a migration framework and should not become one. When the last store predating
-/// stoat#52 is gone, this can be deleted outright and the null-tolerance in
+/// Is gone, this can be deleted outright and the null-tolerance in
 /// <c>FisherMemorySearch</c>'s filter with it.
 /// </para>
 /// </remarks>
@@ -67,7 +67,7 @@ public sealed class MemoryNarrowingBackfill : BackgroundService
         catch (Exception e)
         {
             // Deliberately not fatal. A recall whose embeddings are un-narrowed is the behaviour
-            // that shipped before stoat#52 — degraded, not wrong, because the search still filters
+            // that shipped before the narrowing fields — degraded, not wrong, because the search still filters
             // what it joins. Taking the host down over it would be the worse failure.
             _logger.LogError(e, "Could not backfill memory embedding narrowing; recall stays degraded for older memories.");
         }

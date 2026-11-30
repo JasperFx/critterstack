@@ -7,9 +7,9 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// The import rules dogfooding forced, against the real store: a declared colour is the author's
-/// word and is never silently remapped (stoat#20), and the store is the master copy — the seed
+/// word and is never silently remapped, and the store is the master copy — the seed
 /// import (the directory feeder's) creates a plan the store has never had and otherwise touches
-/// nothing, so a stale file can neither undo API-authored work (stoat#21) nor bring back a plan a
+/// nothing, so a stale file can neither undo API-authored work nor bring back a plan a
 /// person archived.
 /// </summary>
 public class ImportSemanticsTests : IAsyncLifetime
@@ -40,7 +40,7 @@ public class ImportSemanticsTests : IAsyncLifetime
     [Fact]
     public async Task an_imported_documents_declared_color_is_honored_not_remapped()
     {
-        // stoat#20: the old create path assigned from the palette unconditionally — the author
+        // The old create path assigned from the palette unconditionally — the author
         // wrote #0ea5e9 and the board rendered #0891b2 with no warning.
         (await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml"))).Succeeded.ShouldBeTrue();
         (await load("tinted"))!.Document!.Color.ShouldBe("#0ea5e9");
@@ -66,7 +66,7 @@ public class ImportSemanticsTests : IAsyncLifetime
     [Fact]
     public async Task a_repos_pin_branch_diffs_like_an_alias_over_import_and_api_alike()
     {
-        // stoat#156: the branch a repo's consume pins are read from is the header's, replaced wholesale like the aliases.
+        // The branch a repo's consume pins are read from is the header's, replaced wholesale like the aliases.
         const string doc =
             """
             schema: 1
@@ -115,7 +115,7 @@ public class ImportSemanticsTests : IAsyncLifetime
     [Fact]
     public async Task a_seed_import_never_changes_a_plan_the_store_already_has()
     {
-        // The stoat#21 sequence, widened: file-seeded plan, node added through the API, then a file
+        // The kept-nodes sequence, widened: file-seeded plan, node added through the API, then a file
         // that has since drifted — retitled, and missing that node — arrives the way a restart
         // re-imports the directory.
         (await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml", SeedOnly: true)))
@@ -242,7 +242,7 @@ public class ImportSemanticsTests : IAsyncLifetime
     [Fact]
     public async Task a_rescan_says_a_stored_plan_is_the_stores_and_names_the_put_that_would_diff_the_file_in()
     {
-        // stoat#158: POST /api/plans/rescan returned a bare 200 for an edited file whose plan the
+        // POST /api/plans/rescan returned a bare 200 for an edited file whose plan the
         // store already had, which read as "done" to the person who had just edited the file.
         var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"seed_{Guid.NewGuid():N}");
         Directory.CreateDirectory(plansPath);

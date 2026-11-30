@@ -4,7 +4,7 @@ using Stoat.Hosting;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#91: <c>critterstack warnings push</c> hands a tool's --json to Stoat and prints it as text.</summary>
+/// <summary><c>critterstack warnings push</c> hands a tool's --json to Stoat and prints it as text.</summary>
 public class WarningsPushTests
 {
     private const string Scaffold =

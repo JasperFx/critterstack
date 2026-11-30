@@ -5,7 +5,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#68: a person's go-ahead before the agent loop may claim an issue node. The rules are about
+/// A person's go-ahead before the agent loop may claim an issue node. The rules are about
 /// what the go-ahead covers — and each refuses a way it could quietly cover something nobody saw.
 /// </summary>
 public class NodeApprovalTests : IAsyncLifetime
@@ -98,7 +98,7 @@ public class NodeApprovalTests : IAsyncLifetime
         (await send(new WithdrawNodeApproval("loop", "fix", "jeremy"))).EventsAppended.ShouldBe(0);
     }
 
-    // ------------------------------------------------------------------- stoat#123: a node's brief
+    // ------------------------------------------------------------------- a node's brief
 
     private static NodeSpec fixWith(string? brief)
         => new() { Id = "fix", Kind = "issue", Repo = "JasperFx/stoat", Issue = 68, Brief = brief, DependsOn = [] };

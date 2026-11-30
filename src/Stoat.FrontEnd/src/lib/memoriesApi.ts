@@ -1,5 +1,5 @@
 /**
- * The memories screen's wire (stoat#73): GET /api/memories, /search, /facets, /{id}, and the
+ * The memories screen's wire: GET /api/memories, /search, /facets, /{id}, and the
  * writes. Types mirror MemoryEndpoints.cs by hand, as plans-store does for plans.
  */
 export interface MemorySummary {

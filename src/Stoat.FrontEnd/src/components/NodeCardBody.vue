@@ -16,7 +16,7 @@ import { stanceIcons } from '@/lib/stances'
 import { detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
 
 /**
- * A card's progress parts (stoat#273, #246's "one card, two pages"): the head line, the title, the claim line, the detail
+ * A card's progress parts (#246's "one card, two pages"): the head line, the title, the claim line, the detail
  * line, the gate row and the PR lines, drawn from the server's `NodeStatus` and nothing else, so the plan board and the
  * Agents page can never disagree about a node. Several roots, no wrapper: the page's card element (its position, the
  * `data-*` the lens and the flash read, its click) stays the page's, and these are its children.
@@ -32,7 +32,7 @@ const props = withDefaults(defineProps<{
   progress?: GateProgress | null
   /** Why a ready node is held back by the machine (`launchHold`); null shows plain `ready`. */
   hold?: { kind: string; label: string; title: string } | null
-  /** The Event Model tools' warnings (stoat#91), for a slice card's badge. */
+  /** The Event Model tools' warnings, for a slice card's badge. */
   warnings?: ModelWarnings
 }>(), { borrowed: false, progress: null, hold: null, warnings: () => NO_WARNINGS })
 
@@ -69,7 +69,7 @@ const answerTitle = computed(() => {
       data-testid="person-step"
       title="A step a person does: no agent is offered it"
     >{{ PersonIcon }}</span>
-    <!-- What keeps it from moving, in one glyph (stoat#233/#234): a person, something broken, a control. -->
+    <!-- What keeps it from moving, in one glyph: a person, something broken, a control. -->
     <span
       v-if="['you', 'broken', 'held'].includes(node.stance ?? '')"
       class="bm-node-stance"
@@ -77,7 +77,7 @@ const answerTitle = computed(() => {
       data-test="node-stance"
       :title="node.stanceWhy ?? undefined"
     >{{ stanceIcons[node.stance!] }}</span>
-    <!-- A gate with a step running (stoat#157): the in-progress widget stands where the state pill
+    <!-- A gate with a step running: the in-progress widget stands where the state pill
          would, and says how far through its steps it is. The pill is back once nothing runs. -->
     <span
       v-if="isGateLive(node)"
@@ -90,7 +90,7 @@ const answerTitle = computed(() => {
         class="bm-node-status"
         :title="shownStatus(node) === 'failing' ? 'failed, and the agent holding it is still working on it' : undefined"
       >{{ shownStatus(node) }}</span>
-      <!-- stoat#261: done, and its PR still open, so what depends on it waits: "done · landing #790". -->
+      <!-- done, and its PR still open, so what depends on it waits: "done · landing #790". -->
       <span
         v-if="landingText(node)"
         class="bm-node-landing"
@@ -141,7 +141,7 @@ const answerTitle = computed(() => {
   </div>
   <div v-if="node.claimedBy" class="bm-node-claim">
     <span class="bm-node-agent" :title="node.claimSession ? `${node.claimedBy}, session ${node.claimSession}` : undefined">⚑ {{ node.claimedBy }}</span>
-    <!-- A cloud agent (stoat#140): nothing here can see it, so the card says where it is and links its session. -->
+    <!-- A cloud agent: nothing here can see it, so the card says where it is and links its session. -->
     <component
       :is="node.claimLink ? 'a' : 'span'"
       v-if="node.claimWhere === 'cloud'"
@@ -163,7 +163,7 @@ const answerTitle = computed(() => {
       @click="emit('answer', node)"
     >{{ node.questionRoute === 'lead' ? '? with lead' : '? answer' }}</button>
   </div>
-  <!-- A merge that should follow an upstream PR still open (stoat#267) leads the line in amber, like a diamond: no new row. -->
+  <!-- A merge that should follow an upstream PR still open leads the line in amber, like a diamond: no new row. -->
   <div
     class="bm-node-detail"
     :class="{ 'is-short': gateRow(node, progress), 'is-proof-warn': detailWarns(node) }"
@@ -171,7 +171,7 @@ const answerTitle = computed(() => {
   >
     {{ detailText(node) }}
   </div>
-  <!-- A gate's declared steps and its live count (stoat#99): one row, because the card's
+  <!-- A gate's declared steps and its live count: one row, because the card's
        height is arithmetic the edge layer depends on (cardHeight). -->
   <div v-if="gateRow(node, progress)" class="bm-node-gate">
     <template v-if="progress">
@@ -191,7 +191,7 @@ const answerTitle = computed(() => {
       :data-failure="step.failure ?? undefined"
       :title="`${step.title ?? step.id}: ${stepStateWord(step)}${step.evidence === 'run' ? ' (Bobcat run)' : step.evidence === 'exec' ? ' (gate exec)' : ''}${failureTitle(step) ? `\n${failureTitle(step)}` : ''}${step.reason ? `\n${step.reason}` : step.exitCode !== null && step.exitCode !== 0 ? ` (exit ${step.exitCode})` : ''}${step.run ? `\n${step.run}` : ''}`"
     >{{ failureChip(step) ? `${step.id} ${failureChip(step)}` : step.id }}</span>
-    <!-- A gate with no steps says the same on the gate (stoat#269). -->
+    <!-- A gate with no steps says the same on the gate. -->
     <span
       v-if="!node.steps?.length && failureChip(node)"
       class="bm-node-step is-failed"
@@ -205,7 +205,7 @@ const answerTitle = computed(() => {
 </template>
 
 <style scoped>
-/* stoat#101: ready, and held back for a shared resource. */
+/* Ready, and held back for a shared resource. */
 .bm-node-ready.is-waiting-on {
   color: var(--bm-state-retrying);
   border-color: var(--bm-state-retrying);
@@ -227,7 +227,7 @@ const answerTitle = computed(() => {
   content: '⏸ ';
 }
 
-/* stoat#114: the agent on this card is parked on a person's answer. */
+/* The agent on this card is parked on a person's answer. */
 .bm-node-question {
   flex: none;
   padding: 0 6px;
@@ -240,14 +240,14 @@ const answerTitle = computed(() => {
   cursor: pointer;
 }
 
-/* stoat#120: a question the plan's lead agent has; a person can still answer it, so it stays a button, quieter. */
+/* A question the plan's lead agent has; a person can still answer it, so it stays a button, quieter. */
 .bm-node-question.is-lead {
   border-style: dashed;
   border-color: var(--stoat-neutral-500);
   color: var(--stoat-neutral-500);
 }
 
-/* stoat#91: what the Event Model tools could not decide about this slice. */
+/* What the Event Model tools could not decide about this slice. */
 .bm-node-model-warnings {
   flex: none;
   font-size: 12px;
@@ -255,7 +255,7 @@ const answerTitle = computed(() => {
   text-decoration: none;
 }
 
-/* stoat#119: a person's note on a node — their word, so drawn apart from the evidence. */
+/* A person's note on a node — their word, so drawn apart from the evidence. */
 .bm-node-person-note {
   flex: none;
   font-size: 12px;
@@ -332,13 +332,13 @@ a.bm-node-kind:hover {
   font-weight: 600;
 }
 
-/* stoat#261: a done card whose PR is still open; amber like a wait, since what depends on it waits. */
+/* A done card whose PR is still open; amber like a wait, since what depends on it waits. */
 .bm-node-landing {
   font-weight: 600;
   color: var(--bm-state-retrying);
 }
 
-/* stoat#157: a gate's in-progress widget, in the pill's place: the turning ring and "3 of 12 steps, 1 failed". */
+/* A gate's in-progress widget, in the pill's place: the turning ring and "3 of 12 steps, 1 failed". */
 .bm-node-gate-live {
   display: inline-flex;
   align-items: center;
@@ -365,7 +365,7 @@ a.bm-node-kind:hover {
   font-weight: 600;
 }
 
-/* Two lines, then an ellipsis (stoat#237): one line cut "Install .NET 11 RC2 SDK; global.j…" before it said what the card was. */
+/* Two lines, then an ellipsis: one line cut "Install .NET 11 RC2 SDK; global.j…" before it said what the card was. */
 .bm-node-title {
   font-weight: 600;
   font-size: 13px;
@@ -408,7 +408,7 @@ a.bm-node-agent:hover {
   -webkit-line-clamp: 1;
 }
 
-/* A done gate whose proof is dirty (stoat#228): not a bare ✓. */
+/* A done gate whose proof is dirty: not a bare ✓. */
 .bm-node-detail.is-proof-warn {
   color: var(--bm-state-retrying);
 }
@@ -464,7 +464,7 @@ a.bm-node-agent:hover {
   border-color: var(--bm-state-failed);
 }
 
-/* stoat#269: a build that died before any test ran is hatched, so it never reads as the solid red of failing tests. */
+/* A build that died before any test ran is hatched, so it never reads as the solid red of failing tests. */
 .bm-node-step.is-failure-build {
   background: repeating-linear-gradient(
     135deg,
@@ -473,12 +473,12 @@ a.bm-node-agent:hover {
   );
 }
 
-/* stoat#122: it passed, but under another command than the step declares — never counted. */
+/* It passed, but under another command than the step declares — never counted. */
 .bm-node-step.is-mismatch {
   border-style: dashed;
 }
 
-/* stoat#256: it passed on a dirty tree, so it proves nothing until it runs again or a person accepts it. */
+/* It passed on a dirty tree, so it proves nothing until it runs again or a person accepts it. */
 .bm-node-step.is-stale {
   color: var(--bm-state-running);
   border-color: var(--bm-state-running);
@@ -533,7 +533,7 @@ a.bm-node-agent:hover {
   color: var(--bm-state-retrying);
 }
 
-/* The card's class in one glyph (stoat#233): what a person does, what broke, what a control holds. */
+/* The card's class in one glyph: what a person does, what broke, what a control holds. */
 .bm-node-stance {
   flex-shrink: 0;
   font-size: 12px;

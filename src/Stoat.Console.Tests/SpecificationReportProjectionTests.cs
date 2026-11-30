@@ -7,7 +7,7 @@ using Shouldly;
 namespace Stoat.Console.Tests;
 
 /// <summary>
-/// The server half of a specification report (stoat#58, #59, #60): a step's cells, its plan
+/// The server half of a specification report: a step's cells, its plan
 /// position and input values, and the exception it ended in all reach <c>GET /api/runs/{id}</c> —
 /// and survive the archive, because a report that vanishes on restart was never a report.
 /// </summary>

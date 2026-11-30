@@ -9,28 +9,28 @@ namespace Stoat.Coordination;
 
 /// <summary>REST bodies for the planning steps. Every one carries <c>by</c> — who is asking —
 /// because every plan event records it.</summary>
-/// <summary><c>repoBranches</c>: the branch each repository's pins are read from (stoat#156), keyed by alias or "org/name".</summary>
-/// <summary><c>model</c> / <c>skills</c>: what the plan's workers start with (stoat#178).</summary>
+/// <summary><c>repoBranches</c>: the branch each repository's pins are read from, keyed by alias or "org/name".</summary>
+/// <summary><c>model</c> / <c>skills</c>: what the plan's workers start with.</summary>
 public record CreatePlanRequest(string Slug, string? Title, string? Anchor, Dictionary<string, string>? Repos, string? By, string? Color = null, string? Branch = null,
     Dictionary<string, string>? RepoBranches = null, string? Model = null, List<string>? Skills = null);
 
 /// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared.</summary>
-/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared (stoat#178).</summary>
+/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared.</summary>
 public record ChangePlanHeaderRequest(string? Title, string? Anchor, Dictionary<string, string>? Repos, string? By, string? Color = null, string? Branch = null,
     Dictionary<string, string>? RepoBranches = null, string? Model = null, List<string>? Skills = null);
 
-/// <summary>A plan's shared resources (stoat#101): name to capacity.</summary>
+/// <summary>A plan's shared resources: name to capacity.</summary>
 public record PlanResourcesRequest(Dictionary<string, int>? Resources, string? By, List<string>? Machine = null);
 
-/// <summary>A person's note (stoat#119): what they say, any http(s) links that back it, and who.</summary>
+/// <summary>A person's note: what they say, any http(s) links that back it, and who.</summary>
 public record PlanNoteRequest(string? Text, IReadOnlyList<string>? Links, string? By);
 
-/// <param name="Checkout">A checkout to check a gate's steps against (stoat#122); left out, nothing is checked.</param>
+/// <param name="Checkout">A checkout to check a gate's steps against; left out, nothing is checked.</param>
 public record PlanNodeRequest(NodeSpec Node, string? By, string? Checkout = null);
 
 public record BindNodeRequest(string? Repo, int? Issue, int? Pr, string? By);
 
-/// <summary>A purge (stoat#96): <c>Confirm</c> is the slug typed again.</summary>
+/// <summary>A purge: <c>Confirm</c> is the slug typed again.</summary>
 public record PurgePlanRequest(string? Confirm, string? By);
 
 /// <summary>An archived plan, as the plans page lists them for purging.</summary>
@@ -97,7 +97,7 @@ public static class PlanEndpoints
     public static async Task<PlanSummary[]> All(IPlanReader plans, CancellationToken ct)
         => (await plans.LoadAsync(ct)).All().Select(PlanViews.Summarize).ToArray();
 
-    /// <summary>The archived plans, newest archive first (stoat#96): what the plans page offers to
+    /// <summary>The archived plans, newest archive first: what the plans page offers to
     /// purge. <c>ArchivedAt</c> is the plan's last change, which for an archived plan is the archive.</summary>
     [WolverineGet("/api/plans/archived")]
     public static async Task<ArchivedPlanView[]> Archived(IDocumentSessionFactory store, CancellationToken ct)
@@ -110,7 +110,7 @@ public static class PlanEndpoints
     }
 
     /// <summary>
-    /// Hard archive (stoat#96): delete an ARCHIVED plan, its claims and its baselines, after writing
+    /// Hard archive: delete an ARCHIVED plan, its claims and its baselines, after writing
     /// its YAML to <c>Stoat:PurgedPath</c>. The body's <c>confirm</c> must be the slug. People only:
     /// there is no MCP twin. 404 for no such plan, 409 when it is active or another plan depends on it.
     /// </summary>
@@ -137,11 +137,11 @@ public static class PlanEndpoints
     }
 
     /// <summary>
-    /// The plan as a schema-1 YAML document (stoat#65), as plain text. Importing it back into the
+    /// The plan as a schema-1 YAML document, as plain text. Importing it back into the
     /// plan appends nothing. Null (a 404) for a plan that is not here, or one with no readable
     /// document to export.
     /// </summary>
-    /// <summary>Every skill the active plans' nodes use (stoat#185), so <c>critterstack setup</c> can say which aren't installed here.</summary>
+    /// <summary>Every skill the active plans' nodes use, so <c>critterstack setup</c> can say which aren't installed here.</summary>
     [WolverineGet("/api/plans/skills")]
     public static async Task<IReadOnlyList<string>> Skills(IPlanReader plans, CancellationToken ct)
         => (await plans.LoadAsync(ct)).All()
@@ -149,7 +149,7 @@ public static class PlanEndpoints
             .SelectMany(x => x.Document!.Nodes.SelectMany(n => Plans.WorkerSkills.For(n, x.Document.Skills)))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-    /// <summary>The folder feeds this server watches (stoat#218), by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
+    /// <summary>The folder feeds this server watches, by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
     [WolverineGet("/api/plans/feeds")]
     public static IReadOnlyDictionary<string, string> Feeds(NuGet.NuGetFeeds feeds) => feeds.FolderFeeds();
 
@@ -231,28 +231,28 @@ public static class PlanEndpoints
         return respond(result, warnings: PlanCheckouts.Warnings(result, id, PlanCheckouts.For(request.Checkout)));
     }
 
-    /// <summary>The plan's shared resources and their capacities, replaced whole (stoat#101).</summary>
+    /// <summary>The plan's shared resources and their capacities, replaced whole.</summary>
     [WolverinePut("/api/plans/{slug}/resources")]
     public static async Task<IResult> DeclareResources(string slug, PlanResourcesRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new DeclarePlanResources(slug, request.Resources ?? [], request.By ?? DefaultBy, request.Machine), ct));
     }
 
-    /// <summary>A person's note on the plan (stoat#119). A person's; over MCP only the plan's live lead relays one (stoat#244).</summary>
+    /// <summary>A person's note on the plan. A person's; over MCP only the plan's live lead relays one.</summary>
     [WolverinePost("/api/plans/{slug}/notes")]
     public static async Task<IResult> AddNote(string slug, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(slug, null, request.Text ?? "", request.Links, request.By ?? DefaultBy), ct));
     }
 
-    /// <summary>A person's note on one node (stoat#119).</summary>
+    /// <summary>A person's note on one node.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/notes")]
     public static async Task<IResult> AddNodeNote(string slug, string id, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(slug, id, request.Text ?? "", request.Links, request.By ?? DefaultBy), ct));
     }
 
-    /// <summary>A person clears the plan's lead (stoat#120): <c>?by=…&amp;reason=…</c>. The lead takes it over MCP
+    /// <summary>A person clears the plan's lead: <c>?by=…&amp;reason=…</c>. The lead takes it over MCP
     /// (<c>lead_plan</c>), and a person can always take it away, alive or not.</summary>
     [WolverineDelete("/api/plans/{slug}/lead")]
     public static async Task<IResult> ClearLead(string slug, HttpRequest request, [NotBody] IMessageBus bus)
@@ -293,7 +293,7 @@ public static class PlanEndpoints
 
     /// <summary>Re-import the plans directory — the "I just edited the file" button. Seed-only, like
     /// startup: a file whose plan the store already has is not diffed in, and its entry's <c>note</c>
-    /// says so and names the <c>PUT /api/plans/{slug}</c> that would (stoat#158).</summary>
+    /// says so and names the <c>PUT /api/plans/{slug}</c> that would.</summary>
     [WolverinePost("/api/plans/rescan")]
     public static Task<ImportReport> Rescan([NotBody] PlanImporter importer, [NotBody] IConfiguration configuration, CancellationToken ct)
         => importer.ImportDirectoryAsync(PlanImporter.ResolvePlansPath(configuration), ct);

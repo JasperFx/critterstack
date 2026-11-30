@@ -6,7 +6,7 @@ using Stoat.Coordination;
 
 namespace Stoat.ProjectedSpecs;
 
-/// <summary>stoat#139 over REST: one node zoomed in, and its GitHub text read on demand.</summary>
+/// <summary>Over REST: one node zoomed in, and its GitHub text read on demand.</summary>
 [BobcatFeature("Node Detail Http"), BobcatScenario]
 public class NodeDetailHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {

@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.NuGet;
 
 /// <summary>
-/// The version arithmetic of a local pack (stoat#217, #220), pure. A local pack is <c>{base}-local.N</c>: the release it stands
+/// The version arithmetic of a local pack, pure. A local pack is <c>{base}-local.N</c>: the release it stands
 /// in for, and a counter one past the highest already on the feed for that base. A fresh N every pack is also what keeps a
 /// stale copy in <c>~/.nuget/packages</c> out of every restore: a version the cache has never seen cannot be served from it.
 /// </summary>
@@ -50,7 +50,7 @@ public static class LocalPacks
     public static long CounterOf(PackageVersion version)
         => version.Prerelease?.Split('.') is [Label, var n] && long.TryParse(n, out var counter) ? counter : 0;
 
-    /// <summary>A version a local pack wrote (stoat#219): the one thing a pushed manifest must never carry.</summary>
+    /// <summary>A version a local pack wrote: the one thing a pushed manifest must never carry.</summary>
     public static bool IsLocal(string? version)
         => PackageVersion.TryParse(version)?.Prerelease is { } prerelease
            && (prerelease == Label || prerelease.StartsWith(Label + ".", StringComparison.Ordinal));
@@ -58,7 +58,7 @@ public static class LocalPacks
     private static PackageVersion release(int major, int minor, int patch) => PackageVersion.TryParse($"{major}.{minor}.{patch}")!;
 }
 
-/// <summary>A publish node on a folder feed, and what packing it takes (stoat#217).</summary>
+/// <summary>A publish node on a folder feed, and what packing it takes.</summary>
 /// <param name="Release">The release it stands in for, e.g. <c>3.0.0</c>; null when nothing names one yet (<see cref="Why"/> says).</param>
 /// <param name="Next">The version the next pack writes: <c>{Release}-local.N</c>, one past the feed's highest.</param>
 /// <param name="Repository">The checkout that packs it: the node's own <c>repo:</c>, else the one registered repository that publishes the package.</param>
@@ -67,11 +67,11 @@ public static class LocalPacks
 public record LocalPackView(string Feed, string Folder, string? Release, string? Next, string? Why,
     string? Repository, string? Recipe, string? RecipeCwd, TimeSpan? RecipeTimeout);
 
-/// <summary>A consume node's pin (stoat#218, #220).</summary>
+/// <summary>A consume node's pin.</summary>
 /// <param name="Rehearsal">The rehearsal publish it takes, when it takes one: the opt-in to the replay.</param>
 /// <param name="Replay"><c>local</c>, <c>due</c> or <c>replayed</c>; null for a pin no rehearsal feeds.</param>
 /// <param name="Real">The version the real publish shipped, once it has.</param>
-/// <param name="Checkout">Where the pin was read on this machine (stoat#219), null for a read from GitHub.</param>
-/// <param name="BumpedBy">The node of the plan that moves this pin (stoat#226): no person is asked to bump it.</param>
+/// <param name="Checkout">Where the pin was read on this machine, null for a read from GitHub.</param>
+/// <param name="BumpedBy">The node of the plan that moves this pin: no person is asked to bump it.</param>
 public record ConsumePinView(string Package, string? Manifest, string? Branch, string? Pinned, string? Rehearsal, string? Replay, string? Real,
     string? Checkout, string? BumpedBy = null);

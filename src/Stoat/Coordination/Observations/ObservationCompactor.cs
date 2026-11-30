@@ -15,7 +15,7 @@ public class ObservationCompactionMark
 public sealed record StreamCompaction(string StreamKey, long Version, long Through, int Steps);
 
 /// <summary>
-/// Compacts the OBSERVED streams (stoat#95): each one's history becomes a single
+/// Compacts the OBSERVED streams: each one's history becomes a single
 /// <c>Compacted&lt;T&gt;</c> event carrying its snapshot, plus its newest <c>keep</c> events.
 /// </summary>
 /// <remarks>

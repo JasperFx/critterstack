@@ -7,7 +7,7 @@ using Stoat.Hosting;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// <c>critterstack gate exec [plan/node] [--step id] [--url url] -- command [args...]</c> (stoat#98): run a
+/// <c>critterstack gate exec [plan/node] [--step id] [--url url] -- command [args...]</c>: run a
 /// gate's suite, and tell Stoat it started and how it exited. What makes a gate's done observable
 /// when its suite reports to no Bobcat monitor.
 /// </summary>
@@ -24,7 +24,7 @@ namespace Stoat.Coordination.Gates;
 /// because evidence silently lost is the expensive failure: a gate that never goes done.
 /// </para>
 /// <para>
-/// It says what it recorded, one line on standard error at each end (stoat#121): an agent that cannot
+/// It says what it recorded, one line on standard error at each end: an agent that cannot
 /// tell whether its evidence counted asks a person, or worse, assumes. The command's output is passed
 /// through as it arrives and its last lines kept (<see cref="GateOutput"/>), so a failure's finish says
 /// why it failed.
@@ -38,23 +38,23 @@ public static class GateExec
 {
     public const string UrlVariable = "CRITTERSTACK_URL";
 
-    /// <summary>The exit code of a command killed at its timeout (stoat#154): <c>timeout(1)</c>'s, so a script reads it the same way.</summary>
+    /// <summary>The exit code of a command killed at its timeout: <c>timeout(1)</c>'s, so a script reads it the same way.</summary>
     public const int TimeoutExitCode = 124;
 
-    /// <param name="Receiver">Stoat's run receiver, added to the command's <c>BOBCAT_MONITOR_URL</c> (stoat#128);
+    /// <param name="Receiver">Stoat's run receiver, added to the command's <c>BOBCAT_MONITOR_URL</c>;
     /// null for <see cref="RunReceiver.DefaultUrl"/>.</param>
-    /// <param name="Cwd">Where the command runs (stoat#154), relative to the working directory; null for the working directory itself.</param>
-    /// <param name="Env">Environment the command gets on top of this process's (stoat#154). Stoat's own <c>BOBCAT_RUN_TAG</c>
+    /// <param name="Cwd">Where the command runs, relative to the working directory; null for the working directory itself.</param>
+    /// <param name="Env">Environment the command gets on top of this process's. Stoat's own <c>BOBCAT_RUN_TAG</c>
     /// is stamped after it, so nothing here can move the run to another gate.</param>
-    /// <param name="Timeout">How long the command may run before it is killed and recorded as timed out (stoat#154).</param>
-    /// <param name="NoWait">Start at once even while another node holds a machine resource this one uses (stoat#191); the run still takes it.</param>
+    /// <param name="Timeout">How long the command may run before it is killed and recorded as timed out.</param>
+    /// <param name="NoWait">Start at once even while another node holds a machine resource this one uses; the run still takes it.</param>
     /// <param name="WaitPoll">How often a waiting start asks again; null for <see cref="WaitEvery"/>.</param>
     public record Options(string Plan, string NodeId, string? Step, string Url, IReadOnlyList<string> Command, string? Receiver = null,
         string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null, bool NoWait = false, TimeSpan? WaitPoll = null);
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "exec";
 
-    /// <summary>How often a start waiting on a machine resource asks again (stoat#191).</summary>
+    /// <summary>How often a start waiting on a machine resource asks again.</summary>
     public static readonly TimeSpan WaitEvery = TimeSpan.FromSeconds(15);
 
     /// <summary>How often a waiting start says again who it is waiting for.</summary>
@@ -89,7 +89,7 @@ public static class GateExec
                     var assignment = args[++i];
                     var equals = assignment.IndexOf('=');
                     // An env naming BOBCAT_RUN_TAG is taken and then overridden by the tag Stoat stamps, said in one line when the
-                    // command runs (stoat#155): a nested runner (a Nuke target) that sets its own used to make this exit 2.
+                    // command runs: a nested runner (a Nuke target) that sets its own used to make this exit 2.
                     if (equals <= 0) errors.Add($"env '{assignment}' is not NAME=VALUE");
                     else env[assignment[..equals]] = assignment[(equals + 1)..];
                     break;
@@ -128,7 +128,7 @@ public static class GateExec
 
     /// <summary>
     /// A declared step's <c>cwd</c>, <c>env</c> and <c>timeout</c> as the options <see cref="Parse"/> reads them back
-    /// (stoat#154): what goes between <c>--step id</c> and <c>--</c>, so the command line
+    ///: what goes between <c>--step id</c> and <c>--</c>, so the command line
     /// and the plan agree. Empty when the step declares none. Shell-quoted where a value needs it.
     /// </summary>
     public static string Flags(string? cwd, IReadOnlyDictionary<string, string>? env, TimeSpan? timeout)
@@ -181,7 +181,7 @@ public static class GateExec
         var waited = Stopwatch.StartNew();
         while (true)
         {
-            // A machine resource the node uses (stoat#191) is the run's to take: while another node holds it, Stoat records nothing and says who
+            // A machine resource the node uses is the run's to take: while another node holds it, Stoat records nothing and says who
             // holds it, and this waits rather than piling a second heavy suite onto the box. It never fails the command: --no-wait runs it now.
             string? waitFor = null;
             reporting = await postAsync(http, route,
@@ -200,10 +200,10 @@ public static class GateExec
             await Task.Delay(options.WaitPoll ?? WaitEvery);
         }
 
-        // Running, never a result (stoat#204): a worker read "recorded step CommitGate" at the start as a pass and finished on a gate with no result.
+        // Running, never a result: a worker read "recorded step CommitGate" at the start as a pass and finished on a gate with no result.
         if (reporting)
             await log.WriteLineAsync($"critterstack: {what} for {gate} is running (run {runId.ToString("N")[..8]}) — it has no result until this prints its exit code");
-        // Said, never enforced (stoat#221): the command runs whatever Stoat thinks of it.
+        // Said, never enforced: the command runs whatever Stoat thinks of it.
         if (reserved is not null) await log.WriteLineAsync($"critterstack: {reserved} — this run goes ahead, and that node waits for it to finish");
 
         var printed = new GateOutput();
@@ -211,7 +211,7 @@ public static class GateExec
         int exitCode;
         var timedOut = false;
 
-        // What this wrapper itself has to say about the failure goes to the tail as well as the log (stoat#154),
+        // What this wrapper itself has to say about the failure goes to the tail as well as the log,
         // so the gate's detail says why — a tail is description, never evidence, exactly as the command's own.
         async Task sayAsync(string line)
         {
@@ -219,7 +219,7 @@ public static class GateExec
             printed.Append(1, line + "\n");
         }
 
-        // A step's cwd is relative to the repository root (stoat#154); the commit is the root's either way.
+        // A step's cwd is relative to the repository root; the commit is the root's either way.
         var directory = options.Cwd is { } cwd ? Path.GetFullPath(Path.Combine(workingDirectory, cwd)) : workingDirectory;
 
         if (!Directory.Exists(directory))
@@ -232,7 +232,7 @@ public static class GateExec
             try
             {
                 // A command written the shell's way, `NAME=VALUE command args` (a step's `run:` as `critterstack gate run` hands it
-                // over, stoat#155), sets those variables for the command: the recorded command keeps them, word for word.
+                // over), sets those variables for the command: the recorded command keeps them, word for word.
                 var (assigned, command) = LeadingAssignments(options.Command);
                 if (command.Count == 0) throw new InvalidOperationException("the command is only variable assignments");
 
@@ -245,18 +245,18 @@ public static class GateExec
                 };
                 foreach (var argument in command.Skip(1)) start.ArgumentList.Add(argument);
 
-                // The step's own environment first (stoat#154), so what Stoat stamps below is never overridden by it.
+                // The step's own environment first, so what Stoat stamps below is never overridden by it.
                 foreach (var (name, value) in options.Env ?? new Dictionary<string, string>()) start.Environment[name] = value;
                 foreach (var (name, value) in assigned) start.Environment[name] = value;
 
-                // A suite that reports to Bobcat lands under the step's own tag (stoat#99): that run carries
+                // A suite that reports to Bobcat lands under the step's own tag: that run carries
                 // which tests ran, so it outranks this exit code for the step it ran.
                 var tag = options.Step is { } step
                     ? RunTag.ForStep(options.Plan, options.NodeId, step)
                     : RunTag.For(options.Plan, options.NodeId);
 
                 // The step's own BOBCAT_RUN_TAG (an --env, or `BOBCAT_RUN_TAG=… command`) loses to Stoat's, which is how the
-                // gate finds the run; the step still runs (stoat#155), and the replacement is said once.
+                // gate finds the run; the step still runs, and the replacement is said once.
                 var inner = assigned.LastOrDefault(x => isRunTag(x.Key)).Value
                             ?? options.Env?.FirstOrDefault(x => isRunTag(x.Key)).Value;
                 foreach (var name in start.Environment.Keys.Where(isRunTag).ToList()) start.Environment.Remove(name);
@@ -264,7 +264,7 @@ public static class GateExec
                     await log.WriteLineAsync($"critterstack gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag critterstack stamps");
                 start.Environment[RunTag.Variable] = tag;
 
-                // ...and reaches Stoat's own run receiver as well as wherever it already published (stoat#128):
+                // ...and reaches Stoat's own run receiver as well as wherever it already published:
                 // 5525 is `bobcat ui`'s, and the gate must not depend on anyone having started it.
                 MonitorTargets.Apply(start.Environment, options.Receiver ?? RunReceiver.DefaultUrl, workingDirectory);
 
@@ -274,7 +274,7 @@ public static class GateExec
                 using var stderr = process.StandardError;
                 var pumps = Task.WhenAll(pumpAsync(stdout, output, printed, 0), pumpAsync(stderr, log, printed, 1));
 
-                // Past its timeout the command is killed, tree and all (stoat#154): a hung suite must not hold the gate
+                // Past its timeout the command is killed, tree and all: a hung suite must not hold the gate
                 // "running" for the 6h stale rule to end, and the finish says the limit, not a bare exit code.
                 using var deadline = new CancellationTokenSource();
                 if (options.Timeout is { } limit) deadline.CancelAfter(limit);
@@ -332,7 +332,7 @@ public static class GateExec
     private static bool isRunTag(string name) => string.Equals(name, RunTag.Variable, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The <c>NAME=VALUE</c> words a shell would read as assignments ahead of the command (stoat#155), and the command
+    /// The <c>NAME=VALUE</c> words a shell would read as assignments ahead of the command, and the command
     /// after them. A word is an assignment when what precedes its first <c>=</c> is a shell name: a letter or underscore,
     /// then letters, digits and underscores. The first word that is not one starts the command.
     /// </summary>
@@ -375,7 +375,7 @@ public static class GateExec
         }
     }
 
-    /// <summary>When this process started, so Stoat can tell it from a later one that reused the pid (stoat#107).</summary>
+    /// <summary>When this process started, so Stoat can tell it from a later one that reused the pid.</summary>
     internal static DateTimeOffset? ProcessStartedAt()
     {
         try
@@ -413,10 +413,10 @@ public static class GateExec
         }
     }
 
-    /// <summary>The reservation a start's answer names (stoat#221), or null: an answer that is not JSON, or a Stoat that predates it, names none.</summary>
+    /// <summary>The reservation a start's answer names, or null: an answer that is not JSON, or a Stoat that predates it, names none.</summary>
     public static string? Reserved(string answer) => textOf(answer, "reserved");
 
-    /// <summary>What a start that asked to wait is waiting for (stoat#191), or null: it was recorded, or the Stoat predates it.</summary>
+    /// <summary>What a start that asked to wait is waiting for, or null: it was recorded, or the Stoat predates it.</summary>
     public static string? WaitFor(string answer) => textOf(answer, "wait");
 
     private static string? textOf(string answer, string property)

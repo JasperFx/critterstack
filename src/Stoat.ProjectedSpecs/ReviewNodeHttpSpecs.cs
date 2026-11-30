@@ -8,7 +8,7 @@ using Stoat.Coordination.Reviews;
 
 namespace Stoat.ProjectedSpecs;
 
-/// <summary>stoat#125 end to end: a review's finding is accepted into a fix node, and the review is done when the fix is.</summary>
+/// <summary>End to end: a review's finding is accepted into a fix node, and the review is done when the fix is.</summary>
 [BobcatFeature("Review Node Http"), BobcatScenario]
 public class ReviewNodeHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {

@@ -115,7 +115,7 @@ public class HybridRecallTests: IAsyncLifetime
         hits[0].Memory.MemoryId.ShouldBe("wal-mode");
 
         // The attribution, which is the assertion the comment above has always implied. It matters
-        // twice over since stoat#45: MatchedBy is no longer carried along by the legs but recovered
+        // twice over since the shared search surface: MatchedBy is no longer carried along by the legs but recovered
         // by membership after ReciprocalRankFusion has fused them, and a bug there would read
         // "lexical" for a hit no keyword found — telling an agent to trust an exact-term match that
         // never happened.
@@ -179,7 +179,7 @@ public class HybridRecallTests: IAsyncLifetime
     }
 
     /// <summary>
-    ///     ⚠️ The crowd-out test (stoat#52). The vector leg searches
+    ///     ⚠️ The crowd-out test. The vector leg searches
     ///     <see cref="MemoryEmbedding"/> and narrows afterwards, so a scoped recall whose nearest
     ///     embeddings all belong to another scope loses the whole semantic leg — and the loss is
     ///     silent, because the lexical leg still narrows in SQL and still answers.
@@ -221,7 +221,7 @@ public class HybridRecallTests: IAsyncLifetime
     }
 
     /// <summary>
-    ///     ⚠️ The trap in stoat#52's fix, and the reason the projection handles this case separately.
+    ///     ⚠️ The trap in the narrowing fix, and the reason the projection handles this case separately.
     /// </summary>
     /// <remarks>
     ///     A refile changes the memory's scope and not one character of its embedded text, so the

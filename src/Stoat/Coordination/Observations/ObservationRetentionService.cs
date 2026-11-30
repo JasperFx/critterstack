@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.Observations;
 
 /// <summary>
-/// Keeps the observed streams short while the server runs (stoat#95): once a day, every one is
+/// Keeps the observed streams short while the server runs: once a day, every one is
 /// compacted to its snapshot plus its newest <c>Stoat:ObservationHistoryEvents</c> events
 /// (default 100; a negative value turns this off).
 /// </summary>

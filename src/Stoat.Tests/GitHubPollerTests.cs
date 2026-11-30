@@ -126,7 +126,7 @@ public class GitHubGraphTests
     public void counts_never_change_what_is_observed()
     {
         // The counts ride the same response, and the observation must not carry them: a count that moves
-        // with every finished check would make every sweep news (stoat#93).
+        // with every finished check would make every sweep news.
         var at = DateTimeOffset.UtcNow;
         var first = GitHubGraph.ParseResponse("JasperFx", "bobcat", CountsResponse, at);
         var later = GitHubGraph.ParseResponse("JasperFx", "bobcat",

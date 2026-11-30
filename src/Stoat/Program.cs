@@ -21,17 +21,17 @@ using Wolverine;
 using Wolverine.Http;
 using Wolverine.SignalR;
 
-// `critterstack gate exec` (stoat#98) wraps every gate command an agent runs, so it is answered before any
+// `critterstack gate exec` wraps every gate command an agent runs, so it is answered before any
 // host is built: a process and two HTTP posts, not two bound ports and a daemon.
 if (Stoat.Coordination.Gates.GateExec.Matches(args)) return await Stoat.Coordination.Gates.GateExec.RunAsync(args);
 
-// `critterstack gate run` (stoat#155) runs a gate's declared steps through that same wrapper, so it is answered here too.
+// `critterstack gate run` runs a gate's declared steps through that same wrapper, so it is answered here too.
 if (Stoat.Coordination.Gates.GateRunCommand.Matches(args)) return await Stoat.Coordination.Gates.GateRunCommand.RunAsync(args);
 
-// `critterstack warnings push` (stoat#91) hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
+// `critterstack warnings push` hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
 if (Stoat.Hosting.WarningsPush.Matches(args)) return await Stoat.Hosting.WarningsPush.RunAsync(args);
 
-// `critterstack setup` (stoat#174) writes two JSON files and asks two HTTP questions, so it needs no host either; answered
+// `critterstack setup` writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
 // JasperFx command, so `stoat help` lists it.
 if (args is ["setup", ..]) return await JasperFx.CommandLine.CommandExecutor.ExecuteCommandAsync<Stoat.Hosting.Setup.SetupCommand>(args);
@@ -60,7 +60,7 @@ if (CritterStackHome.StartUsesData(args))
 
 // ONE host, TWO ports, and both are server-side defaults rather than launchSettings.json entries.
 //
-// 5526 is coordination's address and 5527 is Stoat's run receiver (stoat#128). 5525 is NOT Stoat's:
+// 5526 is coordination's address and 5527 is Stoat's run receiver. 5525 is NOT Stoat's:
 // it belongs to `bobcat ui`, which serves the run board and the Event Model canvas, and is where
 // every Bobcat publisher looks by default. Stoat still receives runs, because a test-run gate
 // resolves from them and the run MCP tools read them, so it listens on a port of its own and a run
@@ -96,7 +96,7 @@ builder.Host.UseWolverine(opts =>
     // agree or the sources float apart instead of folding (the bobcat#172 lesson).
     opts.ServiceName = "Stoat";
 
-    // Static (stoat#202): handler and endpoint code is generated ahead of time into Internal/Generated, so nothing compiles
+    // Static: handler and endpoint code is generated ahead of time into Internal/Generated, so nothing compiles
     // at run time, and `./build.sh Codegen` rewrites it. Named outright because the entry assembly is the test host under a
     // spec suite, and that is where Static would look for the generated types.
     opts.ApplicationAssembly = typeof(Program).Assembly;
@@ -157,7 +157,7 @@ builder.Services.AddEventModel("Stoat", model =>
 
     model.InDomain("Observations");
     model.Slice("RecordGitHubObservation").TriggeredBy("The GitHub sweep");
-    // A feed sweep reads nuget.org, npmjs.org and any configured feed (stoat#12); pins are read by
+    // A feed sweep reads nuget.org, npmjs.org and any configured feed; pins are read by
     // the GITHUB poller, from the consuming repository's committed files — never by a feed sweep.
     model.Slice("RecordPackageFeedObservation").TriggeredBy("The package feed sweep");
     model.Slice("RecordPackagePinObservation").TriggeredBy("The GitHub pin sweep");
@@ -180,13 +180,13 @@ builder.Services.AddEventModel("Stoat", model =>
 builder.Services.AddSingleton<PlanImporter>();
 builder.Services.AddHostedService<PlanFileImportService>();
 
-// A one-time repair, not a feature (stoat#52): embeddings written before MemoryEmbedding carried
+// A one-time repair, not a feature: embeddings written before MemoryEmbedding carried
 // its scope and archived flag never get them any other way — the vector projection is Async and the
 // daemon resumes rather than replays, so only an event touching a memory rewrites its embedding.
 // Makes no model call; finds nothing to do on every boot after the first.
 builder.Services.AddHostedService<MemoryNarrowingBackfill>();
 
-// Observed streams are history nothing derives from (stoat#95), so they are compacted to their
+// Observed streams are history nothing derives from, so they are compacted to their
 // snapshots once a day; `critterstack db-compact` is the offline twin that also gives the space back.
 builder.Services.AddSingleton<ObservationCompactor>();
 builder.Services.AddHostedService<ObservationRetentionService>();
@@ -208,9 +208,9 @@ var pollersEnabled = builder.Configuration.GetValue("Stoat:Pollers", true);
 // GitHubPollingService logs the warning and idles otherwise, and node statuses render as
 // unknown rather than wrong.
 // Every open PR's CI counts, left by the GitHub sweep and read into each status snapshot. Memory
-// only: the store keeps the settled verdict, never the count (stoat#93).
+// only: the store keeps the settled verdict, never the count.
 builder.Services.AddSingleton<CheckCountsCache>();
-// Why the sweep cannot see GitHub (no token, a spent rate limit), for a never-observed node's detail (stoat#168).
+// Why the sweep cannot see GitHub (no token, a spent rate limit), for a never-observed node's detail.
 builder.Services.AddSingleton<GitHubSweepHealth>();
 
 if (GitHubQueryClient.ResolveToken(builder.Configuration) is { } gitHubToken)
@@ -232,7 +232,7 @@ if (pollersEnabled) builder.Services.AddHostedService<Stoat.Coordination.Reposit
 // NuGet observation: publish nodes flip on versions actually appearing on their feed, never on
 // anything claiming a publish happened.
 builder.Services.AddHttpClient("nuget");
-// An npm publish node reads the registry through the same feed seam (stoat#12).
+// An npm publish node reads the registry through the same feed seam.
 builder.Services.AddHttpClient("npm");
 builder.Services.AddSingleton<NuGetFeeds>();
 builder.Services.AddSingleton<NuGetPoller>();
@@ -268,7 +268,7 @@ else
 
 builder.Services.AddSingleton<BobcatPoller>();
 
-// The plans' leads heard from lately (stoat#120): whether a lead is there to answer, from its own calls. Memory only.
+// The plans' leads heard from lately: whether a lead is there to answer, from its own calls. Memory only.
 builder.Services.AddSingleton<Stoat.Coordination.Leads.LeadPresence>();
 
 // Leased agent claims — the asserted side — are event streams in the coordination store now,
@@ -300,7 +300,7 @@ builder.Services.AddStoatConsole(builder.Configuration, idleShutdown: false);
 // Coordination/Live); the await_* tools park on it, and the broadcaster re-derives plan status
 // and pushes plan_status_updated through the accumulator above.
 builder.Services.AddSingleton<CoordinationChangeSignal>();
-// How long one ask_person call parks before it answers pending (stoat#264): under a client's tool timeout.
+// How long one ask_person call parks before it answers pending: under a client's tool timeout.
 builder.Services.AddSingleton(Stoat.Coordination.Claims.AskPersonWait.From(builder.Configuration));
 
 builder.Services.AddSingleton<MemoryChangeSignal>();
@@ -321,7 +321,7 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     .WithTools<RepositoryTools>()
     .WithTools<MemoryTools>()
     .WithTools<Stoat.Coordination.Leads.LeadTools>()
-    // The lead's relays of a person's decisions (stoat#244). McpProfileHttpSpecs fails for any tool class left off this list.
+    // The lead's relays of a person's decisions. McpProfileHttpSpecs fails for any tool class left off this list.
     .WithTools<Stoat.Coordination.Leads.LeadRelayTools>()
     .WithTools<MonitorTools>()
     // A call with a missing or misnamed argument is told which, and what the tool takes, instead of the SDK's

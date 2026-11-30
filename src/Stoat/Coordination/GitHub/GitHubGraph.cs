@@ -22,7 +22,7 @@ public static partial class GitHubGraph
     public static string BuildQuery(string owner, string name, IReadOnlyCollection<int> numbers)
     {
         var query = new StringBuilder();
-        // What the query cost (stoat#169), so a sweep that creeps back toward the budget says so.
+        // What the query cost, so a sweep that creeps back toward the budget says so.
         query.Append($"query {{ rateLimit {{ cost remaining resetAt }} repository(owner: \"{owner}\", name: \"{name}\") {{ ");
 
         foreach (var number in numbers)
@@ -30,7 +30,7 @@ public static partial class GitHubGraph
             query.Append($"i{number}: issueOrPullRequest(number: {number}) {{ __typename ...IssueBits ...PrBits }} ");
         }
 
-        // The default branch's latest commit and its CI (stoat#143): a check red there is red in every PR cut from it, and
+        // The default branch's latest commit and its CI: a check red there is red in every PR cut from it, and
         // no agent can fix that in its own PR. Same request, no extra cost per PR.
         query.Append("defaultBranch: defaultBranchRef { name target { ... on Commit { oid messageHeadline statusCheckRollup { state ");
         query.Append("contexts(first: 50) { nodes { ...ContextBits } } } } } } ");
@@ -45,9 +45,9 @@ public static partial class GitHubGraph
         // status context — the at-a-glance answer without one request per check.
         // The counts by state ride the same field at no extra request: GitHub tallies them itself,
         // so no context node is read (first: 1 only because a connection wants a page size).
-        // What a PR line on the card reads (stoat#129, #130, #132): whether it can merge,
+        // What a PR line on the card reads: whether it can merge,
         // the review decision, its head commit and when it merged.
-        // The commit its merge made (stoat#259): a scalar under a single object, so it costs nothing (a dry run said 16 points
+        // The commit its merge made: a scalar under a single object, so it costs nothing (a dry run said 16 points
         // for 60 references with it and without), and a red default branch is attributed to the node whose merge it went red on.
         query.Append("fragment PrFacts on PullRequest { isDraft mergeable mergeStateStatus reviewDecision mergedAt baseRefName headRefOid mergeCommit { oid } } ");
         // The contexts' own nodes name the failing checks; GitHub's tallies still count them (first: 50 is a page,
@@ -55,7 +55,7 @@ public static partial class GitHubGraph
         query.Append("fragment Checks on PullRequest { commits(last: 1) { nodes { commit { statusCheckRollup { state ");
         query.Append("contexts(first: 50) { totalCount checkRunCountsByState { state count } statusContextCountsByState { state count } ");
         query.Append("nodes { ...ContextBits } } } } } } } ");
-        // No annotations here (stoat#169): GitHub charges for every call a query COULD need, and 10 closing PRs × 50
+        // No annotations here: GitHub charges for every call a query COULD need, and 10 closing PRs × 50
         // contexts × annotations is ~500 a reference whether anything failed or not. That made one repository's sweep cost
         // 594 points (27 without), a minute. A failing run's annotations come from AnnotationsQuery, by its id.
         query.Append("fragment ContextBits on StatusCheckRollupContext { __typename ... on CheckRun { id name conclusion status } ");
@@ -64,7 +64,7 @@ public static partial class GitHubGraph
         return query.ToString();
     }
 
-    /// <summary>What a query cost and what is left (stoat#169), from its <c>rateLimit</c>; null when the response has none.</summary>
+    /// <summary>What a query cost and what is left, from its <c>rateLimit</c>; null when the response has none.</summary>
     public static (int Cost, int Remaining)? CostOf(string responseJson)
     {
         try
@@ -84,8 +84,8 @@ public static partial class GitHubGraph
     }
 
     /// <summary>
-    /// The ids of every check run in a response that FAILED (stoat#169): the only ones whose annotations name anything
-    /// (stoat#143). In GitHub's order, once each.
+    /// The ids of every check run in a response that FAILED: the only ones whose annotations name anything
+    ///. In GitHub's order, once each.
     /// </summary>
     public static IReadOnlyList<string> FailingCheckRunIds(string responseJson)
     {
@@ -124,7 +124,7 @@ public static partial class GitHubGraph
     /// <summary>At most this many ids per <see cref="AnnotationsQuery"/>: GitHub's own limit on <c>nodes(ids:)</c>.</summary>
     public const int AnnotationBatch = 100;
 
-    /// <summary>The annotations of these check runs (stoat#143, #169): about a point per hundred runs. The ids came from
+    /// <summary>The annotations of these check runs: about a point per hundred runs. The ids came from
     /// GitHub and passed <see cref="FailingCheckRunIds"/>' shape check, so they are safe to inline.</summary>
     public static string AnnotationsQuery(IEnumerable<string> ids)
         => "query { nodes(ids: [" + string.Join(", ", ids.Select(x => $"\"{x}\"")) + "]) { ... on CheckRun { id "
@@ -147,7 +147,7 @@ public static partial class GitHubGraph
 
     /// <summary>
     /// The sweep's response with each failing check run's annotations put back where the query used to read them
-    /// (stoat#169), so <see cref="ParseLive"/> and <see cref="ParseDefaultBranch"/> read one shape whichever way they came.
+    ///, so <see cref="ParseLive"/> and <see cref="ParseDefaultBranch"/> read one shape whichever way they came.
     /// </summary>
     public static string WithAnnotations(string responseJson, IReadOnlyDictionary<string, JsonNode> annotations)
     {
@@ -293,7 +293,7 @@ public static partial class GitHubGraph
 
     /// <summary>
     /// Every pull request's <see cref="PullRequestLive"/> in one repository's response, keyed "org/repo#n": its counts,
-    /// the checks failing on its head by name, and its merge state (stoat#129, #130, #132). Never throws, like the counts:
+    /// the checks failing on its head by name, and its merge state. Never throws, like the counts:
     /// the observations parsed from the same response are what the sweep must not lose.
     /// </summary>
     public static IReadOnlyDictionary<string, PullRequestLive> ParseLive(string owner, string name, string responseJson)
@@ -404,7 +404,7 @@ public static partial class GitHubGraph
     }
 
     /// <summary>
-    /// What a failing check run's annotations name (stoat#143): a test reporter or a test logger annotates each failing test,
+    /// What a failing check run's annotations name: a test reporter or a test logger annotates each failing test,
     /// so its title (else its message's first line) is the failing test. A runner's own "Process completed with exit code 1"
     /// names nothing and is left out. At most five, once each.
     /// </summary>
@@ -433,7 +433,7 @@ public static partial class GitHubGraph
     }
 
     /// <summary>
-    /// The repository's default branch and the CI on its latest commit (stoat#143), or null when the response has none. Never
+    /// The repository's default branch and the CI on its latest commit, or null when the response has none. Never
     /// throws, like the live facts: the observations parsed from the same response are what the sweep must not lose.
     /// </summary>
     public static DefaultBranchHealth? ParseDefaultBranch(string owner, string name, string responseJson)
@@ -548,7 +548,7 @@ public static partial class GitHubGraph
     private static string? mergeableOf(JsonElement node)
         => lower(node, "mergeable") is { } mergeable && mergeable != "unknown" ? mergeable : null;
 
-    /// <summary>The commit a merged PR's merge made (stoat#259). Read only for a merged one: an open PR's would be GitHub's test merge,
+    /// <summary>The commit a merged PR's merge made. Read only for a merged one: an open PR's would be GitHub's test merge,
     /// which moves with every push and base move.</summary>
     private static string? mergeCommitOf(JsonElement node)
         => node.TryGetProperty("mergeCommit", out var commit) && commit.ValueKind == JsonValueKind.Object ? textOf(commit, "oid") : null;

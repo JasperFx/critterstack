@@ -18,10 +18,10 @@ public static class CoordinationEvents
         typeof(SpecEvidenceChanged),
         typeof(PublishBaselineCaptured),
         typeof(NodeClaimed),
-        // A question asked and answered (stoat#114): the card and the strip show it, and ask_person wakes on the answer.
+        // A question asked and answered: the card and the strip show it, and ask_person wakes on the answer.
         typeof(QuestionAsked),
         typeof(QuestionAnswered),
-        // A question handed on to a person, and a plan's lead coming and going (stoat#120): each moves where a question
+        // A question handed on to a person, and a plan's lead coming and going: each moves where a question
         // is routed, so the card, the strip and a parked await_questions all hear it.
         typeof(QuestionEscalated),
         typeof(QuestionWaitTimedOut),
@@ -54,7 +54,7 @@ public static class CoordinationEvents
         typeof(ClaimScopeReported),
         typeof(NodeMarkedDoneWithdrawn),
         typeof(NodeMergePolicyChanged),
-        // A gate's own evidence and the grant that lets an assertion count (stoat#98).
+        // A gate's own evidence and the grant that lets an assertion count.
         typeof(Gates.GateRunStarted),
         typeof(Gates.GateRunFinished),
         typeof(Gates.GateResultAsserted),
@@ -65,7 +65,7 @@ public static class CoordinationEvents
         typeof(PlanNoteAdded),
         typeof(PlanResourcesDeclared),
         typeof(PlanWorkersDeclared),
-        // A review's findings and the decisions on them (stoat#125).
+        // A review's findings and the decisions on them.
         typeof(Reviews.ReviewSubmitted),
         typeof(Reviews.ReviewFindingAccepted),
         typeof(Reviews.ReviewFindingRejected),

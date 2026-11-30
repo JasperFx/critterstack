@@ -8,7 +8,7 @@ using Shouldly;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#231, from nov-5-releases: Polecat 5.49.0 took JasperFx 2.100.1 mid-train, Wolverine's release pinned 2.100.0, NuGet lifted the
+/// From nov-5-releases: Polecat 5.49.0 took JasperFx 2.100.1 mid-train, Wolverine's release pinned 2.100.0, NuGet lifted the
 /// runtime under Polecat's projects and the generator stayed behind (jasperfx#1138). `wv-take-jasperfx` measured against the 2.100.0
 /// publish and read done.
 /// </summary>

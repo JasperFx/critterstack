@@ -4,7 +4,7 @@ namespace Stoat.Persistence;
 
 /// <summary>
 /// The SQLite file under the Fisher store, for the one thing the event seam cannot do: give the
-/// pages a compaction freed back to the filesystem (stoat#95). Deleting events leaves free pages
+/// pages a compaction freed back to the filesystem. Deleting events leaves free pages
 /// that SQLite reuses but never returns, so the file stops growing without shrinking until
 /// <c>VACUUM</c> rewrites it.
 /// </summary>

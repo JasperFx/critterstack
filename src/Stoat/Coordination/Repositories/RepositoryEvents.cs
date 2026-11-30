@@ -34,16 +34,16 @@ public record CiWorkflowRetracted(string Workflow, string By, DateTimeOffset At)
 /// <summary>A coarse repo-level dependency for planning context ("wolverine builds on
 /// marten's store"), independent of any one package edge.</summary>
 /// <summary>
-/// A repository-specific gate (stoat#55): a BUILD target an agent runs before it commits or pushes —
+/// A repository-specific gate: a BUILD target an agent runs before it commits or pushes —
 /// CritterWatch's <c>./build.sh CommitGate</c>, say — rather than a test run. Repo-specific by
 /// nature: another repository's gate is a different command made of different parts. Re-declaring a
 /// gate by name replaces it.
 /// </summary>
 /// <param name="Composes">What the gate is made of, in the declaring agent's words ("frontend
 /// type-check", "12 of 13 gate suites", "codegen drift").</param>
-/// <param name="Role">What it is for (stoat#189): <c>commit</c>, <c>push</c>, or null for a gate that is only on the record.</param>
+/// <param name="Role">What it is for: <c>commit</c>, <c>push</c>, or null for a gate that is only on the record.</param>
 /// <param name="Checkout">Where it may run: <c>worktree</c> (null means the same) or <c>primary</c>.</param>
-/// <param name="Scope">How to run only the part of the gate a change needs (stoat#224), markdown: a full gate can take hours, and one
+/// <param name="Scope">How to run only the part of the gate a change needs, markdown: a full gate can take hours, and one
 /// change needs the suites around it. What a worker is shown with the gate when its repository's CI is off.</param>
 public record RepositoryGateDeclared(
     string Name, string Command, IReadOnlyList<string> Composes, string? Description, string By, DateTimeOffset At,
@@ -51,22 +51,22 @@ public record RepositoryGateDeclared(
 
 public record RepositoryGateRetracted(string Name, string By, DateTimeOffset At);
 
-/// <summary>A person lets a gate stand in for CI, or takes that back (stoat#189). A person's: merge-on-green trusts it, so an agent able to set it could merge on a gate
+/// <summary>A person lets a gate stand in for CI, or takes that back. A person's: merge-on-green trusts it, so an agent able to set it could merge on a gate
 /// that proves nothing. Cleared when the gate's command changes, because a person trusted that command.</summary>
 public record RepositoryGateStandIn(string Name, bool StandsIn, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
 
 /// <summary>
-/// A person turned the repository's CI off on purpose, or back on (stoat#224): with it off, nothing waits for checks that will never run.
+/// A person turned the repository's CI off on purpose, or back on: with it off, nothing waits for checks that will never run.
 /// Whoever works a node there proves the change with the repository's commit gate instead. A person's: an agent able to set it
 /// could have its own PR merged with nothing run.
 /// </summary>
 public record RepositoryCiModeSet(bool Off, string? Reason, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
 
-/// <summary>A repository's CI turned off on purpose (stoat#224): who, when and why.</summary>
+/// <summary>A repository's CI turned off on purpose: who, when and why.</summary>
 public record RepositoryCiOff(string? Reason, string By, DateTimeOffset At, string? RelayedBy = null);
 
 /// <summary>
-/// A repository's CI off, as a node carries it (stoat#224): the person's word, and the commit gate a worker proves its change
+/// A repository's CI off, as a node carries it: the person's word, and the commit gate a worker proves its change
 /// with instead, with the declared hint for running only the part of it a change needs.
 /// </summary>
 public record CiOffView(string? Reason, string By, DateTimeOffset At, string? Gate = null, string? GateCommand = null, string? Scope = null, string? RelayedBy = null)
@@ -83,7 +83,7 @@ public record CiOffView(string? Reason, string By, DateTimeOffset At, string? Ga
 }
 
 /// <summary>
-/// How this repository packs its packages to a local folder feed (stoat#217): the command for a publish node on a
+/// How this repository packs its packages to a local folder feed: the command for a publish node on a
 /// folder feed, so a pack is a build and never an agent's judgement. <paramref name="Command"/> carries <c>{version}</c> and
 /// <c>{feed}</c>, filled with the <c>-local.N</c> version and the feed folder. Agents record it (a worker that worked out how,
 /// once); no person's OK is needed (decided 2026-11-05), since an agent can already run anything in its worktree. Re-declaring
@@ -93,7 +93,7 @@ public record CiOffView(string? Reason, string By, DateTimeOffset At, string? Ga
 /// <param name="Packages">What it packs, in the declaring agent's words; null for "whatever this repository publishes".</param>
 public record RepositoryPackDeclared(string Command, string? Cwd, IReadOnlyList<string>? Packages, string By, DateTimeOffset At, TimeSpan? Timeout = null);
 
-/// <summary>A repository's way of packing, on the record (stoat#217).</summary>
+/// <summary>A repository's way of packing, on the record.</summary>
 public record RepositoryPack(string Command, string? Cwd, IReadOnlyList<string> Packages, string By, DateTimeOffset At, TimeSpan? Timeout = null)
 {
     public const string VersionToken = "{version}";
@@ -161,13 +161,13 @@ public class RepositoryRecord
     /// <summary>CI workflow / check names expected to gate this repository.</summary>
     public List<string> CiWorkflows { get; set; } = new();
 
-    /// <summary>Repository-specific gates an agent runs locally (stoat#55), by name.</summary>
+    /// <summary>Repository-specific gates an agent runs locally, by name.</summary>
     public List<RepositoryGate> Gates { get; set; } = new();
 
-    /// <summary>How it packs to a local folder feed (stoat#217), or null when nobody has said yet.</summary>
+    /// <summary>How it packs to a local folder feed, or null when nobody has said yet.</summary>
     public RepositoryPack? Pack { get; set; }
 
-    /// <summary>Set while a person has the repository's CI off on purpose (stoat#224); null means CI is on and watched.</summary>
+    /// <summary>Set while a person has the repository's CI off on purpose; null means CI is on and watched.</summary>
     public RepositoryCiOff? CiOff { get; set; }
 
     /// <summary>Slugs of repositories this one depends on, with the asserted reason.</summary>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { acceptFinding, proposedFixId, rejectFinding, reviewLabel, signOffReview, type ReviewRecord } from '@/lib/reviews'
 
-/** stoat#125: a person's decisions on a review's findings, and the card's word on a review. */
+/** A person's decisions on a review's findings, and the card's word on a review. */
 describe('reviews', () => {
   const capture = () => {
     const calls: { url: string; body: unknown }[] = []

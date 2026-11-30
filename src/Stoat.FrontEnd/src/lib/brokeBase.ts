@@ -1,7 +1,7 @@
 import type { BrokeBase } from '@/stores/plans-store'
 
 /**
- * A node whose own merge turned its repository's default branch red (stoat#259, design #248 case 3.2): bobcat#819 moved Bobcat to
+ * A node whose own merge turned its repository's default branch red (design #248 case 3.2): bobcat#819 moved Bobcat to
  * net11.0, main went red with NETSDK1045, and the card that did it read a calm done. The card leads its detail line with the server's
  * attribution in amber, the way a version diamond does (lib/versionSkew.ts), so the card's arithmetic height never moves.
  */
@@ -36,7 +36,7 @@ export function brokeBaseTitle(node: BrokeNode): string | null {
     : `${line}. Nothing fixes it yet: fix ${broke.branch} in a new PR, or add the node that will.`
 }
 
-/** The `fix-base` need's button (stoat#260): offered while the red has no fix node yet. */
+/** The `fix-base` need's button: offered while the red has no fix node yet. */
 export function offersBaseFix(node: BrokeNode): boolean {
   const broke = node.brokeBase
   return !!broke && !broke.fixNode

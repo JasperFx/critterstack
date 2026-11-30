@@ -9,7 +9,7 @@ using Wolverine;
 namespace Stoat.Coordination;
 
 /// <summary>
-/// Memories over MCP (stoat#37): what an agent learned, recorded once with provenance and
+/// Memories over MCP: what an agent learned, recorded once with provenance and
 /// recalled by any later session. Reads come from <see cref="IMemoryReader"/> and
 /// <see cref="IMemorySearch"/>; every write is a command through Wolverine to
 /// <see cref="MemoryHandler"/>, exactly as the plan and repository tools work. The tool
@@ -241,7 +241,7 @@ public partial class MemoryTools
     }
 
     // ------------------------------------------------------------------------------------------
-    // Reactive: park until a memory lands in a scope (stoat#39)
+    // Reactive: park until a memory lands in a scope
     // ------------------------------------------------------------------------------------------
 
     [McpServerTool(Name = "await_memories")]

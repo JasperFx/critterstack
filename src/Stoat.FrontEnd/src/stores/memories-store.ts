@@ -10,7 +10,7 @@ export interface MemoryChange {
 }
 
 /**
- * Memory pushes (stoat#39, surfaced by stoat#73). The push names WHICH memory changed, not its
+ * Memory pushes. The push names WHICH memory changed, not its
  * new content, so the screen re-reads instead of folding — one definition of how a memory loads.
  * `changes` is a counter a view can watch; `last` says which memory, so an open one can refresh.
  */

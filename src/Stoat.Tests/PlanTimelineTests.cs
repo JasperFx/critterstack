@@ -111,7 +111,7 @@ public class PlanTimelineTests
     [Fact]
     public void a_step_that_started_and_finished_in_one_millisecond_never_reads_as_still_running()
     {
-        // stoat#163: ordered by time alone, a tie kept stream order and newest-first put the start on top.
+        // Ordered by time alone, a tie kept stream order and newest-first put the start on top.
         var run = Guid.NewGuid();
         var entries = PlanTimeline.Build(sources(gates: new()
         {
@@ -208,7 +208,7 @@ public class PlanTimelineTests
     [Fact]
     public void a_pr_turning_conflicting_and_a_review_decision_are_activity_lines()
     {
-        // stoat#132: three PRs went CONFLICTING as their siblings merged, and nothing in the run said so.
+        // Three PRs went CONFLICTING as their siblings merged, and nothing in the run said so.
         GitHubObservation seen(int minute, params ClosingPr[] prs)
             => new("JasperFx/bobcat#560", "issue", "open", "Theory rows", [], [], prs, false, Noon.AddMinutes(minute));
 

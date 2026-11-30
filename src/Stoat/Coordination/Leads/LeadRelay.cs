@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Coordination.Leads;
 
 /// <summary>
-/// Who may relay a person's decision over MCP (stoat#244, decided 2026-11-09, reversing stoat#120's "a lead holds no checkpoint"
+/// Who may relay a person's decision over MCP (decided 2026-11-09, reversing the earlier "a lead holds no checkpoint"
 /// on purpose): the plan's declared lead (<c>lead_plan</c>), while it is heard from (<see cref="LeadPresence"/>), the same liveness
 /// <see cref="QuestionRouting.IsLive"/> routes questions by. Nobody else: an undeclared agent, a worker, another plan's lead and a
 /// lead whose session is gone are all refused, so a person's checkpoint is still a person's, applied by the one agent they are

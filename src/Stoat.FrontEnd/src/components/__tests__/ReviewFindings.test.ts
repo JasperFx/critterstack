@@ -4,7 +4,7 @@ import ElementPlus, { ElMessageBox } from 'element-plus'
 import ReviewFindings from '../ReviewFindings.vue'
 import type { ReviewRecord } from '@/lib/reviews'
 
-/** stoat#125: the dialog a person decides a review's findings in. */
+/** The dialog a person decides a review's findings in. */
 const review = (overrides: Partial<ReviewRecord> = {}): ReviewRecord => ({
   submitted: true, agent: 'claude', summary: 'Read the whole branch.', signedOffBy: null,
   findings: [
@@ -73,7 +73,7 @@ describe('ReviewFindings', () => {
   })
 
   it('shows a red gate\'s finding with its cause and evidence, and accepts it as an issue in the suggested repository or a person\'s step', async () => {
-    // stoat#270: an unedited brief is left to the server, whose proposal carries the failing tests.
+    // An unedited brief is left to the server, whose proposal carries the failing tests.
     const posted: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       posted.push({ url, body: JSON.parse(String(init!.body)) })

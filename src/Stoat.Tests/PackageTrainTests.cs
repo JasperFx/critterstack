@@ -10,7 +10,7 @@ using Stoat.Hosting.Setup;
 
 namespace Stoat.Tests;
 
-/// <summary>The local package train (stoat#217-#220): pack, promote, observe locally, replay.</summary>
+/// <summary>The local package train: pack, promote, observe locally, replay.</summary>
 public class PackageTrainTests
 {
     // A rehearsal of JasperFx 3.0.0 on the local feed, a consumer in Marten on the 10.0 branch, and the real publish on nuget.org.
@@ -114,7 +114,7 @@ public class PackageTrainTests
         parsed.Errors.ShouldContain(x => x.Contains(error));
     }
 
-    // ---- bumped_by (stoat#226) --------------------------------------------------------------------------------------------
+    // ---- bumped_by --------------------------------------------------------------------------------------------
 
     private const string ReleasePrBumps =
         """
@@ -289,7 +289,7 @@ public class PackageTrainTests
     }
 }
 
-/// <summary>Committing a pin to a branch nobody has checked out, and never to someone's dirty working copy (stoat#218, #219).</summary>
+/// <summary>Committing a pin to a branch nobody has checked out, and never to someone's dirty working copy.</summary>
 public class PinCommitsTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("stoat-pin-commits").FullName;

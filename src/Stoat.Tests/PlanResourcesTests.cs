@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#101: a plan's shared resources and the nodes that use them, as authored and as the board shows them.</summary>
+/// <summary>A plan's shared resources and the nodes that use them, as authored and as the board shows them.</summary>
 public class PlanResourcesTests : IAsyncLifetime
 {
     private StoatHost _host = null!;

@@ -4,7 +4,7 @@ using Stoat.Console.Runs;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// What kind of failure a red gate step is (stoat#269, design #248 case 2.1). ⚠️ <b>Description only</b>: nothing reads a kind to
+/// What kind of failure a red gate step is (design #248 case 2.1). ⚠️ <b>Description only</b>: nothing reads a kind to
 /// decide a step, a gate or readiness. The state still comes from the exit code and the Bobcat verdicts, exactly as
 /// before; this only says which sort of red it is, so a card can say <c>build ✕</c> or <c>tests ✕ 12</c> without opening a log.
 /// </summary>
@@ -17,17 +17,17 @@ public static class GateFailureKinds
     /// <summary>A run or unit reported failed scenarios, or the output's test summary says tests failed.</summary>
     public const string Tests = "tests";
 
-    /// <summary>Killed at its declared timeout (stoat#154).</summary>
+    /// <summary>Killed at its declared timeout.</summary>
     public const string Timeout = "timeout";
 
-    /// <summary>It passed, under another command than the step declares (stoat#122).</summary>
+    /// <summary>It passed, under another command than the step declares.</summary>
     public const string Mismatch = "mismatch";
 
     /// <summary>It started and never finished: its process is gone, or its Bobcat publisher stopped without finishing.</summary>
     public const string Abandoned = "abandoned";
 }
 
-/// <summary>One failing test as a card and the zoom name it (stoat#269): its spec identity, or the test's display name for a test
+/// <summary>One failing test as a card and the zoom name it: its spec identity, or the test's display name for a test
 /// only a supervisor forwarded, with the first line of its message. Read from the run receiver's memory per load, never stored.</summary>
 /// <param name="Name">The spec identity <c>{Feature}/{Scenario}</c> (a data-driven spec's method identity once for all its rows), or
 /// the framework's display name for a plain test.</param>
@@ -79,7 +79,7 @@ public static class GateFailures
     }
 
     /// <summary>
-    /// A run's failing tests as the card names them, from the run console's memory (stoat#269): one entry per specification (a
+    /// A run's failing tests as the card names them, from the run console's memory: one entry per specification (a
     /// data-driven spec's rows under its method's identity, as <c>failing_tests</c> lists them), in identity order.
     /// </summary>
     public static IReadOnlyList<FailingTestView> From(RunProjection run)
@@ -104,7 +104,7 @@ public static class GateFailures
 }
 
 /// <summary>
-/// The failing tests of the runs the run receiver holds, by run id (stoat#269): read from its memory when the snapshot is
+/// The failing tests of the runs the run receiver holds, by run id: read from its memory when the snapshot is
 /// loaded, the way <see cref="LiveRunCache"/> reads progress, and NEVER stored. A run is read only when a red gate asks for it,
 /// once per load. Empty with no run console in this process.
 /// </summary>

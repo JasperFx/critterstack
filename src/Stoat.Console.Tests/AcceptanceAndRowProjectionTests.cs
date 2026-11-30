@@ -5,7 +5,7 @@ using Shouldly;
 namespace Stoat.Console.Tests;
 
 /// <summary>
-/// The run console's half of stoat#133 (Acceptance) and stoat#134 (theory rows): what the fold keeps,
+/// The run console's half of Acceptance specs and theory rows: what the fold keeps,
 /// how rows fold into their method's verdict, and what the exports call a spec that is not yet passing.
 /// </summary>
 public class AcceptanceAndRowProjectionTests : IDisposable

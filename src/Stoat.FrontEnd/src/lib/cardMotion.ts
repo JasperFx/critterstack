@@ -34,7 +34,7 @@ export function nextWorked(order: readonly string[], worked: ReadonlySet<string>
 }
 
 /**
- * A failed card an agent is still on (stoat#121): its claim is live, so the failure is the agent's work in progress, not a
+ * A failed card an agent is still on: its claim is live, so the failure is the agent's work in progress, not a
  * verdict anyone else should act on. Presentation only — the derived status stays `failed`.
  */
 export function isFailingInProgress(node: { claimedBy: string | null; status: string }): boolean {
@@ -47,7 +47,7 @@ export function shownStatus(node: { claimedBy: string | null; status: string }):
 }
 
 /**
- * What a done card is still landing (stoat#261): `landing #790`, said beside the `done` pill, or null. The status stays `done`; what depends
+ * What a done card is still landing: `landing #790`, said beside the `done` pill, or null. The status stays `done`; what depends
  * on the card waits until the PR merges or a person closes it.
  */
 export function landingText(node: { status: string; landing?: { pr: number } | null }): string | null {

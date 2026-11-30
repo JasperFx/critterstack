@@ -11,7 +11,7 @@ using Wolverine;
 namespace Stoat.Coordination.Leads;
 
 /// <summary>
-/// A person's controls, relayed by the plan's live lead (stoat#244). Each is the MCP twin of a person-only REST control and sends
+/// A person's controls, relayed by the plan's live lead. Each is the MCP twin of a person-only REST control and sends
 /// the very command that endpoint sends, so the decision is the handler's exactly as it is for a person; what a tool adds is the
 /// gate in front (<see cref="LeadRelay.WhyNot"/>: the plan's declared lead, its session alive, never on a node it holds) and the
 /// record behind: the person in <c>by</c> (<c>relayFor</c>), the lead in <see cref="IRelayedDecision.RelayedBy"/>, both on the
@@ -19,7 +19,7 @@ namespace Stoat.Coordination.Leads;
 /// </summary>
 /// <remarks>
 /// Left a person's alone, with no twin: a plan purge (irreversible), clearing a lead (the person's check on the lead itself),
-/// and answering a question marked for a person (it is theirs, stoat#120).
+/// and answering a question marked for a person (it is theirs).
 /// </remarks>
 [McpServerToolType]
 public class LeadRelayTools

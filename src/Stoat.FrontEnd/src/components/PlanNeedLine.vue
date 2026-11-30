@@ -5,7 +5,7 @@ import type { PlanNeeds } from '@/stores/plans-store'
 import { bandName } from '@/lib/planBands'
 
 /**
- * One thing a plan needs (stoat#206). An item with a node jumps to its card; off the plan's page there is no card to jump to, so with
+ * One thing a plan needs. An item with a node jumps to its card; off the plan's page there is no card to jump to, so with
  * `plan` it goes to that plan's page with the node open. An item with no node keeps its command.
  */
 defineProps<{ item: PlanNeeds['actions'][number]['items'][number]; plan?: string }>()
@@ -27,13 +27,13 @@ async function copy(command: string): Promise<void> {
 
 <template>
   <li class="bm-need-line">
-    <!-- Which repository, before the words (stoat#237): a 13-repository plan has three items called "Pack --version/--feed". -->
+    <!-- Which repository, before the words: a 13-repository plan has three items called "Pack --version/--feed". -->
     <span v-if="item.repository" class="bm-need-repo" data-test="need-repo" :title="item.repository"><RepoIcon :repository="item.repository" :size="12" />{{ bandName(item.repository) }}</span>
     <router-link v-if="item.node && plan" data-test="need-link" :to="{ name: 'plan-node', params: { slug: plan, nodeId: item.node } }">{{ item.label }}</router-link>
     <button v-else-if="item.node" type="button" class="bm-need-jump" data-test="need-jump" :title="`Show '${item.node}' on the board`" @click="emit('jump', item.node)">{{ item.label }}</button>
     <a v-else-if="item.link" :href="item.link" target="_blank" rel="noopener">{{ item.label }} ↗</a>
     <span v-else>{{ item.label }}</span>
-    <!-- A merge that should follow an upstream PR still open (stoat#267): the server's words, so the order is said where the merge is offered. -->
+    <!-- A merge that should follow an upstream PR still open: the server's words, so the order is said where the merge is offered. -->
     <span v-if="item.after" class="bm-need-after" data-test="need-after">{{ item.after }}</span>
     <span v-if="item.holds" class="bm-need-holds" data-test="need-holds" :title="`${item.holds} cards wait on it`">unblocks {{ item.holds }}</span>
     <a v-if="item.node && item.link" data-test="need-pr" :href="item.link" target="_blank" rel="noopener" title="Open the pull request">PR ↗</a>

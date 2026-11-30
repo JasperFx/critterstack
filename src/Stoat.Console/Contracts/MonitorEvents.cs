@@ -63,10 +63,10 @@ public record RunStarted(
     // The Claude Code session that started the run — Bobcat reads CLAUDE_CODE_SESSION_ID
     // (bobcat#389). Opaque like the tag, and independent of it: the tag says what work the run
     // speaks for, the session says who ran it. The strongest link from a run to an agent
-    // (stoat#76). Null from a publisher that predates it, or a run nothing launched from a session.
+    //. Null from a publisher that predates it, or a run nothing launched from a session.
     string? Session = null,
     // The monitor command that caused the run (JasperFx/bobcat#392): a resident runner stamps the
-    // command id it acknowledged, so the button that asked can follow its own run (stoat#77).
+    // command id it acknowledged, so the button that asked can follow its own run.
     // Opaque like the tag and the session, and independent of both. Null for every other run.
     string? Command = null) : MonitorEvent(RunId);
 
@@ -86,7 +86,7 @@ public record RunFinished(
     DateTimeOffset FinishedAt,
     // Acceptance specs that failed outside strict mode (bobcat#545, Bobcat #586): counted in neither
     // Passed nor Failed, and never the reason for a non-zero ExitCode. Null from an older publisher,
-    // or one that does not know (a supervisor sees a skip). Optional and additive (stoat#133).
+    // or one that does not know (a supervisor sees a skip). Optional and additive.
     int? AcceptanceFailing = null,
     // Tests the framework skipped (bobcat#655, Bobcat 1.0), counted in neither Passed nor Failed.
     // Null from an older publisher, and from Bobcat's in-process bracket, which never sees a skipped
@@ -101,7 +101,7 @@ public record RunFinished(
 /// Attempt is 1-based; a value above 1 marks a retry attempt. TotalSteps is how many steps
 /// this attempt will run — the plan is built before the scenario is announced, so it is a fact
 /// rather than an estimate; null from a publisher that predates it. For a projected test with no
-/// marker comments the publisher falls back to the plan's count (stoat#59).
+/// marker comments the publisher falls back to the plan's count.
 /// </summary>
 public record ScenarioStarted(
     Guid RunId,
@@ -116,7 +116,7 @@ public record ScenarioStarted(
     // declared step has not run, and StepStarted is the event that says something did. Null from
     // an older publisher and from a scenario that declares nothing.
     IReadOnlyList<DeclaredStepInfo>? DeclaredSteps = null,
-    // Every step the scenario is GOING to take, in source order (stoat#59) — a projected test's
+    // Every step the scenario is GOING to take, in source order — a projected test's
     // [Given]/[When]/[Then]/[Step] calls, read off the syntax tree at compile time. It is what lets
     // a viewer render the steps an aborted scenario never reached instead of letting them vanish.
     // Null from an older publisher and from a scenario with no plan behind it (every .feature
@@ -125,12 +125,12 @@ public record ScenarioStarted(
     // The method's spec identity when this scenario is ONE ROW of a data-driven specification
     // (bobcat#569, Bobcat #585): Uid is then the row's own identity ("{Feature}/{Scenario} (amount: 100)"
     // or "... [label]") and this is the "{Feature}/{Scenario}" the Event Model binds. Rows fold under it
-    // by this field, never by parsing Uid (stoat#134). Null for a scenario that is not a row, and from
+    // by this field, never by parsing Uid. Null for a scenario that is not a row, and from
     // an older publisher. Optional and additive.
     string? ParentSpecId = null) : MonitorEvent(RunId);
 
 /// <summary>
-/// One step a scenario plans to take, on the wire (stoat#59). Keyword is Given / When / Then, or
+/// One step a scenario plans to take, on the wire. Keyword is Given / When / Then, or
 /// EMPTY for a step that spells no keyword — rendered as no label, never as a default. Template is
 /// the step text with its placeholders UNRESOLVED: at plan time no argument has been evaluated, and
 /// filling them in would describe a run that did not happen. Grammar is the bound step method as
@@ -170,9 +170,9 @@ public record ScenarioFinished(
     DateTimeOffset? At = null,
     IReadOnlyList<ScenarioReportInfo>? Reports = null,
     long? StepsMs = null,
-    // See ScenarioStarted.ParentSpecId (bobcat#569, stoat#134). Optional and additive.
+    // See ScenarioStarted.ParentSpecId (bobcat#569). Optional and additive.
     string? ParentSpecId = null,
-    // The specification's lifecycle (bobcat#545, stoat#133): "Acceptance", or null for the default,
+    // The specification's lifecycle (bobcat#545): "Acceptance", or null for the default,
     // Regression. A failing Acceptance spec arrives with Outcome "AcceptanceFailing" (never "Failed")
     // outside strict mode: recorded in full, not failing the build. Under BOBCAT_LIFECYCLE=strict it is
     // published as "Failed" like any other. Null from an older publisher. Optional and additive.
@@ -241,7 +241,7 @@ public record RetryScheduled(
 /// <summary>
 /// Kind mirrors StepKind (Given/When/Then/...) and is free-form: <c>""</c> is a step that spells no
 /// keyword (a <c>[Step]</c> grammar) and <c>"And"</c> a repeat of the previous keyword, decided by
-/// the recorder (stoat#59). StepNumber is the step's 1-based position in
+/// the recorder. StepNumber is the step's 1-based position in
 /// the attempt and TotalSteps the attempt's count, so "step 3 of 9" needs no counting of
 /// events a watcher may have missed; ScenarioElapsedMs is how far into the scenario's wall
 /// clock the step started. All three are null from an older publisher.
@@ -260,16 +260,16 @@ public record StepStarted(
     // step belongs to no declared region.
     int? DeclaredStepNumber = null,
     // 1-based index into ScenarioStarted.PlannedSteps of the call site this step came from
-    // (stoat#59), so which planned steps were reached is a set difference rather than a guess.
+    //, so which planned steps were reached is a set difference rather than a guess.
     // Matching is by call-site ordinal, never by text, so it survives a helper called twice, in a
     // loop, or behind an `if`. Null for a step with no plan behind it.
     int? PlannedStepNumber = null,
-    // Where the INPUT values sit in Text (stoat#59). Travels rather than being recomputed: searching
+    // Where the INPUT values sit in Text. Travels rather than being recomputed: searching
     // the sentence for a value marks the wrong characters whenever it also occurs in the prose —
     // "3 of them cost 3" would italicise the first 3. Null when nothing was substituted.
     IReadOnlyList<StepValueSpan>? Values = null) : MonitorEvent(RunId);
 
-/// <summary>Where one substituted input value sits in a step's rendered sentence (stoat#59).</summary>
+/// <summary>Where one substituted input value sits in a step's rendered sentence.</summary>
 public record StepValueSpan(int Start, int Length);
 
 /// <summary>
@@ -284,13 +284,13 @@ public record StepValueSpan(int Start, int Length);
 /// which is a different fact from not being asked.
 /// </para>
 /// <para>
-/// <b>Cells</b> (stoat#58) are the named expected/actual comparisons, each judged on its own — a
+/// <b>Cells</b> are the named expected/actual comparisons, each judged on its own — a
 /// wrong product must not hide a right sum. <b>Columns</b> is the column order for a step whose cells
 /// form a table (set verification, decision table); a grid is reassembled from it and
 /// <see cref="StepCell.RowIndex"/>.
 /// </para>
 /// <para>
-/// <b>ExceptionType / StackTrace</b> (stoat#60) are null for an assertion that merely disagreed —
+/// <b>ExceptionType / StackTrace</b> are null for an assertion that merely disagreed —
 /// nothing was thrown, so there is no stack — and set when the step ended in an exception. A viewer
 /// relies on that rather than sniffing the message. <b>StackFrames</b> is the same stack with
 /// Bobcat's own plumbing, the test runner's and the reflection/async machinery removed by Bobcat's
@@ -319,7 +319,7 @@ public record StepFinished(
     int HiddenStackFrames = 0) : MonitorEvent(RunId);
 
 /// <summary>
-/// One value comparison a step reported — Storyteller's expected/actual cell (stoat#58). Status is
+/// One value comparison a step reported — Storyteller's expected/actual cell. Status is
 /// the framework's own word (<c>success</c> / <c>failed</c> / <c>error</c> / <c>ok</c>), verbatim and
 /// never re-labelled by the publisher. RowIndex is -1 for a cell in an ordinary sentence and the
 /// 0-based row for one that belongs to a table.
@@ -353,7 +353,7 @@ public record StepCell(
 /// started. Upserted per step by every consumer — only the latest matters.
 /// </summary>
 /// <remarks>
-/// <b>Cells</b> (stoat#62) are the comparisons the step has made SO FAR — the whole set each time,
+/// <b>Cells</b> are the comparisons the step has made SO FAR — the whole set each time,
 /// not a delta, so "latest wins" still holds and a dropped update costs nothing. It is what lets a
 /// step that spends thirty seconds making twenty comparisons fill in cell by cell instead of
 /// showing nothing until it ends. Null from a publisher that does not send them, which today is

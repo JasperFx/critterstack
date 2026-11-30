@@ -5,7 +5,7 @@ using Stoat.Hosting;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#98: how <c>critterstack gate exec</c> reads its command line.</summary>
+/// <summary>How <c>critterstack gate exec</c> reads its command line.</summary>
 public class GateExecTests
 {
     private static GateExec.Options? parse(string line, Dictionary<string, string>? environment = null)
@@ -107,7 +107,7 @@ public class GateExecTests
         return (exit, log.ToString(), output.ToString(), recording);
     }
 
-    // ------------------------------------------------------------------- stoat#121: says what it recorded
+    // ------------------------------------------------------------------- says what it recorded
 
     [Fact]
     public async Task it_says_what_it_recorded_at_the_start_and_how_it_ended()
@@ -237,7 +237,7 @@ public class GateExecTests
         parse("gate exec epic/suite-green -- x", new() { [RunReceiver.UrlVariable] = "http://box:6000/" })!.Receiver.ShouldBe("http://box:6000");
     }
 
-    // ------------------------------------------------------------------- stoat#154: a step's cwd, env and timeout
+    // ------------------------------------------------------------------- a step's cwd, env and timeout
 
     [Fact]
     public void a_steps_cwd_env_and_timeout_ride_the_command_line()
@@ -264,7 +264,7 @@ public class GateExecTests
         parse(line).ShouldBeNull();
     }
 
-    // ------------------------------------------------------------------- stoat#155: a step's own run tag loses to Stoat's, and the step runs
+    // ------------------------------------------------------------------- a step's own run tag loses to Stoat's, and the step runs
 
     [Fact]
     public void an_env_setting_the_run_tag_is_taken_rather_than_refused()

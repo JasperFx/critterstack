@@ -8,7 +8,7 @@ namespace Stoat.Console.EventModel;
 public record DismissModelWarningRequest(string Key, string? By, string? Reason);
 
 /// <summary>
-/// The Event Model's tool warnings (stoat#91), on the same open wire as the model itself: a person pipes a tool's
+/// The Event Model's tool warnings, on the same open wire as the model itself: a person pipes a tool's
 /// <c>--json</c> here (<c>wolverine scaffold --json | critterstack warnings push</c>, or curl), and the Event Model page and a
 /// plan's slice cards read it back. Open, like <c>/api/event-model</c>: the producers are MIT tools, and the canvas the
 /// warnings sit beside is open.
@@ -41,7 +41,7 @@ public static class ModelWarningEndpoints
         return Results.Ok(new { source = report.Source, tool = report.Tool, model = report.Model, warnings = report.Warnings.Count });
     }
 
-    /// <summary>A person judged a warning fine (stoat#91). It stays listed, as dismissed, while the tool still reports it.</summary>
+    /// <summary>A person judged a warning fine. It stays listed, as dismissed, while the tool still reports it.</summary>
     [WolverinePost("/api/event-model-warnings/dismissals")]
     public static async Task<IResult> Dismiss(DismissModelWarningRequest request, [NotBody] ModelWarningStore store, [NotBody] IMessageBus bus)
     {

@@ -49,14 +49,14 @@ public sealed class FixedPlanReader : IPlanReader
     public Task<PlanRegistry> LoadAsync(CancellationToken ct) => Task.FromResult(_plans);
 }
 
-/// <summary>One file's outcome in a directory import — the itemization stoat#20 asked for:
-/// counts alone cannot say WHICH plan a rescan touched, and stoat#21's kept nodes must be
+/// <summary>One file's outcome in a directory import — the itemization a rescan needs:
+/// counts alone cannot say WHICH plan a rescan touched, and kept nodes must be
 /// named loudly, never buried in a tally.</summary>
 /// <param name="Outcome"><c>imported</c> (a plan the store had never had), <c>stored</c> (the store
 /// already has it, so the file was ignored), <c>archived</c> (the same, for an archived plan),
-/// <c>purged</c> (a person purged that plan, so the file is not brought back, stoat#96), or
+/// <c>purged</c> (a person purged that plan, so the file is not brought back), or
 /// <c>failed</c>.</param>
-/// <param name="Note">For a file that was NOT imported, what would import it (stoat#158): a
+/// <param name="Note">For a file that was NOT imported, what would import it: a
 /// <c>stored</c> or <c>archived</c> plan is the store's, so a rescan says so and names the
 /// <c>PUT /api/plans/{slug}</c> that diffs the file in, instead of a bare 200 that reads as
 /// "done" to the person who just edited the file.</param>
@@ -92,7 +92,7 @@ public record ImportReport(
 /// whether the stored plan is active or archived. Changing a stored plan from a document is an
 /// explicit <c>import_plan</c> / <c>PUT</c>, or the node endpoints. That holds for
 /// <c>POST /api/plans/rescan</c> too, so each ignored file's <see cref="ImportEntry.Note"/> says
-/// the plan is store-sourced and names the <c>PUT</c> that would diff the edit in (stoat#158) —
+/// the plan is store-sourced and names the <c>PUT</c> that would diff the edit in —
 /// a rescan that silently diffed a stale file into a plan edited since over the API would be the
 /// data loss the seed-only rule closed.
 /// </para>

@@ -7,19 +7,19 @@ namespace Stoat.Coordination.Gates;
 
 // [WriteModel] finds the stream on the command as {modelTypeName}Id.
 
-/// <summary><c>critterstack gate exec</c> started a command against a gate (stoat#98).</summary>
-/// <param name="Wait">The caller waits for room on a machine resource the node uses (stoat#191): when another node holds it, nothing is recorded
+/// <summary><c>critterstack gate exec</c> started a command against a gate.</summary>
+/// <param name="Wait">The caller waits for room on a machine resource the node uses: when another node holds it, nothing is recorded
 /// and the answer says who holds it. False (an older <c>gate exec</c>, or <c>--no-wait</c>) records the start whatever holds it.</param>
 public record RecordGateRunStarted(string Plan, string NodeId, Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
     int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool Wait = false)
 {
     public string GateEvidenceId => GateEvidence.KeyFor(Plan, NodeId);
 
-    /// <summary>The stream two starts on one machine resource collide on (stoat#191), as two claims do.</summary>
+    /// <summary>The stream two starts on one machine resource collide on, as two claims do.</summary>
     public string MachineSlotsId => Claims.MachineSlots.Key;
 }
 
-/// <summary>That command exited. <paramref name="Timeout"/> is the limit it was killed at (stoat#154), null when it exited on its own.</summary>
+/// <summary>That command exited. <paramref name="Timeout"/> is the limit it was killed at, null when it exited on its own.</summary>
 public record RecordGateRunFinished(string Plan, string NodeId, Guid RunId, int ExitCode, TimeSpan? Duration = null, string? OutputTail = null,
     TimeSpan? Timeout = null)
 {
@@ -34,7 +34,7 @@ public record AssertGateResult(string Plan, string NodeId, bool Passed, string B
 
 /// <summary>What a gate command did. <see cref="Counts"/> is false for an assertion no person has
 /// allowed to decide the gate: recorded, visible, and moving nothing. <see cref="WaitFor"/> says what a start that asked to wait is waiting
-/// on (stoat#191): nothing was recorded, and the caller asks again.</summary>
+/// on: nothing was recorded, and the caller asks again.</summary>
 public record GateCommandResult(IReadOnlyList<string> Errors, bool Appended, bool NotFound = false, bool Counts = true, string? WaitFor = null)
 {
     public bool Succeeded => Errors.Count == 0 && !NotFound;
@@ -43,8 +43,8 @@ public record GateCommandResult(IReadOnlyList<string> Errors, bool Appended, boo
 }
 
 /// <summary>
-/// Records a gate's own evidence (stoat#98). Every command names a test-run gate of an active plan, or a run of its repository's gate on an
-/// issue or pr node (stoat#189), or is refused: evidence about a node that takes none, or that is not there, is evidence about nothing.
+/// Records a gate's own evidence. Every command names a test-run gate of an active plan, or a run of its repository's gate on an
+/// issue or pr node, or is refused: evidence about a node that takes none, or that is not there, is evidence about nothing.
 /// </summary>
 public static class GateHandler
 {
@@ -59,7 +59,7 @@ public static class GateHandler
         // A retried POST of a start already recorded is the same fact, not a second run.
         if (stream.Aggregate?.Runs.Values.Any(x => x.RunId == command.RunId) == true) return new GateCommandResult([], false);
 
-        // A machine resource the node uses (stoat#191): the run takes the lease. One that asked to wait is told who holds it and records nothing, so
+        // A machine resource the node uses: the run takes the lease. One that asked to wait is told who holds it and records nothing, so
         // it never starts on a full fleet; one that did not is recorded whatever holds it, since gate exec never fails the command. Either way the start
         // appends to the machine's slots, so two starts at once, or a start and a claim, cannot both count an empty machine.
         var registry = await plans.LoadAsync(ct);

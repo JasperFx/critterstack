@@ -7,13 +7,13 @@ namespace Stoat.Console.Runs;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>AcceptanceFailing</c> (bobcat#545, stoat#133) is neither green nor a failure. It is an
+/// <c>AcceptanceFailing</c> (bobcat#545) is neither green nor a failure. It is an
 /// Acceptance spec that is not passing yet: recorded in full, not failing the build. A run whose only
 /// non-passing scenarios carry it exits 0, and every gate reading the run's exit code reads it green.
 /// It is not green for a slice, though: a slice whose spec is not yet passing is not built yet.
 /// </para>
 /// <para>
-/// Rows (bobcat#569, stoat#134) are each their own specification, with their own identity, and name
+/// Rows (bobcat#569) are each their own specification, with their own identity, and name
 /// the method's identity in <c>ParentSpecId</c>. The Event Model binds the method, so anything that
 /// joins on an identity reads the parent as satisfied when every row passed and failed when any row
 /// failed. Rows are grouped by that field, never by parsing an identity.

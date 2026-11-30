@@ -21,7 +21,7 @@ namespace Stoat.Tests;
 /// <summary>
 /// A real Stoat coordination store for a test: Wolverine + the Fisher store on a
 /// throwaway SQLite FILE (not :memory: — the store holds its own connection, and a file is
-/// what the product runs on). Static codegen, as the product runs (stoat#202): a host per test on
+/// what the product runs on). Static codegen, as the product runs: a host per test on
 /// Dynamic compiled 1,100 assemblies a run, each compile holding 117 MB of native reference metadata
 /// until a gen2 that rarely came. An invalid handler chain is now <c>./build.sh Codegen</c>'s to refuse.
 ///

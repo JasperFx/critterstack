@@ -5,7 +5,7 @@ using Stoat.Coordination.Bobcat;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#128: what Stoat hands a launched process as <c>BOBCAT_MONITOR_URL</c> — whatever it already
+/// What Stoat hands a launched process as <c>BOBCAT_MONITOR_URL</c> — whatever it already
 /// had, plus Stoat's own run receiver, so a run reaches <c>bobcat ui</c> on 5525 and Stoat on 5527.
 /// </summary>
 public class MonitorTargetsTests

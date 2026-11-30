@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#196: every action a person owes a plan, in one place, and a stalled plan saying so.</summary>
+/// <summary>Every action a person owes a plan, in one place, and a stalled plan saying so.</summary>
 public class PlanNeedsTests
 {
     private static NodeStatusView node(string id, string status, bool ready = true, string kind = "issue")
@@ -71,7 +71,7 @@ public class PlanNeedsTests
     [Fact]
     public void an_item_never_leaves_out_which_repository_its_node_is_in()
     {
-        // nov-5 and critter-stack-net11: three go-aheads titled "Pack --version/--feed", in a plan of 13 repositories (stoat#237).
+        // nov-5 and critter-stack-net11: three go-aheads titled "Pack --version/--feed", in a plan of 13 repositories.
         var needs = PlanNeeds.For(
         [
             node("jfx-pack", "open") with { Title = "Pack --version/--feed", Repository = "JasperFx/jasperfx", Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },

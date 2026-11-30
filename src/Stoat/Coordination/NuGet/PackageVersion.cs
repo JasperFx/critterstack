@@ -3,7 +3,7 @@ namespace Stoat.Coordination.NuGet;
 /// <summary>
 /// Just enough NuGet version semantics for the feed watcher: up to four numeric parts plus a
 /// prerelease tag, ordered SemVer-style (a prerelease sorts below its release, and prerelease
-/// identifiers follow SemVer 2 precedence — stoat#152). Deliberately not a full SemVer 2
+/// identifiers follow SemVer 2 precedence). Deliberately not a full SemVer 2
 /// implementation — the watcher compares versions and classifies bump tiers, it doesn't validate
 /// anyone's versioning scheme.
 /// </summary>
@@ -64,7 +64,7 @@ public sealed record PackageVersion(
     }
 
     /// <summary>
-    /// SemVer 2 §11.4 prerelease precedence (stoat#152): dot-separated identifiers compared left
+    /// SemVer 2 §11.4 prerelease precedence: dot-separated identifiers compared left
     /// to right, numerically when both are all digits (so <c>local.10</c> outranks
     /// <c>local.9</c>), a numeric identifier always below an alphanumeric one, and when every
     /// shared identifier is equal the shorter list is the lower (<c>alpha</c> &lt; <c>alpha.1</c>).

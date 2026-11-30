@@ -9,7 +9,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#169: GitHub charges a GraphQL query for every call it COULD need, so reading every check run's annotations in the
+/// GitHub charges a GraphQL query for every call it COULD need, so reading every check run's annotations in the
 /// sweep made one repository's query cost 594 points (27 without) once a minute, and the box's whole budget went to Stoat.
 /// The sweep now reads annotations only for the check runs that failed, by id, and each one once.
 /// </summary>
@@ -148,7 +148,7 @@ public class GitHubSweepCostTests : IDisposable
     public void a_query_says_what_it_cost()
         => GitHubGraph.CostOf(sweep()).ShouldBe((3, 4990));
 
-    // ------------------------------------------------------------------- the merge commit (stoat#259)
+    // ------------------------------------------------------------------- the merge commit
 
     [Fact]
     public void the_sweep_query_cost_never_moves_for_the_merge_commit()

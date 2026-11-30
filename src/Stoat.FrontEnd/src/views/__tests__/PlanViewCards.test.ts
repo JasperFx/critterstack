@@ -9,7 +9,7 @@ import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
 const PlanView = Object.values(import.meta.glob<Component>('../PlanView.vue', { eager: true, import: 'default' }))[0]!
 
 /**
- * The plan board's card, pinned whole (stoat#273): the card's progress parts moved into NodeCardBody.vue, and the board
+ * The plan board's card, pinned whole: the card's progress parts moved into NodeCardBody.vue, and the board
  * must render the same before and after. Each fixture is a card with something the body draws: an issue with its PR
  * (CI counts), a running gate with steps (the live bar, the step chips, a failure kind), a stalled claim
  * with a question, a borrowed node, a landing node, a broke-base node, a stale gate and a person's node.
@@ -149,7 +149,7 @@ function cards(wrapper: Awaited<ReturnType<typeof render>>) {
   return new Map(wrapper.findAll('.bm-node').map((c) => [c.attributes('data-node-id')!, c]))
 }
 
-describe('the plan board card (stoat#273)', () => {
+describe('the plan board card', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.useFakeTimers({ toFake: ['Date'] })

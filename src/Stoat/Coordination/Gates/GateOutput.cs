@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// The last lines a <c>critterstack gate exec</c> command printed (stoat#121), kept so a failure says why:
+/// The last lines a <c>critterstack gate exec</c> command printed, kept so a failure says why:
 /// <c>http exited 1 after 7s: error NETSDK1005 …</c> rather than a bare <c>exited 1</c>.
 /// </summary>
 /// <remarks>
@@ -126,7 +126,7 @@ public sealed class GateOutput
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
-    /// Whether a tail says the build failed (stoat#269): a line carrying a compiler, MSBuild, NuGet or SDK error code (<c>error
+    /// Whether a tail says the build failed: a line carrying a compiler, MSBuild, NuGet or SDK error code (<c>error
     /// CS0103</c>, <c>error NU1101</c>, <c>error NETSDK1005</c>, <c>error MSB1009</c>). Description only, like the tail itself.
     /// </summary>
     public static bool BuildError(string? tail)
@@ -138,7 +138,7 @@ public sealed class GateOutput
     private static readonly Regex failedCount = new(@"(?i)(^|[\s,(-])failed:\s*(\d+)", RegexOptions.Compiled);
 
     /// <summary>
-    /// Whether a tail ends on a test summary that says tests failed (stoat#269): the one way a suite reporting to no Bobcat monitor
+    /// Whether a tail ends on a test summary that says tests failed: the one way a suite reporting to no Bobcat monitor
     /// says its failure was tests, not the build. <paramref name="count"/> is the summary's count when it gives one.
     /// </summary>
     public static bool TestsFailed(string? tail, out int? count)

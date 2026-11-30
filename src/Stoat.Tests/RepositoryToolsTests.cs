@@ -482,7 +482,7 @@ public class RepositoryToolsTests : IAsyncLifetime
     {
         await register("JasperFx/Marten");
 
-        // stoat#105, stoat#64: GitHub's own rule, and the one key everything joins on.
+        // Stoat#64: GitHub's own rule, and the one key everything joins on.
         shouldBeRefused(parse(await RepositoryTools.RegisterRepository(_host.Bus, "jasperfx/marten", "agent-a", cancellationToken: ct)),
             "repository 'JasperFx/Marten' is already registered");
         parse(await RepositoryTools.ListRepositories(_host.Repositories, ct)).GetArrayLength().ShouldBe(1);

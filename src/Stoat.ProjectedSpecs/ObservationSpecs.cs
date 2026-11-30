@@ -216,7 +216,7 @@ public class ObservationSpecs(SpecHost spec) : StoreSpec(spec)
     [BobcatSlice(SliceType = typeof(RecordBobcatRunsObservation), Domain = "Observations")]
     public async Task A_running_suite_moving_through_its_scenarios_is_not_news()
     {
-        // stoat#93: while progress counted, every batch a running suite ingested appended the whole
+        // While progress counted, every batch a running suite ingested appended the whole
         // run window -- 98,035 events and 8 GB on one box. The run starting and finishing are the
         // news; how far along it is belongs in memory.
 

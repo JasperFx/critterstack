@@ -1,5 +1,5 @@
 /**
- * A YAML highlighter for the plan export (stoat#65) — tokens, not HTML, so the view renders
+ * A YAML highlighter for the plan export — tokens, not HTML, so the view renders
  * spans and nothing the server sent is ever parsed as markup. It is deliberately a line-at-a-time
  * reader of the shapes a plan document uses (keys, list items, flow lists, quoted and plain
  * scalars, comments), not a YAML parser: a line it does not recognise renders as plain text,

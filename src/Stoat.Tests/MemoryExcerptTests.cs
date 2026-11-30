@@ -3,7 +3,7 @@ using Stoat.Coordination;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#73: a listing's excerpt reads as a sentence, not as markdown.</summary>
+/// <summary>A listing's excerpt reads as a sentence, not as markdown.</summary>
 public class MemoryExcerptTests
 {
     [Fact]

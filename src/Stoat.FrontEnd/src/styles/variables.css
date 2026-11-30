@@ -58,11 +58,11 @@
   --bm-state-failed-bg: rgba(214, 69, 65, 0.16);
   --bm-state-retrying: #f2a63c;
   --bm-state-retrying-bg: rgba(232, 147, 12, 0.16);
-  /* An exception, as distinct from a disagreement (stoat#60): Storyteller's yellow panel. A
+  /* An exception, as distinct from a disagreement: Storyteller's yellow panel. A
      thrown step is not "more failed" than a wrong cell, it is a different kind of fact. */
   --bm-state-errored: #e8c547;
   --bm-state-errored-bg: rgba(232, 197, 71, 0.12);
-  /* A planned step the run never reached (stoat#59): present, and visibly not evidence. */
+  /* A planned step the run never reached: present, and visibly not evidence. */
   --bm-state-unreached: var(--stoat-neutral-600);
 }
 

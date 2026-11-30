@@ -7,7 +7,7 @@ using Stoat.Coordination.Claims;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#55 over REST alone: an agent that claimed a node says the steps it means to take, reports
+/// Over REST alone: an agent that claimed a node says the steps it means to take, reports
 /// them as it goes, and the node's detail shows what is and is not complete. The rules — holder-only, no
 /// status ever moved by a checklist, a fresh claim starts empty — are pinned in
 /// <c>ClaimStepsHandlerTests</c>; this pins the wire.

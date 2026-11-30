@@ -70,7 +70,7 @@ export const useEventModelStore = defineStore('event-model', () => {
   const slices = computed<EventModelSliceDescriptor[]>(() => descriptor.value?.slices ?? [])
 
   /**
-   * stoat#91 — what the Event Model's tools could not decide, from GET /api/event-model-warnings. Re-read on the
+   * What the Event Model's tools could not decide, from GET /api/event-model-warnings. Re-read on the
    * `model_warnings_changed` push; a failed read keeps what is on screen, like `refresh`.
    */
   const warnings = ref<ModelWarnings>(NO_WARNINGS)
@@ -80,7 +80,7 @@ export const useEventModelStore = defineStore('event-model', () => {
     if (read) warnings.value = read
   }
 
-  /** stoat#92 — the producers' halves, re-read with the model: a push or a removal is an `event_model_changed`. */
+  /** The producers' halves, re-read with the model: a push or a removal is an `event_model_changed`. */
   const halves = ref<EventModelHalf[]>([])
 
   async function loadHalves(fetchImpl: typeof fetch = fetch) {
@@ -105,7 +105,7 @@ export function outcomesFor(
   const outcomes: Record<string, 'passed' | 'failed' | 'notRun'> = {}
   for (const slice of descriptor?.slices ?? []) {
     for (const spec of slice.specifications ?? []) {
-      // An Acceptance spec not yet passing (stoat#133) is unfinished work, not a red slice: it colours
+      // An Acceptance spec not yet passing is unfinished work, not a red slice: it colours
       // as not run (the drift colour) rather than failed.
       const outcome = outcomeOf(scenarios, spec.identity)
       outcomes[spec.identity] =
@@ -120,7 +120,7 @@ export function outcomesFor(
 }
 
 /**
- * The rows a run published under a spec identity (stoat#134): each row of a data-driven method is its
+ * The rows a run published under a spec identity: each row of a data-driven method is its
  * own specification and names the method in parentSpecId. Matched by that field, never by the uid.
  */
 export function rowsOf(scenarios: Record<string, ScenarioState>, identity: string): ScenarioState[] {
@@ -163,7 +163,7 @@ export function undeclaredTouches(
 }
 
 /**
- * The slice a specification is evidence for (stoat#61) — the one whose `specifications` name this
+ * The slice a specification is evidence for — the one whose `specifications` name this
  * identity. Null when no slice binds it, which is an answer ("design-time only"), not an error.
  * First binding wins if a model binds one spec to two slices; the link lands somewhere true.
  */
