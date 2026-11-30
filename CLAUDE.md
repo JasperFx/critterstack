@@ -931,6 +931,18 @@ adds `↩ session …` (`Bar(path, session)`); the bar has the Agents tab again.
 selection (the boxes) gives or withdraws go-aheads through the band's batch endpoint and confirm, and a row that leaves the table leaves
 the selection (`stillSelected`). There are no keyboard shortcuts.
 
+**Done folded, the board in the window, the table's columns (critterstack#13)**. `?done=off` (the views row's **✓ Done**) folds
+every finished card that no unfinished card depends on out of the graph AND the table (`lib/doneFold.ts`, pure: finished is
+done, not landing, no needs, not `you`/`broken`/`held`; direct dependents only), keeps the ones that feed open work, says the
+count over the board and on each band header (`folded`), keeps an empty band for a repository whose every card folded
+(`bandLayout`'s `empty`), and still finds a folded card from ⌕ find (bringing it into view switches Done back on). The board's
+scroller is measured (`lib/boardRoom.ts`): it ends at the window's bottom when what stands above it leaves room, else it takes the
+window under the sticky bars; the CSS `max-height` is the fallback until it measures. The table's columns are status, node, kind,
+repository, needs, PR and CI, last activity (`NodeStatusView.ActivityAt`: the newer of `ObservedAt` and the latest claim's
+`ActivityAt()`, released included), agent, steps, go-ahead; within its first group what needs a person (`needsPerson`) comes before
+what is only stuck. Every control on the page carries the global `.bm-press` (styles/variables.css: square, a white face, a shadow,
+pushed in when `aria-pressed`); a round pill is a status.
+
 **Controls read as controls**. Below 1280px the top bar's
 tabs and gaps tighten and the connection is a dot. A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
 ⚑ menu and queue. A card shows ☁ (`agent: cloud`), ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Cloud` / `Heavy` /

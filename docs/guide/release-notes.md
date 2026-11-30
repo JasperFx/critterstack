@@ -47,6 +47,13 @@ that missed them gets a snapshot of the present. `assert_observation` (and `POST
 fact the monitors have not seen yet, which advances the waiting node and is confirmed or contradicted by the next
 sweep. See [Supervisor event stream](/reference/events).
 
+**The plan page reads a large plan** (critterstack#13). **✓ Done** off folds every done card that no unfinished card
+depends on out of the graph and the table, keeps the ones that unfinished work depends on, and says how many it folded.
+The graph's frame is sized to the window so both its scrollbars are on screen. The table has Status, Kind, PR and CI and
+Last activity columns (each node's status carries `activityAt`), lists what needs a person ahead of what is only stuck, and
+opens the node view from a row. **Plans ▾** beside the title narrows its list as you type, and every control on the page
+looks pressable, apart from the round status pills. See [Reading the plan page](/guide/plans#reading-the-plan-page).
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

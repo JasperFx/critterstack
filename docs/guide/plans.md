@@ -468,6 +468,24 @@ panel ranks its items by how many waiting cards each one holds ("unblocks 12").
 choice rides the URL (`?view=table`). The table lists the same cards as rows, what needs you first,
 and gives and withdraws go-aheads in bulk; see [The table](#the-table).
 
+**The board fits the window.** The graph scrolls inside its own frame, sized to the window: when the header
+and the needs panel leave room, the frame ends at the window's bottom edge and both its scrollbars are on
+screen without scrolling the page; when they do not, the page scrolls once and the frame then fills the
+window under the sticky bars. Inside the frame, the header of the band you are reading stays at the top of the
+board and its repository's name stays at the left edge as you scroll sideways.
+
+**Done.** The **✓ Done** button beside the lens switches finished work off and on, and the choice rides
+the URL (`?done=off`). With Done off, the graph and the table leave out every done card that no unfinished
+card depends on, and keep the done cards that unfinished work does depend on, as context. A done card that
+still owes something (a version to align, a PR still landing) is never left out. The board says how many
+cards it folded (`12 done cards folded: none of them feeds unfinished work`, with **show them**), each band's
+header counts its folded cards beside its done count, and a repository whose every card folded keeps its
+band header. **⌕ find** still finds a folded card, and showing it switches Done back on.
+
+<!-- JEREMY: why fold finished work, in your words. Draft: "A plan that has been running for weeks is mostly done
+cards. Folding the ones nothing open depends on leaves the work that is left, with just enough of what is finished
+to show where it came from." -->
+
 **Bands per repository.** The graph keeps its dependency columns, and stacks each repository's cards
 in a band, upstream repositories first (a repository whose cards others depend on, or whose packages
 others consume, goes higher). Each band's header is that repository's: how many of its cards are done and how many are ready, its CI
@@ -485,22 +503,37 @@ you scroll. Merges are listed in the order they should land (see
 [What is waiting on you](/guide/people#what-is-waiting-on-you)).
 
 **The header** carries the plan's own controls: the title's ✎ renames the plan (the title only; the
-slug is its identity) and its [lead](/guide/people#a-lead-agent). The views row beside the view switcher has **Expand all** /
-**Collapse all** and **⌕ find**.
+slug is its identity), **Plans ▾** beside it opens a list of every plan to go to, with a box to narrow it by title
+or slug, and the plan's [lead](/guide/people#a-lead-agent). The views row beside the view switcher has the lens,
+**✓ Done**, **Expand all** / **Collapse all** and **⌕ find**.
+
+**What you can press looks pressed.** Every control on the page (the header's, the views row's, the board's, a
+band's and a card's) is a square-cornered button with a shadow under it, shown pushed in while it is on. A round,
+flat pill is a status: the lead, a status in the table, a repository's name.
+
+<!-- JEREMY: why controls and pills look different, if you want it said. Draft: "On a busy board a button that
+looks like a label is never pressed, and a label that looks like a button gets pressed and does nothing." -->
 
 **On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, ☁ a node
 kept for a cloud agent, and 👤 a person's step.
 
 ### The table
 
-The **Table** view lists the same cards as the board, as rows, with the same cues: the class icon, status
-colour, what a person owes, the agent and its claim health, the PR line with its checks, a gate's steps,
-and the go-ahead. Rows come in three groups, each in the board's reading order, and the lens filters them
-the same way it mutes the board:
+The **Table** view lists the same cards as the board, as rows, with the same cues. Its columns are the class
+icon, **Status**, **Node** (its id and title), **Kind**, **Repository**, **Needs** (what a person owes),
+**PR and CI** (each PR's line with its checks, or the card's own CI), **Last activity**, **Agent** (with its
+claim health and a question), **Steps** (a gate's) and **Go-ahead**. Last activity is when the card last moved:
+an observation of it, or its claim's latest activity (a claim, a report, a step, a release), and it says the
+time on hover. Rows come in three groups, and the lens and **✓ Done** filter them exactly as they filter the
+board:
 
-1. **Needs you or stuck**: a go-ahead, a merge, a partial, a question, a failed gate, a stalled claim or a hold.
+1. **Needs you, then stuck**: first every card a person owes something (a go-ahead, a merge, a partial, a
+   question for a person), then a failed gate, a stalled claim or a hold.
 2. **Being worked**: claimed, running, or with a PR open.
 3. **Everything else**, in band order, repository by repository, upstream first.
+
+Each group keeps the board's reading order. Clicking a row opens the same node view a card opens, and closing it
+comes back to the table.
 
 Select rows with their boxes to give or withdraw go-aheads in bulk. The bar above the table also selects every
 card **awaiting a go-ahead**, or every card **approved** and not done. A bulk go-ahead names every card it
