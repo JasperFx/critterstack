@@ -46,7 +46,7 @@ var builder = WebApplication.CreateBuilder(args);
 // it belongs to `bobcat ui`, which serves the run board and the Event Model canvas, and is where
 // every Bobcat publisher looks by default. Stoat still receives runs, because a test-run gate
 // resolves from them and the run MCP tools read them, so it listens on a port of its own and a run
-// reaches both: BOBCAT_MONITOR_URL is a list (bobcat#530), and run-plan, `gate exec` and `runner`
+// reaches both: BOBCAT_MONITOR_URL is a list (bobcat#530), and run-plan and `gate exec`
 // add this receiver to the list they hand what they launch (MonitorTargets). Gates and the run tools
 // therefore keep working whether or not anyone started `bobcat ui`.
 //
@@ -314,9 +314,6 @@ builder.Services.AddSingleton<CoordinationChangeSignal>();
 // How long one ask_person call parks before it answers pending (stoat#264): under a client's tool timeout.
 builder.Services.AddSingleton(Stoat.Coordination.Claims.AskPersonWait.From(builder.Configuration));
 
-// The resident runners and their command queues (stoat#77), in memory: a runner re-registers on
-// every start, so a Stoat restart loses nothing a runner will not say again within seconds.
-builder.Services.AddSingleton<Stoat.Coordination.Runners.RunnerRegistry>();
 builder.Services.AddSingleton<MemoryChangeSignal>();
 builder.Services.AddHostedService<PlanStatusBroadcaster>();
 

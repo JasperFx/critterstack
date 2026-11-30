@@ -37,14 +37,6 @@ public class MonitorTargetsTests
     }
 
     [Fact]
-    public void a_resident_runner_gets_the_receiver_first_because_it_takes_commands_from_the_first_url()
-    {
-        MonitorTargets.Compose(null, Receiver, receiverFirst: true).ShouldBe("http://localhost:5527,http://localhost:5525");
-        MonitorTargets.Compose("http://localhost:5525,http://localhost:5527", Receiver, receiverFirst: true)
-            .ShouldBe("http://localhost:5527,http://localhost:5525");
-    }
-
-    [Fact]
     public void apply_keeps_what_the_process_inherited()
     {
         var environment = new Dictionary<string, string?> { [MonitorTargets.Variable] = "http://elsewhere:9" };

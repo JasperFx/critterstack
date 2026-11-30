@@ -32,10 +32,9 @@ public static partial class MonitorTargets
 
     /// <summary>
     /// <paramref name="existing"/> read as a list (comma or semicolon separated, the way Bobcat reads
-    /// it), with <paramref name="receiver"/> added once. <paramref name="receiverFirst"/> puts the
-    /// receiver at the front, for a resident runner: it takes its commands from the FIRST URL only.
+    /// it), with <paramref name="receiver"/> added once, at the end.
     /// </summary>
-    public static string Compose(string? existing, string receiver, bool receiverFirst = false)
+    public static string Compose(string? existing, string receiver)
     {
         var urls = new List<string>();
         foreach (var part in (existing ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries))
@@ -47,8 +46,7 @@ public static partial class MonitorTargets
         if (urls.Count == 0) urls.Add(RunReceiver.BobcatUiUrl);
 
         urls.RemoveAll(x => same(x, receiver));
-        if (receiverFirst) urls.Insert(0, receiver);
-        else urls.Add(receiver);
+        urls.Add(receiver);
 
         return string.Join(',', urls);
     }
@@ -57,16 +55,16 @@ public static partial class MonitorTargets
     /// What to set on a process started in <paramref name="checkout"/>: <see cref="Compose"/>, or the
     /// receiver alone when the checkout pins a Bobcat that cannot read a list.
     /// </summary>
-    public static string For(string? existing, string receiver, string? checkout, bool receiverFirst = false)
+    public static string For(string? existing, string receiver, string? checkout)
         => checkout is not null && PinnedBobcat(checkout) is { } pinned && pinned <= LastSingleUrlBobcat
             ? receiver
-            : Compose(existing, receiver, receiverFirst);
+            : Compose(existing, receiver);
 
     /// <summary>Set <see cref="Variable"/> on a process's environment, keeping what it inherited.</summary>
-    public static void Apply(IDictionary<string, string?> environment, string receiver, string? checkout, bool receiverFirst = false)
+    public static void Apply(IDictionary<string, string?> environment, string receiver, string? checkout)
     {
         environment.TryGetValue(Variable, out var existing);
-        environment[Variable] = For(existing, receiver, checkout, receiverFirst);
+        environment[Variable] = For(existing, receiver, checkout);
     }
 
     /// <summary>

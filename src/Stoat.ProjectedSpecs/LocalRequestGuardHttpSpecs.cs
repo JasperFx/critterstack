@@ -27,7 +27,6 @@ public class LocalRequestGuardHttpSpecs(SpecHost spec) : HostedSpec(spec)
         ("GET", "/api/about"),
         ("GET", "/api/runs"),
         ("POST", "/api/ingest"),
-        ("POST", "/api/runners/events"),
         ("POST", "/api/mcp"),
         ("POST", "/api/messages/negotiate"),
         ("GET", "/"),

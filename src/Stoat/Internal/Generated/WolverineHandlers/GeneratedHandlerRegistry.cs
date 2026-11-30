@@ -9,7 +9,7 @@ namespace Internal.Generated.WolverineHandlers
     {
         public override System.Type[] HandlerTypes()
         {
-            return new System.Type[] { typeof(Stoat.Coordination.Claims.ClaimHandler), typeof(Stoat.Coordination.Claims.SessionLimitHandler), typeof(Stoat.Coordination.Gates.GateHandler), typeof(Stoat.Coordination.Live.CoordinationChangeHandler), typeof(Stoat.Coordination.Memories.MemoryChangeHandler), typeof(Stoat.Coordination.Memories.MemoryHandler), typeof(Stoat.Coordination.Observations.ObservationHandler), typeof(Stoat.Coordination.Plans.BaseFixHandler), typeof(Stoat.Coordination.Plans.PlanHandler), typeof(Stoat.Coordination.Repositories.RepositoryHandler), typeof(Stoat.Coordination.Reviews.ReviewHandler), typeof(Stoat.Coordination.Runners.RunnerWireHandler), typeof(Stoat.Coordination.Sessions.AgentDeclarationHandler), typeof(Stoat.Coordination.Sessions.SessionJournalHandler) };
+            return new System.Type[] { typeof(Stoat.Coordination.Claims.ClaimHandler), typeof(Stoat.Coordination.Claims.SessionLimitHandler), typeof(Stoat.Coordination.Gates.GateHandler), typeof(Stoat.Coordination.Live.CoordinationChangeHandler), typeof(Stoat.Coordination.Memories.MemoryChangeHandler), typeof(Stoat.Coordination.Memories.MemoryHandler), typeof(Stoat.Coordination.Observations.ObservationHandler), typeof(Stoat.Coordination.Plans.BaseFixHandler), typeof(Stoat.Coordination.Plans.PlanHandler), typeof(Stoat.Coordination.Repositories.RepositoryHandler), typeof(Stoat.Coordination.Reviews.ReviewHandler), typeof(Stoat.Coordination.Sessions.AgentDeclarationHandler), typeof(Stoat.Coordination.Sessions.SessionJournalHandler) };
         }
 
         public override System.Type[] MessageTypes()
@@ -189,9 +189,6 @@ namespace Internal.Generated.WolverineHandlers
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.RetractRepositoryGateHandler10860650))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.RetractRepositoryPackageHandler1523334121))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.ReviseMemoryHandler1204213558))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.RunnerCommandAcknowledgedHandler1565053988))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.RunnerRegisteredHandler105469851))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.RunnerStatusReportedHandler363422874))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.SetNodeMachineUseHandler1855003120))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.SetNodeMergePolicyHandler527019794))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Internal.Generated.WolverineHandlers.SetPlanAgentCapHandler1136643084))]
@@ -221,7 +218,6 @@ namespace Internal.Generated.WolverineHandlers
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Plans.PlanHandler))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Repositories.RepositoryHandler))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Reviews.ReviewHandler))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Runners.RunnerWireHandler))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Sessions.AgentDeclarationHandler))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Sessions.SessionJournalHandler))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::JasperFx.Events.IEvent<Stoat.Coordination.Claims.AttemptCostReported>))]
@@ -421,9 +417,6 @@ namespace Internal.Generated.WolverineHandlers
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Reviews.RejectFinding))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Reviews.SignOffReview))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Reviews.SubmitReview))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Runners.RunnerCommandAcknowledged))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Runners.RunnerRegistered))]
-        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Runners.RunnerStatusReported))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Sessions.DeclareAgent))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Sessions.DepartAgent))]
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::Stoat.Coordination.Sessions.RecordSessionHook))]
