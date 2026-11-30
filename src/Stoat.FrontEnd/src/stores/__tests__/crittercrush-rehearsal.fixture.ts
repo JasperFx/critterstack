@@ -4,8 +4,8 @@
  * `/api/runs/{id}/export?format=ndjson` returned it. Replayed through `relayToStore` the way
  * hydration replays an archive, so a test pins what a publisher actually sends.
  *
- * `supervisedRun` is three passing specs of a supervised run (the same lines as
- * Stoat.Console.Tests/Fixtures/crittercrush-supervised-bobcat-0.60.1.ndjson): both the worker's
+ * `supervisedRun` is three passing specs of a supervised run (the same lines the retired console fork's
+ * tests replayed): both the worker's
  * scenario stream and the supervisor's forwarded test stream. `missingEventRun` is failure (a), a
  * handler that returned nothing: Given and When passed, the Then's set verification has a MISSING row.
  */

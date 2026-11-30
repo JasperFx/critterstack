@@ -25,8 +25,7 @@ namespace Stoat.Coordination.Bobcat;
 /// </para>
 /// <para>
 /// <see cref="BobcatRunsClient"/> is still registered when <c>Stoat:BobcatUrl</c> names a remote
-/// console — the standalone <c>stoat-console</c> tool is still a supported deployment, and a Stoat
-/// pointed at one has to go over the wire.
+/// console (another machine's <c>bobcat ui</c> or critterstack): a host pointed at one has to go over the wire.
 /// </para>
 /// </remarks>
 public sealed class LocalRunsClient : IBobcatRunsClient

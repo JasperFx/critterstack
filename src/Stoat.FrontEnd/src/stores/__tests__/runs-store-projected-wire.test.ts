@@ -8,8 +8,7 @@ import { missingEventRun, supervisedRun } from './crittercrush-rehearsal.fixture
 
 /**
  * What Bobcat 0.60.1's projected lane really sends, replayed from runs captured off a live Stoat
- * during the 2026-10-12 CritterCrush rehearsal. Pinned against the server's fold of the same capture
- * in Stoat.Console.Tests/ProjectedLaneWireTests.
+ * during the 2026-10-12 CritterCrush rehearsal. The server's fold of it is Bobcat.Ui's now.
  */
 function replay(lines: string[]): RunState {
   for (const line of lines) {

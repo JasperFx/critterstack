@@ -6,14 +6,16 @@ using Namotion.Reflection;
 using NJsonSchema;
 using NJsonSchema.CodeGeneration.TypeScript;
 using NJsonSchema.Generation;
+using Bobcat.Ui.Contracts;
 
-namespace Stoat.Console.Contracts;
+namespace Stoat.Tests.Contracts;
 
 /// <summary>
-/// Generates the Vue SPA's TypeScript mirrors of <see cref="MonitorEvent"/> from the C# records
-/// — issue #85. CritterWatch's <c>GenerateCommand</c> pattern, cut down to what this console
-/// needs: one generated file of interfaces, plus a <c>case</c> per event inserted into
-/// <c>relayToStore.ts</c>.
+/// Generates the Vue SPA's TypeScript types of Bobcat.Ui's <see cref="MonitorEvent"/> wire records, straight from the
+/// pinned package (critterstack#5: there is no hand-kept C# mirror any more). CritterWatch's <c>GenerateCommand</c>
+/// pattern, cut down: one generated file of interfaces, plus a <c>case</c> per event inserted into
+/// <c>relayToStore.ts</c>. It lives in the tests because nothing at run time needs it: <c>TypeScriptContractTests</c>
+/// checks the committed files and, with <c>CRITTERSTACK_WRITE_CONTRACTS=1</c>, writes them.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -49,7 +51,7 @@ public static class TypeScriptContracts
     public const string CaseMarker = "// *CASE ABOVE* -- generated cases are inserted above this line; keep it.";
 
     /// <summary>How to regenerate, spelled once so every message that mentions it agrees.</summary>
-    public const string GenerateCommandLine = "dotnet run --project src/Stoat.Console -- generate";
+    public const string GenerateCommandLine = "CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/Stoat.Tests/ -f net10.0 --filter-class \"*TypeScriptContractTests\"";
 
     private const string frontEndSourceRelativePath = "src/Stoat.FrontEnd/src";
 
@@ -116,9 +118,10 @@ public static class TypeScriptContracts
         /**
          * GENERATED FILE — do not edit by hand.
          *
-         * TypeScript mirrors of src/Stoat.Console/Contracts/MonitorEvents.cs, emitted by
-         * TypeScriptContracts.cs (NJsonSchema over the C# records, through the serializer settings
-         * the wire uses). Regenerate with:
+         * TypeScript types of Bobcat.Ui's wire records (Bobcat.Ui.Contracts.MonitorEvent, from the
+         * pinned Bobcat.Ui package), emitted by src/Stoat.Tests/Contracts/TypeScriptContracts.cs
+         * (NJsonSchema over the package's records, through the serializer settings the wire uses).
+         * Regenerate after moving the Bobcat.Ui pin with:
          *
          *   {{GenerateCommandLine}}
          *

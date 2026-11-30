@@ -1,7 +1,7 @@
-using Stoat.Console.Contracts;
+using Stoat.Tests.Contracts;
 using Shouldly;
 
-namespace Stoat.Console.Tests;
+namespace Stoat.Tests;
 
 /// <summary>
 /// The TypeScript mirrors of the monitor contracts are generated, not hand-written (issue #85),
@@ -21,20 +21,29 @@ public class TypeScriptContractTests
     private static string read(string file)
         => File.ReadAllText(Path.Combine(frontEndMessages(), file)).Replace("\r\n", "\n");
 
+    // CRITTERSTACK_WRITE_CONTRACTS=1 turns the two checks below into the generator: they write what Bobcat.Ui's records
+    // generate, then pass. It stands in for the console fork's `generate` command, gone with the fork.
+    private static bool writing => Environment.GetEnvironmentVariable("CRITTERSTACK_WRITE_CONTRACTS") == "1";
+
     [Fact]
     public void the_committed_monitor_events_ts_is_exactly_what_the_generator_emits()
     {
-        var committed = read(TypeScriptContracts.MonitorEventsFile);
         var generated = TypeScriptContracts.GenerateMonitorEvents();
+        if (writing) File.WriteAllText(Path.Combine(frontEndMessages(), TypeScriptContracts.MonitorEventsFile), generated);
 
-        committed.ShouldBe(generated,
-            $"{TypeScriptContracts.MonitorEventsFile} has drifted from MonitorEvents.cs — run `{TypeScriptContracts.GenerateCommandLine}` and commit the result");
+        read(TypeScriptContracts.MonitorEventsFile).ShouldBe(generated,
+            $"{TypeScriptContracts.MonitorEventsFile} has drifted from Bobcat.Ui's wire records — run `{TypeScriptContracts.GenerateCommandLine}` and commit the result");
     }
 
     [Fact]
     public void the_committed_relay_to_store_routes_every_event_and_imports_what_it_routes()
     {
         var committed = read(TypeScriptContracts.RelayToStoreFile);
+        if (writing)
+        {
+            committed = TypeScriptContracts.PatchRelayToStore(committed);
+            File.WriteAllText(Path.Combine(frontEndMessages(), TypeScriptContracts.RelayToStoreFile), committed);
+        }
 
         // The patch is a no-op on a current file: every event has its case, the import block
         // lists every routed type. A new record without a case would come back inserted here.

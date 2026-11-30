@@ -54,9 +54,8 @@
     The rule is keyed on the NAME, and that has a consequence worth knowing: a test project whose
     name does not end in .Tests gets none of this, and `dotnet test stoat.slnx` silently skips it.
     That is how the old Stoat.Specs (a Bobcat Gherkin runner with its own Main) spent several days
-    green by hand while CI never executed it. The two spec projects, Stoat.ProjectedSpecs and
-    Stoat.Console.Specs, are xUnit hosts and state these three properties themselves, so
-    `dotnet test` runs them.
+    green by hand while CI never executed it. The spec project, Stoat.ProjectedSpecs, is an xUnit
+    host and states these three properties itself, so `dotnet test` runs it.
   -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <OutputType>Exe</OutputType>
