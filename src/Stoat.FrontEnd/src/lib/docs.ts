@@ -1,12 +1,10 @@
 /**
- * Links from the UI into critterstack's documentation site. The docs are not served by this SPA, so a relative
- * `/guide/...` link would land on the SPA's own router: every docs link goes through `docsLink`, absolute and opened in
- * a new tab.
- *
- * ⚠️ PLACEHOLDER for Jeremy: the docs site's address is not decided yet. This is the one place the SPA names it, and
- * `AboutEndpoints.Docs` on the server must say the same (the About dialog reads that one).
+ * Links from the UI into critterstack's documentation, published inside the JasperFx website. The docs are not served by
+ * this SPA, so a relative `/guide/...` link would land on the SPA's own router: every docs link goes through `docsLink`,
+ * absolute and opened in a new tab. This is the one place the SPA names the address, and `AboutEndpoints.Docs` on the
+ * server says the same (the About dialog reads that one).
  */
-export const DOCS_URL = 'https://critterstack.jasperfx.net'
+export const DOCS_URL = 'https://jasperfx.net/critterstack'
 
 /** `docsLink('guide/plans')` → `${DOCS_URL}/guide/plans`. Leading slashes are dropped. */
 export function docsLink(path = ''): string {

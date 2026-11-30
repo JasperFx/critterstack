@@ -47,8 +47,18 @@ goes through a few places:
   contract; the skills that name them are renamed in JasperFx/ai-skills#506).
 - **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`); `X-Stoat-Person` is still
   accepted, and every refusal test runs under both. The SPA sends neither today: no route asks.
-- **Docs links**: `AboutEndpoints.Docs` and the SPA's `lib/docs.ts` `DOCS_URL`, one placeholder address
-  (`critterstack.jasperfx.net`) until Jeremy decides it. Never `stoat.jasperfx.net`.
+- **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
+  (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
+  (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
+  `docs/index.md`, `docs/guide` and `docs/reference` into its `critterstack/` folder with the links rebased, and the
+  website is built and deployed from there. Change a page here, then run the sync there. `docs/.vitepress` only previews
+  the source locally (`npm run docs`); there is no separate docs deploy. Never `stoat.jasperfx.net`.
+- **The web UI's look**: CritterWatch's light theme (Element Plus light, JasperFx orange `#da6109`), set in
+  `src/Stoat.FrontEnd/src/styles/variables.css` on the `--stoat-*` tokens every component reads (each ramp runs from most
+  contrast with the ground to least). The top bar and favicon show the JasperFx company avatar
+  (`public/jasperfx-avatar.png`) until critterstack has a mark.
+- **Versions**: the package is 0.5.0; `<AssemblyVersion>` is pinned at 1.0.0.0 and must never drop below 0.6.0.0,
+  because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
 
 ⚠️ **Names the store or a stored record keys on keep their Stoat spelling**, so a store an earlier Stoat wrote still
 loads: every event type and its namespace, the store's schema and `stoat_fi_` table prefix, `StoreName`,

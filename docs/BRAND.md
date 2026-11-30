@@ -1,9 +1,11 @@
 # Brand assets
 
-⚠️ **These are still the Stoat mark.** critterstack has no mark of its own yet: until it does, the files below keep the
-stoat silhouette and its "S", and every place that shows a mark (the docs site, the web UI's favicon and logo, the
-NuGet icon, the README banner) shows this one. A critterstack mark replaces them all at once, and
-`src/Stoat/critterstack-icon-128.png` is re-exported from the new `avatar-circle.svg` (see `publishing.md`).
+⚠️ **critterstack has no mark of its own yet.** For now the web UI shows the JasperFx company avatar
+(`src/Stoat.FrontEnd/public/jasperfx-avatar.png`, the website's `icon-min-300x300.png`) and uses CritterWatch's colours,
+and the docs live inside the JasperFx website, which has its own. The files below are still the earlier Stoat mark (the
+stoat silhouette and its "S"), shown by the NuGet icon, the README banner and the local docs preview. A critterstack mark
+replaces them all at once, and `src/Stoat/critterstack-icon-128.png` is re-exported from the new `avatar-circle.svg`
+(see `publishing.md`).
 
 ## Screenshots wanted
 

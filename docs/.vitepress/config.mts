@@ -5,8 +5,9 @@ export default defineConfig({
   description: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.',
   lang: 'en-US',
   cleanUrls: true,
-  // Internal pages kept beside the site's assets but never published: the brand guide and the
-  // release process. Design notes and research live in /research at the repository root.
+  // This config is for previewing the docs locally (`npm run docs`). The published docs are the JasperFx website's
+  // copy at https://jasperfx.net/critterstack, made by its sync script from this folder.
+  // Internal pages kept beside the site's assets but never published: the brand guide and the release process.
   srcExclude: ['BRAND.md', 'publishing.md'],
   appearance: 'dark', // Nocturne is a dark system — light mode is not themed
   head: [
@@ -16,11 +17,11 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#161826' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'critterstack' }],
-    ['meta', { property: 'og:url', content: 'https://critterstack.jasperfx.net/' }],
+    ['meta', { property: 'og:url', content: 'https://jasperfx.net/critterstack/' }],
     ['meta', { property: 'og:title', content: 'critterstack' }],
     ['meta', { property: 'og:description', content: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.' }],
     // Social crawlers (Facebook, LinkedIn, X, Slack, Discord) reject SVG previews, so the card is a PNG.
-    ['meta', { property: 'og:image', content: 'https://critterstack.jasperfx.net/social-card.png' }],
+    ['meta', { property: 'og:image', content: 'https://jasperfx.net/jasperfx-banner.png' }],
     ['meta', { property: 'og:image:type', content: 'image/png' }],
     ['meta', { property: 'og:image:width', content: '1280' }],
     ['meta', { property: 'og:image:height', content: '640' }],
@@ -28,7 +29,7 @@ export default defineConfig({
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:title', content: 'critterstack' }],
     ['meta', { name: 'twitter:description', content: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.' }],
-    ['meta', { name: 'twitter:image', content: 'https://critterstack.jasperfx.net/social-card.png' }]
+    ['meta', { name: 'twitter:image', content: 'https://jasperfx.net/jasperfx-banner.png' }]
   ],
   // localhost URLs are instructions to the reader, not links to check — the same rule
   // bobcat's site uses.

@@ -4,7 +4,7 @@ import AboutDialog from '../AboutDialog.vue'
 
 const about = {
   version: '0.6.0',
-  docs: 'https://critterstack.jasperfx.net',
+  docs: 'https://jasperfx.net/critterstack',
   releaseNotes: 'https://github.com/JasperFx/critterstack/releases',
 }
 
@@ -27,7 +27,7 @@ describe('AboutDialog', () => {
     const dialog = await render()
 
     expect(dialog.find('[data-testid="about-version"]').text()).toBe('0.6.0')
-    expect(dialog.find('[data-testid="about-docs"]').attributes('href')).toBe('https://critterstack.jasperfx.net')
+    expect(dialog.find('[data-testid="about-docs"]').attributes('href')).toBe('https://jasperfx.net/critterstack')
     expect(dialog.find('[data-testid="about-release-notes"]').attributes('href')).toBe('https://github.com/JasperFx/critterstack/releases')
   })
 
