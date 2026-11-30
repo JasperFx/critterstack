@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **84 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **85 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -28,7 +28,7 @@ several agents share one server with no sessions to keep straight.
 The endpoint has no authentication. By default it answers this machine only; see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
-## Plans — 29 tools {#plans}
+## Plans — 30 tools {#plans}
 
 A plan is a cross-repository DAG. Nodes are GitHub issues, PRs, NuGet and npm publishes and consumes,
 test-run gates, Event Modeling slices and reviews; edges are dependencies; status is **derived from
@@ -61,6 +61,7 @@ observation**, never asserted.
 | `archive_plan` | Out of the active set; history stays. |
 | `import_plan` | A whole plan as YAML (schema 1). **Diffs** into an existing plan, so re-importing the same document records nothing. Takes `checkout` for step warnings like `add_plan_node`, and refuses to move a node to `merge-on-green`. |
 | `export_plan` | One plan as a YAML document — the shape `import_plan` takes, so importing it back records nothing. |
+| `plan_from_model` | Create or update a plan from the merged Event Model the server holds ([A plan from the model](/guide/event-model#a-plan-from-the-model)): a `slice` node per slice with its pattern and bound specs, edges from the model, a gate per module or chapter, and a `review` node. A re-run diffs like `import_plan`: an unchanged model records nothing, and a node the model no longer derives stays when someone worked on it. Takes `slug`, `title`, `branch`, `gates` (`auto`, `module`, `chapter`), `model`, `repository` and `dryRun`, and answers what was `added`, `changed`, `removed` and `kept` (with why), the `notes`, the `yaml` and `eventsAppended`. Starts no work. |
 
 ### Claims
 

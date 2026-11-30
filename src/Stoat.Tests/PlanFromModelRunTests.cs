@@ -1,0 +1,204 @@
+using System.Text.Json;
+using Bobcat.Ui.EventModel;
+using Bobcat.Ui.Repositories;
+using JasperFx.Descriptors;
+using JasperFx.Events.EventModeling;
+using Shouldly;
+using Stoat.Coordination;
+using Stoat.Coordination.Claims;
+using Stoat.Coordination.Plans;
+
+namespace Stoat.Tests;
+
+/// <summary>
+/// Plan-from-model against a real store (critterstack#7): the merged model the server holds, the plan as it stands, and the
+/// ordinary <see cref="ImportPlan"/> diff. A re-run on an unchanged model records nothing, and a slice dropped from the board
+/// stays in the plan once somebody worked on it.
+/// </summary>
+public class PlanFromModelRunTests : IAsyncLifetime
+{
+    private StoatHost _host = null!;
+    private readonly string _consoleData = Directory.CreateTempSubdirectory("critterstack-plan-from-model-").FullName;
+    private EventModelStore _store = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _host = await StoatHost.StartAsync("plan-from-model");
+        _store = new EventModelStore(_consoleData);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _host.DisposeAsync();
+        try { Directory.Delete(_consoleData, recursive: true); } catch (IOException) { }
+    }
+
+    private CancellationToken ct => TestContext.Current.CancellationToken;
+
+    private sealed class NoRepositories : IRepositoryIdentity
+    {
+        public string? SlugFor(string path) => null;
+    }
+
+    private static TypeDescriptor type(string name) => new(name, $"Shop.{name}", "Shop");
+
+    private static EventModelSliceDescriptor command(string name, string emits, string spec)
+        => new(name, null, null, type(name), null, [type(emits)], [], [])
+        {
+            Pattern = SlicePattern.Command, Domain = "Ordering", Specifications = [new SpecificationDescriptor(spec)]
+        };
+
+    private static EventModelSliceDescriptor view(string name, params string[] reads)
+        => new(name, null, null, null, null, [], [], [type(name)])
+        {
+            Pattern = SlicePattern.View, Domain = "Ordering", ConsumedEvents = reads.Select(type).ToList(),
+            Specifications = [new SpecificationDescriptor($"Ordering/{name} shows")]
+        };
+
+    private static EventModelDescriptor shop(bool cancel = true)
+        => new("Shop", cancel
+            ? [command("PlaceOrder", "OrderPlaced", "Ordering/placing"), command("CancelOrder", "OrderCancelled", "Ordering/cancelling"), view("OrderSummary", "OrderPlaced", "OrderCancelled")]
+            : [command("PlaceOrder", "OrderPlaced", "Ordering/placing"), view("OrderSummary", "OrderPlaced")]);
+
+    private static JsonElement json(EventModelDescriptor model)
+        => JsonSerializer.SerializeToElement(model, EventModelStore.Wire);
+
+    private Task<PlanFromModelResult> run(PlanFromModelRequest request, bool fromAgent = false)
+        => PlanFromModelRun.RunAsync(request, _store, new NoRepositories(), _host.Plans, _host.Reader, _host.Bus, "jeremy", fromAgent, ct);
+
+    private Task<PlanFromModelResult> run(EventModelDescriptor model, bool dryRun = false)
+        => run(new PlanFromModelRequest { Descriptor = json(model), DryRun = dryRun });
+
+    private async Task<PlanDocument?> plan(string slug) => (await _host.Plans.LoadAsync(ct)).Find(slug)?.Document;
+
+    [Fact]
+    public async Task a_model_makes_a_plan_and_a_re_run_on_the_same_model_records_nothing()
+    {
+        var first = await run(shop());
+        first.Errors.ShouldBeEmpty();
+        first.Creates.ShouldBeTrue();
+        first.EventsAppended.ShouldBeGreaterThan(0);
+
+        var document = (await plan("shop")).ShouldNotBeNull();
+        document.Nodes.Select(x => x.Id).ShouldBe(["place-order", "cancel-order", "order-summary", "gate-ordering", "review"]);
+        document.Branch.ShouldBe("shop");
+
+        var again = await run(shop());
+        again.Errors.ShouldBeEmpty();
+        again.Creates.ShouldBeFalse();
+        again.EventsAppended.ShouldBe(0);
+        again.Added.ShouldBeEmpty();
+        again.Changed.ShouldBeEmpty();
+        again.Removed.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task a_slice_added_on_the_board_is_added_by_the_re_run()
+    {
+        (await run(shop(cancel: false))).Errors.ShouldBeEmpty();
+
+        var again = await run(shop());
+
+        again.Added.ShouldBe(["cancel-order"]);
+        again.Changed.ShouldBe(["order-summary", "gate-ordering"]);
+        again.EventsAppended.ShouldBe(3);
+        (await plan("shop"))!.FindNode("order-summary")!.DependsOn.ShouldBe(["place-order", "cancel-order"]);
+    }
+
+    [Fact]
+    public async Task a_slice_dropped_from_the_board_with_nobody_on_it_is_removed()
+    {
+        (await run(shop())).Errors.ShouldBeEmpty();
+
+        var again = await run(shop(cancel: false));
+
+        again.Errors.ShouldBeEmpty();
+        again.Removed.ShouldBe(["cancel-order"]);
+        again.Kept.ShouldBeEmpty();
+        (await plan("shop"))!.FindNode("cancel-order").ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task a_slice_dropped_from_the_board_is_never_removed_once_someone_claimed_it()
+    {
+        (await run(shop())).Errors.ShouldBeEmpty();
+
+        var claimed = await _host.Bus.InvokeAsync<ClaimResult>(
+            new ClaimNode(NodeClaim.KeyFor("shop", "cancel-order"), "shop", "cancel-order", "worker-1", NodeClaim.DefaultLease), ct);
+        claimed.Claim.ShouldNotBeNull();
+        // Released, it still counts: the claim's reports and steps are on its stream
+        (await _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor("shop", "cancel-order"), "worker-1"), ct)).Released.ShouldBeTrue();
+
+        var again = await run(shop(cancel: false));
+
+        again.Errors.ShouldBeEmpty();
+        again.Removed.ShouldBeEmpty();
+        again.Kept.ShouldHaveSingleItem().Id.ShouldBe("cancel-order");
+        again.Kept[0].Why.ShouldStartWith("claimed by worker-1");
+
+        var document = (await plan("shop"))!;
+        document.FindNode("cancel-order").ShouldNotBeNull();
+        document.FindNode("order-summary")!.DependsOn.ShouldBe(["place-order"]);
+    }
+
+    [Fact]
+    public async Task a_dry_run_says_what_would_change_and_records_nothing()
+    {
+        var dry = await run(shop(), dryRun: true);
+
+        dry.Errors.ShouldBeEmpty();
+        dry.DryRun.ShouldBeTrue();
+        dry.Creates.ShouldBeTrue();
+        dry.Yaml.ShouldNotBeNull().ShouldContain("plan: shop");
+        dry.EventsAppended.ShouldBe(0);
+        (await plan("shop")).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task the_model_the_server_holds_is_read_and_the_gates_name_the_repository_it_was_pushed_from()
+    {
+        _store.TryStore(JsonSerializer.Serialize(shop(), EventModelStore.Wire), "Shop-Specs",
+            EventModelPushOrigin.From("/code/shop", "JasperFx/shop", "main")).ShouldBeNull();
+
+        var result = await run(new PlanFromModelRequest());
+
+        result.Errors.ShouldBeEmpty();
+        result.Model.ShouldBe("Shop");
+        (await plan("shop"))!.FindNode("gate-ordering")!.Repo.ShouldBe("JasperFx/shop");
+    }
+
+    [Fact]
+    public async Task with_no_model_pushed_it_says_so_and_makes_nothing()
+    {
+        var result = await run(new PlanFromModelRequest());
+
+        result.Succeeded.ShouldBeFalse();
+        result.Errors.ShouldHaveSingleItem().ShouldContain("no Event Model has been pushed");
+        (await run(new PlanFromModelRequest { Model = "Nope" })).Errors.ShouldHaveSingleItem().ShouldContain("no Event Model named 'Nope'");
+    }
+
+    [Fact]
+    public async Task an_unknown_gate_grouping_is_refused()
+    {
+        (await run(new PlanFromModelRequest { Descriptor = json(shop()), Gates = "repository" }))
+            .Errors.ShouldHaveSingleItem().ShouldContain("not one of: auto, module, chapter");
+    }
+
+    [Fact]
+    public async Task the_mcp_tool_makes_the_plan_as_the_agent_and_starts_no_work()
+    {
+        _store.TryStore(JsonSerializer.Serialize(shop(), EventModelStore.Wire), "Shop-Specs").ShouldBeNull();
+
+        var answer = await PlanTools.PlanFromModel(_host.Bus, _store, new NoRepositories(), _host.Plans, _host.Reader,
+            "lead-agent", slug: "shop-plan", branch: "model/shop", cancellationToken: ct);
+
+        using var parsed = JsonDocument.Parse(answer);
+        parsed.RootElement.GetProperty("slug").GetString().ShouldBe("shop-plan");
+        parsed.RootElement.GetProperty("eventsAppended").GetInt32().ShouldBeGreaterThan(0);
+
+        var document = (await plan("shop-plan")).ShouldNotBeNull();
+        document.Branch.ShouldBe("model/shop");
+        // Nothing claimed: a plan is a work queue, and making one starts nothing
+        (await _host.Reader.LoadAsync(ct)).Claims.All().ShouldBeEmpty();
+    }
+}

@@ -307,6 +307,7 @@ Authoring — the same commands the MCP tools send, with `by` (in the body, or `
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/depends-on` | Link or unlink: `{ dependsOn, by }`. |
 | `POST /api/plans/{slug}/nodes/{id}/bind` | `{ repo?, issue?, pr?, by }`. |
 | `PUT /api/plans/{slug}/resources` | The plan's shared resources, replaced whole: `{ resources: { "postgres": 1 }, machine?: [...], by }`; the names in `machine` are the whole machine's, which the server holds. |
+| `POST /api/plans/from-model` | Create or update a plan from the merged Event Model: `{ slug?, title?, branch?, gates?, model?, repository?, descriptor?, dryRun?, by }`, where `descriptor` is a model to use in place of the one the server holds. Answers `{ slug, model, dryRun, creates, groupedBy, yaml, added, changed, removed, kept, notes, eventsAppended, errors }`, a 400 with `errors` when nothing is imported. See [A plan from the model](/guide/event-model#a-plan-from-the-model). |
 | `POST /api/plans/rescan` | Re-import the plans directory (below). |
 
 A `merge-on-green` in a person's import is honoured; the MCP tools refuse it. With `checkout` (or

@@ -437,6 +437,38 @@ public class PlanTools
         return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)));
     }
 
+    [McpServerTool(Name = "plan_from_model")]
+    [Description(
+        "Create or update a plan from the merged Event Model this server holds (what PUT /api/event-model received): one " +
+        "slice node per slice with its pattern and bound {Feature}/{Scenario} specs, edges from the model (a view on the " +
+        "slices emitting the events it reads, an automation on the slice emitting its trigger, a query on the views it " +
+        "reads, a translation and a command on none), a test-run gate per module or chapter, and a review node before " +
+        "the plan's PR from its integration branch. A re-run diffs like import_plan: an unchanged model records nothing, " +
+        "and a node the model no longer derives stays when someone worked on it. Starts no work. dryRun says what would change.")]
+    public static async Task<string> PlanFromModel(
+        IMessageBus bus,
+        global::Bobcat.Ui.EventModel.EventModelStore store,
+        global::Bobcat.Ui.Repositories.IRepositoryIdentity identity,
+        IPlanReader plans,
+        IObservationReader observations,
+        [Description("Your agent identity.")] string agent,
+        [Description("The plan's slug; the model's name in kebab case when omitted.")] string? slug = null,
+        [Description("The plan's title (a stored plan keeps its own when omitted).")] string? title = null,
+        [Description("The integration branch; the slug for a new plan.")] string? branch = null,
+        [Description("What each gate covers: auto (default), module or chapter.")] string? gates = null,
+        [Description("Which model the server holds; the one pushed last when omitted.")] string? model = null,
+        [Description("The application's owner/name for the gates; the repository the model was pushed from when omitted.")] string? repository = null,
+        [Description("Say what would change and change nothing.")] bool dryRun = false,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new PlanFromModelRequest
+        {
+            Slug = slug, Title = title, Branch = branch, Gates = gates, Model = model, Repository = repository, DryRun = dryRun
+        };
+        var result = await PlanFromModelRun.RunAsync(request, store, identity, plans, observations, bus, agent, fromAgent: true, cancellationToken);
+        return result.Succeeded ? toJson(result) : toJson(new { error = "refused", errors = result.Errors, notes = result.Notes });
+    }
+
     [McpServerTool(Name = "agent_roster")]
     [Description(
         "Every Claude Code session on this box — and every agent that declared itself with " +

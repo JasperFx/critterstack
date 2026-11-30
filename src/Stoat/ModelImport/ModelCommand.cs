@@ -14,8 +14,8 @@ namespace Stoat.ModelImport;
 public class ModelInput : ImportEventModelInput
 {
     // A string, not an enum: the generated parser reads an enum case-sensitively, so `model import` would have to be
-    // spelled `model Import`. One verb today; plan-from-model (critterstack#7) is the next.
-    [Description("What to do: import")]
+    // spelled `model Import`.
+    [Description("What to do: import (the loop), or plan (a plan from the Event Model the server holds)")]
     public string Action { get; set; } = string.Empty;
 
     [Description("The application project, a directory or its .csproj: the import writes into its directory unless --out says otherwise, and write-specs and scaffold run as `dotnet run --project <project> -- …`")]
@@ -30,9 +30,33 @@ public class ModelInput : ImportEventModelInput
     [FlagAlias("acts", true)]
     public string? ActsFlag { get; set; }
 
-    [Description("Print the three steps this would run, and run none of them")]
+    [Description("import: print the three steps this would run, and run none of them. plan: print what would change and the plan's YAML, and import nothing")]
     [FlagAlias("dry-run", true)]
     public bool DryRunFlag { get; set; }
+
+    [Description("plan: the plan's slug; the model's name in kebab case when left out")]
+    [FlagAlias("slug", true)]
+    public string? SlugFlag { get; set; }
+
+    [Description("plan: the plan's title; a stored plan keeps its own when left out")]
+    [FlagAlias("title", true)]
+    public string? TitleFlag { get; set; }
+
+    [Description("plan: the integration branch; the slug for a new plan, a stored plan's own otherwise")]
+    [FlagAlias("branch", true)]
+    public string? BranchFlag { get; set; }
+
+    [Description("plan: what each test-run gate covers: auto (module when the slices name one, else chapter), module or chapter")]
+    [FlagAlias("gates", true)]
+    public string? GatesFlag { get; set; }
+
+    [Description("plan: the application's owner/name, written on each gate; the repository the model was pushed from when left out")]
+    [FlagAlias("repo", true)]
+    public string? RepoFlag { get; set; }
+
+    [Description("plan: who is making the plan; your user name when left out")]
+    [FlagAlias("by", true)]
+    public string? ByFlag { get; set; }
 }
 
 /// <summary>
@@ -46,12 +70,13 @@ public class ModelInput : ImportEventModelInput
 /// It stops at the first step that fails, with that step's exit code and output. It runs exactly what the person typed
 /// and starts nothing else: no agent session, no claim, no server (the rule of thumb on critterstack#1).
 /// </remarks>
-[Description("Run the Event Model loop from one place: import a board into an application, then its write-specs and scaffold (model import <board> --project <app>)", Name = "model")]
+[Description("The Event Model from one place: import a board into an application, then its write-specs and scaffold (model import <board> --project <app>); or make a plan from the model (model plan)", Name = "model")]
 public class ModelCommand : JasperFxAsyncCommand<ModelInput>
 {
     public ModelCommand()
     {
-        Usage("Import a board into an application, then run its write-specs and scaffold").Arguments(x => x.Action, x => x.FilePath);
+        Usage("Import a board into an application, then run its write-specs and scaffold; or make a plan from a model file").Arguments(x => x.Action, x => x.FilePath);
+        Usage("Make or update a plan from the Event Model the server holds (model plan)").Arguments(x => x.Action);
     }
 
     /// <summary>The exit code of the last run, which <see cref="RunAsync"/> returns in place of JasperFx's 0 or 1.</summary>
@@ -60,12 +85,28 @@ public class ModelCommand : JasperFxAsyncCommand<ModelInput>
     /// <summary>The verbs <c>critterstack model</c> answers.</summary>
     public const string ImportAction = "import";
 
+    /// <summary><c>critterstack model plan</c>: a plan from the Event Model (critterstack#7).</summary>
+    public const string PlanAction = "plan";
+
     public override async Task<bool> Execute(ModelInput input)
     {
+        if (string.Equals(input.Action, PlanAction, StringComparison.OrdinalIgnoreCase))
+        {
+            ExitCode = await ModelPlan.RunAsync(input, null, System.Console.Out, System.Console.Error, Environment.GetEnvironmentVariable);
+            return ExitCode == 0;
+        }
+
         if (!string.Equals(input.Action, ImportAction, StringComparison.OrdinalIgnoreCase))
         {
-            await System.Console.Error.WriteLineAsync($"critterstack model: '{input.Action}' is not a verb it knows; the one it has is `model import <board> --project <app>`");
+            await System.Console.Error.WriteLineAsync($"critterstack model: '{input.Action}' is not a verb it knows; it has `model import <board> --project <app>` and `model plan`");
             ExitCode = 2;
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(input.FilePath))
+        {
+            await System.Console.Error.WriteLineAsync("critterstack model import: name the board, `model import <board> --project <app>`");
+            ExitCode = 1;
             return false;
         }
 

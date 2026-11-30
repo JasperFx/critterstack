@@ -234,7 +234,8 @@ public class ModelImportLoopTests : IDisposable
     public async Task the_exit_code_through_the_command_line_is_the_failing_steps()
     {
         (await ModelCommand.RunAsync(["model", "import", Path.Combine(_directory, "nope.yaml"), "--project", app])).ShouldBe(1);
-        (await ModelCommand.RunAsync(["model", "plan", "board.yaml"])).ShouldBe(2);
+        (await ModelCommand.RunAsync(["model", "frobnicate", "board.yaml"])).ShouldBe(2);
+        (await ModelCommand.RunAsync(["model", "plan", Path.Combine(_directory, "nope.json")])).ShouldBe(1);
     }
 
     [Fact]
