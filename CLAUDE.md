@@ -57,7 +57,7 @@ goes through a few places:
   `src/Stoat.FrontEnd/src/styles/variables.css` on the `--stoat-*` tokens every component reads (each ramp runs from most
   contrast with the ground to least). The top bar and favicon show the JasperFx company avatar
   (`public/jasperfx-avatar.png`) until critterstack has a mark.
-- **Versions**: the package is 0.5.0; `<AssemblyVersion>` is pinned at 1.0.0.0 and must never drop below 0.6.0.0,
+- **Versions**: the package is 0.5.0; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
 
 ⚠️ **Names the store or a stored record keys on keep their Stoat spelling**, so a store an earlier Stoat wrote still
@@ -68,6 +68,11 @@ base-fix marker `stoat-base-red:` in briefs, NuGet sources an earlier setup adde
 localStorage keys (`stoat.by`, `stoat.planLens.stalledDefault`) and its `--stoat-*` CSS tokens. The anonymous actor is
 `critterstack-ui`; the SPA still treats a recorded `stoat-ui` as no name (`isAnonymous`). Never rename one of these
 without first proving, with a test that loads a store written by the current code, that existing data still loads.
+`EarlierStoreTests` is that test for the stack move: it opens a copy of `src/Stoat.Tests/Fixtures/earlier-store/stoat.db`,
+written by the stack critterstack started from (JasperFx 2.96, Fisher 1.24.1, WolverineFx 6.55.1) with `manifest.json`
+naming its 64 events, and checks every event reads back as its type, every snapshot is still its stream's fold, and the
+plan, recall and repository reads come out as written. ⚠️ Never regenerate the fixture to make it pass: its writer is an
+explicit test, run only on the stack the fixture stands for; to cover a newer release, add a second fixture.
 
 **Ports stay 5526 and 5527 in this phase.** Binding 5525 is phase 2b (#5).
 
@@ -100,7 +105,9 @@ anything that shapes a chain, run:
 ```
 
 `CodegenCheck` (in `CommitGate` and `tests.yml`) rewrites the folder and fails if that changed anything, leaving the new code
-for you to commit. It stops stale code and it is what refuses an invalid chain, because `codegen write` assembles every chain
+for you to commit. Both run `codegen write` on `net10.0` and then on `net11.0`, and fail if the two disagree: one folder
+compiles into both builds. Wolverine 7 makes Static (with `AssertAllPreGeneratedTypesExist`) the Production default; this
+repository set it explicitly long before, so nothing changed but the regenerated code. It stops stale code and it is what refuses an invalid chain, because `codegen write` assembles every chain
 where Dynamic only assembled the ones a test reached. The output is the same with pollers, a token, Development or
 `CritterStack:LiveUpdates` off. `stoat-console` is not packed, boots one host a process and stays Dynamic.
 
@@ -150,8 +157,8 @@ fails the build when two specs end up with one identity.
   `CritterStackScenario` records the touched types for each run's evidence. `NodeClaimSpecs` rides
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
   wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does, and the critterstack app
-  still references no Bobcat. Its WolverineFx floor moves every WolverineFx pin with it (6.55.1 with Bobcat 1.0.0,
-  JasperFx 2.96.0, Fisher 1.24.1).
+  still references no Bobcat. Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1 with Bobcat 1.2.2,
+  JasperFx 3.19.1, Fisher 2.0.0-rc.3).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
   before Bobcat shipped a projected store vocabulary. It diffs one named stream where `StoatSpec`
@@ -201,10 +208,16 @@ passes. That is how main went red for five pushes (2026-10-02, from the run butt
 run by hand was vacuous, and CI's `-b` was not. The vitest config has `lib: []`, so a test reaches
 the DOM through `@vue/test-utils` (stub `teleport` for a dialog), never through `document`.
 
-⚠️ **`global.json` pins the .NET 10 SDK** (`10.0.403`, `latestFeature`, the `10.0.x` CI installs). Under the 11.0.100 SDK a box
-defaults to since the .NET 11 train, a Debug build of `src/Stoat` dies in StaticWebAssets ("scoped css bundles do not have
-matching endpoints: _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload…"), which stops `./build.sh Codegen` and so CommitGate. The pin
-and CI move together with critterstack's own TFM move (`stoat-tfm` on `critter-stack-net11`).
+**Two target frameworks, `net10.0;net11.0`** (`Directory.Build.props`, critterstack#12), as every repository on the .NET 11
+train. `global.json` is the train's: `10.0.100` rolling forward to the latest major, so a box with the 11 SDK builds both, and
+CI installs `10.0.x` and `11.0.x`. `dotnet test --solution` runs every test project once per framework. ⚠️ Under the 11 SDK
+a Debug build of a Web SDK project registers a Blazor hot-reload module and dies in StaticWebAssets ("scoped css bundles do
+not have matching endpoints: _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload…"); `src/Stoat` sets
+`EnableHotReloadInRuntimeConfigDevFile=false`, as Wolverine's TracingTests do. There is no Blazor here.
+
+**The front end's TypeScript is the TypeScript 6 alias**: `"typescript": "npm:@typescript/typescript6@~6.0.2"`. TypeScript 7
+is the native compiler, and `vue-tsc` needs the JavaScript API that only the 6.x line has; the alias package is Microsoft's
+own for exactly that.
 
 Tests run on **Microsoft.Testing.Platform**, not VSTest — `Directory.Build.props` sets
 `OutputType=Exe` + `UseMicrosoftTestingPlatformRunner` for any `*.Tests` project, so a new test
@@ -350,6 +363,11 @@ pass starts there rather than walking up from version 1. The check after compact
 observed stream and is not decoration: on this box's first run (30.5 GB → 16 MB) it caught
 `bobcat/specs`, whose document had dropped 89 verdicts before #33 made its `Apply` merge.
 Compacting cannot cause that, only reveal it; `--adopt-rebuilt` stores the rebuilt snapshot.
+⚠️ Fisher 2 refuses to compact events an async shard has not processed, the `stoat-live` subscription included
+(`InvalidOperationException`, nothing compacted; Fisher's guide, "Stream compaction waits for async projections and
+subscriptions"). The retention pass compacts events far older than the newest 100, long since processed, and a refusal is
+logged and tried again at the next interval; a test that compacts what it has just recorded calls
+`StoatHost.WaitForProjectionsAsync()` first.
 
 `BobcatPoller` is the newest and the reason **critterstack has no reference to Bobcat at all**. A
 `test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its verdict from

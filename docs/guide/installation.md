@@ -10,7 +10,7 @@ the UI are real and in daily use, but the surface can still change before 1.0. T
 
 | | |
 |---|---|
-| **.NET** | 10.0 |
+| **.NET** | 10.0 or 11.0 (the package carries a build for each) |
 | **A database** | None to install. The store is [Fisher](https://github.com/JasperFx/fisher) on a SQLite file, created on first run. |
 
 Nothing else is required. critterstack does not need your solution to reference anything. Runs reach it as HTTP posts
