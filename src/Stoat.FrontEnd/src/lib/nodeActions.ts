@@ -11,11 +11,9 @@ export interface NodeActionContext {
   node: NodeStatus
   /** Another plan's card drawn here: its controls are its own plan's. */
   borrowed: boolean
-  /** A live runner holds it or gave up on it (the page's `restartable`). */
-  restartable: boolean
   /** The card shows its merge-policy pill (the page's `hasMergePolicy`). */
   hasMergePolicy: boolean
-  /** Its merge turned the base red, nothing fixes it yet, and no runner is up there to propose the fix (stoat#260, `offersBaseFix`). */
+  /** Its merge turned the base red and nothing fixes it yet (stoat#260, `offersBaseFix`). */
   offersBaseFix?: boolean
 }
 
@@ -78,7 +76,7 @@ export function nodeActions(context: NodeActionContext): NodeAction[] {
   if (borrowed) actions.push(off('expedite', 'Expedite', `it is ${node.plan}'s card`, 'expedite'))
   else if (node.expedited) actions.push(on('expedite', 'Take the expedite back', 'expedite'))
   else if (node.expeditable) actions.push(on('expedite', 'Expedite', 'expedite'))
-  else actions.push(off('expedite', 'Expedite', 'only a node a runner launches, not yet done, can be expedited', 'expedite'))
+  else actions.push(off('expedite', 'Expedite', 'only a node an agent works, not yet done, can be expedited', 'expedite'))
 
   if (context.hasMergePolicy) {
     actions.push(on('merge', node.merge === 'merge-on-green' ? 'Back to manual review' : 'Merge on green', 'merge'))
@@ -98,10 +96,6 @@ export function nodeActions(context: NodeActionContext): NodeAction[] {
     else if (node.stalePassAccepted) actions.push(on('take-back-stale', 'Take back accepting the stale pass'))
     else actions.push(on('accept-stale', 'Accept the stale pass as it stands'))
   }
-
-  actions.push(context.restartable
-    ? on('restart', 'Restart through its runner', 'restart')
-    : off('restart', 'Restart', 'no connected runner is running it or gave up on it', 'restart'))
 
   actions.push(node.question
     ? on('answer', `Answer ${node.question.agent}'s question`, 'answer')

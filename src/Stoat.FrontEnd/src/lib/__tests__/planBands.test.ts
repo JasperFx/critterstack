@@ -11,7 +11,7 @@ describe('the plan board in bands (stoat#235)', () => {
     'borrowed/x': 'JasperFx/weasel',
   }
 
-  it('keeps every card in its column and stacks each repository in its own band, in the runner rows\' order', () => {
+  it('keeps every card in its column and stacks each repository in its own band, in the plan\'s repository order', () => {
     const bands = bandLayout(
       [
         { id: 'sdk', col: 0, row: 0 },
@@ -25,7 +25,7 @@ describe('the plan board in bands (stoat#235)', () => {
       ['JasperFx/marten', 'JasperFx/jasperfx', 'JasperFx/polecat', null],
     )
 
-    // Runner rows first, then any other repository, then the plan-level band.
+    // The plan's order first, then any other repository, then the plan-level band.
     expect(bands.map((b) => b.repository)).toEqual(['JasperFx/marten', 'JasperFx/jasperfx', 'JasperFx/polecat', 'JasperFx/weasel', null])
     expect(bands[0]).toEqual({
       repository: 'JasperFx/marten',
@@ -90,7 +90,7 @@ describe('bands folded under a lens (stoat#238)', () => {
     expect(collapsedBands(bands, new Set(['wv-sdk']), false, new Set())).toEqual(new Set())
   })
 
-  it('never folds a band a person opened, or one whose runner is calling out', () => {
+  it('never folds a band a person opened', () => {
     expect(collapsedBands(bands, new Set(['wv-sdk']), true, new Set(['JasperFx/weasel']))).toEqual(new Set([null]))
   })
 
@@ -137,16 +137,13 @@ describe('an edge between two cards (stoat#238)', () => {
 })
 
 describe('the bands read upstream first (stoat#240)', () => {
-  it("takes the server's repositoryOrder over the runner rows' order", () => {
-    const status = {
-      repositoryOrder: ['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'],
-      runners: [{ repository: 'JasperFx/marten' }, { repository: 'JasperFx/wolverine' }, { repository: 'JasperFx/jasperfx' }]
-    }
+  it("takes the server's repositoryOrder", () => {
+    const status = { repositoryOrder: ['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'] }
     expect(bandOrder(status)).toEqual(['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'])
   })
 
-  it('falls back to the runner rows on a server with no repositoryOrder', () => {
-    expect(bandOrder({ runners: [{ repository: 'JasperFx/marten' }, { repository: null }] })).toEqual(['JasperFx/marten', null])
+  it('names no order when the status carries none', () => {
+    expect(bandOrder({})).toEqual([])
     expect(bandOrder(null)).toEqual([])
   })
 })

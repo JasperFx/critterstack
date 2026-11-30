@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import PrActionLink from '@/components/PrActionLink.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
-import SessionLimitsBar from '@/components/SessionLimitsBar.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { buildReadyBoard, leverageLabel, type BoardRow } from '@/lib/readyBoard'
 import { buildNeedsHuman, type NeedsHumanReason, type RosterSession } from '@/lib/needsHuman'
-import ResumeCommand from '@/components/ResumeCommand.vue'
-import { fetchPlanRunners, type PlanRunner } from '@/lib/planRunners'
 import { externalLink } from '@/lib/nodeLinks'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -43,19 +40,12 @@ const board = computed(() => buildReadyBoard(plans.statuses))
 const sessions = ref<RosterSession[]>([])
 const ROSTER_POLL_MS = 15_000
 
-const runners = ref<PlanRunner[]>([])
-
 async function loadRoster(): Promise<void> {
   try {
     const response = await fetch('/api/agents')
     if (response.ok) sessions.value = ((await response.json()) as { sessions?: RosterSession[] }).sessions ?? []
   } catch {
     // Keep the last roster; the plan half still shows.
-  }
-  try {
-    runners.value = await fetchPlanRunners()
-  } catch {
-    // Keep the last list: a runner's callouts are additive, never the strip's only source.
   }
 }
 
@@ -68,29 +58,16 @@ onUnmounted(() => {
   if (rosterTimer !== null) clearInterval(rosterTimer)
 })
 
-const needsHuman = computed(() => buildNeedsHuman(plans.statuses, sessions.value, runners.value))
+const needsHuman = computed(() => buildNeedsHuman(plans.statuses, sessions.value))
 
 // A plan that stopped and says what it needs (stoat#196): on the landing page too, because nobody opens a plan that looks calm.
 const stalledPlans = computed(() => Object.values(plans.statuses).filter((x) => x.needs?.stalled))
-
-// A hold is everyone's business (stoat#197): each plan reports the limits it sits under, so the board shows each once.
-const activeLimits = computed(() => {
-  const seen = new Map(Object.values(plans.statuses).flatMap((x) => x.limits ?? []).map((x) => [x.scope, x]))
-  return [...seen.values()]
-})
 
 const REASON_LABEL: Record<NeedsHumanReason, string> = {
   prompt: 'prompt',
   question: 'question',
   stalled: 'stalled',
-  'give-up': 'gave up',
-  fix: 'needs fix',
-  conflict: 'conflict',
-  drift: 'drift',
-  merge: 'merge',
-  limit: 'limit',
   'go-ahead': 'go-ahead',
-  cloud: 'cloud',
   review: 'review',
   person: 'yours',
   partial: 'partial',
@@ -141,7 +118,6 @@ function who(row: BoardRow): string | null {
     </el-empty>
 
     <template v-else>
-      <SessionLimitsBar v-if="activeLimits.length" :limits="activeLimits" />
       <PlanNeedsPanel v-for="stalled in stalledPlans" :key="stalled.slug" :needs="stalled.needs!" :plan="stalled" />
 
       <section v-if="needsHuman.length > 0" class="bm-section bm-needs-human" aria-label="Needs a human">
@@ -160,7 +136,6 @@ function who(row: BoardRow): string | null {
           <a v-else-if="item.href" :href="item.href" target="_blank" rel="noopener" class="bm-human-title bm-ext">{{ item.title }} ↗</a>
           <router-link v-else-if="item.to" :to="item.to" class="bm-human-title">{{ item.title }}</router-link>
           <span class="bm-human-why" :title="item.why">{{ item.why }}</span>
-          <ResumeCommand v-if="item.resume" :resume="item.resume" compact />
         </div>
       </section>
 

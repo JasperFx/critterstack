@@ -1,5 +1,5 @@
-import type { CiOff } from '@/lib/planRunners'
-import type { PullRequest, LocalGate, FixBudget } from '@/stores/plans-store'
+import type { CiOff } from '@/lib/ciMode'
+import type { PullRequest, LocalGate } from '@/stores/plans-store'
 import { ciShort } from '@/lib/ciCounts'
 
 /** How a piece of a PR line reads at a glance: green, red, amber, or plain. */
@@ -19,7 +19,7 @@ export interface PrPart {
  * Mergeability comes before CI on purpose: a PR that conflicts with its base cannot merge however green it is, and
  * that is what a person scanning a column needs first (stoat#132).
  */
-export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null, budget: FixBudget | null = null): PrPart[] {
+export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null): PrPart[] {
   const parts: PrPart[] = [stateOf(pr, now)]
   if (pr.state === 'merged' || pr.state === 'closed') return parts
 
@@ -44,24 +44,6 @@ export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | n
     })
   }
 
-  parts.push(...budgetParts(pr, budget))
-  return parts
-}
-
-/**
- * The node's fix budgets spent on this PR (stoat#262): `rebase 1/5` for rebases other PRs' merges caused, `fix 2/2` for the agent's own.
- * Amber while some is left, red once spent. Parts of the same line, never a row of their own: a card's height is arithmetic.
- */
-export function budgetParts(pr: PullRequest, budget: FixBudget | null | undefined): PrPart[] {
-  if (!budget || (pr.state !== 'open' && pr.state !== 'draft')) return []
-  const parts: PrPart[] = []
-  for (const [word, count, title] of [
-    ['rebase', budget.rebase, 'rebases the runner resumed the agent for, after other PRs merged to the base (--max-rebases)'],
-    ['fix', budget.fix, 'times the runner resumed the agent to fix its own PR (--max-fix-attempts)'],
-  ] as const) {
-    if (!count || count.used <= 0 || count.pr !== pr.number) continue
-    parts.push({ text: `${word} ${count.used}/${count.max}`, tone: count.used >= count.max ? 'failed' : 'running', title: `${count.used} of ${count.max} ${title}` })
-  }
   return parts
 }
 
@@ -76,7 +58,7 @@ export interface PrAction {
 /**
  * The open pull request a card leads with, or null when none is open: a merged or closed one stays on the quiet PR
  * line. Whose move it is comes first because that is what a person scanning a board needs. A PR under `merge-on-green`
- * is the runner's to merge, so it never reads as waiting for a person.
+ * needs no person's review, so it never reads as waiting for one.
  */
 export function prAction(prs: PullRequest[] | null | undefined, merge?: string | null, gates?: LocalGate[] | null): PrAction | null {
   const pr = prs?.find((x) => x.state === 'open' || x.state === 'draft')
@@ -114,13 +96,13 @@ function moveOf(pr: PullRequest, merge: string | null | undefined, gates: LocalG
   if (pr.behind ?? pr.mergeState === 'behind') return { move: `Behind ${pr.base ?? 'its base'}`, tone: 'running' }
 
   return merge === 'merge-on-green'
-    ? { move: 'The runner will merge it', tone: 'muted' }
+    ? { move: 'Merges on green', tone: 'muted' }
     : { move: 'Needs your merge', tone: null }
 }
 
 /** The whole line as text, for a tooltip or a test. */
-export function prLineText(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null, budget: FixBudget | null = null): string {
-  return `⇄ #${pr.number}  ${prLine(pr, now, ciOff, budget)
+export function prLineText(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null): string {
+  return `⇄ #${pr.number}  ${prLine(pr, now, ciOff)
     .map((x) => x.text)
     .join(' · ')}`
 }

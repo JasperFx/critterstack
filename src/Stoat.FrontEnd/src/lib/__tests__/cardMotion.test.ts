@@ -99,11 +99,3 @@ describe('a done card still landing its PR (stoat#261)', () => {
     expect(landingTitle({ landing: null })).toBeUndefined()
   })
 })
-
-describe('a ready node held back for a shared resource (stoat#101)', () => {
-  it('shows what it waits on instead of ready', () => {
-    expect(showsReady({ claimHealth: null, ready: true, waitingOn: ['postgres'] })).toBe(false)
-    expect(showsReady({ claimHealth: null, ready: true, waitingOn: [] })).toBe(true)
-    expect(showsReady({ claimHealth: null, ready: true, waitingOn: null })).toBe(true)
-  })
-})

@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import RepoIcon from '@/components/RepoIcon.vue'
 import AgentCard from '@/components/AgentCard.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
-import { agentBoard, missingPlans, type AgentRoster, type RosterSession, type RunnerRow } from '@/lib/agentBoard'
-import { currentActor } from '@/lib/actor'
-import { fetchPlanRunners, sendPlanRunnerCommand, type PlanRunner } from '@/lib/planRunners'
+import { agentBoard, missingPlans, type AgentRoster, type RosterSession } from '@/lib/agentBoard'
 import { useChatStore } from '@/stores/chat-store'
 import { usePlansStore } from '@/stores/plans-store'
-import { ElMessage } from 'element-plus'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 /**
  * The Agents page (issue #11, rebuilt as #246's board): who is doing what, and how far along it is. Every live agent once
- * (`lib/agentBoard.ts`): the plan runners and their workers, grouped by plan in the plan's repository order, a plan's lead,
- * the sessions holding claims, the idle ones, and the ended ones folded away. Each claim is the plan board's own card
+ * (`lib/agentBoard.ts`): a plan's lead, the sessions holding claims, the idle ones, and the ended ones folded away. Each claim is the plan board's own card
  * (`NodeCardBody` over the plans store's `NodeStatus`, through `AgentCard`), so the two pages cannot disagree about a node.
  *
- * Read-mostly: a runner's Pause and Resume, `restart` on a connected runner's own worker, `? answer`, a resume command to
- * copy and eject on an ended session. Everything else a person decides stays on the plan page. A card's click opens the node
+ * Read-mostly: `? answer`, a resume command to copy and eject on an ended session. Everything else a person decides stays on the plan page. A card's click opens the node
  * in place (decision 6), so the roster keeps its place.
  */
 
@@ -25,7 +19,6 @@ const plans = usePlansStore()
 const chat = useChatStore()
 
 const roster = ref<AgentRoster | null>(null)
-const runners = ref<PlanRunner[]>([])
 /** The page's clock, moved on every poll: the board's ages ("active 20s ago", "quiet 47m") are as of the last answer. */
 const now = ref(Date.now())
 
@@ -65,7 +58,7 @@ function restoreDismissed(): void {
 
 const showEnded = ref(false)
 
-const board = computed(() => (roster.value ? agentBoard(roster.value, runners.value, plans.statuses, now.value) : null))
+const board = computed(() => (roster.value ? agentBoard(roster.value, plans.statuses, now.value) : null))
 
 /** The live sessions' rows, today's list: those holding claims first, then those holding nothing. */
 const activeRows = computed(() => [...(board.value?.working ?? []), ...(board.value?.idle ?? [])]
@@ -77,11 +70,10 @@ const dismissedCount = computed(
   () => (roster.value?.sessions ?? []).filter((x) => dismissed.value.has(x.sessionId)).length,
 )
 
-/** Anything live on the board at all: a runner, a lead, a session at work or idle. */
-const anyLive = computed(() => !!board.value &&
-  (board.value.runners.length > 0 || board.value.leads.length > 0 || activeRows.value.length > 0))
+/** Anything live on the board at all: a lead, a session at work or idle. */
+const anyLive = computed(() => !!board.value && (board.value.leads.length > 0 || activeRows.value.length > 0))
 
-const nothingObserved = computed(() => !roster.value || (roster.value.sessions.length === 0 && runners.value.length === 0))
+const nothingObserved = computed(() => !roster.value || roster.value.sessions.length === 0)
 
 async function fetchRoster(): Promise<void> {
   try {
@@ -92,33 +84,24 @@ async function fetchRoster(): Promise<void> {
   }
 }
 
-async function fetchRunners(): Promise<void> {
-  try {
-    const answer = await fetchPlanRunners()
-    if (Array.isArray(answer)) runners.value = answer
-  } catch {
-    // Keep the last list: the sessions still show without it.
-  }
-}
-
 /**
- * The cards are the plans store's, so the page asks for any plan a claim or a runner names that the store does not hold
+ * The cards are the plans store's, so the page asks for any plan a claim names that the store does not hold
  * yet: the Agents page has its cards without a plan page having been opened first. A plan the server called invalid is
  * not asked again.
  */
 function fetchMissingStatuses(): void {
-  for (const slug of missingPlans(roster.value, runners.value, plans.statuses)) {
+  for (const slug of missingPlans(roster.value, plans.statuses)) {
     if (!(slug in plans.invalid)) void plans.fetchStatus(slug)
   }
 }
 
 async function refresh(): Promise<void> {
-  await Promise.all([fetchRoster(), fetchRunners()])
+  await fetchRoster()
   now.value = Date.now()
   fetchMissingStatuses()
 }
 
-// Sessions change at the poller's sweep cadence (5s default) and runners are not pushed; a 10s poll keeps the roster
+// Sessions change at the poller's sweep cadence (5s default) and are not pushed; a 10s poll keeps the roster
 // honest without a push contract, and only lives while this view is mounted. Cards are pushed already (the plans store).
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -146,25 +129,12 @@ function answer(plan: string, node: string): void {
   chat.open(plan, node)
 }
 
-/** Pause or Resume, the runner commands the plan page already sends. */
-async function command(row: RunnerRow, kind: 'pause' | 'resume'): Promise<void> {
-  const sent = await sendPlanRunnerCommand(row.runner.runnerId, kind, null, currentActor())
-  if (!sent.ok) ElMessage.error(`The runner did not take it: ${sent.reason}`)
-  await fetchRunners()
-}
-
 function planTitle(slug: string): string {
   return plans.statuses[slug]?.title ?? plans.summaryOf(slug)?.title ?? slug
 }
 
 /** Decision 7: a label, and the probe's health is left as it is. */
 const QUIET_TITLE = 'No tool call for this long. A label only: whether the agent is there is the session probe\'s word'
-
-/** Whether a runner row starts a new plan's group. */
-function startsPlan(index: number): boolean {
-  const rows = board.value?.runners ?? []
-  return index === 0 || rows[index - 1]!.plan !== rows[index]!.plan
-}
 
 function when(at: string | null): string {
   if (!at) return ''
@@ -195,47 +165,6 @@ function location(session: RosterSession): string {
       <div v-if="!anyLive" class="bm-muted bm-none-active">
         No active sessions right now<span v-if="endedRows.length"> — {{ endedRows.length }} ended below</span>.
       </div>
-
-      <!-- The plan runners and the agents each holds (stoat#271): a worker is placed here by its runner's own report, and never
-           listed again among the sessions. -->
-      <section v-if="board.runners.length > 0" class="bm-agent-section" data-testid="runners">
-        <h3>Runners</h3>
-        <template v-for="(row, index) in board.runners" :key="row.runner.runnerId">
-          <div v-if="startsPlan(index)" class="bm-runner-plan" data-testid="runner-plan">
-            <router-link :to="{ name: 'plan', params: { slug: row.plan } }">{{ planTitle(row.plan) }}</router-link>
-          </div>
-          <div class="bm-runner" :data-runner-id="row.runner.runnerId" :data-state="row.runner.state" :data-attention="row.attention || undefined">
-            <div class="bm-runner-head">
-              <span class="bm-runner-glyph">⟳</span>
-              <span class="bm-runner-repo"><RepoIcon :repository="row.runner.repository" :size="12" />{{ row.runner.repository ?? 'plan-level' }}</span>
-              <span class="bm-runner-state" :data-state="row.runner.state" data-testid="runner-state">{{ row.state }}</span>
-              <span class="bm-runner-slots" data-testid="runner-slots">{{ row.slots }}</span>
-              <span class="bm-muted">{{ row.where }}</span>
-              <span class="bm-runner-actions">
-                <button v-if="row.canPause" type="button" class="bm-runner-button" data-testid="runner-pause" @click="command(row, 'pause')">Pause</button>
-                <button v-if="row.canResume" type="button" class="bm-runner-button" data-testid="runner-resume" @click="command(row, 'resume')">Resume</button>
-                <router-link :to="{ name: 'plan', params: { slug: row.plan } }" class="bm-runner-plan-link">plan ↗</router-link>
-              </span>
-            </div>
-            <div v-if="row.runner.detail && !row.runner.connected" class="bm-muted bm-runner-detail">{{ row.runner.detail }}</div>
-            <div v-if="row.cards.length > 0" class="bm-agent-cards">
-              <AgentCard v-for="card in row.cards" :key="`${card.plan}/${card.node}`" :card="card" @zoom="zoom" @answer="answer" @changed="refresh" />
-            </div>
-            <!-- What it waits on a person for, on nodes it is not running (decision 3): a line each, opening the node in place. -->
-            <div v-if="row.waiting.length > 0" class="bm-runner-waiting" data-testid="runner-waiting">
-              <span class="bm-muted">waiting on you:</span>
-              <a
-                v-for="line in row.waiting"
-                :key="`${line.kind}/${line.node}`"
-                class="bm-runner-waiting-line"
-                :href="`/plans/${encodeURIComponent(line.plan)}/nodes/${encodeURIComponent(line.node)}`"
-                :title="line.detail"
-                @click.prevent="zoom(line.plan, line.node)"
-              >{{ line.icon }} {{ line.kind }} {{ line.node }}</a>
-            </div>
-          </div>
-        </template>
-      </section>
 
       <!-- A plan's lead (stoat#120): the session supervising the run, first responder for its workers' questions. -->
       <section v-if="board.leads.length > 0" class="bm-agent-section" data-testid="leads">
@@ -284,7 +213,7 @@ function location(session: RosterSession): string {
             <span v-if="p.needs || p.stalled" data-testid="lead-needs">· plan: {{ p.needs ?? 'nothing needs you' }}<span v-if="p.stalled" class="bm-lead-stalled">, nothing running</span></span>
           </div>
           <div v-if="lead.cards.length > 0" class="bm-agent-cards">
-            <AgentCard v-for="card in lead.cards" :key="`${card.plan}/${card.node}`" :card="card" @zoom="zoom" @answer="answer" @changed="refresh" />
+            <AgentCard v-for="card in lead.cards" :key="`${card.plan}/${card.node}`" :card="card" @zoom="zoom" @answer="answer" />
           </div>
         </div>
       </section>
@@ -328,7 +257,7 @@ function location(session: RosterSession): string {
         </div>
 
         <div v-if="row.cards.length > 0" class="bm-agent-cards">
-          <AgentCard v-for="card in row.cards" :key="`${card.plan}/${card.node}`" :card="card" @zoom="zoom" @answer="answer" @changed="refresh" />
+          <AgentCard v-for="card in row.cards" :key="`${card.plan}/${card.node}`" :card="card" @zoom="zoom" @answer="answer" />
         </div>
       </div>
 
@@ -575,103 +504,9 @@ function location(session: RosterSession): string {
   margin-top: 8px;
 }
 
-.bm-runner-plan {
-  margin: 14px 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.bm-runner-plan a {
-  color: var(--bm-link);
-  text-decoration: none;
-}
-
-.bm-runner,
 .bm-lead {
   padding: 10px 0;
   border-bottom: 1px solid var(--bm-divider);
-}
-
-.bm-runner-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 13px;
-}
-
-.bm-runner-repo {
-  font-weight: 600;
-}
-
-.bm-runner-state {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--stoat-neutral-400);
-}
-
-.bm-runner-state[data-state='running'] { color: var(--bm-state-running); }
-.bm-runner-state[data-state='paused'],
-.bm-runner-state[data-state='limited'],
-.bm-runner-state[data-state='disconnected'] { color: var(--bm-state-retrying); }
-.bm-runner-state[data-state='gone'] { color: var(--bm-state-failed); }
-
-.bm-runner-slots {
-  font-size: 12px;
-  color: var(--stoat-neutral-400);
-}
-
-.bm-runner-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.bm-runner-button {
-  padding: 0 8px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 4px;
-  background: none;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--stoat-neutral-300);
-  cursor: pointer;
-}
-
-.bm-runner-button:hover {
-  border-color: var(--stoat-accent);
-  color: var(--stoat-accent);
-}
-
-.bm-runner-plan-link {
-  font-size: 12px;
-  color: var(--bm-link);
-  text-decoration: none;
-}
-
-.bm-runner-detail {
-  margin-top: 2px;
-}
-
-.bm-runner-waiting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-
-.bm-runner-waiting-line {
-  color: var(--bm-state-retrying);
-  text-decoration: none;
-}
-
-.bm-runner-waiting-line:hover {
-  text-decoration: underline;
 }
 
 .bm-lead-glyph {

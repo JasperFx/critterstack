@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { ElMessageBox } from 'element-plus'
 import { useChatStore } from '@/stores/chat-store'
 import AgentsView from '../AgentsView.vue'
 
@@ -35,14 +34,13 @@ function step(id: string, state: string) {
 }
 
 let roster: unknown
-let runners: unknown[]
 let summaries: unknown[]
 let statuses: Record<string, unknown>
 let reachable: boolean
 let requests: string[]
 let posts: { url: string; body: unknown }[]
 
-/** Answers the page's reads by route, the way production does: the roster, the runners, the plans and each plan's status. */
+/** Answers the page's reads by route, the way production does: the roster, the plans and each plan's status. */
 function stubFetch() {
   requests = []
   posts = []
@@ -55,7 +53,6 @@ function stubFetch() {
       return ok({})
     }
     if (url === '/api/agents') return ok(roster)
-    if (url === '/api/plans/runners') return ok(runners)
     if (url === '/api/plans') return ok(summaries)
     const status = /^\/api\/plans\/([^/]+)\/status$/.exec(url)
     if (status && statuses[decodeURIComponent(status[1]!)]) return ok(statuses[decodeURIComponent(status[1]!)])
@@ -81,7 +78,6 @@ describe('AgentsView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     reachable = true
-    runners = []
     summaries = []
     statuses = {}
     roster = {
@@ -290,7 +286,7 @@ function linkTarget(link: { attributes: (name: string) => string | undefined }) 
   return JSON.parse(link.attributes('data-to') ?? 'null')
 }
 
-/** #246: the board's runner rows, lead rows and cards, over the plans store's own statuses. */
+/** #246: the board's lead rows and cards, over the plans store's own statuses. */
 describe('AgentsView, the board (stoat#275)', () => {
   const NOW = Date.now()
   const ago = (ms: number) => new Date(NOW - ms).toISOString()
@@ -311,22 +307,9 @@ describe('AgentsView, the board (stoat#275)', () => {
     return { slug, title: `The ${slug} plan`, color: '#0ea5e9', source: 'store', sourcePath: null, valid: true, nodes: 1, errors: [], loadedAt: ago(0) }
   }
 
-  function planRunner(plan: string, overrides: Record<string, unknown> = {}) {
-    return {
-      runnerId: `runner-${plan}`, plan, projectDir: '/code/marten', repository: 'JasperFx/marten', host: 'mbp', pid: 4411,
-      state: 'running', connected: true, registeredAt: ago(3_600_000), lastSeenAt: ago(0), running: [], callouts: [], detail: null,
-      commands: [], parallel: 4, workers: [], ...overrides,
-    }
-  }
-
-  function worker(node: string, sessionId: string) {
-    return { node, session: sessionId, worktree: `/code/wt/${node}`, attempt: 1, maxAttempts: 2, kind: 'launch', startedAt: ago(41 * 60_000), model: 'sonnet' }
-  }
-
   beforeEach(() => {
     setActivePinia(createPinia())
     reachable = true
-    runners = []
     summaries = []
     statuses = {}
     roster = { sessions: [], trees: [], unlinkedClaims: [] }
@@ -339,7 +322,7 @@ describe('AgentsView, the board (stoat#275)', () => {
     localStorage.clear()
   })
 
-  it('the Agents page lists runners even when no plan page was opened first', async () => {
+  it('the Agents page has its cards even when no plan page was opened first', async () => {
     roster = {
       sessions: [
         session('worker-1', { name: 'worker', activeAt: ago(20_000), claims: [claim('net11', 'marten-tfm', { sessionId: 'worker-1' })] }),
@@ -348,25 +331,17 @@ describe('AgentsView, the board (stoat#275)', () => {
       trees: [],
       unlinkedClaims: [],
     }
-    runners = [planRunner('net11', { running: ['marten-tfm'], workers: [worker('marten-tfm', 'worker-1')] })]
     summaries = [planSummary('net11')]
     statuses = { net11: planStatus('net11', [nodeStatus('net11', 'marten-tfm', { title: 'Marten on net10;net11', status: 'pr-open', claimedBy: 'claude', claimSession: 'worker-1', claimHealth: 'held' })]) }
 
     const page = await render()
 
     expect(requests).toContain('/api/plans/net11/status')
-    const row = page.get('[data-runner-id="runner-net11"]')
-    expect(row.get('[data-testid="runner-state"]').text()).toBe('running')
-    expect(row.get('[data-testid="runner-slots"]').text()).toBe('1 of 4 slots')
-    expect(row.text()).toContain('mbp pid 4411')
-    const card = row.get('.bm-agent-card')
+    const card = page.get('.bm-agent-card')
     expect(card.get('.bm-node-title').text()).toBe('Marten on net10;net11')
     expect(card.get('.bm-node-status').text()).toBe('pr-open')
-    expect(card.get('[data-testid="strip-attempt"]').text()).toBe('attempt 1/2')
     expect(card.get('[data-testid="strip-active"]').text()).toMatch(/^active \d+s ago$/)
-    // The worker is placed under its runner, and only there.
-    expect(page.findAll('.bm-agent').map((a) => a.find('.bm-agent-name').text())).toEqual(['person'])
-    expect(page.find('[data-testid="no-plan-work"]').exists()).toBe(true)
+    expect(page.findAll('.bm-agent').map((a) => a.find('.bm-agent-name').text())).toEqual(['worker', 'person'])
   })
 
   it('opens a card’s node in place, and its question in the chat', async () => {
@@ -380,71 +355,6 @@ describe('AgentsView, the board (stoat#275)', () => {
 
     await page.get('.bm-agent-card .bm-node-question').trigger('click')
     expect(useChatStore().target).toEqual({ plan: 'p', node: 'n' })
-  })
-
-  it('lists a runner’s nodes waiting on you as lines that open the node, never as cards', async () => {
-    runners = [planRunner('p', { callouts: [{ kind: 'give-up', node: 'perf', detail: 'gave up after 2 attempts', at: ago(0) }] })]
-    statuses = { p: planStatus('p', [nodeStatus('p', 'perf')]) }
-    const page = await render()
-
-    const lines = page.get('[data-testid="runner-waiting"]').findAll('a')
-    expect(lines.map((l) => l.text())).toEqual(['✋ give-up perf'])
-    expect(page.find('.bm-agent-card').exists()).toBe(false)
-    await lines[0]!.trigger('click')
-    expect(page.get('.zoom-stub').attributes('data-node')).toBe('perf')
-  })
-
-  it('restart is offered only on a connected runner’s own worker, and asks first', async () => {
-    roster = {
-      sessions: [
-        session('w-1', { claims: [claim('p', 'n', { sessionId: 'w-1' })] }),
-        session('s-2', { claims: [claim('p', 'm', { sessionId: 's-2' })] }),
-      ],
-      trees: [],
-      unlinkedClaims: [],
-    }
-    runners = [planRunner('p', { running: ['n'], workers: [worker('n', 'w-1')] })]
-    statuses = { p: planStatus('p', [nodeStatus('p', 'n'), nodeStatus('p', 'm')]) }
-    const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel' as never).mockResolvedValueOnce('confirm' as never)
-    const page = await render()
-
-    const buttons = page.findAll('[data-testid="strip-restart"]')
-    expect(buttons).toHaveLength(1)
-    expect(page.get('[data-runner-id="runner-p"]').find('[data-testid="strip-restart"]').exists()).toBe(true)
-
-    // Kept: nothing is sent.
-    await buttons[0]!.trigger('click')
-    await flushPromises()
-    expect(confirm).toHaveBeenCalledTimes(1)
-    expect(posts).toEqual([])
-
-    await buttons[0]!.trigger('click')
-    await flushPromises()
-    expect(posts).toEqual([{ url: '/api/plans/runners/runner-p/commands', body: { kind: 'restart-node', node: 'n', by: 'stoat-ui' } }])
-  })
-
-  it('offers no restart and no pause on a runner that is gone', async () => {
-    runners = [planRunner('p', { connected: false, state: 'gone', workers: [], detail: 'was running n' })]
-    const page = await render()
-
-    const row = page.get('[data-runner-id="runner-p"]')
-    expect(row.get('[data-testid="runner-state"]').text()).toBe('gone')
-    expect(row.find('[data-testid="runner-pause"]').exists()).toBe(false)
-    expect(row.find('[data-testid="strip-restart"]').exists()).toBe(false)
-    expect(row.text()).toContain('was running n')
-  })
-
-  it('pauses and resumes a runner with the plan page’s own commands', async () => {
-    runners = [planRunner('a'), planRunner('b', { state: 'paused' })]
-    const page = await render()
-
-    await page.get('[data-runner-id="runner-a"] [data-testid="runner-pause"]').trigger('click')
-    await page.get('[data-runner-id="runner-b"] [data-testid="runner-resume"]').trigger('click')
-    await flushPromises()
-    expect(posts.map((p) => [p.url, (p.body as { kind: string }).kind])).toEqual([
-      ['/api/plans/runners/runner-a/commands', 'pause'],
-      ['/api/plans/runners/runner-b/commands', 'resume'],
-    ])
   })
 
   it('a gone lead reads as gone and its questions as routed to a person', async () => {
@@ -482,7 +392,7 @@ describe('AgentsView, the board (stoat#275)', () => {
         nodeStatus('net11', 'c', { question: question('q3', ago(60_000), { needs: 'person', escalatedBy: 'net11-lead' }), questionRoute: 'person' }),
       ], {
         lead: { session: 'lead-1', agent: 'net11-lead', since: ago(3_600_000), live: true, state: 'running' },
-        needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [{ kind: 'start-runner', title: 'Start a runner', count: 4, items: [] }, { kind: 'bump', title: 'Bump a package', count: 3, items: [] }] },
+        needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [{ kind: 'go-ahead', title: 'Give a go-ahead', count: 4, items: [] }, { kind: 'bump', title: 'Bump a package', count: 3, items: [] }] },
         ...extra,
       })
     }

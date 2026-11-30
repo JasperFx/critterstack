@@ -12,7 +12,7 @@ const gate = (over: Partial<LocalGate> = {}): LocalGate => ({
 
 describe('a gate standing in for CI (stoat#189)', () => {
   it('reads the gate in place of CI', () => {
-    expect(prAction([pr({ checks: 'failure' })], 'merge-on-green', [gate()])?.move).toBe('The runner will merge it')
+    expect(prAction([pr({ checks: 'failure' })], 'merge-on-green', [gate()])?.move).toBe('Merges on green')
     expect(prAction([pr({ checks: 'success' })], 'merge-on-green', [gate({ state: 'failed' })])?.move).toBe('CommitGate failed')
   })
 

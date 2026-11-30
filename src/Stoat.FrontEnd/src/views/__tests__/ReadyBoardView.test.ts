@@ -159,7 +159,7 @@ describe('ReadyBoardView', () => {
       stalled: true,
       headline: 'Nothing is running. To continue:',
       actions: [
-        { kind: 'go-ahead', title: 'Give a go-ahead', count: 2, items: [{ label: 'Bump Marten', node: 'bump-marten' }, { label: 'Start here', command: 'stoat run-plan train' }] },
+        { kind: 'go-ahead', title: 'Give a go-ahead', count: 2, items: [{ label: 'Bump Marten', node: 'bump-marten' }, { label: 'Start here', command: 'stoat gate run train/gate' }] },
       ],
     }
     statuses = { ...statuses, train: { ...statuses.train!, needs: stalled } }
@@ -192,7 +192,7 @@ describe('ReadyBoardView', () => {
     expect(rows[2].find('.bm-human-why').text()).toBe('PR #91 closes this issue, waiting for review')
     expect(rows[3].find('a.bm-human-title').attributes('href')).toBe('https://github.com/JasperFx/marten/issues/3310')
     expect(rows[3].find('.bm-human-why').text()).toBe('PR waiting for review — checks failing')
-    // The plan runner merges a merge-on-green PR (through the API, not GitHub's auto-merge); nobody needs to.
+    // A merge-on-green PR needs no person's review.
     expect(strip.text()).not.toContain('Title of auto-pr')
   })
 

@@ -11,7 +11,7 @@ const PlanView = Object.values(import.meta.glob<Component>('../PlanView.vue', { 
 /**
  * The plan board's card, pinned whole (stoat#273): the card's progress parts moved into NodeCardBody.vue, and the board
  * must render the same before and after. Each fixture is a card with something the body draws: an issue with its PR
- * (CI counts, the fix budget), a running gate with steps (the live bar, the step chips, a failure kind), a stalled claim
+ * (CI counts), a running gate with steps (the live bar, the step chips, a failure kind), a stalled claim
  * with a question, a borrowed node, a landing node, a broke-base node, a stale gate and a person's node.
  */
 enableAutoUnmount(afterEach)
@@ -42,7 +42,6 @@ const NODES: NodeStatus[] = [
     status: 'pr-open', ref: 'JasperFx/marten#3400', openPrs: [3401], checks: 'failure',
     checkCounts: { running: 1, passed: 3, failed: 1, total: 5 }, prs: [pr(3401)], merge: 'manual-review',
     claimedBy: 'claude', claimHealth: 'held', claimSession: 'sess-held', approvedForAgents: { by: 'jeremy', at: '2026-11-12T08:00:00Z' },
-    fixBudget: { fix: { used: 1, max: 2, pr: 3401 }, rebase: null, spent: [] },
     localGates: [{ name: 'CommitGate', command: './build.sh CommitGate', role: 'commit', primary: false, standsIn: false, state: 'passed', rerun: 'stoat gate run train/pr-issue', commit: 'abc1234', sentence: 'CommitGate passed on abc1234' }],
     mergeOrder: { rank: 2, after: [{ node: 'pr-first', pr: 3399, url: 'https://github.com/JasperFx/marten/pull/3399' }], words: 'after #3399 (pr-first): this depends on it' },
     stance: 'moving', stanceWhy: 'an agent is on it',
@@ -85,8 +84,8 @@ const NODES: NodeStatus[] = [
     blockedBy: [{ id: 'stalled', plan: 'train', stance: 'broken', why: 'the agent stalled', holds: 2 }], blockedByTotal: 1,
     versionSkew: ['pins JasperFx 2.100.0 below 2.100.1'], detail: 'waiting for stalled',
   }),
-  node('paused-ready', {
-    status: 'open', ready: true, ref: 'JasperFx/wolverine#4001', launch: { reason: 'paused', detail: 'the runner is paused' },
+  node('held-ready', {
+    status: 'open', ready: true, ref: 'JasperFx/wolverine#4001', launch: { reason: 'exclusive', detail: 'ready, but the machine is reserved for stress/stress' },
     slice: 'place-order', kind: 'slice',
   }),
   node('gate-gone', { kind: 'test-run-gate', status: 'failed', failure: 'abandoned', detail: 'abandoned' }),
@@ -98,7 +97,7 @@ const BORROWED: NodeStatus[] = [
 
 function status(): PlanStatus {
   return {
-    slug: 'train', title: 'Release train', color: '#0ea5e9', nodes: NODES, ready: ['person-step', 'paused-ready'], borrowed: BORROWED,
+    slug: 'train', title: 'Release train', color: '#0ea5e9', nodes: NODES, ready: ['person-step', 'held-ready'], borrowed: BORROWED,
     lastActivityAt: '2026-11-12T09:00:00Z', live: true, repositories: [],
   }
 }
@@ -119,7 +118,6 @@ async function render() {
   vi.stubGlobal('fetch', (url: string) => {
     if (url === '/api/plans/train/status') return json(200, status())
     if (url === '/api/plans') return json(200, [])
-    if (url === '/api/plans/runners') return json(200, [])
     if (url === '/api/event-model-warnings') return json(200, WARNINGS)
     if (url.endsWith('/timeline') || url.endsWith('/history')) return json(200, [])
     return json(404, {})
@@ -143,7 +141,7 @@ async function render() {
 
 /** A card as the DOM has it, less what moving markup between components changes and a browser never shows: the scoped-style
  * attributes (`data-v-…`, one per component) and the template's comments. */
-// A clock time is the runner's local time zone: the snapshot written in Central read 02:00 where CI, on UTC, read 08:00.
+// A clock time is in the local time zone of whoever runs the tests: the snapshot written in Central read 02:00 where CI, on UTC, read 08:00.
 function normalized(html: string): string {
   return html.replace(/ data-v-[0-9a-f]+(-s)?(="")?/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\b\d{1,2}:\d{2}( [AP]M)?/g, 'hh:mm')
 }
@@ -168,7 +166,7 @@ describe('the plan board card (stoat#273)', () => {
   it('the plan boards card renders the same before and after the body is extracted', async () => {
     const page = await render()
     const all = cards(page)
-    expect([...all.keys()].sort()).toEqual(['broke-base', 'gate-gone', 'gate-run', 'jasperfx/publish-core', 'landing', 'paused-ready', 'person-step', 'pr-issue', 'stale-gate', 'stalled', 'waits'])
+    expect([...all.keys()].sort()).toEqual(['broke-base', 'gate-gone', 'gate-run', 'held-ready', 'jasperfx/publish-core', 'landing', 'person-step', 'pr-issue', 'stale-gate', 'stalled', 'waits'])
     for (const [id, card] of all) expect(normalized(card.element.outerHTML)).toMatchSnapshot(id)
   })
 
@@ -178,7 +176,7 @@ describe('the plan board card (stoat#273)', () => {
     // tallest card in its row of its band: as PlanView placed them before the body moved.
     expect(heights).toEqual({
       'pr-issue': '178', 'gate-run': '135', 'stalled': '135', 'landing': '161', 'broke-base': '118', 'stale-gate': '118',
-      'person-step': '135', 'waits': '178', 'paused-ready': '118', 'gate-gone': '118', 'jasperfx/publish-core': '118',
+      'person-step': '135', 'waits': '178', 'held-ready': '118', 'gate-gone': '118', 'jasperfx/publish-core': '118',
     })
   })
 
@@ -187,7 +185,6 @@ describe('the plan board card (stoat#273)', () => {
     const prIssue = all.get('pr-issue')!
     expect(prIssue.find('.bm-node-status').text()).toBe('pr-open')
     expect(prIssue.find('[data-test="pr-line"]').text()).toContain('#3401')
-    expect(prIssue.find('[data-test="pr-line"]').text()).toContain('fix 1/2')
     expect(prIssue.find('.bm-node-detail').classes()).toContain('is-proof-warn')
 
     const gate = all.get('gate-run')!
@@ -217,8 +214,8 @@ describe('the plan board card (stoat#273)', () => {
     expect(all.get('person-step')!.find('[data-testid="person-step"]').exists()).toBe(true)
     expect(all.get('person-step')!.find('.bm-node-person-note').exists()).toBe(true)
     expect(all.get('waits')!.find('.bm-node-detail').text()).toContain('waits on stalled')
-    expect(all.get('paused-ready')!.find('[data-testid="launch-hold"]').text()).toBe('paused')
-    expect(all.get('paused-ready')!.find('[data-testid="slice-warnings-badge"]').text()).toBe('⚠ 1')
+    expect(all.get('held-ready')!.find('[data-testid="launch-hold"]').text()).toBe('machine reserved')
+    expect(all.get('held-ready')!.find('[data-testid="slice-warnings-badge"]').text()).toBe('⚠ 1')
     expect(all.get('gate-gone')!.find('[data-failure="abandoned"]').text()).toBe('gone ✕')
   })
 })

@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  liveAgents, machineHeld, machineLimit, machineLimitLabel, mergePolicyIcon, PersonIcon, runningAgents, workingClaims,
-} from '@/lib/machineControls'
-import type { PlanStatus, SessionLimit } from '@/stores/plans-store'
-
-const limit = (over: Partial<SessionLimit> = {}): SessionLimit => ({
-  scope: 'machine', limit: 3, inUse: 1, by: 'jeremy', at: '2026-11-06T12:00:00Z', full: false, sentence: '', ...over,
-})
-
-const status = (limits: SessionLimit[]): PlanStatus => ({ limits } as unknown as PlanStatus)
+import { liveAgents, mergePolicyIcon, PersonIcon, runningAgents, workingClaims } from '@/lib/machineControls'
 
 describe('the machine in the top bar (stoat#236)', () => {
   it('counts the agents running now, and the live ones apart', () => {
@@ -34,23 +25,10 @@ describe('the machine in the top bar (stoat#236)', () => {
     expect(workingClaims({}, now)).toBe(0)
   })
 
-  it('reads the machine limit from whichever plan status carries it, and none when no status does', () => {
-    expect(machineLimit({ a: status([limit({ scope: 'JasperFx/marten' })]), b: status([limit()]) })?.scope).toBe('machine')
-    expect(machineLimit({ a: status([limit({ scope: 'JasperFx/marten' })]), b: null })).toBeNull()
-  })
-
   it('gives merge policy icons of its own, never the person-step icon (stoat#238)', () => {
     expect(mergePolicyIcon('manual-review')).toBe('🔎')
     expect(mergePolicyIcon('merge-on-green')).toBe('🤖')
     expect(mergePolicyIcon(null)).toBe('🔎')
     expect([mergePolicyIcon('manual-review'), mergePolicyIcon('merge-on-green')]).not.toContain(PersonIcon)
-  })
-
-  it('says a hold as on, a limit as its use, and the limit a release brings back', () => {
-    expect(machineHeld(limit({ limit: 0 }))).toBe(true)
-    expect(machineHeld(null)).toBe(false)
-    expect(machineLimitLabel(null)).toBe('∞')
-    expect(machineLimitLabel(limit())).toBe('1 of 3')
-    expect(machineLimitLabel(limit({ limit: 0, previous: 4 }))).toBe('limit 4 when released')
   })
 })

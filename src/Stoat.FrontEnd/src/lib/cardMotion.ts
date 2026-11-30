@@ -66,12 +66,9 @@ export function landingTitle(node: { landing?: { pr: number } | null }): string 
     : undefined
 }
 
-/**
- * No `ready` badge on a node an agent is on: it is ready by derivation, and taken by the claim. Nor on one the runner
- * holds back for a full resource (stoat#101): that one says what it is waiting on instead.
- */
-export function showsReady(node: { claimHealth: string | null; ready: boolean; waitingOn?: string[] | null }): boolean {
-  return node.ready && node.claimHealth !== 'held' && !(node.waitingOn?.length)
+/** No `ready` badge on a node an agent is on: it is ready by derivation, and taken by the claim. */
+export function showsReady(node: { claimHealth: string | null; ready: boolean }): boolean {
+  return node.ready && node.claimHealth !== 'held'
 }
 
 /** The card's detail line, saying so while an agent is still on a failed node. */

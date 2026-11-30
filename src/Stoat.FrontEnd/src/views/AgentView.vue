@@ -3,7 +3,6 @@ import AgentCard from '@/components/AgentCard.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { cardsOf, missingPlans } from '@/lib/agentBoard'
 import type { ClaimRunView, ClaimStepView } from '@/lib/claimSteps'
-import { fetchPlanRunners, type PlanRunner } from '@/lib/planRunners'
 import { useChatStore } from '@/stores/chat-store'
 import { usePlansStore } from '@/stores/plans-store'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -215,28 +214,18 @@ async function fetchJournal(): Promise<void> {
 }
 
 /**
- * Its claims as the plan board's cards (stoat#275): the plans store's own node statuses, with the worker strip of the runner
- * that holds each one, when one does. The store is asked for any plan a claim names that it does not hold yet.
+ * Its claims as the plan board's cards (stoat#275): the plans store's own node statuses, each with its worker strip. The store
+ * is asked for any plan a claim names that it does not hold yet.
  */
 const plans = usePlansStore()
 const chat = useChatStore()
-const runners = ref<PlanRunner[]>([])
 const now = ref(Date.now())
 
-const cards = computed(() => (session.value ? cardsOf(session.value, runners.value, plans.statuses, now.value) : []))
-
-async function fetchRunners(): Promise<void> {
-  try {
-    const answer = await fetchPlanRunners()
-    if (Array.isArray(answer)) runners.value = answer
-  } catch {
-    // Context: without it a card has no worker strip, and still reads.
-  }
-}
+const cards = computed(() => (session.value ? cardsOf(session.value, plans.statuses, now.value) : []))
 
 function fetchMissingStatuses(): void {
   const roster = session.value ? { sessions: [session.value], trees: [], unlinkedClaims: [] } : null
-  for (const slug of missingPlans(roster, [], plans.statuses)) {
+  for (const slug of missingPlans(roster, plans.statuses)) {
     if (!(slug in plans.invalid)) void plans.fetchStatus(slug)
   }
 }
@@ -249,7 +238,7 @@ function isExternal(link: string): boolean {
 }
 
 function refresh(): void {
-  void Promise.all([fetchSession(), fetchRunners()]).then(() => {
+  void fetchSession().then(() => {
     now.value = Date.now()
     fetchMissingStatuses()
   })
@@ -369,7 +358,6 @@ function when(at: string | null): string {
             :session-link="false"
             @zoom="(plan: string, node: string) => (zoomed = { plan, node })"
             @answer="(plan: string, node: string) => chat.open(plan, node)"
-            @changed="refresh"
           />
         </div>
         <div v-for="claim in session.claims.filter((c) => c.reason)" :key="`reason/${claim.plan}/${claim.node}`" class="bm-muted bm-claim-reason">

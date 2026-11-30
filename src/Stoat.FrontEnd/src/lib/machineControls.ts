@@ -1,11 +1,9 @@
-import type { PlanStatus, SessionLimit } from '@/stores/plans-store'
-
 /** The icon on every step a person does (stoat#236): a person's node, the needs panel's "Ready for you", the ⚑ queue's person items. */
 export const PersonIcon = '👤'
 
 /**
- * Who merges a card's PR, as its own icons (stoat#238): 🔎 a person reviews and merges, 🤖 the runner merges on green. Manual review
- * was 👤 (stoat#237), the person-step icon, so an issue a person works under manual review showed one icon meaning two things.
+ * A card's merge policy, as its own icons (stoat#238): 🔎 a person reviews and merges, 🤖 it merges on green with no person's review.
+ * Never 👤, the person-step icon: an issue a person works under manual review would show one icon meaning two things.
  */
 export function mergePolicyIcon(policy: string | null | undefined): string {
   return policy === 'merge-on-green' ? '🤖' : '🔎'
@@ -50,28 +48,4 @@ export function runningAgents(sessions: readonly RosterState[]): number {
 /** Live sessions, running or not: what the count's tooltip adds. */
 export function liveAgents(sessions: readonly RosterState[]): number {
   return sessions.filter((x) => x.state === 'running' || x.state === 'idle' || x.state === 'awaiting-input').length
-}
-
-/**
- * The machine's session limit (stoat#197), from any loaded plan's status: every status carries the machine's limit, whatever plan it is
- * about. Null when none is set.
- */
-export function machineLimit(statuses: Record<string, PlanStatus | null | undefined>): SessionLimit | null {
-  for (const status of Object.values(statuses)) {
-    const limit = status?.limits?.find((x) => x.scope === 'machine')
-    if (limit) return limit
-  }
-  return null
-}
-
-/** The top bar's hold toggle: on while the machine's limit is zero. */
-export function machineHeld(limit: SessionLimit | null): boolean {
-  return limit?.limit === 0
-}
-
-/** The limit's own words, beside the hold: ∞ for none (the tooltip says so, since stoat#239 keeps the top bar compact), its use, or what a release restores. */
-export function machineLimitLabel(limit: SessionLimit | null): string {
-  if (!limit) return '∞'
-  if (limit.limit === 0) return limit.previous ? `limit ${limit.previous} when released` : 'held'
-  return `${limit.inUse} of ${limit.limit}`
 }

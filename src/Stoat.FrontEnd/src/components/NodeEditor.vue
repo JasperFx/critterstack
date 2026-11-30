@@ -186,7 +186,7 @@ defineExpose({ draft, original, edits, preview, save, remove, addDownstream, add
         <el-input v-model="draft.title" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" :placeholder="draft.id || 'defaults to the id'" />
       </el-form-item>
 
-      <!-- stoat#123: the author's instructions, any kind. The runner puts them in the agent's prompt under the title. -->
+      <!-- stoat#123: the author's instructions, any kind: what an agent reads with the node. -->
       <el-form-item label="Brief (markdown: your instructions to the agent, under the title)">
         <el-input
           v-model="draft.brief"
@@ -277,11 +277,11 @@ defineExpose({ draft, original, edits, preview, save, remove, addDownstream, add
 
       <el-form-item v-if="CLOUD_KINDS.includes(draft.kind)" class="bm-node-editor-cloud">
         <el-checkbox v-model="draft.cloud">
-          Keep it for a cloud agent (agent: cloud): the plan runner never takes a local slot for it
+          Keep it for a cloud agent (agent: cloud), not one on this machine
         </el-checkbox>
       </el-form-item>
 
-      <el-form-item v-if="CLOUD_KINDS.includes(draft.kind)" label="Worker model (blank: the run's, the plan's, or claude-sonnet-5-5)">
+      <el-form-item v-if="CLOUD_KINDS.includes(draft.kind)" label="Worker model (blank: the plan's, or the session's own)">
         <el-input v-model="draft.model" placeholder="e.g. claude-opus-5-5 for a hard node" class="bm-node-editor-model" />
       </el-form-item>
 

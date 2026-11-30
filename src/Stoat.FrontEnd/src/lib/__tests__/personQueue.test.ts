@@ -1,18 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { NeedsHumanItem } from '@/lib/needsHuman'
-import { actionOf, follow, headline, position, queueItems, step } from '../personQueue'
+import { actionOf, follow, headline, position, step } from '../personQueue'
 
 function item(key: string, overrides: Partial<NeedsHumanItem> = {}): NeedsHumanItem {
-  return { reason: 'review', key, title: key, why: 'waiting', href: null, to: null, plan: 'p', node: key, color: null, resume: null, ...overrides }
+  return { reason: 'review', key, title: key, why: 'waiting', href: null, to: null, plan: 'p', node: key, color: null, ...overrides }
 }
 
 const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => item(x))
 
 describe('the queue of what waits on you (stoat#223)', () => {
-  it('walks what is asked of a person, never information', () => {
-    expect(queueItems([a!, item('limit', { reason: 'limit', info: true }), b!]).map((x) => x.key)).toEqual(['a', 'b'])
-  })
-
   it('says where you are as "of" the count', () => {
     expect(position([a!, b!, c!], 'b')).toMatchObject({ index: 2, count: 3 })
     expect(position([a!, b!], 'gone')).toBeNull()
@@ -49,10 +45,5 @@ describe('the queue of what waits on you (stoat#223)', () => {
     expect(actionOf(item('m', { reason: 'person' }))).toBe('mark-done')
     expect(actionOf(item('r', { reason: 'review' }))).toBe('open')
     expect(actionOf(item('q', { reason: 'question', node: null }))).toBe('open')
-  })
-
-  it('answers a runner\'s fix callout about a node in the chat, and opens a red main, which names no node (stoat#263)', () => {
-    expect(actionOf(item('f', { reason: 'fix' }))).toBe('answer')
-    expect(actionOf(item('main-red', { reason: 'fix', node: null }))).toBe('open')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setCiMode } from '../planRunners'
+import { setCiMode } from '../ciMode'
 
 describe('turning a repository\'s CI off and on (stoat#224)', () => {
   it('posts off with who and why, and deletes to turn it back on', async () => {

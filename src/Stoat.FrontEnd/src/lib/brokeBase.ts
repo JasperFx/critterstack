@@ -36,21 +36,10 @@ export function brokeBaseTitle(node: BrokeNode): string | null {
     : `${line}. Nothing fixes it yet: fix ${broke.branch} in a new PR, or add the node that will.`
 }
 
-/** What a runner row says about a repository, as far as the base fix's button needs it. */
-interface RunnerRowLike {
-  repository: string | null
-  runner: { connected: boolean } | null
-}
-
-/**
- * The `fix-base` need's button (stoat#260): a person adds the fix node only while no runner is up in that repository. A runner there
- * adds the same node on its own within a poll, so the button would only race it.
- */
-export function offersBaseFix(node: BrokeNode, runners: RunnerRowLike[] | null | undefined): boolean {
+/** The `fix-base` need's button (stoat#260): offered while the red has no fix node yet. */
+export function offersBaseFix(node: BrokeNode): boolean {
   const broke = node.brokeBase
-  if (!broke || broke.fixNode) return false
-  const repo = broke.repo.toLowerCase()
-  return !(runners ?? []).some((row) => row.repository?.toLowerCase() === repo && row.runner?.connected)
+  return !!broke && !broke.fixNode
 }
 
 /** The button's words. */
@@ -60,7 +49,7 @@ export const baseFixLabel = 'add the fix node'
 export function baseFixTitle(node: BrokeNode): string {
   const broke = node.brokeBase
   if (!broke) return ''
-  return `No runner is up in ${broke.repo}, so nothing has proposed a fix. This adds the node a runner would: an unbound issue to fix ` +
+  return `Nothing fixes ${broke.repo} yet. This adds the node that will: an unbound issue to fix ` +
     `${broke.branch} in a new PR (never a revert), ahead of the PRs the red holds. It still waits for your go-ahead.`
 }
 

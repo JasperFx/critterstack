@@ -19,7 +19,7 @@ import { loadRepoIcons } from '@/lib/repoIcons'
 const connectionStore = useConnectionStore()
 const route = useRoute()
 const { connect } = useSignalR()
-// stoat#141: one chat for the whole app, opened from the alert, the ready board's strip or a runner's question.
+// stoat#141: one chat for the whole app, opened from the alert, the ready board's strip or a card's question.
 const chat = useChatStore()
 
 const showAbout = ref(false)
@@ -76,7 +76,7 @@ const onBoard = computed(
         <router-link to="/event-model" class="bm-tab" :class="{ 'is-active': onEventModel }">Event Model</router-link>
       </nav>
       <!-- stoat#141: what waits on a person, reachable from every page. -->
-      <!-- stoat#236: the machine (agents running now, its hold and session limit), not any one plan's. -->
+      <!-- stoat#236: the machine (the claims being worked now), not any one plan's. -->
       <MachineControls class="bm-topbar-machine" />
       <NeedsHumanAlert class="bm-topbar-alert" />
       <ActorName />
@@ -213,7 +213,7 @@ const onBoard = computed(
 
 /*
  * stoat#239: at a 1,024px window the bar wanted 1,224px once the machine controls joined it (#236), so Docs, ⓘ and the connection
- * spilled past the edge. Below 1280px the tabs and gaps tighten and the connection is its dot; the ⚑ and the machine hold never go.
+ * spilled past the edge. Below 1280px the tabs and gaps tighten and the connection is its dot; the ⚑ and the machine's count never go.
  */
 @media (max-width: 1279px) {
   .bm-topbar {

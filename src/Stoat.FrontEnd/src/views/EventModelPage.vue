@@ -34,7 +34,6 @@ import ModelWarningItem from '@/components/ModelWarningItem.vue'
 import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
 import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import RunButton from '@/components/RunButton.vue'
 import { specHref } from '@/lib/specLinks'
 import { bobcatUiHref } from '@/lib/bobcatUi'
 
@@ -386,10 +385,6 @@ onBeforeUnmount(() => {
           class="bm-em-violation"
           data-testid="pattern-violation"
         />
-        <!-- stoat#78, the natural demo: every spec bound to the slice, on a resident runner. -->
-        <div v-if="boundSpecs.length > 0" class="bm-em-run">
-          <RunButton :target="{ specs: boundSpecs.map((b) => b.identity) }" label="Run this slice" />
-        </div>
         <p v-if="boundSpecs.length === 0" class="bm-em-nospec" data-testid="no-specs">
           No specification is bound to this slice — the orange of drift colouring.
         </p>
@@ -552,10 +547,6 @@ onBeforeUnmount(() => {
 
 .bm-em-warning-group h4 a {
   color: var(--bm-link);
-}
-
-.bm-em-run {
-  margin-bottom: 12px;
 }
 
 .bm-em-pattern {

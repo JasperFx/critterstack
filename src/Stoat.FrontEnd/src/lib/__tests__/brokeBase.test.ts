@@ -22,19 +22,11 @@ describe('brokeBaseLine', () => {
     expect(brokeBaseTitle({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } })).toContain('Its fix is bobcat-net11/bobcat-core-tfm-fix-main')
   })
 
-  // stoat#260: with no runner up in the red repository, the need carries a button that adds the node a runner would.
-  it('offers the fix node only while nothing fixes it and no runner is up there to propose it', () => {
-    const none = { repository: 'JasperFx/bobcat', runner: null }
-    const up = { repository: 'jasperfx/Bobcat', runner: { connected: true } }
-    const gone = { repository: 'JasperFx/bobcat', runner: { connected: false } }
-    const elsewhere = { repository: 'JasperFx/wolverine', runner: { connected: true } }
-
-    expect(offersBaseFix({ brokeBase: broke }, [none])).toBe(true)
-    expect(offersBaseFix({ brokeBase: broke }, [gone, elsewhere])).toBe(true)
-    expect(offersBaseFix({ brokeBase: broke }, undefined)).toBe(true)
-    expect(offersBaseFix({ brokeBase: broke }, [up])).toBe(false)
-    expect(offersBaseFix({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } }, [none])).toBe(false)
-    expect(offersBaseFix({}, [none])).toBe(false)
+  // stoat#260: the need carries a button that adds the fix node.
+  it('offers the fix node only while nothing fixes the red', () => {
+    expect(offersBaseFix({ brokeBase: broke })).toBe(true)
+    expect(offersBaseFix({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } })).toBe(false)
+    expect(offersBaseFix({})).toBe(false)
     expect(baseFixTitle({ brokeBase: broke })).toContain('waits for your go-ahead')
   })
 

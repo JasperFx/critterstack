@@ -1,18 +1,25 @@
 import type { ClaimRunView, ClaimStepView } from '@/lib/claimSteps'
-import { resumeFor, rowStateWord, type AgentResume, type PlanRunner, type PlanRunnerCallout, type RunnerWorker } from '@/lib/planRunners'
 import type { GateStepView, NodeStatus, PlanStatus } from '@/stores/plans-store'
 
 /**
  * The Agents page as rows (stoat#246, #274): every live agent once, with the cards of the nodes it holds. Pure over the roster
- * (`GET /api/agents`), the plan runners (`GET /api/plans/runners`) and the plans store's statuses, so it is tested without a page.
+ * (`GET /api/agents`) and the plans store's statuses, so it is tested without a page.
  *
  * ⚠️ A card is the plans store's OWN `NodeStatus` object, never a copy and never a status of its own: the plan board renders the
  * same object, so the two pages cannot disagree about a node. What this adds is placement (which row a session belongs on) and
- * the worker strip under a card (what the runner and the session probe say about the agent on it), each in its source's words.
+ * the worker strip under a card (what the session probe says about the agent on it).
  *
- * A session goes in the first group that claims it: a runner's worker, a plan's lead, a session holding claims (an ended one
- * still holding a live claim included, as "gone, still holding": decision 8), a live session holding nothing, an ended one.
+ * A session goes in the first group that claims it: a plan's lead, a session holding claims (an ended one still holding a live
+ * claim included, as "gone, still holding": decision 8), a live session holding nothing, an ended one.
  */
+
+/** How a person resumes a session that is gone, in its own context (stoat#113). */
+export interface AgentResume {
+  session: string
+  worktree: string
+  /** `cd <worktree> && claude --resume <session>`, quoted for the shell. */
+  command: string
+}
 
 /** One claim on the roster (`SessionClaimView`). */
 export interface RosterClaim {
@@ -97,17 +104,8 @@ export interface StepLine {
   detail: string | null
 }
 
-/** What sits under a card: the runner's word about its process and the probe's word about the session (design, case 1 and 4). */
+/** What sits under a card: the probe's word about the session on it (design, case 1 and 4). */
 export interface WorkerStrip {
-  /** What the runner is doing with it: `fix-ci 1/2`, `rebase 1/2`, `answer`, …; null for a plain launch and off a runner. */
-  kind: string | null
-  /** `attempt 1/2`; null off a runner, or when the runner launched none (a PR it took over). */
-  attempt: string | null
-  /** An older runner reports no workers (stoat#271): the strip says so instead of a count it does not have. */
-  olderRunner: boolean
-  model: string | null
-  /** How long since the runner started it: `41m`. */
-  running: string | null
   /** The session's live activity: `active 20s ago`. */
   active: string | null
   /** `quiet 47m` once a live session has gone 10 minutes without a tool call (decision 7). */
@@ -117,14 +115,10 @@ export interface WorkerStrip {
   step: StepLine | null
   /** The session behind it, for the agent page's link. */
   session: string | null
-  /** The runner's log path (shown as a path, never read). */
-  log: string | null
   /** Its session is alive: the probe's word. False for a session gone or never seen. */
   alive: boolean
   /** How to resume the agent in its own context, only when its session is gone (stoat#113): never for one alive. */
   resume: AgentResume | null
-  /** A connected runner's own worker can be restarted (decision 4); nothing else can from this page. */
-  restart: boolean
 }
 
 /** One card on the Agents page. */
@@ -134,38 +128,9 @@ export interface BoardCard {
   /** The plans store's own object; null until the plan's status is in the store (the page fetches it). */
   status: NodeStatus | null
   claim: RosterClaim | null
-  worker: RunnerWorker | null
-  /** The runner holding it, when one does: where a restart goes. */
-  runnerId: string | null
   strip: WorkerStrip
   /** Worth a person's look: a stance of you or broken, or a stalled or orphaned claim. */
   attention: boolean
-}
-
-/** A runner's node waiting on a person that it is not running: one line linking to the zoom, never a card (decision 3). */
-export interface WaitingLine {
-  plan: string
-  node: string
-  kind: string
-  icon: string
-  detail: string
-}
-
-export interface RunnerRow {
-  runner: PlanRunner
-  plan: string
-  /** The runner's state as the plan page words it (`rowStateWord`). */
-  state: string
-  /** `2 of 4 slots`, or `2 working` with no --parallel reported. */
-  slots: string
-  /** `mbp pid 4411`. */
-  where: string
-  canPause: boolean
-  canResume: boolean
-  cards: BoardCard[]
-  waiting: WaitingLine[]
-  attention: boolean
-  activeAt: number | null
 }
 
 /** One plan a lead leads (case 2). */
@@ -217,21 +182,12 @@ export interface SessionRow {
 }
 
 export interface AgentBoard {
-  runners: RunnerRow[]
   leads: LeadRow[]
   working: SessionRow[]
   idle: SessionRow[]
   ended: SessionRow[]
   unlinkedClaims: BoardCard[]
   trees: RosterTree[]
-}
-
-const WAITING_KINDS: Record<string, string> = {
-  'give-up': '✋',
-  question: '?',
-  fix: '⚠',
-  unmergeable: '⛔',
-  merge: '⇢',
 }
 
 /** A duration in the page's words: `20s`, `41m`, `2h 14m`. */
@@ -273,26 +229,20 @@ export function quietWords(session: RosterSession | null | undefined, now: numbe
   return `quiet ${durationWords(now - at)}`
 }
 
-/** A word as a POSIX shell reads it, the server's rule (LauncherProfiles.shellWord). */
+/** A word as a POSIX shell reads it. */
 function shellWord(word: string): string {
   return word.length > 0 && /^[A-Za-z0-9\-_./:=@%+,]+$/.test(word) ? word : `'${word.split("'").join("'\\''")}'`
 }
 
 /**
  * How to resume an agent in its own context (stoat#113), or null. ⚠️ Only for a session that is GONE: an alive one, idle or
- * waiting, is never offered one, since two processes on one session are two writers. The runner's own resume first (a callout
- * carries it), else `cd <cwd> && claude --resume <session>` from the session this box observed. A declared session from
- * another machine has nothing here to resume.
+ * waiting, is never offered one, since two processes on one session are two writers. `cd <cwd> && claude --resume <session>`
+ * from the session this box observed; a declared session from another machine has nothing here to resume.
  */
-export function resumeOf(
-  session: RosterSession | null,
-  fromRunner: AgentResume | null,
-  cwd?: string | null,
-): AgentResume | null {
+export function resumeOf(session: RosterSession | null): AgentResume | null {
   if (!session || session.state !== 'stopped') return null
-  if (fromRunner) return fromRunner
   if (session.provenance !== 'observed') return null
-  const where = cwd || session.cwd
+  const where = session.cwd
   if (!where) return null
   return { session: session.sessionId, worktree: where, command: `cd ${shellWord(where)} && claude --resume ${shellWord(session.sessionId)}` }
 }
@@ -314,12 +264,6 @@ export function stepLine(node: NodeStatus | null, now: number): StepLine | null 
   }
   if (step.runId || step.progress) return { step: step.id, text, progress: 'bar', detail: null }
   return { step: step.id, text, progress: 'exit-code-only', detail: 'no progress reported, exit code only' }
-}
-
-function kindWords(worker: RunnerWorker): string | null {
-  if (worker.kind === 'launch') return null
-  if (worker.fixAttempt != null && worker.maxFixAttempts != null) return `${worker.kind} ${worker.fixAttempt}/${worker.maxFixAttempts}`
-  return worker.kind
 }
 
 function leaseWords(claim: RosterClaim | null): string | null {
@@ -344,35 +288,22 @@ interface CardInput {
   plan: string
   node: string
   claim: RosterClaim | null
-  worker: RunnerWorker | null
   session: RosterSession | null
-  runner: PlanRunner | null
-  olderRunner?: boolean
 }
 
 function card(input: CardInput, statuses: Record<string, PlanStatus>, now: number): BoardCard {
   const status = nodeOf(statuses, input.plan, input.node)
-  const { worker, session, claim, runner } = input
-  const fromRunner = runner ? resumeFor(runner, input.node) : null
-  const started = parse(worker?.startedAt)
+  const { session, claim } = input
   const strip: WorkerStrip = {
-    kind: worker ? kindWords(worker) : null,
-    attempt: worker && worker.attempt > 0 ? `attempt ${worker.attempt}/${worker.maxAttempts}` : null,
-    olderRunner: !!input.olderRunner,
-    model: worker?.model ?? null,
-    running: started === null ? null : durationWords(now - started),
     active: activeWords(session, now),
     quiet: quietWords(session, now),
     lease: leaseWords(claim),
     step: stepLine(status, now),
-    session: session?.sessionId ?? worker?.session ?? claim?.sessionId ?? null,
-    log: worker?.log ?? null,
+    session: session?.sessionId ?? claim?.sessionId ?? null,
     alive: isAlive(session),
-    resume: resumeOf(session, fromRunner, worker?.worktree),
-    // Decision 4: only a connected runner's own worker, with the plan page's confirm and its restart-node command.
-    restart: !!runner?.connected && (!!worker || runner.running.includes(input.node)),
+    resume: resumeOf(session),
   }
-  return { plan: input.plan, node: input.node, status, claim, worker, runnerId: runner?.runnerId ?? null, strip, attention: attentionOf(status, claim) }
+  return { plan: input.plan, node: input.node, status, claim, strip, attention: attentionOf(status, claim) }
 }
 
 /**
@@ -388,99 +319,24 @@ function byAttentionThenActivity<T extends { attention: boolean; activeAt: numbe
   return Number(b.attention) - Number(a.attention) || (b.activeAt ?? -Infinity) - (a.activeAt ?? -Infinity)
 }
 
-function repositoryRank(status: PlanStatus | undefined, repository: string | null): number {
-  const order = (status?.repositoryOrder ?? []).map((r) => r.toLowerCase())
-  const index = repository ? order.indexOf(repository.toLowerCase()) : -1
-  return index === -1 ? order.length : index
-}
-
 /**
  * The board. `statuses` is the plans store's record (`plans.statuses`): a card is looked up in it, and a plan's lead is read off
  * it, so a lead is found only for a plan whose status is loaded (the page loads every valid plan's).
  */
-export function agentBoard(
-  roster: AgentRoster,
-  runners: PlanRunner[],
-  statuses: Record<string, PlanStatus>,
-  now: number,
-): AgentBoard {
+export function agentBoard(roster: AgentRoster, statuses: Record<string, PlanStatus>, now: number): AgentBoard {
   const sessionById = new Map(roster.sessions.map((s) => [s.sessionId, s]))
-  const claimByNode = new Map<string, RosterClaim>()
-  for (const s of roster.sessions) for (const c of s.claims) claimByNode.set(`${c.plan}/${c.node}`, c)
-  for (const c of roster.unlinkedClaims) claimByNode.set(`${c.plan}/${c.node}`, c)
 
   /** Sessions already placed; a session is listed once. */
   const placed = new Set<string>()
-  /** Claims already drawn as a card, so a claim held by a runner's worker is not drawn again under its session. */
-  const drawn = new Set<string>()
-
-  // 1. Runners: each worker's card, and its session placed under the runner.
-  const runnerRows: RunnerRow[] = runners.map((runner) => {
-    const older = runner.workers == null
-    const work: { node: string; worker: RunnerWorker | null }[] = older
-      ? runner.running.map((node) => ({ node, worker: null }))
-      : runner.workers!.map((worker) => ({ node: worker.node, worker }))
-
-    const cards = work.map(({ node, worker }) => {
-      const claim = claimByNode.get(`${runner.plan}/${node}`) ?? null
-      // An older runner names no session: its nodes are placed by the plan's live claims, which do.
-      const sessionId = worker?.session ?? claim?.sessionId ?? null
-      const session = sessionId ? (sessionById.get(sessionId) ?? null) : null
-      if (sessionId) placed.add(sessionId)
-      drawn.add(`${runner.plan}/${node}`)
-      return card({ plan: runner.plan, node, claim, worker, session, runner, olderRunner: older }, statuses, now)
-    })
-
-    const mine = new Set(work.map((w) => w.node))
-    const waiting: WaitingLine[] = runner.connected
-      ? runner.callouts
-          .filter((c): c is PlanRunnerCallout & { node: string } => !!c.node && !mine.has(c.node) && c.kind in WAITING_KINDS)
-          .map((c) => ({ plan: runner.plan, node: c.node, kind: c.kind, icon: WAITING_KINDS[c.kind]!, detail: c.detail }))
-      : []
-
-    const inUse = work.length
-    const activities = cards.map((c) => (c.strip.session ? sessionById.get(c.strip.session) : undefined)).filter((s): s is RosterSession => !!s).map(activeAtOf).filter((t): t is number => t !== null)
-    return {
-      runner,
-      plan: runner.plan,
-      state: rowStateWord(runner.state),
-      slots: runner.parallel ? `${inUse} of ${runner.parallel} slot${runner.parallel === 1 ? '' : 's'}` : `${inUse} working`,
-      where: `${runner.host} pid ${runner.pid}`,
-      canPause: runner.connected && !['paused', 'stopping', 'stopped'].includes(runner.state),
-      canResume: runner.connected && runner.state === 'paused',
-      cards,
-      waiting,
-      attention: cards.some((c) => c.attention) || waiting.length > 0,
-      activeAt: activities.length ? Math.max(...activities) : parse(runner.lastSeenAt),
-    }
-  })
-
-  // Grouped by plan (the plans that want a look first, then the most active), then the plan's repository order (decision 2).
-  const planKey = new Map<string, { attention: boolean; activeAt: number | null }>()
-  for (const row of runnerRows) {
-    const known = planKey.get(row.plan) ?? { attention: false, activeAt: null }
-    planKey.set(row.plan, {
-      attention: known.attention || row.attention,
-      activeAt: Math.max(known.activeAt ?? -Infinity, row.activeAt ?? -Infinity),
-    })
-  }
-  runnerRows.sort((a, b) =>
-    (a.plan === b.plan ? 0 : byAttentionThenActivity(planKey.get(a.plan)!, planKey.get(b.plan)!) || a.plan.localeCompare(b.plan)) ||
-    repositoryRank(statuses[a.plan], a.runner.repository) - repositoryRank(statuses[b.plan], b.runner.repository) ||
-    (a.runner.repository ?? '').localeCompare(b.runner.repository ?? '') ||
-    Date.parse(b.runner.registeredAt) - Date.parse(a.runner.registeredAt))
 
   const sessionCards = (session: RosterSession): BoardCard[] =>
-    session.claims
-      .filter((c) => !drawn.has(`${c.plan}/${c.node}`))
-      .map((c) => card({ plan: c.plan, node: c.node, claim: c, worker: null, session, runner: null }, statuses, now))
+    session.claims.map((c) => card({ plan: c.plan, node: c.node, claim: c, session }, statuses, now))
 
-  // 2. Leads, read off each plan's status (stoat#120): one row per session, however many plans it leads.
+  // 1. Leads, read off each plan's status (stoat#120): one row per session, however many plans it leads.
   const leadsBySession = new Map<string, LeadRow>()
   for (const status of Object.values(statuses)) {
     const lead = status.lead
     if (!lead) continue
-    if (placed.has(lead.session) && !leadsBySession.has(lead.session)) continue
     const nodes = status.nodes
     const withLead = nodes.filter((n) => n.question && n.questionRoute === 'lead')
     const oldest = withLead.map((n) => parse(n.question!.askedAt)).filter((t): t is number => t !== null)
@@ -526,7 +382,7 @@ export function agentBoard(
     return row
   }).sort(byAttentionThenActivity)
 
-  // 3-5. The rest of the sessions, by what they hold and whether they live.
+  // 2-4. The rest of the sessions, by what they hold and whether they live.
   const working: SessionRow[] = []
   const idle: SessionRow[] = []
   const ended: SessionRow[] = []
@@ -555,33 +411,26 @@ export function agentBoard(
   ended.sort((a, b) => (b.activeAt ?? -Infinity) - (a.activeAt ?? -Infinity))
 
   const unlinkedClaims = roster.unlinkedClaims
-    .filter((c) => !drawn.has(`${c.plan}/${c.node}`))
-    .map((c) => card({ plan: c.plan, node: c.node, claim: c, worker: null, session: null, runner: null }, statuses, now))
+    .map((c) => card({ plan: c.plan, node: c.node, claim: c, session: null }, statuses, now))
 
-  return { runners: runnerRows, leads, working, idle, ended, unlinkedClaims, trees: roster.trees }
+  return { leads, working, idle, ended, unlinkedClaims, trees: roster.trees }
 }
 
 /**
- * The plans the board needs a status for that the store does not have yet: every claim's, every runner's. The page fetches
- * them, so the Agents page has its cards without a plan page having been opened first.
+ * The plans the board needs a status for that the store does not have yet: every claim's. The page fetches them, so the Agents
+ * page has its cards without a plan page having been opened first.
  */
-export function missingPlans(roster: AgentRoster | null, runners: PlanRunner[], statuses: Record<string, PlanStatus>): string[] {
+export function missingPlans(roster: AgentRoster | null, statuses: Record<string, PlanStatus>): string[] {
   const wanted = new Set<string>()
   for (const s of roster?.sessions ?? []) for (const c of s.claims) wanted.add(c.plan)
   for (const c of roster?.unlinkedClaims ?? []) wanted.add(c.plan)
-  for (const r of runners) wanted.add(r.plan)
   return [...wanted].filter((p) => !(p in statuses)).sort()
 }
 
 /**
- * One session's claims as cards (the agent page, stoat#275), with the worker strip of the runner that holds each, when one does:
- * the same cards the Agents page draws for that session, wherever the board placed it.
+ * One session's claims as cards (the agent page, stoat#275): the same cards the Agents page draws for that session, wherever the
+ * board placed it.
  */
-export function cardsOf(session: RosterSession, runners: PlanRunner[], statuses: Record<string, PlanStatus>, now: number): BoardCard[] {
-  return session.claims.map((claim) => {
-    const runner = runners.find((r) => r.plan === claim.plan &&
-      ((r.workers ?? []).some((w) => w.node === claim.node) || (r.workers == null && r.running.includes(claim.node)))) ?? null
-    const worker = runner?.workers?.find((w) => w.node === claim.node) ?? null
-    return card({ plan: claim.plan, node: claim.node, claim, worker, session, runner, olderRunner: !!runner && runner.workers == null }, statuses, now)
-  })
+export function cardsOf(session: RosterSession, statuses: Record<string, PlanStatus>, now: number): BoardCard[] {
+  return session.claims.map((claim) => card({ plan: claim.plan, node: claim.node, claim, session }, statuses, now))
 }

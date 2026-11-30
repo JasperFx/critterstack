@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import PlanNeedsPanel from '../PlanNeedsPanel.vue'
 import type { PlanNeeds } from '@/stores/plans-store'
 
-/** stoat#260: with no runner up in the red repository, the fix-base need carries a button that adds the fix node as a person. */
+/** stoat#260: while nothing fixes the red, the fix-base need carries a button that adds the fix node as a person. */
 const needs: PlanNeeds = {
   stalled: false,
   headline: '1 thing needs you',
@@ -19,7 +19,7 @@ describe('PlanNeedsPanel', () => {
     await offered.get('[data-test="need-add-base-fix"]').trigger('click')
     expect(offered.emitted('add-base-fix')).toEqual([['bobcat-core-tfm']])
 
-    // A runner is up there (it proposes the node itself), or this is the ready board: no button.
+    // A fix node exists already, or this is the ready board: no button.
     expect(mount(PlanNeedsPanel, { props: { needs, addsBaseFix: () => false } }).find('[data-test="need-add-base-fix"]').exists()).toBe(false)
     expect(mount(PlanNeedsPanel, { props: { needs } }).find('[data-test="need-add-base-fix"]').exists()).toBe(false)
   })

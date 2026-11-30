@@ -16,7 +16,7 @@ describe('proofLine', () => {
     )
   })
 
-  it('says the commit before a runner has measured it, and warns only for what it knows', () => {
+  it('says the commit before its branch was measured, and warns only for what it knows', () => {
     const unmeasured = { ...gate, proof: { commit: '96b9202abcdef', dirty: false } }
     expect(proofLine(unmeasured)).toBe('proven at 96b9202')
     expect(proofWarns(unmeasured)).toBe(false)

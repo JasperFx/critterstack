@@ -12,8 +12,8 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   } as NodeStatus
 }
 
-const context = (n: NodeStatus, extra: { borrowed?: boolean; restartable?: boolean; hasMergePolicy?: boolean } = {}) =>
-  nodeActions({ node: n, borrowed: false, restartable: false, hasMergePolicy: false, ...extra })
+const context = (n: NodeStatus, extra: { borrowed?: boolean; hasMergePolicy?: boolean } = {}) =>
+  nodeActions({ node: n, borrowed: false, hasMergePolicy: false, ...extra })
 
 describe('a card\'s actions from the keyboard (stoat#252)', () => {
   it('a gives the go-ahead exactly where the card offers its button', () => {
@@ -41,12 +41,10 @@ describe('a card\'s actions from the keyboard (stoat#252)', () => {
     expect(actionFor(context(partial), 'partial')!.label).toBe('Accept partial 3/4')
   })
 
-  it('m follows the card\'s merge pill, r its restart button, . its question', () => {
+  it('m follows the card\'s merge pill, . its question', () => {
     expect(actionFor(context(node()), 'merge')!.enabled).toBe(false)
     expect(actionFor(context(node(), { hasMergePolicy: true }), 'merge')!.label).toBe('Merge on green')
     expect(actionFor(context(node({ merge: 'merge-on-green' }), { hasMergePolicy: true }), 'merge')!.label).toBe('Back to manual review')
-    expect(actionFor(context(node()), 'restart')!.enabled).toBe(false)
-    expect(actionFor(context(node(), { restartable: true }), 'restart')!.enabled).toBe(true)
     expect(actionFor(context(node()), 'answer')!.why).toBe('no agent is asking anything')
   })
 
@@ -82,11 +80,11 @@ describe('a card\'s actions from the keyboard (stoat#252)', () => {
 
   it('offers the base fix only where the card offers its button, and never on a key (stoat#260)', () => {
     expect(context(node()).map((a) => a.id)).not.toContain('base-fix')
-    const offered = nodeActions({ node: node(), borrowed: false, restartable: false, hasMergePolicy: false, offersBaseFix: true })
+    const offered = nodeActions({ node: node(), borrowed: false, hasMergePolicy: false, offersBaseFix: true })
     const fix = offered.find((a) => a.id === 'base-fix')!
     expect(fix.enabled).toBe(true)
     expect(fix.key).toBeNull()
-    expect(nodeActions({ node: node(), borrowed: true, restartable: false, hasMergePolicy: false, offersBaseFix: true }).map((a) => a.id)).not.toContain('base-fix')
+    expect(nodeActions({ node: node(), borrowed: true, hasMergePolicy: false, offersBaseFix: true }).map((a) => a.id)).not.toContain('base-fix')
   })
 
   it('the menu has the actions with no key too, and none of the plan\'s own on a borrowed card', () => {

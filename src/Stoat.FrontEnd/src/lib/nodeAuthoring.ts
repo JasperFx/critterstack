@@ -128,11 +128,11 @@ export interface NodeDraft {
   specs: string
   domain: string
   steps: StepDraft[]
-  /** The author's instructions, markdown, any kind (stoat#123): what the runner puts in the agent's prompt. */
+  /** The author's instructions, markdown, any kind (stoat#123): what an agent reads with the node. */
   brief: string
   /** A gate that verifies the whole branch re-arms when the integration branch moves (stoat#124). */
   reverify: boolean
-  /** The plan's shared resources it holds while it runs (stoat#101): the runner never overfills one. */
+  /** The plan's shared resources it holds while it runs (stoat#101). */
   uses: string[]
   /** The plan itself keeps this node for a cloud agent, `agent: cloud` (stoat#140). A person's ☁ mark is separate. */
   cloud: boolean
@@ -140,7 +140,7 @@ export interface NodeDraft {
   skills: string[]
   /** 'person' keeps the node for a person (stoat#199). Carried through a replace too. */
   assignee: string
-  /** The model this node's worker asks for (stoat#178); blank for the run's, the plan's or the launcher's default. */
+  /** The model this node's worker asks for (stoat#178); blank for the plan's, or the session's own. */
   model: string
   /** A local publish's real publish (stoat#220). Carried through a replace, not edited here yet. */
   rehearses: string
@@ -218,7 +218,7 @@ export function draftFromDetail(node: PlanNodeDetail, neededBy: string[]): NodeD
   }
 }
 
-/** The kinds the plan runner launches, and so the ones a cloud agent can be kept for (stoat#140). */
+/** The kinds an agent works, and so the ones a cloud agent can be kept for (stoat#140). */
 export const CLOUD_KINDS: readonly string[] = ['issue', 'slice', 'test-run-gate', 'review']
 
 const text = (value: string) => (value.trim().length > 0 ? value.trim() : undefined)
@@ -264,7 +264,7 @@ export function specFromDraft(draft: NodeDraft): NodeSpecWire {
       set('manifest', text(draft.manifest))
       // Carried through a replace like the manifest (stoat#156): a replace clears whatever it leaves out.
       set('branch', text(draft.branch))
-      // And the node that moves the pin (stoat#226): dropped, the runner would open a pin-bump PR beside the release PR.
+      // And the node that moves the pin (stoat#226): dropped, the pin would read as nobody's to move beside the release PR.
       set('bumpedBy', text(draft.bumpedBy))
       break
     case 'test-run-gate': {

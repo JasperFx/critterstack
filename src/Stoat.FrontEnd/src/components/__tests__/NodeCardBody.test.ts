@@ -73,11 +73,11 @@ describe('NodeCardBody', () => {
   })
 
   it('shows a launch hold where it would say ready, and ready without one', () => {
-    const ready = node({ ready: true, launch: { reason: 'next', detail: 'launches next' } })
+    const ready = node({ ready: true, launch: { reason: 'next', detail: 'ready, nothing holds it' } })
     expect(render({ node: ready }).find('.bm-node-ready').text()).toBe('ready')
-    const held = render({ node: ready, hold: { kind: 'paused', label: 'paused', title: 'the runner is paused' } })
+    const held = render({ node: ready, hold: { kind: 'paused', label: 'machine reserved', title: 'the machine is reserved for stress/stress' } })
     expect(held.find('[data-testid="launch-hold"]').classes()).toContain('is-held-paused')
-    expect(held.find('[data-testid="launch-hold"]').text()).toBe('paused')
+    expect(held.find('[data-testid="launch-hold"]').text()).toBe('machine reserved')
   })
 
   it('draws a running gate from the live count it is handed, and never derives one itself', () => {

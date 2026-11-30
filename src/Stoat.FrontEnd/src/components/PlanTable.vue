@@ -219,7 +219,7 @@ const clearTitle = withKey('Clear the selection', 'clear')
               <span v-if="node(id).question" class="bm-table-question" :title="node(id).question!.text">? {{ node(id).questionRoute === 'lead' ? 'with lead' : 'asks' }}</span>
             </td>
             <td class="bm-col-pr">
-              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" :fix-budget="node(id).fixBudget" />
+              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" />
             </td>
             <td class="bm-col-steps">{{ node(id).kind === 'test-run-gate' && stepTally(node(id).steps) ? describeTally(stepTally(node(id).steps)!) : '' }}</td>
             <td class="bm-col-goahead">

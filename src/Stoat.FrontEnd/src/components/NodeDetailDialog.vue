@@ -5,16 +5,12 @@ import GateProgressBar from '@/components/GateProgressBar.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
-import ResumeCommand from '@/components/ResumeCommand.vue'
-import TokenUsage from '@/components/TokenUsage.vue'
-import { tokens } from '@/lib/planCost'
 import StartNodeCommand from '@/components/StartNodeCommand.vue'
 import { currentActor } from '@/lib/actor'
 import { withKey } from '@/lib/keyboard'
 import { mergePolicyIcon } from '@/lib/machineControls'
 import { answerQuestion, questionPrompt } from '@/lib/planQuestions'
 import { postNote } from '@/lib/planNotes'
-import { sendPlanRunnerCommand } from '@/lib/planRunners'
 import { reviewLabel } from '@/lib/reviews'
 import { proofLine, proofWarns } from '@/lib/gateProof'
 import { formatAbsolute, formatRelative, useNow } from '@/composables/time'
@@ -124,12 +120,6 @@ function toggleComments(key: string): void {
 const openQuestion = computed(() => detail.value?.questions.filter((q) => !q.answer).slice(-1)[0] ?? null)
 const answeredQuestions = computed(() => detail.value?.questions.filter((q) => !!q.answer) ?? [])
 
-/** A connected runner can restart a node it is running, or one it gave up on. */
-const restartable = computed(() => {
-  const runner = detail.value?.runner
-  return !!runner?.connected && (runner.running || runner.callouts.some((c) => c.kind === 'give-up'))
-})
-
 const isIssue = computed(() => node.value?.kind === 'issue')
 const isGate = computed(() => node.value?.kind === 'test-run-gate')
 
@@ -213,7 +203,7 @@ function toggleExpedite(): Promise<void> {
 async function toggleMerge(): Promise<void> {
   const next = node.value?.merge === 'merge-on-green' ? 'manual-review' : 'merge-on-green'
   if (next === 'merge-on-green' && !(await confirmed(
-    'The plan runner will merge the PR as soon as its CI is green, with no review by a person.', 'Merge on green?', 'Auto-merge'))) return
+    'The PR may be merged as soon as its CI is green, with no review by a person.', 'Merge on green?', 'Auto-merge'))) return
   await control('merge', 'POST', { merge: next, by: currentActor() })
 }
 
@@ -227,19 +217,8 @@ async function reverify(): Promise<void> {
   await control('reverify', 'POST')
 }
 
-async function restart(): Promise<void> {
-  const runner = detail.value?.runner
-  if (!runner) return
-  if (!(await confirmed(
-    runner.running
-      ? `The agent working '${props.nodeId}' is stopped, its claim released, and the node launched again from a fresh attempt. Its worktree stays.`
-      : `'${props.nodeId}' is launched again from a fresh attempt.`,
-    'Restart this node?', 'Restart'))) return
-  await refreshAfter(() => sendPlanRunnerCommand(runner.runnerId, 'restart-node', props.nodeId, currentActor()))
-}
-
-/** The fix-base need's button (stoat#260), while no runner in that repository is up to propose the fix itself. */
-const offersFix = computed(() => !!node.value && offersBaseFix(node.value, plans.statusOf(props.slug)?.runners))
+/** The fix-base need's button (stoat#260), while the red has no fix node. */
+const offersFix = computed(() => !!node.value && offersBaseFix(node.value))
 
 function proposeFix(): Promise<void> {
   return refreshAfter(async () => {
@@ -320,7 +299,6 @@ async function answer(): Promise<void> {
         <el-button v-if="hasMergePolicy" size="small" :disabled="busy" class="bm-nd-merge" :title="withKey('Merge policy', 'merge')" @click="toggleMerge">
           {{ mergePolicyIcon(node.merge) }} {{ node.merge === 'merge-on-green' ? 'merge on green' : 'manual review' }}
         </el-button>
-        <el-button v-if="restartable" size="small" :disabled="busy" class="bm-nd-restart" :title="withKey('Restart', 'restart')" @click="restart">↻ restart</el-button>
         <template v-if="isGate">
           <el-button v-if="node.assertionsAllowed" size="small" :disabled="busy" @click="control('allow-asserted', 'DELETE')">✓ asserted ok (withdraw)</el-button>
           <el-button v-else-if="notDone" size="small" :disabled="busy" class="bm-nd-allow" @click="allowAsserted">allow asserted</el-button>
@@ -356,16 +334,8 @@ async function answer(): Promise<void> {
             <li v-for="step in detail.claim.steps" :key="step.id" :class="`is-${step.state}`">{{ step.title }}: {{ step.state }}<span v-if="step.note"> — {{ step.note }}</span></li>
           </ul>
         </div>
-        <div v-if="detail?.runner" class="bm-nd-runner" data-test="runner">
-          <span class="bm-nd-muted">plan runner {{ detail.runner.connected ? detail.runner.state : `${detail.runner.state} (not connected)` }}</span>
-          <span v-if="detail.runner.running"> · an agent of it is running this node</span>
-          <div v-for="(callout, i) in detail.runner.callouts" :key="i" class="bm-nd-callout" :data-kind="callout.kind">
-            <strong>{{ callout.kind }}</strong> {{ callout.detail }}
-          </div>
-          <ResumeCommand v-if="detail.runner.resume" :resume="detail.runner.resume" />
-        </div>
-        <p v-if="!openQuestion && !detail?.claim && !detail?.runner" class="bm-nd-muted">No agent has claimed it, and no plan runner is attached.</p>
-        <PrLines v-if="node.prs?.length" :prs="node.prs" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" :fix-budget="node.fixBudget" />
+        <p v-if="!openQuestion && !detail?.claim" class="bm-nd-muted">No agent has claimed it.</p>
+        <PrLines v-if="node.prs?.length" :prs="node.prs" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" />
         <ul v-if="node.localGates?.length" class="bm-nd-local-gates" data-test="local-gates">
           <li v-for="gate in node.localGates" :key="gate.name" :data-state="gate.state">
             <span>{{ gate.sentence }}</span>
@@ -427,12 +397,6 @@ async function answer(): Promise<void> {
             <div v-else-if="!step.run" class="bm-nd-muted">declares no command — run it through <code>stoat gate exec {{ node.plan }}/{{ node.id }} --step {{ step.id }} -- &lt;command&gt;</code></div>
           </li>
         </ol>
-      </section>
-
-      <section v-if="node.usage?.length" class="bm-nd-section" data-test="node-usage">
-        <h3>Tokens</h3>
-        <TokenUsage :usage="node.usage" />
-        <p v-if="node.firstCallTokens" class="bm-nd-muted" data-test="first-call">First call {{ tokens(node.firstCallTokens) }} tokens: what the latest attempt started with.</p>
       </section>
 
       <!-- A gate with no steps whose suite was a Bobcat Gate (stoat#182). -->
@@ -697,8 +661,7 @@ async function answer(): Promise<void> {
 }
 
 .bm-nd-question,
-.bm-nd-claim,
-.bm-nd-runner {
+.bm-nd-claim {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -725,12 +688,6 @@ async function answer(): Promise<void> {
 .bm-nd-session {
   font-size: 12px;
   color: var(--bm-link);
-}
-
-.bm-nd-callout {
-  flex-basis: 100%;
-  padding: 4px 8px;
-  border-left: 3px solid var(--bm-state-retrying);
 }
 
 .bm-nd-list {

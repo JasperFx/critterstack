@@ -1,24 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { buildNeedsHuman, type NeedsHumanItem, type RosterSession } from '@/lib/needsHuman'
-import { alertCount, alertItems, alertTarget, alertTone } from '@/lib/personAlerts'
-import { fetchPlanRunners, type PlanRunner } from '@/lib/planRunners'
+import { alertCount, alertItems, alertTone } from '@/lib/personAlerts'
 import { usePlansStore } from '@/stores/plans-store'
 import PersonQueue from '@/components/PersonQueue.vue'
 import { PersonIcon } from '@/lib/machineControls'
 
 /**
  * "Waiting on you", in the top bar on every page (stoat#141): a count of what waits on a person, questions first, and a
- * dropdown of them. The plan half is live with the pushed statuses; the roster and the runners are not pushed, so they
- * are polled, as the ready board polls them. Clicking an item, or "Work through them", opens the queue (stoat#223): one item at a
+ * dropdown of them. The plan half is live with the pushed statuses; the roster is not pushed, so it is polled, as the
+ * ready board polls it. Clicking an item, or "Work through them", opens the queue (stoat#223): one item at a
  * time, each ready to act on, moving on by itself as each clears.
  */
 const plans = usePlansStore()
-const router = useRouter()
 
 const sessions = ref<RosterSession[]>([])
-const runners = ref<PlanRunner[]>([])
 const open = ref(false)
 const queueOpen = ref(false)
 const queueStart = ref<string | null>(null)
@@ -32,11 +28,6 @@ async function poll(): Promise<void> {
     if (response.ok) sessions.value = ((await response.json()) as { sessions?: RosterSession[] }).sessions ?? []
   } catch {
     // Keep the last roster.
-  }
-  try {
-    runners.value = await fetchPlanRunners()
-  } catch {
-    // Keep the last runners.
   }
 }
 
@@ -52,19 +43,13 @@ onUnmounted(() => {
   if (timer !== null) clearInterval(timer)
 })
 
-const items = computed(() => alertItems(buildNeedsHuman(plans.statuses, sessions.value, runners.value)))
+const items = computed(() => alertItems(buildNeedsHuman(plans.statuses, sessions.value)))
 const tone = computed(() => alertTone(items.value))
 const count = computed(() => alertCount(items.value))
 
-/** The queue, at this item: everything goes through it, so working through the rest is Next from there. Information is not an ask,
- * so it keeps today's behaviour of going straight to its page. */
+/** The queue, at this item: everything goes through it, so working through the rest is Next from there. */
 function go(item: NeedsHumanItem): void {
   open.value = false
-  if (item.info) {
-    const target = alertTarget(item)
-    if (target?.kind === 'route') void router.push(target.to)
-    return
-  }
   queueStart.value = item.key
   queueOpen.value = true
 }
@@ -101,7 +86,6 @@ function workThrough(): void {
         class="bm-alert-item"
         role="menuitem"
         :data-reason="item.reason"
-        :class="{ 'is-info': item.info }"
         :style="{ '--plan-color': item.color ?? 'transparent' }"
         @click="go(item)"
       >
@@ -192,10 +176,6 @@ function workThrough(): void {
   padding: 6px 8px;
   cursor: pointer;
   border-radius: 4px;
-}
-
-.bm-alert-item.is-info {
-  opacity: 0.7;
 }
 
 .bm-alert-item:hover {

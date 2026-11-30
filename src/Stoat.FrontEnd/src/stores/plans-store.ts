@@ -1,4 +1,4 @@
-import type { CiOff } from '@/lib/planRunners'
+import type { CiOff } from '@/lib/ciMode'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -85,19 +85,6 @@ export interface LocalGate {
   sentence: string
 }
 
-/** How many sessions may work in a repository or on the machine (stoat#197). Zero is a hold. */
-export interface SessionLimit {
-  scope: string
-  limit: number
-  inUse: number
-  reason?: string | null
-  by: string
-  at: string
-  previous?: number | null
-  full: boolean
-  sentence: string
-}
-
 /** What a plan needs from a person (stoat#196). */
 export interface PlanNeeds {
   stalled: boolean
@@ -118,18 +105,6 @@ export interface PlanNeeds {
       after?: string | null
     }[]
   }[]
-}
-
-/** One model's tokens (stoat#183). Cache reads and writes stand apart: they are most of a worker's bill. */
-export interface ModelTokens {
-  model: string
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
-  thinking: number
-  costUsd?: number | null
-  total: number
 }
 
 /** One unit of a step that ran a Bobcat Gate (stoat#167): its own run, verdict and, while in flight, live count. */
@@ -154,8 +129,8 @@ export interface CheckCounts {
 }
 
 /**
- * One pull request on an issue or pr node (stoat#130), the shape the card's PR line, the "needs a human" strip and the
- * plan runner all read. Settled facts come from the stored observation; `checkCounts`, `failingChecks` and `mergeState`
+ * One pull request on an issue or pr node (stoat#130), the shape the card's PR line and the "needs a human" strip both
+ * read. Settled facts come from the stored observation; `checkCounts`, `failingChecks` and `mergeState`
  * from the GitHub sweep's memory, so they are empty for a minute after a restart.
  */
 export interface PullRequest {
@@ -192,21 +167,7 @@ export interface PullRequest {
   resolvedUntested?: boolean
 }
 
-/** One fix budget (stoat#262): spent, out of, and the PR its latest attempt was spent on. */
-export interface FixBudgetCount {
-  used: number
-  max: number
-  pr: number
-}
-
-/** A node's fix budgets (stoat#262): its agent's own fixes, and the rebases other PRs' merges caused. */
-export interface FixBudget {
-  fix: FixBudgetCount | null
-  rebase: FixBudgetCount | null
-  spent: string[]
-}
-
-/** What a person can owe on one node (stoat#210). `start-runner` and `start-paused` belong to a repository, so never here. */
+/** What a person can owe on one node (stoat#210). */
 export type NodeNeed = 'question' | 'go-ahead' | 'fix-base' | 'merge' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
 
 /**
@@ -236,8 +197,8 @@ export interface MergeOrder {
 }
 
 /**
- * This node is a proposed fix for a red default branch (stoat#260): which red, who proposed it (`runner:{agent}` or a person), whether
- * anyone else touched it since, and whether the red is over. A runner withdraws only its own untouched proposal.
+ * This node is a proposed fix for a red default branch (stoat#260): which red, who proposed it, whether anyone else touched it
+ * since, and whether the red is over.
  */
 export interface BaseFix {
   repo: string
@@ -315,19 +276,19 @@ export interface NodeStatus {
   /** A person could give this node its go-ahead now (stoat#127): a bound issue, not done, not yet approved. The
    * server's rule, stamped beside approvedForAgents; what a column's "approve all" picks. */
   approvable?: boolean
-  /** A person asked for this node to run next (stoat#131): the plan runner launches it ahead of every other. Null
+  /** A person asked for this node to run next (stoat#131): it comes first among the ready nodes. Null
    * once the node is done. */
   expedited?: { by: string; at: string } | null
-  /** A person could expedite this node (stoat#131): a kind the runner launches, not done. The server's rule. */
+  /** A person could expedite this node (stoat#131): a kind an agent works, not done. The server's rule. */
   expeditable?: boolean
   /** Uses `heavy` (stoat#191): one heavy node at a time on the machine. The card's toggle (stoat#236). */
   heavy?: boolean
   /** Keeps the machine to itself while it runs (stoat#221). The card's toggle (stoat#236). */
   exclusive?: boolean
-  /** Kept for a cloud agent (stoat#140): a person's mark, or the plan's own `agent: cloud` (`declared`, by 'plan'). The
-   * plan runner never takes a local slot for it. Null once the node is done. */
+  /** Kept for a cloud agent (stoat#140): a person's mark, or the plan's own `agent: cloud` (`declared`, by 'plan'). Null
+   * once the node is done. */
   cloud?: { by: string; at: string | null; declared: boolean } | null
-  /** A person could mark this node for a cloud agent (stoat#140): a kind the runner launches, not done. */
+  /** A person could mark this node for a cloud agent (stoat#140): a kind an agent works, not done. */
   cloudMarkable?: boolean
   /** `cloud` when the claim's holder is a cloud agent (stoat#140): no probe here sees it, so its lease is its health. */
   claimWhere?: string | null
@@ -337,23 +298,16 @@ export interface NodeStatus {
   assertionsAllowed?: { by: string; at: string } | null
   /** A review node's findings and the decisions on them (stoat#125). */
   review?: import('@/lib/reviews').ReviewRecord | null
-  /** The shared resources a runner holds this ready node back for (stoat#101): "waiting on postgres". */
-  waitingOn?: string[] | null
   /** The dependencies that are not done, as the plan spells them (stoat#227): what a merge-on-green PR waits on. */
   unmet?: string[] | null
-  /** Why a ready node the plan runner would launch is not being launched, or that it is next (stoat#176). Null for a node
-   * that is not ready, is claimed, or is a kind the runner never launches. */
-  launch?: import('@/lib/planRunners').NodeLaunch | null
-  /** What every reported attempt on this node has cost (stoat#178); null when none reported one. */
-  spentUsd?: number | null
-  /** The node's fix budgets (stoat#262): how often the runner resumed its agent on its own PR, for its own fixes and for rebases other
-   * PRs' merges caused. The card's PR line says `rebase 1/5` or `fix 2/2`. Absent from older servers. */
-  fixBudget?: FixBudget | null
+  /** Why a ready node nobody is on is not free to be claimed, or that nothing holds it. Null for a node that is not ready or is
+   * claimed. */
+  launch?: import('@/lib/launchHold').NodeLaunch | null
   /** What the node's worker reported leaving out (stoat#200). */
   partial?: { leftOut: string[]; done?: number | null; total?: number | null; by: string; at: string; label: string } | null
   /** A person does this node (stoat#199): no agent is offered it, and it is an action for them when ready. */
   forPerson?: boolean
-  /** A publish on a folder feed (stoat#217): the next -local.N the runner packs, the feed folder and the repository's way of packing. */
+  /** A publish on a folder feed (stoat#217): the next -local.N to pack, the feed folder and the repository's way of packing. */
   pack?: { feed: string; folder: string; release: string | null; next: string | null; why: string | null; repository: string | null; recipe: string | null } | null
   /** A real publish a local pack rehearses (stoat#220): the rehearsal's id. */
   rehearsedBy?: string | null
@@ -371,7 +325,7 @@ export interface NodeStatus {
   blockedByTotal?: number | null
   /** On a card that needs a person, is broken or held: how many not-done nodes wait on it. */
   holds?: number | null
-  /** A consume node's pin as the runner moves it (stoat#218), and where a rehearsed pin stands in the replay (stoat#220). */
+  /** A consume node's pin (stoat#218), and where a rehearsed pin stands in the replay (stoat#220). */
   pin?: { package: string; manifest: string | null; branch: string | null; pinned: string | null; rehearsal: string | null; replay: 'local' | 'due' | 'replayed' | null; real: string | null; checkout: string | null; bumpedBy?: string | null } | null
   /** Who marked this node of theirs done, and when (stoat#199). */
   markedDone?: { by: string; at: string } | null
@@ -387,18 +341,10 @@ export interface NodeStatus {
   mergeOrder?: MergeOrder | null
   /** The skills this node's work uses (stoat#185), resolved from the node, its plan and its kind. */
   skills?: string[] | null
-  /** What the node's latest attempt carried into its first call, in tokens (stoat#187). */
-  firstCallTokens?: number | null
-  /** What the node's attempts used, per model (stoat#183). */
-  usage?: ModelTokens[] | null
   /** What the holder asked and is parked on (stoat#114). */
   question?: import('@/lib/planQuestions').ClaimQuestion | null
   /** Where the question waits (stoat#120): `lead` (the plan's live lead agent) or `person`. A person can answer either. */
   questionRoute?: 'lead' | 'person' | null
-  /** Where the question came from (stoat#230): `claim`, an agent parked in ask_person, or `runner`, an exited agent's words kept on the plan. */
-  questionSource?: 'claim' | 'runner' | null
-  /** A runner question asked in the agreed form; false for an agent's closing words. */
-  questionAsked?: boolean | null
   /** A slice node's Event Modeling slice name (stoat#91): what the Event Model tools' warnings join on. */
   slice?: string | null
   /** The latest note a person left on this node (stoat#119): their word, moving nothing. */
@@ -445,18 +391,12 @@ export interface PlanStatus {
   ready: string[]
   /** Nodes owned by other plans that this plan's nodes depend on — drawn as ghost cards. */
   borrowed: NodeStatus[]
-  /** The session limits that apply to this plan (stoat#197). */
-  limits?: SessionLimit[]
-  /** A person lets this plan's runners create the issue for an approved unbound node (stoat#193). */
+  /** A person lets agents create the issue for an approved unbound node of this plan (stoat#193). */
   realizeIssues?: boolean
   /** What the plan needs from a person, grouped by action (stoat#196); null when it needs nothing. */
   needs?: PlanNeeds | null
-  /** One row per repository the plan touches, with or without a runner (stoat#198). */
-  runners?: import('@/lib/planRunners').PlanRunnerRow[]
-  /** Every repository the plan's cards name, upstream first (stoat#240): the order of the runner rows and the bands. */
+  /** Every repository the plan's cards name, upstream first (stoat#240): the order of the bands. */
   repositoryOrder?: string[]
-  /** The plan's agent cap and what is using it (stoat#181); null with no cap. */
-  agentCap?: { cap: number; inUse: number; holders: { node: string; agent: string }[]; full: boolean } | null
   /** When the plan last moved — an edit, a claim event, an observed change (stoat#71). */
   lastActivityAt?: string | null
   /** An agent is working it right now: some node's claim is held by a running session. */
@@ -465,14 +405,6 @@ export interface PlanStatus {
   repositories?: RepositoryPill[]
   /** The agent session leading the plan's run, and whether Stoat sees it alive (stoat#120). */
   lead?: import('@/lib/planQuestions').PlanLead | null
-  /** The plan's runner as the status carries it (stoat#176): `none`, or its state, who paused it and its slots. */
-  runner?: import('@/lib/planRunners').PlanRunnerSummary | null
-  /** What the plan's agents have cost so far, as their launcher reported it per attempt (stoat#178); null before any did. */
-  spentUsd?: number | null
-  /** What the plan's attempts used, per model (stoat#183). */
-  usage?: ModelTokens[] | null
-  /** How many attempts that total is over (stoat#178). */
-  costedAttempts?: number
   /** Why Stoat cannot read GitHub right now (stoat#151): no token, a spent rate limit and its reset, or a failing sweep. */
   gitHubProblem?: string | null
 }

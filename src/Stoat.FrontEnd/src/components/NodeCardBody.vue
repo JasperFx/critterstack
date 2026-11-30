@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
   borrowed?: boolean
   /** A running gate's live count (`cardProgress.liveProgress` over the run store), or null. */
   progress?: GateProgress | null
-  /** Why a ready node is not launching, when its runner holds it (`planRunners.launchHold`); null shows plain `ready`. */
+  /** Why a ready node is held back by the machine (`launchHold`); null shows plain `ready`. */
   hold?: { kind: string; label: string; title: string } | null
   /** The Event Model tools' warnings (stoat#91), for a slice card's badge. */
   warnings?: ModelWarnings
@@ -77,7 +77,7 @@ const answerTitle = computed(() => {
       v-if="node.forPerson"
       class="bm-node-person"
       data-testid="person-step"
-      title="A step a person does: no runner launches it"
+      title="A step a person does: no agent is offered it"
     >{{ PersonIcon }}</span>
     <!-- What keeps it from moving, in one glyph (stoat#233/#234): a person, something broken, a control. -->
     <span
@@ -131,11 +131,6 @@ const answerTitle = computed(() => {
       class="bm-node-ready"
       :title="node.launch?.detail"
     >ready</span>
-    <span
-      v-else-if="node.waitingOn?.length"
-      class="bm-node-ready is-waiting-on"
-      :title="`ready, and held back until ${node.waitingOn!.join(', ')} has room (the plan's shared resources)`"
-    >waiting on {{ node.waitingOn!.join(', ') }}</span>
     <router-link
       v-if="sliceBadge(warnings, node.slice)"
       class="bm-node-model-warnings"
@@ -230,7 +225,7 @@ const answerTitle = computed(() => {
       :title="failureTitle(node)"
     >{{ failureChip(node) }}</span>
   </div>
-  <PrLines v-if="node.prs?.length" :prs="node.prs!" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" :fix-budget="node.fixBudget" />
+  <PrLines v-if="node.prs?.length" :prs="node.prs!" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" />
   <slot name="controls" />
 </template>
 
@@ -245,7 +240,7 @@ const answerTitle = computed(() => {
   max-width: 110px;
 }
 
-/* stoat#176: ready, and held by the runner's pause or waiting for one of its slots. */
+/* Ready, and held back: the machine is reserved, or a resource the machine shares is full. */
 .bm-node-ready.is-held-paused,
 .bm-node-ready.is-held-slot {
   color: var(--bm-state-retrying);

@@ -1,23 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import ClaimSteps from '@/components/ClaimSteps.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
 import ResumeCommand from '@/components/ResumeCommand.vue'
 import type { BoardCard } from '@/lib/agentBoard'
-import { currentActor } from '@/lib/actor'
 import { liveProgress } from '@/lib/cardProgress'
 import { shownStatus } from '@/lib/cardMotion'
 import { opensZoom } from '@/lib/nodeDetail'
-import { sendPlanRunnerCommand } from '@/lib/planRunners'
 import { useRunsStore } from '@/stores/runs-store'
 
 /**
  * One node an agent holds, on the Agents page and an agent's own page (stoat#275): the plan board's card body over the plans
- * store's own `NodeStatus`, and under it the worker strip, what the runner and the session probe say about the agent on it.
+ * store's own `NodeStatus`, and under it the worker strip, what the session probe says about the agent on it.
  *
- * Read-mostly: `? answer` opens the chat, a resume command is copied, and a connected runner's own worker can be restarted
- * with the plan page's confirm and its `restart-node` command (decision 4). Nothing else here changes anything.
+ * Read-mostly: `? answer` opens the chat and a resume command is copied. Nothing else here changes anything.
  * Until the plan's status is in the store the claim reads as the roster's one line, as it always did.
  */
 const props = withDefaults(defineProps<{
@@ -28,7 +24,7 @@ const props = withDefaults(defineProps<{
   sessionLink?: boolean
 }>(), { showAgent: false, sessionLink: true })
 
-const emit = defineEmits<{ zoom: [plan: string, node: string]; answer: [plan: string, node: string]; changed: [] }>()
+const emit = defineEmits<{ zoom: [plan: string, node: string]; answer: [plan: string, node: string] }>()
 
 const runs = useRunsStore()
 const progress = computed(() => (props.card.status ? liveProgress(props.card.status, runs.runById) : null))
@@ -42,22 +38,6 @@ function shortId(id: string): string {
   return id.length > 12 ? `${id.slice(0, 8)}…` : id
 }
 
-async function restart(): Promise<void> {
-  const runnerId = props.card.runnerId
-  if (!runnerId) return
-  try {
-    await ElMessageBox.confirm(
-      `The agent working '${props.card.node}' is stopped, its claim released, and the node launched again from a fresh attempt. Its worktree stays.`,
-      'Restart this node?',
-      { confirmButtonText: 'Restart', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
-    )
-  } catch {
-    return
-  }
-  const sent = await sendPlanRunnerCommand(runnerId, 'restart-node', props.card.node, currentActor())
-  if (!sent.ok) ElMessage.error(`The runner did not take it: ${sent.reason}`)
-  emit('changed')
-}
 </script>
 
 <template>
@@ -76,21 +56,11 @@ async function restart(): Promise<void> {
       <template #controls>
         <div class="bm-worker-strip" data-testid="worker-strip">
           <div class="bm-strip-plan">{{ card.plan }} / {{ card.node }}</div>
-          <div v-if="strip.kind || strip.attempt || strip.olderRunner || strip.step" class="bm-strip-line">
-            <span v-if="strip.kind" class="bm-strip-kind" data-testid="strip-kind">{{ strip.kind }}</span>
-            <span v-if="strip.attempt" data-testid="strip-attempt">{{ strip.attempt }}</span>
-            <span
-              v-else-if="strip.olderRunner"
-              class="bm-strip-muted"
-              data-testid="strip-older-runner"
-              title="This runner predates its workers report (stoat#271): its node is placed by the plan's claim, and it says no attempt"
-            >an older runner: no attempt count</span>
-            <span v-if="strip.step" data-testid="strip-step" title="counted from the running step's own start">{{ strip.step.text }}</span>
-            <span v-if="strip.step?.detail" class="bm-strip-muted" data-testid="strip-step-detail">{{ strip.step.detail }}</span>
+          <div v-if="strip.step" class="bm-strip-line">
+            <span data-testid="strip-step" title="counted from the running step's own start">{{ strip.step.text }}</span>
+            <span v-if="strip.step.detail" class="bm-strip-muted" data-testid="strip-step-detail">{{ strip.step.detail }}</span>
           </div>
-          <div v-if="strip.model || strip.running || strip.active || strip.quiet || strip.lease" class="bm-strip-line">
-            <span v-if="strip.model">{{ strip.model }}</span>
-            <span v-if="strip.running" title="since the runner started this agent">{{ strip.running }}</span>
+          <div v-if="strip.active || strip.quiet || strip.lease" class="bm-strip-line">
             <span v-if="strip.active" data-testid="strip-active">{{ strip.active }}</span>
             <span
               v-if="strip.quiet"
@@ -101,22 +71,14 @@ async function restart(): Promise<void> {
             <span v-if="strip.lease" class="bm-strip-muted">{{ strip.lease }}</span>
           </div>
           <ClaimSteps v-if="card.claim?.steps?.length" :steps="card.claim.steps" compact />
-          <div v-if="(strip.session && sessionLink) || strip.resume || strip.restart" class="bm-strip-line">
+          <div v-if="(strip.session && sessionLink) || strip.resume" class="bm-strip-line">
             <router-link
               v-if="strip.session && sessionLink"
               class="bm-strip-session"
               :to="{ name: 'agent', params: { sessionId: strip.session } }"
-              :title="strip.log ? `log: ${strip.log}` : `session ${strip.session}`"
+              :title="`session ${strip.session}`"
             >session {{ shortId(strip.session) }} ↗</router-link>
             <ResumeCommand v-if="strip.resume" :resume="strip.resume" compact data-testid="strip-resume" />
-            <button
-              v-if="strip.restart"
-              type="button"
-              class="bm-strip-restart"
-              data-testid="strip-restart"
-              title="Stop this node's agent, release its claim and launch it again"
-              @click="restart"
-            >↻ restart</button>
           </div>
         </div>
       </template>
@@ -191,11 +153,6 @@ async function restart(): Promise<void> {
   gap: 8px;
 }
 
-.bm-strip-kind {
-  color: var(--bm-state-retrying);
-  font-weight: 600;
-}
-
 .bm-strip-muted {
   color: var(--stoat-neutral-500);
 }
@@ -207,22 +164,6 @@ async function restart(): Promise<void> {
 .bm-strip-session {
   color: var(--bm-link);
   text-decoration: none;
-}
-
-.bm-strip-restart {
-  padding: 0 6px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 4px;
-  background: none;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--stoat-neutral-300);
-  cursor: pointer;
-}
-
-.bm-strip-restart:hover {
-  border-color: var(--bm-state-retrying);
-  color: var(--bm-state-retrying);
 }
 
 .bm-agent-claim {

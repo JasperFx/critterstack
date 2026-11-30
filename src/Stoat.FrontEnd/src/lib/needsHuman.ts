@@ -1,5 +1,4 @@
 import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
-import { resumeFor, type AgentResume, type PlanRunner } from '@/lib/planRunners'
 import { externalLink } from '@/lib/nodeLinks'
 import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
 
@@ -8,35 +7,18 @@ import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
  * ready board. Pure, like the board itself: derived from the pushed plan statuses and the agent
  * roster, never stored.
  *
- * Three reasons, most urgent first:
- * - an agent is blocked on a permission prompt (awaiting-input, from the hook sidecars): it is
- *   doing nothing at all until someone answers;
- * - a launched agent left a question for a person in its final message (stoat#115): the runner holds
- *   its node until someone answers, and the row carries the way back into that agent;
+ * The reasons, most urgent first:
+ * - an agent is blocked on a permission prompt (awaiting-input): it is doing nothing at all until
+ *   someone answers;
+ * - an agent parked in ask_person on a question for a person (stoat#114);
  * - a claim is stalled: the agent is alive and idle while holding a node, the wait-trap;
- * - a PR is open under manual review: the review is the human's ready work. A merge-on-green PR
- *   is not here, because the plan runner merges it itself (through the API, never GitHub's native
- *   auto-merge) once its CI is green; when it cannot, the runner's `merge` callout puts it here with
- *   the reason;
- * - an agent's PR that is red or conflicting and that the runner could not get its agent to fix
- *   (stoat#129, #132): the runner's `fix` callout;
- * - a node a person does (stoat#199), once it is ready: no agent will ever take it.
+ * - a ready node waits for a person's go-ahead before an agent may take it (the server's `go-ahead` need);
+ * - a PR is open under manual review, or a review's or a red gate's findings wait to be decided:
+ *   the review is the human's ready work. A merge-on-green PR is not here;
+ * - a node a person does (stoat#199), once it is ready: no agent will ever take it;
+ * - partial work to accept or send back (stoat#200).
  */
-export type NeedsHumanReason =
-  | 'prompt'
-  | 'question'
-  | 'stalled'
-  | 'give-up'
-  | 'fix'
-  | 'conflict'
-  | 'drift'
-  | 'merge'
-  | 'limit'
-  | 'go-ahead'
-  | 'cloud'
-  | 'review'
-  | 'person'
-  | 'partial'
+export type NeedsHumanReason = 'prompt' | 'question' | 'stalled' | 'go-ahead' | 'review' | 'person' | 'partial'
 
 export interface NeedsHumanItem {
   reason: NeedsHumanReason
@@ -53,12 +35,7 @@ export interface NeedsHumanItem {
   node?: string | null
   /** A merge's place in its plan's merge order (stoat#267), the server's: the strip lists a plan's merges upstream first. */
   order?: number
-  /** Information, not an ask (stoat#144): agents stopped on a usage limit the runner resumes itself. Shown, never counted. */
-  info?: boolean
   color: string | null
-  /** How to answer the agent that ran it in its own context (stoat#113): a runner's callout, or a
-   * review of a PR the runner's agent opened. Null when no agent of a connected runner ran it. */
-  resume: AgentResume | null
 }
 
 /** The slice of a roster session this reads. */
@@ -75,73 +52,14 @@ const ORDER: Record<NeedsHumanReason, number> = {
   prompt: 0,
   question: 1,
   stalled: 2,
-  'give-up': 3,
-  fix: 4,
-  conflict: 5,
-  drift: 6,
-  merge: 7,
-  limit: 8,
-  'go-ahead': 9,
-  cloud: 10,
-  review: 11,
-  person: 12,
-  partial: 13,
+  'go-ahead': 3,
+  review: 4,
+  person: 5,
+  partial: 6,
 }
 
-/** A plan runner's callout kinds (stoat#102), as the strip names them. Its `review` is left out:
- * the strip already reads PR reviews off the plan statuses, and twice is noise. */
-const RUNNER_REASON: Record<string, NeedsHumanReason> = {
-  'give-up': 'give-up',
-  // What a launched agent left for a person in its final message (stoat#115).
-  question: 'question',
-  unmergeable: 'conflict',
-  // The plan's base moved in a way its integration branch would conflict with (stoat#118).
-  drift: 'drift',
-  // A merge-on-green PR the runner could not merge on its own: failing or no CI, conflicts, two PRs, a refusal.
-  merge: 'merge',
-  // An agent's PR still red or conflicting after the runner resumed its agent (stoat#129, #132).
-  fix: 'fix',
-  // The default branch is red, holding every PR cut from it (stoat#143): one fix on main, a person's.
-  'main-red': 'fix',
-  limit: 'limit',
-  'go-ahead': 'go-ahead',
-  // Agents stopped by the account's usage limit (stoat#144): the runner resumes them at the reset, so it is information.
-  'usage-limit': 'limit',
-  // A ready node kept for a cloud agent that nothing here will launch (stoat#140): a person or the lead launches one.
-  cloud: 'cloud',
-}
-
-export function buildNeedsHuman(
-  statuses: Record<string, PlanStatus>,
-  sessions: RosterSession[],
-  runners: PlanRunner[] = [],
-): NeedsHumanItem[] {
+export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: RosterSession[]): NeedsHumanItem[] {
   const items: NeedsHumanItem[] = []
-
-  // What an unattended run is parked on (stoat#102): only a runner that is still there, because a
-  // stopped one's callouts describe a loop nobody is running.
-  for (const runner of runners) {
-    if (!runner.connected) continue
-    for (const callout of runner.callouts) {
-      const reason = RUNNER_REASON[callout.kind]
-      if (!reason) continue
-      const node = callout.node ? statuses[runner.plan]?.nodes.find((n) => n.id === callout.node) : undefined
-      items.push({
-        reason,
-        key: `runner/${runner.runnerId}/${callout.kind}/${callout.node ?? ''}`,
-        title: node?.title ?? callout.node ?? runner.plan,
-        why: callout.detail,
-        href: null,
-        to: { name: 'plan', params: { slug: runner.plan } },
-        plan: runner.plan,
-        node: callout.node ?? null,
-        color: statuses[runner.plan]?.color ?? null,
-        resume: callout.resume ?? null,
-        info: callout.kind === 'usage-limit',
-      })
-    }
-  }
-
 
   for (const session of sessions) {
     if (session.state !== 'awaiting-input') continue
@@ -154,8 +72,6 @@ export function buildNeedsHuman(
       to: { name: 'agent', params: { sessionId: session.sessionId } },
       plan: null,
       color: null,
-      // Never a resume: this agent is alive, and a second process on one session is two writers.
-      resume: null,
     })
   }
 
@@ -163,6 +79,19 @@ export function buildNeedsHuman(
   for (const status of Object.values(statuses)) {
     for (const node of status.nodes) {
       if (node.claimHealth === 'stalled') items.push(stalled(status, node))
+      if (node.needs?.includes('go-ahead')) {
+        items.push({
+          reason: 'go-ahead',
+          key: `go-ahead/${status.slug}/${node.id}`,
+          title: node.title,
+          why: node.launch?.reason === 'go-ahead' ? node.launch.detail : 'waiting for a go-ahead',
+          href: null,
+          to: { name: 'plan', params: { slug: status.slug } },
+          plan: status.slug,
+          node: node.id,
+          color: status.color,
+        })
+      }
       if (node.status === 'partial') {
         items.push({
           reason: 'partial',
@@ -174,7 +103,6 @@ export function buildNeedsHuman(
           plan: status.slug,
           node: node.id,
           color: status.color,
-          resume: null,
         })
       }
       if (node.forPerson && node.ready && node.status !== 'done') {
@@ -188,7 +116,6 @@ export function buildNeedsHuman(
           plan: status.slug,
           node: node.id,
           color: status.color,
-          resume: null,
         })
       }
       // A review's findings wait on a person (stoat#125), and so do a red gate's (stoat#270): the plan page is where each is decided.
@@ -202,32 +129,24 @@ export function buildNeedsHuman(
           to: { name: 'plan', params: { slug: status.slug } },
           plan: status.slug,
           color: status.color,
-          resume: null,
         })
       }
-      // An agent parked in ask_person (stoat#114): alive and waiting, so no resume — the page is where it is answered.
+      // An agent parked in ask_person (stoat#114): alive and waiting, and the page is where it is answered.
       // One with the plan's live lead agent is not waiting on a person (stoat#120); the moment the lead is gone it is.
       if (node.question && node.questionRoute !== 'lead') {
         items.push({
           reason: 'question',
           key: `question/${status.slug}/${node.id}/${node.question.id}`,
           title: node.title,
-          // An exited agent's words kept on the plan (stoat#230) were recorded by the runner, whose name says nothing to a person.
-          why:
-            node.questionSource === 'runner'
-              ? `${node.questionAsked === false ? 'its agent stopped with' : 'its agent asked, then exited'}: ${node.question.text}`
-              : `${node.question.agent} asks: ${node.question.text}`,
+          why: `${node.question.agent} asks: ${node.question.text}`,
           href: null,
           to: { name: 'plan', params: { slug: status.slug } },
           plan: status.slug,
           node: node.id,
           color: status.color,
-          resume: null,
         })
       }
-      // The runner's `review` callout is left out above; its agent's resume rides on the review here.
-      const runner = runners.find((r) => r.connected && r.plan === status.slug) ?? null
-      items.push(...reviews(status, node).map((item) => ({ ...item, resume: resumeFor(runner, node.id) })))
+      items.push(...reviews(status, node))
     }
   }
 
@@ -252,8 +171,6 @@ function stalled(status: PlanStatus, node: NodeStatus): NeedsHumanItem {
       : { name: 'plan', params: { slug: status.slug } },
     plan: status.slug,
     color: status.color,
-    // A stalled agent is alive and idle: resuming it from a second terminal would be two writers on one session.
-    resume: null,
   }
 }
 
@@ -261,7 +178,7 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   if (node.merge !== 'manual-review') return []
 
   // Upstream first, and a dependent says what it should follow (stoat#267): both the server's, on the node.
-  const base = { reason: 'review' as const, title: node.title, to: null, plan: status.slug, color: status.color, resume: null, order: mergeRank(node) }
+  const base = { reason: 'review' as const, title: node.title, to: null, plan: status.slug, color: status.color, order: mergeRank(node) }
   const after = mergeAfterLine(node)
   const ordered = (why: string): string => (after ? `${why} — ${after}` : why)
 

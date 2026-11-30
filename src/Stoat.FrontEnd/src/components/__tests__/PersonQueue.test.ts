@@ -8,7 +8,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 /** stoat#223: the ⚑'s list one item at a time, acted on in place, moving on by itself as each clears. */
 function item(key: string, overrides: Partial<NeedsHumanItem> = {}): NeedsHumanItem {
-  return { reason: 'go-ahead', key, title: `Node ${key}`, why: 'ready, waiting for a go-ahead', href: null, to: null, plan: 'p', node: key, color: null, resume: null, ...overrides }
+  return { reason: 'go-ahead', key, title: `Node ${key}`, why: 'ready, waiting for a go-ahead', href: null, to: null, plan: 'p', node: key, color: null, ...overrides }
 }
 
 const posted: string[] = []

@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import ResumeCommand from '@/components/ResumeCommand.vue'
 import { currentActor } from '@/lib/actor'
-import { dismissQuestion, fetchConversation, replyEffect, sendReply, when, type NodeConversation } from '@/lib/conversation'
+import { fetchConversation, replyEffect, sendReply, when, type NodeConversation } from '@/lib/conversation'
 
 /**
  * The conversation with the agent on one node (stoat#141), the body the chat dialog and the queue (stoat#223) both show: the question it is waiting on with its options and its default, its
- * recent context (its last report, its output), every question and answer on the node so far, and a reply box. Where the
- * reply goes is the server's to decide: the agent parked in ask_person gets it at once; an exited agent's session is
- * resumed with it by the plan runner, and its output shows here as it works.
+ * recent context (its last report), every question and answer on the node so far, and a reply box. The agent parked in
+ * ask_person gets the reply at once.
  */
 const props = defineProps<{ plan: string; node: string; active: boolean }>()
 const emit = defineEmits<{ sent: [] }>()
@@ -18,7 +16,7 @@ const conversation = ref<NodeConversation | null>(null)
 const reply = ref('')
 const sending = ref(false)
 
-/** While open the chat is followed, since an agent working with an answer reports nothing as a push. */
+/** While open the chat is followed, so a question that arrives or is answered elsewhere shows. */
 const POLL_MS = 5_000
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -52,8 +50,6 @@ onUnmounted(stop)
 
 const waiting = computed(() => conversation.value?.waiting ?? null)
 const effect = computed(() => replyEffect(waiting.value))
-const pending = computed(() => (conversation.value?.answers ?? []).filter((x) => x.state === 'queued' || x.state === 'sent'))
-const refused = computed(() => (conversation.value?.answers ?? []).find((x) => x.state === 'refused') ?? null)
 
 async function send(): Promise<void> {
   const text = reply.value.trim()
@@ -66,32 +62,7 @@ async function send(): Promise<void> {
       return
     }
     reply.value = ''
-    ElMessage.success(
-      sent.sent === 'claim' ? 'Sent: the agent carries on with it'
-        : sent.sent === 'plan' ? 'Sent: kept on the plan for the runner to resume the agent with'
-          : 'Sent: the runner resumes the agent with it',
-    )
-    emit('sent')
-    await load()
-  } finally {
-    sending.value = false
-  }
-}
-
-/** Kept on the plan (stoat#230): only then can a person let it go here; the node may run again. */
-const dismissable = computed(() => waiting.value?.source === 'runner' && !!waiting.value.questionId)
-
-async function dismiss(): Promise<void> {
-  const question = waiting.value?.questionId
-  if (!question || sending.value) return
-  sending.value = true
-  try {
-    const done = await dismissQuestion(props.plan, props.node, question, currentActor())
-    if (!done.ok) {
-      ElMessage.error(`Not dismissed: ${done.reason}`)
-      return
-    }
-    ElMessage.success('Dismissed: the node may run again')
+    ElMessage.success('Sent: the agent carries on with it')
     emit('sent')
     await load()
   } finally {
@@ -115,15 +86,6 @@ async function dismiss(): Promise<void> {
         <div v-if="conversation.context.note" class="bm-chat-note" data-testid="chat-note">
           <span class="bm-chat-label">last report</span> {{ conversation.context.note }}
         </div>
-        <div v-if="conversation.context.agentWorking" class="bm-chat-working" data-testid="chat-working">
-          ⟳ the agent is working with the answer
-        </div>
-        <pre v-if="conversation.context.tail" class="bm-chat-tail" data-testid="chat-tail">{{ conversation.context.tail }}</pre>
-        <ResumeCommand
-          v-if="conversation.context.resume"
-          :resume="{ session: '', worktree: '', command: conversation.context.resume }"
-          compact
-        />
       </section>
 
       <ol class="bm-chat-entries" aria-label="The conversation">
@@ -136,11 +98,7 @@ async function dismiss(): Promise<void> {
 
       <section v-if="waiting" class="bm-chat-waiting" data-testid="chat-waiting">
         <div class="bm-chat-who">
-          <template v-if="waiting.callout === 'fix'">the runner stopped fixing its pull request</template>
-          <template v-else>
-            {{ waiting.agent ?? 'its agent' }}
-            {{ waiting.source === 'runner' ? (waiting.asked ? 'asked, then exited' : 'stopped with these words') : 'is waiting on' }}
-          </template>
+          {{ waiting.agent ?? 'its agent' }} is waiting on
           <span class="bm-chat-when">{{ when(waiting.askedAt) }}</span>
         </div>
         <div class="bm-chat-text">{{ waiting.text }}</div>
@@ -160,9 +118,6 @@ async function dismiss(): Promise<void> {
         </div>
       </section>
 
-      <div v-if="pending.length" class="bm-chat-pending">Your answer is with the runner, which is resuming the agent…</div>
-      <div v-else-if="refused && !waiting" class="bm-chat-refused">The runner could not resume the agent: {{ refused.reason }}</div>
-
       <form class="bm-chat-reply" @submit.prevent="send">
         <textarea
           v-model="reply"
@@ -174,15 +129,6 @@ async function dismiss(): Promise<void> {
         />
         <div class="bm-chat-actions">
           <span class="bm-chat-effect">{{ effect }}</span>
-          <button
-            v-if="dismissable"
-            type="button"
-            class="bm-chat-dismiss"
-            :disabled="sending"
-            title="Let the question go unanswered: the node may run again"
-            data-testid="chat-dismiss"
-            @click="dismiss"
-          >Dismiss</button>
           <button type="submit" class="bm-chat-send" :disabled="!waiting || !reply.trim() || sending" data-testid="chat-send">Send</button>
         </div>
       </form>
@@ -214,17 +160,6 @@ async function dismiss(): Promise<void> {
   font-size: 10px;
   letter-spacing: 0.04em;
   margin-right: 4px;
-}
-
-.bm-chat-tail {
-  max-height: 140px;
-  overflow: auto;
-  margin: 0;
-  padding: 6px 8px;
-  font-size: 11px;
-  background: var(--el-fill-color-light);
-  border-radius: 4px;
-  white-space: pre-wrap;
 }
 
 .bm-chat-entries {
@@ -293,16 +228,12 @@ async function dismiss(): Promise<void> {
 }
 
 .bm-chat-default,
-.bm-chat-timed-out,
-.bm-chat-pending,
-.bm-chat-refused,
-.bm-chat-working {
+.bm-chat-timed-out {
   font-size: 12px;
   margin-top: 4px;
 }
 
-.bm-chat-timed-out,
-.bm-chat-refused {
+.bm-chat-timed-out {
   color: var(--bm-state-failed);
 }
 

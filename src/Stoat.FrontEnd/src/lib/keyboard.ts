@@ -44,7 +44,6 @@ export const SHORTCUTS = [
   { id: 'expedite', keys: ['e'], group: 'Act on a card', does: 'Expedite, or take it back' },
   { id: 'merge', keys: ['m'], group: 'Act on a card', does: 'Switch between manual review and merge on green (turning it on asks first)' },
   { id: 'partial', keys: ['c'], group: 'Act on a card', does: 'Accept partial work (asks first)' },
-  { id: 'restart', keys: ['r'], group: 'Act on a card', does: 'Restart the node through its runner (asks first)' },
   { id: 'answer', keys: ['.'], group: 'Act on a card', does: 'Answer the agent\'s question' },
   { id: 'pr', keys: ['p'], group: 'Act on a card', does: 'Open its pull request on GitHub' },
   { id: 'issue', keys: ['i'], group: 'Act on a card', does: 'Open its issue on GitHub' },

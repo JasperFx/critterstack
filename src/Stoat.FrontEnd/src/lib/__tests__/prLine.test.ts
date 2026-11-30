@@ -66,8 +66,8 @@ describe('prAction', () => {
     })
   })
 
-  it('never says a person is waited on for a PR the runner merges', () => {
-    expect(prAction([pr()], 'merge-on-green')!.move).toBe('The runner will merge it')
+  it('never says a person is waited on for a PR that merges on green', () => {
+    expect(prAction([pr()], 'merge-on-green')!.move).toBe('Merges on green')
   })
 
   it('says what is holding a PR before it says whose move it is', () => {
@@ -116,28 +116,10 @@ describe('a conflict resolution with CI off (stoat#268)', () => {
 
   it('says CI off again once the commit gate passed on the head', () => {
     expect(prLineText({ ...resolved, resolvedUntested: false }, new Date(), off)).toBe('⇄ #587  open · CI off')
-    expect(prAction([{ ...resolved, resolvedUntested: false }], 'merge-on-green')!.move).toBe('The runner will merge it')
+    expect(prAction([{ ...resolved, resolvedUntested: false }], 'merge-on-green')!.move).toBe('Merges on green')
   })
 
   it('reads a green PR the same as ever with CI on, resolution or not', () => {
     expect(prLineText(pr({ resolvedAt: '1a2b3c4d5e6f70', resolvedUntested: false }))).toBe('⇄ #587  open · CI ✓ 6/6')
-  })
-})
-
-describe('the fix budgets on the PR line (stoat#262)', () => {
-  const budget = { fix: { used: 2, max: 2, pr: 587 }, rebase: { used: 1, max: 5, pr: 587 }, spent: [] }
-
-  it('says rebase 1/5 and fix 2/2 on the line of the PR they were spent on, red once spent', () => {
-    const line = prLine(pr({ mergeable: 'conflicting', mergeState: 'dirty' }), new Date(), null, budget)
-    expect(line.map((x) => x.text)).toEqual(['open', 'conflicts with main', 'CI ✓ 6/6', 'rebase 1/5', 'fix 2/2'])
-    expect(line[3].tone).toBe('running')
-    expect(line[4].tone).toBe('failed')
-    expect(prLineText(pr(), new Date(), null, { ...budget, fix: null })).toBe('⇄ #587  open · CI ✓ 6/6 · rebase 1/5')
-  })
-
-  it('says nothing on another PR, a merged one, or with no budget', () => {
-    expect(prLineText(pr({ number: 590 }), new Date(), null, budget)).toBe('⇄ #590  open · CI ✓ 6/6')
-    expect(prLine(pr({ state: 'merged' }), new Date(), null, budget).map((x) => x.text)).toEqual(['merged'])
-    expect(prLineText(pr(), new Date(), null, null)).toBe('⇄ #587  open · CI ✓ 6/6')
   })
 })

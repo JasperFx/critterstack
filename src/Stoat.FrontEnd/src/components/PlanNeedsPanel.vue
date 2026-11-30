@@ -8,8 +8,8 @@ import { PersonIcon } from '@/lib/machineControls'
  * board and names the plan it is about, and its items go there instead of to a card here (stoat#206).
  */
 /**
- * `addsBaseFix` (stoat#260): which `fix-base` items carry the button that adds the fix node, decided by the page (no runner up in that
- * repository). Left out, as on the ready board, none does.
+ * `addsBaseFix` (stoat#260): which `fix-base` items carry the button that adds the fix node, decided by the page (nothing fixes
+ * the red yet). Left out, as on the ready board, none does.
  */
 defineProps<{ needs: PlanNeeds; plan?: { slug: string; title: string }; addsBaseFix?: (node: string) => boolean }>()
 const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] }>()
@@ -30,7 +30,7 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
             <button
               type="button"
               data-test="need-add-base-fix"
-              title="No runner is up in that repository to propose the fix: add the node it would. It still waits for your go-ahead."
+              title="Nothing fixes it yet: add the node that will. It still waits for your go-ahead."
               @click="emit('add-base-fix', item.node)"
             >add the fix node</button>
           </li>

@@ -15,7 +15,7 @@ function detail(overrides: Partial<PlanNodeDetail> = {}): PlanNodeDetail {
 const states: Record<string, NodeState> = {
   core: { status: 'done' },
   pass: { status: 'waiting' },
-  marten: { status: 'running', claimedBy: 'stoat-runner' },
+  marten: { status: 'running', claimedBy: 'claude' },
   postgres: { status: 'done' },
   sqlserver: { status: 'waiting' },
 }
@@ -49,7 +49,7 @@ describe('node authoring', () => {
   })
 
   describe('a node kept for a cloud agent (stoat#140)', () => {
-    it('sends agent: cloud on a kind the runner launches, and never on another', () => {
+    it('sends agent: cloud on a kind an agent works, and never on another', () => {
       expect(specFromDraft({ ...emptyDraft('issue'), id: 'polecat', repo: 'JasperFx/bobcat', number: 565, cloud: true })).toMatchObject({ agent: 'cloud' })
       expect(specFromDraft({ ...emptyDraft('issue'), id: 'polecat', repo: 'JasperFx/bobcat', number: 565 })).not.toHaveProperty('agent')
       expect(specFromDraft({ ...emptyDraft('publish'), id: 'ship', package: 'Bobcat', bump: 'minor', cloud: true })).not.toHaveProperty('agent')
@@ -63,7 +63,7 @@ describe('node authoring', () => {
   })
 
   describe('a node\'s own worker model (stoat#178)', () => {
-    it('is sent on a kind the runner launches, never on another, and read back so an unchanged save sends nothing', () => {
+    it('is sent on a kind an agent works, never on another, and read back so an unchanged save sends nothing', () => {
       expect(specFromDraft({ ...emptyDraft('test-run-gate'), id: 'hard', model: ' claude-opus-5-5 ' })).toMatchObject({ model: 'claude-opus-5-5' })
       expect(specFromDraft({ ...emptyDraft('test-run-gate'), id: 'easy', model: '' })).not.toHaveProperty('model')
       expect(specFromDraft({ ...emptyDraft('publish'), id: 'ship', package: 'Bobcat', bump: 'minor', model: 'opus' })).not.toHaveProperty('model')
@@ -83,7 +83,7 @@ describe('node authoring', () => {
   })
 
   describe('a pin another node moves (stoat#226)', () => {
-    it('carries bumped_by through a replace, so an edit never sets the runner opening a second PR', () => {
+    it('carries bumped_by through a replace, so an edit never drops who moves the pin', () => {
       const original = draftFromDetail(detail({ kind: 'consume', issue: null, repo: 'JasperFx/wolverine', package: 'Weasel.Core', bumpedBy: 'wv-release-pr' }), [])
       expect(specFromDraft({ ...original, title: 'Renamed' })).toMatchObject({ bumpedBy: 'wv-release-pr' })
       expect(specFromDraft({ ...original, bumpedBy: '' })).not.toHaveProperty('bumpedBy')

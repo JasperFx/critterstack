@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { AgentResume } from '@/lib/planRunners'
+import type { AgentResume } from '@/lib/agentBoard'
 
 /**
- * The way back into the context of the agent that ran a node (stoat#113): `cd <worktree> && claude
- * --resume <session>`, with a copy button. A headless agent can only ask a person in its final
- * message; resuming it is how the person answers with the whole context there, and the runner then
- * judges the node as before. Compact on a card or a strip row (an icon whose tooltip is the command),
- * the command in full on the runner panel.
+ * The way back into the context of an agent whose session is gone (stoat#113): `cd <worktree> && claude --resume <session>`,
+ * with a copy button. Compact on a card (an icon whose tooltip is the command), the command in full otherwise.
  */
 const props = defineProps<{ resume: AgentResume; compact?: boolean }>()
 
@@ -30,8 +27,7 @@ const title = `Resume the agent in its own context (session ${props.resume.sessi
 </script>
 
 <template>
-  <!-- Icon-only when compact: a failed gate's card already carries restart, its evidence and "allow
-       asserted" in one row the card's width cannot grow. The tooltip says what it is and the command. -->
+  <!-- Icon-only when compact: a card's row cannot grow. The tooltip says what it is and the command. -->
   <button v-if="compact" type="button" class="bm-resume is-compact" :title="title" aria-label="resume the agent" @click="copy">
     {{ copied ? '✓' : '↩' }}
   </button>

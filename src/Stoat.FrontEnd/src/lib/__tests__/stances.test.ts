@@ -10,9 +10,9 @@ describe('a waiting card names its root blocker (stoat#233)', () => {
   })
 
   it('says how many others there were', () => {
-    const blocker = { id: 'net11/p0-sdk', plan: 'net11', stance: 'held' as const, why: 'runner paused', holds: 3 }
+    const blocker = { id: 'net11/p0-sdk', plan: 'net11', stance: 'held' as const, why: 'machine reserved', holds: 3 }
 
-    expect(blockerLine({ blockedBy: [blocker], blockedByTotal: 4 })).toBe('waits on net11/p0-sdk (⏸ runner paused) + 3 more')
+    expect(blockerLine({ blockedBy: [blocker], blockedByTotal: 4 })).toBe('waits on net11/p0-sdk (⏸ machine reserved) + 3 more')
   })
 
   it('leaves a card that names none as it was', () => {

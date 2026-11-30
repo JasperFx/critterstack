@@ -249,7 +249,7 @@ describe('AgentView', () => {
   })
 
   // stoat#275: its claims are the plan board's cards, over the plans store's own statuses, fetched when no plan page was opened.
-  it('shows its claims as the plan board’s cards, with the runner’s worker strip', async () => {
+  it('shows its claims as the plan board’s cards, with the worker strip', async () => {
     const claim = {
       plan: 'net11', node: 'marten-tfm', agent: 'claude', claimedAt: '2026-09-21T10:00:00Z', expiresAt: '2099-09-21T10:30:00Z',
       note: null, health: 'held', reason: null, sessionId: 'abc-123', link: 'session', steps: null, run: null,
@@ -260,17 +260,10 @@ describe('AgentView', () => {
       claimedBy: 'claude', note: null, claimHealth: 'held', claimHealthReason: null, claimSession: 'abc-123', plan: 'net11',
       color: '#0ea5e9', unblocks: 0, unblocksPlans: [],
     }
-    const runner = {
-      runnerId: 'r-1', plan: 'net11', projectDir: '/code/marten', repository: 'JasperFx/marten', host: 'mbp', pid: 1, state: 'running',
-      connected: true, registeredAt: '2026-09-21T09:00:00Z', lastSeenAt: '2026-09-21T10:05:00Z', running: ['marten-tfm'], callouts: [],
-      detail: null, commands: [], parallel: 2,
-      workers: [{ node: 'marten-tfm', session: 'abc-123', worktree: '/code/wt', attempt: 2, maxAttempts: 2, kind: 'fix-ci', fixAttempt: 1, maxFixAttempts: 2, startedAt: '2026-09-21T10:00:00Z' }],
-    }
     const requested: string[] = []
     const inner = stubFetch({ status: 200, body: session({ claims: [claim] }) })
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       requested.push(url)
-      if (url === '/api/plans/runners') return { ok: true, status: 200, json: async () => [runner] } as unknown as Response
       if (url === '/api/plans/net11/status') {
         return { ok: true, status: 200, json: async () => ({ slug: 'net11', title: 'net11', color: '#0ea5e9', nodes: [node], ready: [], borrowed: [] }) } as unknown as Response
       }
@@ -283,8 +276,7 @@ describe('AgentView', () => {
     expect(requested).toContain('/api/plans/net11/status')
     const card = view.get('[data-testid="claim-cards"] .bm-agent-card')
     expect(card.get('.bm-node-title').text()).toBe('Marten on net10;net11')
-    expect(card.get('[data-testid="strip-kind"]').text()).toBe('fix-ci 1/2')
-    expect(card.get('[data-testid="strip-attempt"]').text()).toBe('attempt 2/2')
+    expect(card.get('[data-testid="worker-strip"]').text()).toContain('net11 / marten-tfm')
     // On its own page, the strip does not link back to it.
     expect(card.find('.bm-strip-session').exists()).toBe(false)
   })

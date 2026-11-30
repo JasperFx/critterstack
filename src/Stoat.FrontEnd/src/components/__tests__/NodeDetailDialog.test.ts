@@ -44,11 +44,6 @@ function detail(overrides: Partial<NodeDetail> = {}): NodeDetail {
     questions: [{ id: 'q1', text: 'Rebase or merge?', options: ['rebase', 'merge'], agent: 'claude', session: 'sess-1', askedAt: '2026-10-16T09:05:00Z' }],
     notes: [{ nodeId: 'fix', text: 'Merged by hand in #5044.', links: [], by: 'jeremy', at: '2026-10-16T09:20:00Z' }],
     gateRuns: [],
-    runner: {
-      runnerId: 'r1', state: 'running', connected: true, running: true,
-      callouts: [{ kind: 'fix', node: 'fix', detail: 'CI is red on #5044', at: '2026-10-16T09:15:00Z' }],
-      resume: { session: 'sess-1', worktree: '/src/wt', command: 'cd /src/wt && claude --resume sess-1' },
-    },
     timeline: [{ at: '2026-10-16T09:00:00Z', source: 'claim', provenance: 'asserted', node: 'fix', summary: 'claimed by claude', by: 'claude', session: 'sess-1', link: null, tone: null }],
     recall: { repository: 'JasperFx/wolverine', repositoryNotes: [], memories: [{ memoryId: 'm1', title: 'CI needs the fleet', scope: 'repository/JasperFx/wolverine', kind: 'reference', updatedAt: '2026-10-15T00:00:00Z' }] },
     ...overrides,
@@ -171,16 +166,13 @@ describe('NodeDetailDialog', () => {
     expect(modal.find('[data-test="github-unavailable"]').text()).toBe('no GitHub token')
   })
 
-  it('shows what is happening now: the claim, the report, the open question, the runner callout and its resume line', async () => {
+  it('shows what is happening now: the claim, the report and the open question', async () => {
     const modal = await render()
     const now = modal.find('[data-test="now"]')
 
     expect(now.find('[data-test="claim"]').text()).toContain('⚑ claude')
     expect(now.find('[data-test="report"]').text()).toBe('“rebasing on main”')
     expect(now.find('[data-test="open-question"]').text()).toContain('Rebase or merge?')
-    expect(now.find('[data-test="runner"]').text()).toContain('an agent of it is running this node')
-    expect(now.find('.bm-nd-callout').text()).toContain('CI is red on #5044')
-    expect(now.find('.bm-resume-command').text()).toBe('cd /src/wt && claude --resume sess-1')
   })
 
   it('zooms to a neighbour, across plans', async () => {

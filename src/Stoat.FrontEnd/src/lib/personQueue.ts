@@ -8,11 +8,6 @@ import { answerable } from '@/lib/personAlerts'
  * move them off it. Pure; the dialog is a thin shell over it.
  */
 
-/** What the queue walks: what waits on a person. Information (a usage limit the runner resumes itself) is not an ask. */
-export function queueItems(items: NeedsHumanItem[]): NeedsHumanItem[] {
-  return items.filter((x) => !x.info)
-}
-
 /** Where the cursor stands: the item, its 1-based position and the count. Null when the key is not (or no longer) on the list. */
 export function position(items: NeedsHumanItem[], key: string | null): { item: NeedsHumanItem; index: number; count: number } | null {
   if (key === null) return null
@@ -56,8 +51,7 @@ export function actionOf(item: NeedsHumanItem): QueueAction {
 /** The header's first word: "Question 1 of 7". */
 export function headline(item: NeedsHumanItem, index: number, count: number): string {
   const word: Record<string, string> = {
-    question: 'Question', prompt: 'Prompt', 'go-ahead': 'Go-ahead', fix: 'Fix', merge: 'Merge', review: 'Review', stalled: 'Stalled',
-    'give-up': 'Give-up', conflict: 'Conflict', drift: 'Drift', cloud: 'Cloud', limit: 'Limit', person: 'Yours to do', partial: 'Partial',
+    question: 'Question', prompt: 'Prompt', 'go-ahead': 'Go-ahead', review: 'Review', stalled: 'Stalled', person: 'Yours to do', partial: 'Partial',
   }
   return `${word[item.reason] ?? item.reason} ${index} of ${count}`
 }

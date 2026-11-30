@@ -19,7 +19,7 @@ const nodes = [
   node('core', { status: 'done' }),
   node('pass', { dependsOn: ['core'], approvedForAgents: null }),
   node('sqlserver', { dependsOn: ['pass'] }),
-  node('marten', { status: 'running', claimedBy: 'stoat-runner', dependsOn: ['core'] }),
+  node('marten', { status: 'running', claimedBy: 'claude', dependsOn: ['core'] }),
 ]
 
 const detail = {

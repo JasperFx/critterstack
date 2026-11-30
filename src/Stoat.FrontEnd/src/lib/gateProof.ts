@@ -1,13 +1,13 @@
 /**
  * What a done gate proved (stoat#228): the commit its runs passed on, whether the tree was dirty, and how far the branch it
- * releases from has moved past it, as a connected runner measured. A gate whose proof is behind or dirty is never a bare ✓:
+ * releases from has moved past it, where that was measured. A gate whose proof is behind or dirty is never a bare ✓:
  * the card leads with this line, and the zoom says it under the title.
  */
 
 export interface GateProof {
   commit: string
   dirty: boolean
-  /** The release branch the runner measured against (`main`, the integration branch). Null until measured. */
+  /** The release branch it was measured against (`main`, the integration branch). Null until measured. */
   branch?: string | null
   /** Commits on that branch the proof does not contain. Null until measured. */
   behind?: number | null

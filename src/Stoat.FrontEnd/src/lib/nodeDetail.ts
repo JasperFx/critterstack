@@ -1,6 +1,5 @@
 import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
 import type { ClaimQuestion } from '@/lib/planQuestions'
-import type { AgentResume, PlanRunnerCallout } from '@/lib/planRunners'
 import type { PersonNote } from '@/lib/planNotes'
 
 /**
@@ -57,16 +56,6 @@ export interface GateRunDetail {
   outputTail: string | null
 }
 
-export interface NodeRunnerDetail {
-  runnerId: string
-  state: string
-  connected: boolean
-  /** An agent of this runner is on the node right now. */
-  running: boolean
-  callouts: PlanRunnerCallout[]
-  resume: AgentResume | null
-}
-
 export interface TimelineLine {
   at: string
   source: string
@@ -99,7 +88,6 @@ export interface NodeDetail {
   questions: AnsweredQuestion[]
   notes: PersonNote[]
   gateRuns: GateRunDetail[]
-  runner: NodeRunnerDetail | null
   timeline: TimelineLine[]
   recall: { repository: string | null; repositoryNotes: { markdown: string; by: string; at: string }[]; memories: NodeMemory[] }
 }

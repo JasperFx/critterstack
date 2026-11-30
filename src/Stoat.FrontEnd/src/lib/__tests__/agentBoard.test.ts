@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { agentBoard, missingPlans, quietWords, resumeOf, stepLine, type AgentRoster, type RosterClaim, type RosterSession } from '../agentBoard'
-import type { PlanRunner, RunnerWorker } from '@/lib/planRunners'
 import type { GateStepView, NodeStatus, PlanStatus } from '@/stores/plans-store'
 
 /**
@@ -38,18 +37,6 @@ function session(sessionId: string, overrides: Partial<RosterSession> = {}): Ros
   }
 }
 
-function worker(node: string, overrides: Partial<RunnerWorker> = {}): RunnerWorker {
-  return { node, session: null, worktree: `/code/wt/${node}`, attempt: 1, maxAttempts: 2, kind: 'launch', startedAt: ago(41 * MIN), model: 'sonnet', ...overrides }
-}
-
-function runner(plan: string, overrides: Partial<PlanRunner> = {}): PlanRunner {
-  return {
-    runnerId: `r-${plan}`, plan, projectDir: '/code/marten', repository: 'JasperFx/marten', host: 'mbp', pid: 4411, state: 'running',
-    connected: true, registeredAt: ago(120 * MIN), lastSeenAt: ago(0), running: [], callouts: [], detail: null, commands: [],
-    parallel: 4, workers: [], ...overrides,
-  }
-}
-
 function roster(sessions: RosterSession[], unlinkedClaims: RosterClaim[] = []): AgentRoster {
   return { sessions, trees: [], unlinkedClaims }
 }
@@ -60,35 +47,33 @@ function step(id: string, state: string, overrides: Partial<GateStepView> = {}):
 
 function allSessionIds(board: ReturnType<typeof agentBoard>): string[] {
   return [
-    ...board.runners.flatMap((r) => r.cards.map((c) => c.strip.session)),
     ...board.leads.map((l) => l.sessionId),
     ...[...board.working, ...board.idle, ...board.ended].map((r) => r.session.sessionId),
   ].filter((x): x is string => !!x)
 }
 
 describe('agentBoard', () => {
-  it("a runner's worker is never listed again among the sessions", () => {
-    const statuses = { net11: plan('net11', [node('net11', 'marten-tfm'), node('net11', 'marten-gate')]) }
+  it('every session is listed exactly once', () => {
+    const statuses = {
+      net11: plan('net11', [node('net11', 'marten-tfm'), node('net11', 'marten-gate')], {
+        lead: { session: 'lead-1', agent: 'net11-lead', since: ago(170 * MIN), live: true, state: 'running' },
+      }),
+    }
     const board = agentBoard(
       roster([
         session('w-1', { claims: [claim('net11', 'marten-tfm', { sessionId: 'w-1' })] }),
-        session('w-2', { claims: [claim('net11', 'marten-gate', { sessionId: 'w-2' })] }),
+        session('lead-1', { claims: [claim('net11', 'marten-gate', { sessionId: 'lead-1' })] }),
         session('person', {}),
       ]),
-      [runner('net11', { running: ['marten-tfm', 'marten-gate'], workers: [worker('marten-tfm', { session: 'w-1' }), worker('marten-gate', { session: 'w-2', attempt: 2 })] })],
       statuses,
       NOW,
     )
 
-    expect(board.runners).toHaveLength(1)
-    expect(board.runners[0]!.cards.map((c) => c.node)).toEqual(['marten-tfm', 'marten-gate'])
-    expect(board.runners[0]!.slots).toBe('2 of 4 slots')
-    expect(board.runners[0]!.where).toBe('mbp pid 4411')
-    expect(board.working).toEqual([])
+    expect(board.leads.map((l) => l.sessionId)).toEqual(['lead-1'])
+    expect(board.working.map((r) => r.session.sessionId)).toEqual(['w-1'])
     expect(board.idle.map((r) => r.session.sessionId)).toEqual(['person'])
-    // Every session exactly once.
     const ids = allSessionIds(board)
-    expect(ids.sort()).toEqual(['person', 'w-1', 'w-2'])
+    expect(ids.sort()).toEqual(['lead-1', 'person', 'w-1'])
     expect(new Set(ids).size).toBe(ids.length)
   })
 
@@ -98,7 +83,7 @@ describe('agentBoard', () => {
       net11: plan('net11', [tfm], { lead: { session: 'lead-1', agent: 'net11-lead', since: ago(170 * MIN), live: true, state: 'running' } }),
       other: plan('other', [], { lead: { session: 'lead-1', agent: 'net11-lead', since: ago(10 * MIN), live: true, state: 'running' } }),
     }
-    const board = agentBoard(roster([session('lead-1', { claims: [claim('net11', 'docs', { sessionId: 'lead-1' })] })]), [], statuses, NOW)
+    const board = agentBoard(roster([session('lead-1', { claims: [claim('net11', 'docs', { sessionId: 'lead-1' })] })]), statuses, NOW)
 
     expect(board.leads).toHaveLength(1)
     expect(board.leads[0]!.plans.map((p) => p.plan)).toEqual(['net11', 'other'])
@@ -109,7 +94,7 @@ describe('agentBoard', () => {
   })
 
   it('a session with no claim never renders an empty card', () => {
-    const board = agentBoard(roster([session('quiet-one'), session('done-one', { state: 'stopped', stopCause: 'exited' })]), [], {}, NOW)
+    const board = agentBoard(roster([session('quiet-one'), session('done-one', { state: 'stopped', stopCause: 'exited' })]), {}, NOW)
 
     expect(board.idle.map((r) => r.session.sessionId)).toEqual(['quiet-one'])
     expect(board.idle[0]!.cards).toEqual([])
@@ -119,11 +104,11 @@ describe('agentBoard', () => {
 
   it('a stalled agent is never offered a resume command', () => {
     const stalled = session('idle-1', { state: 'idle', claims: [claim('p', 'n', { sessionId: 'idle-1', health: 'stalled' })] })
-    const board = agentBoard(roster([stalled]), [], { p: plan('p', [node('p', 'n')]) }, NOW)
+    const board = agentBoard(roster([stalled]), { p: plan('p', [node('p', 'n')]) }, NOW)
 
     expect(board.working[0]!.cards[0]!.strip.resume).toBeNull()
-    expect(resumeOf(stalled, { session: 'idle-1', worktree: '/w', command: 'cd /w && claude --resume idle-1' })).toBeNull()
-    expect(resumeOf(session('wait', { state: 'awaiting-input' }), null)).toBeNull()
+    expect(resumeOf(stalled)).toBeNull()
+    expect(resumeOf(session('wait', { state: 'awaiting-input' }))).toBeNull()
   })
 
   it("a running step's time is counted from the step's start, never the claim's", () => {
@@ -132,9 +117,7 @@ describe('agentBoard', () => {
       steps: [step('build', 'passed', { at: ago(150 * MIN) }), step('http', 'running', { at: ago(134 * MIN), runId: 'run-1' })],
     })
     const board = agentBoard(
-      roster([session('s', { claims: [claim('p', 'gate', { sessionId: 's', claimedAt: ago(151 * MIN) })] })]),
-      [],
-      { p: plan('p', [gate]) },
+      roster([session('s', { claims: [claim('p', 'gate', { sessionId: 's', claimedAt: ago(151 * MIN) })] })]), { p: plan('p', [gate]) },
       NOW,
     )
 
@@ -159,32 +142,16 @@ describe('agentBoard', () => {
   it("a card on the Agents page is the plan store's own node status", () => {
     const status = node('p', 'n', { stance: 'moving' })
     const statuses = { p: plan('p', [status]) }
-    const board = agentBoard(roster([session('s', { claims: [claim('p', 'n', { sessionId: 's' })] })], [claim('p', 'u')]), [], statuses, NOW)
+    const board = agentBoard(roster([session('s', { claims: [claim('p', 'n', { sessionId: 's' })] })], [claim('p', 'u')]), statuses, NOW)
 
     expect(board.working[0]!.cards[0]!.status).toBe(statuses.p.nodes[0])
     // Not in the store yet: no status of its own is made up; the page fetches the plan.
     expect(board.unlinkedClaims[0]!.status).toBeNull()
   })
 
-  it("an older runner's running nodes are placed by their claims", () => {
-    const board = agentBoard(
-      roster([session('w-old', { claims: [claim('p', 'n', { sessionId: 'w-old' })] })]),
-      [runner('p', { running: ['n'], workers: undefined })],
-      { p: plan('p', [node('p', 'n')]) },
-      NOW,
-    )
-
-    const placed = board.runners[0]!.cards[0]!
-    expect(placed.node).toBe('n')
-    expect(placed.strip.session).toBe('w-old')
-    expect(placed.strip.olderRunner).toBe(true)
-    expect(placed.strip.attempt).toBeNull()
-    expect(board.working).toEqual([])
-  })
-
   it('an ended session still holding a claim is never folded away while its lease holds', () => {
     const gone = session('gone-1', { state: 'stopped', stopCause: 'killed-mid-turn', claims: [claim('p', 'n', { sessionId: 'gone-1', health: 'orphaned' })] })
-    const board = agentBoard(roster([gone, session('quit', { state: 'stopped' })]), [], { p: plan('p', [node('p', 'n')]) }, NOW)
+    const board = agentBoard(roster([gone, session('quit', { state: 'stopped' })]), { p: plan('p', [node('p', 'n')]) }, NOW)
 
     expect(board.working.map((r) => r.session.sessionId)).toEqual(['gone-1'])
     expect(board.working[0]!.goneHolding).toBe(true)
@@ -200,73 +167,18 @@ describe('agentBoard', () => {
         session('fresh', { activeAt: ago(5_000), claims: [claim('p', 'a', { sessionId: 'fresh' })] }),
         session('needs-you', { activeAt: ago(30 * MIN), claims: [claim('p', 'b', { sessionId: 'needs-you' })] }),
         session('older', { activeAt: ago(2 * MIN), claims: [claim('p', 'c', { sessionId: 'older' })] }),
-      ]),
-      [],
-      statuses,
+      ]), statuses,
       NOW,
     )
     expect(board.working.map((r) => r.session.sessionId)).toEqual(['needs-you', 'fresh', 'older'])
   })
 
-  it('groups runner rows by plan, then by the plan’s repository order', () => {
-    const statuses = { net11: plan('net11', [], { repositoryOrder: ['JasperFx/jasperfx', 'JasperFx/marten', 'JasperFx/wolverine'] }) }
-    const board = agentBoard(roster([]), [
-      runner('net11', { runnerId: 'w', repository: 'JasperFx/wolverine' }),
-      runner('alpha', { runnerId: 'a' }),
-      runner('net11', { runnerId: 'j', repository: 'jasperfx/JasperFx' }),
-      runner('net11', { runnerId: 'm', repository: 'JasperFx/marten' }),
-    ], statuses, NOW)
-
-    expect(board.runners.map((r) => r.runner.runnerId)).toEqual(['a', 'j', 'm', 'w'])
-  })
-
-  it("lists a runner's nodes waiting on a person as lines, never as cards", () => {
-    const board = agentBoard(roster([]), [
-      runner('p', {
-        workers: [worker('n')],
-        callouts: [
-          { kind: 'give-up', node: 'perf', detail: 'gave up after 2 attempts', at: ago(0) },
-          { kind: 'question', node: 'deps', detail: 'which version?', at: ago(0) },
-          { kind: 'go-ahead', node: 'later', detail: 'needs a go-ahead', at: ago(0) },
-          { kind: 'fix', node: 'n', detail: 'its own worker', at: ago(0) },
-        ],
-      }),
-    ], {}, NOW)
-
-    expect(board.runners[0]!.cards.map((c) => c.node)).toEqual(['n'])
-    expect(board.runners[0]!.waiting.map((w) => `${w.icon} ${w.kind} ${w.node}`)).toEqual(['✋ give-up perf', '? question deps'])
-  })
-
-  it('offers restart only on a connected runner’s own worker', () => {
-    const statuses = { p: plan('p', [node('p', 'n'), node('p', 'm')]) }
-    const roster1 = roster([session('s', { claims: [claim('p', 'm', { sessionId: 's' })] })])
-    const connected = agentBoard(roster1, [runner('p', { workers: [worker('n')] })], statuses, NOW)
-    expect(connected.runners[0]!.cards[0]!.strip.restart).toBe(true)
-    expect(connected.working[0]!.cards[0]!.strip.restart).toBe(false)
-
-    const gone = agentBoard(roster1, [runner('p', { connected: false, state: 'gone', workers: [] })], statuses, NOW)
-    expect(gone.runners[0]!.cards).toEqual([])
-    expect(gone.runners[0]!.canPause).toBe(false)
-    expect(gone.runners[0]!.state).toBe('gone')
-  })
-
-  it('says what the runner is doing with a worker in its own words', () => {
-    const board = agentBoard(
-      roster([session('w', { activeAt: ago(20_000) })]),
-      [runner('p', { workers: [worker('n', { session: 'w', kind: 'rebase', fixAttempt: 1, maxFixAttempts: 2, log: '/logs/n.log' })] })],
-      { p: plan('p', [node('p', 'n')]) },
-      NOW,
-    )
-    const strip = board.runners[0]!.cards[0]!.strip
-    expect([strip.kind, strip.attempt, strip.model, strip.running, strip.active, strip.log]).toEqual(['rebase 1/2', 'attempt 1/2', 'sonnet', '41m', 'active 20s ago', '/logs/n.log'])
-    expect(strip.resume).toBeNull()
-  })
 })
 
 describe('quietWords', () => {
   it('a quiet agent is labelled, never given a new health state', () => {
     const quiet = session('q', { state: 'running', activeAt: ago(47 * MIN), claims: [claim('p', 'n', { sessionId: 'q', health: 'held' })] })
-    const board = agentBoard(roster([quiet]), [], { p: plan('p', [node('p', 'n', { claimHealth: 'held' })]) }, NOW)
+    const board = agentBoard(roster([quiet]), { p: plan('p', [node('p', 'n', { claimHealth: 'held' })]) }, NOW)
 
     expect(board.working[0]!.quiet).toBe('quiet 47m')
     expect(board.working[0]!.cards[0]!.strip.quiet).toBe('quiet 47m')
@@ -276,7 +188,7 @@ describe('quietWords', () => {
     expect(quietWords(session('x', { activeAt: ago(9 * MIN) }), NOW)).toBeNull()
     expect(quietWords(session('y', { state: 'stopped', activeAt: ago(60 * MIN) }), NOW)).toBeNull()
     // An idle session holding nothing already says it is not working: no "quiet 74h" on every forgotten terminal.
-    const forgotten = agentBoard(roster([session('z', { state: 'idle', activeAt: ago(74 * 60 * MIN) })]), [], {}, NOW)
+    const forgotten = agentBoard(roster([session('z', { state: 'idle', activeAt: ago(74 * 60 * MIN) })]), {}, NOW)
     expect(forgotten.idle[0]!.quiet).toBeNull()
   })
 })
@@ -285,11 +197,11 @@ describe('lead rows', () => {
   it('a lead whose declaration lapsed while its session lives says so', () => {
     const declaration = { agent: 'lead', host: 'mbp', repository: null, intent: 'lead net11', activity: null, declaredAt: ago(60 * MIN), lastReportedAt: ago(30 * MIN), expiresAt: ago(20 * MIN), live: false }
     const statuses = { net11: plan('net11', [], { lead: { session: 'lead-1', agent: 'net11-lead', since: ago(60 * MIN), live: true, state: 'running' } }) }
-    const board = agentBoard(roster([session('lead-1', { declaration })]), [], statuses, NOW)
+    const board = agentBoard(roster([session('lead-1', { declaration })]), statuses, NOW)
     expect(board.leads[0]!.lapsed).toBe(true)
     expect(board.leads[0]!.attention).toBe(true)
 
-    const renewed = agentBoard(roster([session('lead-1', { declaration: { ...declaration, live: true } })]), [], statuses, NOW)
+    const renewed = agentBoard(roster([session('lead-1', { declaration: { ...declaration, live: true } })]), statuses, NOW)
     expect(renewed.leads[0]!.lapsed).toBe(false)
   })
 
@@ -302,10 +214,10 @@ describe('lead rows', () => {
         node('net11', 'c', { question: question('q3', ago(3 * MIN), { needs: 'person', escalatedBy: 'net11-lead' }), questionRoute: 'person' }),
       ], {
         lead: { session: 'lead-1', agent: 'net11-lead', since: ago(60 * MIN), live: true, state: 'running' },
-        needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [{ kind: 'start-runner', title: 'Start a runner', count: 4, items: [] }, { kind: 'bump', title: 'Bump a package', count: 3, items: [] }] },
+        needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [{ kind: 'go-ahead', title: 'Give a go-ahead', count: 4, items: [] }, { kind: 'bump', title: 'Bump a package', count: 3, items: [] }] },
       }),
     }
-    const [lead] = agentBoard(roster([session('lead-1')]), [], statuses, NOW).leads
+    const [lead] = agentBoard(roster([session('lead-1')]), statuses, NOW).leads
     expect(lead!.plans[0]).toMatchObject({ withLead: 2, oldest: '14m', escalated: 1, toPerson: 0, needs: '7 need you', stalled: true, live: true })
   })
 
@@ -316,18 +228,17 @@ describe('lead rows', () => {
         lead: { session: 'lead-1', agent: 'net11-lead', since: ago(60 * MIN), live: false, state: 'stopped' },
       }),
     }
-    const [lead] = agentBoard(roster([session('lead-1', { state: 'stopped' })]), [], statuses, NOW).leads
+    const [lead] = agentBoard(roster([session('lead-1', { state: 'stopped' })]), statuses, NOW).leads
     expect(lead!.gone).toBe(true)
     expect(lead!.plans[0]).toMatchObject({ withLead: 0, toPerson: 1 })
   })
 })
 
 describe('missingPlans', () => {
-  it('names every claimed or runner plan whose status the store does not hold', () => {
+  it('names every claimed plan whose status the store does not hold', () => {
     expect(missingPlans(
-      roster([session('s', { claims: [claim('b', 'n')] })], [claim('c', 'u')]),
-      [runner('a'), runner('d')],
+      roster([session('s', { claims: [claim('b', 'n')] }), session('t', { claims: [claim('d', 'm')] })], [claim('c', 'u')]),
       { d: plan('d', []) },
-    )).toEqual(['a', 'b', 'c'])
+    )).toEqual(['b', 'c'])
   })
 })

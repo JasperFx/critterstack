@@ -8,7 +8,7 @@ import MarkdownView from '@/components/MarkdownView.vue'
 import { currentActor } from '@/lib/actor'
 import type { NeedsHumanItem } from '@/lib/needsHuman'
 import { fetchNodeDetail, nodeControl } from '@/lib/nodeDetail'
-import { actionOf, follow, headline, position, queueItems, step } from '@/lib/personQueue'
+import { actionOf, follow, headline, position, step } from '@/lib/personQueue'
 
 /**
  * What waits on you, one at a time (stoat#223): the ⚑'s own list, walked with Previous and Next (or ← → / j k), and each item ready
@@ -22,7 +22,7 @@ const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
 const visible = computed({ get: () => props.open, set: (value: boolean) => { if (!value) emit('close') } })
 
-const queue = computed(() => queueItems(props.items))
+const queue = computed(() => props.items)
 const cursor = ref<string | null>(null)
 const cleared = ref(0)
 const working = ref(false)
@@ -150,7 +150,7 @@ onUnmounted(() => host.removeEventListener?.('keydown', listener))
 
       <div v-else-if="action === 'approve'" class="bm-queue-actions">
         <button type="button" class="bm-queue-primary" data-testid="queue-approve" :disabled="working" @click="control('approve')">Approve for agents</button>
-        <span class="bm-muted">The runner may claim it once it is ready.</span>
+        <span class="bm-muted">An agent may claim it once it is ready.</span>
       </div>
 
       <template v-else-if="action === 'mark-done'">

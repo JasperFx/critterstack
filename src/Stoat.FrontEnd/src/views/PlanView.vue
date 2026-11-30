@@ -7,8 +7,6 @@ import { PLAN_VIEWS, planViewOf, viewParam, type PlanViewKey } from '@/lib/planV
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import YamlView from '@/components/YamlView.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
-import PlanRunnerPanel from '@/components/PlanRunnerPanel.vue'
-import ResumeCommand from '@/components/ResumeCommand.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
 import { historyWhen, liveProgress as cardLiveProgress } from '@/lib/cardProgress'
 import { prAction } from '@/lib/prLine'
@@ -19,33 +17,15 @@ import ReviewFindings from '@/components/ReviewFindings.vue'
 import NodeEditor from '@/components/NodeEditor.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { opensZoom } from '@/lib/nodeDetail'
-import { costLabel, costTitle } from '@/lib/planCost'
 import { renamePlan, titleChanged, titleProblem } from '@/lib/planRename'
-import TokenUsage from '@/components/TokenUsage.vue'
 import PlanBandHeader from '@/components/PlanBandHeader.vue'
 import { bandLayout, bandOrder, bandName, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
 import PlanNeedsBar from '@/components/PlanNeedsBar.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
-import SessionLimitsBar from '@/components/SessionLimitsBar.vue'
-import { setSessionLimit } from '@/lib/sessionLimits'
-import AgentCapControl from '@/components/AgentCapControl.vue'
 import { mergePolicyIcon } from '@/lib/machineControls'
 import type { NodeEditorRequest } from '@/lib/nodeAuthoring'
-import {
-  behindLine,
-  fetchPlanRunners,
-  launchHold,
-  loadRunnersCollapsed,
-  resumeFor,
-  runnerFor,
-  runnerOfNode,
-  saveRunnersCollapsed,
-  sendPlanRunnerCommand,
-  setCiMode,
-  type AgentResume,
-  type PlanRunner,
-  type PlanRunnerCommandKind,
-} from '@/lib/planRunners'
+import { launchHold } from '@/lib/launchHold'
+import { setCiMode } from '@/lib/ciMode'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useScrolledPast } from '@/composables/useScrolledPast'
 import { currentActor } from '@/lib/actor'
@@ -121,8 +101,6 @@ onMounted(() => {
     ticks++
     if (ciInFlight.value || ticks % (POLL_MS / CI_POLL_MS) === 0) void plans.fetchStatus(props.slug)
   }, CI_POLL_MS)
-  void loadRunners()
-  runnerTimer = setInterval(() => void loadRunners(), RUNNER_POLL_MS)
 })
 
 // The route reuses this page from one plan to the next, so the plan just opened is asked for here.
@@ -130,91 +108,7 @@ watch(() => props.slug, (slug) => void plans.fetchStatus(slug))
 
 onUnmounted(() => {
   if (timer !== null) clearInterval(timer)
-  if (runnerTimer !== null) clearInterval(runnerTimer)
 })
-
-/**
- * The plan's resident runner (stoat#102). Not pushed, so polled while the page is open: a press is
- * acknowledged within a poll, which is fast enough for Start and Pause.
- */
-const RUNNER_POLL_MS = 3_000
-let runnerTimer: ReturnType<typeof setInterval> | null = null
-const runners = ref<PlanRunner[]>([])
-const runner = computed(() => runnerFor(runners.value, props.slug))
-/**
- * The plan's runners that have something to say beyond their band header (stoat#235): callouts, a usage limit, a base that moved.
- * They stand open above the board, so folding or banding never hides a give-up or a drift.
- */
-const speakingRunners = computed(() => runners.value.filter((r) =>
-  r.plan === props.slug && r.connected && (r.callouts.length > 0 || r.state === 'limited' || behindLine(r) !== null)))
-
-/** Start all and Pause all in the plan's sticky bar (stoat#235): only when some connected runner can move. */
-const planRunners = computed(() => runners.value.filter((r) => r.plan === props.slug && r.connected))
-const anyPaused = computed(() => planRunners.value.some((r) => r.state === 'paused'))
-const anyRunning = computed(() => planRunners.value.some((r) => r.state !== 'paused' && r.state !== 'stopping' && r.state !== 'stopped'))
-
-/** The plan has a runner row per repository (stoat#198), so each band header carries its runner. */
-const banded = computed(() => (status.value?.runners?.length ?? 0) > 0)
-
-/** A lone runner's panel folded to a line (stoat#207), for a server with no runner rows. Callouts never fold. */
-const runnersCollapsed = ref(loadRunnersCollapsed())
-
-function toggleRunners(): void {
-  runnersCollapsed.value = !runnersCollapsed.value
-  saveRunnersCollapsed(runnersCollapsed.value)
-}
-
-async function loadRunners(): Promise<void> {
-  try {
-    runners.value = await fetchPlanRunners()
-  } catch {
-    // Keep the last answer; the graph does not depend on it.
-  }
-}
-
-async function commandRunner(kind: PlanRunnerCommandKind, node: string | null = null, runnerId?: string): Promise<void> {
-  // A node's command goes to the runner holding it (stoat#198): a plan can have one per repository.
-  const nodeStatus = node ? status.value?.nodes.find((x) => x.id === node) : undefined
-  const target = runnerId ?? (nodeStatus ? runnerOfNode(runners.value, props.slug, nodeStatus) : runner.value)?.runnerId
-  if (!target) return
-  const sent = await sendPlanRunnerCommand(target, kind, node, currentActor())
-  if (!sent.ok) ElMessage.error(`The runner did not take it: ${sent.reason}`)
-  await loadRunners()
-}
-
-/** Start all or Pause all (stoat#198): every connected runner of the plan the command can move. */
-async function commandAll(kind: 'start' | 'pause'): Promise<void> {
-  const movable = runners.value.filter((r) => r.plan === props.slug && r.connected && (kind === 'start' ? r.state === 'paused' : r.state !== 'paused' && r.state !== 'stopping'))
-  await Promise.all(movable.map((r) => sendPlanRunnerCommand(r.runnerId, kind, null, currentActor())))
-  await loadRunners()
-}
-
-/** How to answer the agent the runner last ran on this node, when a callout of it carries one (stoat#113). */
-function resumeOf(node: NodeStatus): AgentResume | null {
-  return node.plan === props.slug ? resumeFor(runnerOfNode(runners.value, props.slug, node), node.id) : null
-}
-
-/** A node a live runner can restart: one it is running, or one it gave up on. */
-function restartable(node: NodeStatus): boolean {
-  const r = runnerOfNode(runners.value, props.slug, node)
-  if (!r || !r.connected || node.plan !== props.slug) return false
-  return r.running.includes(node.id) || r.callouts.some((c) => c.kind === 'give-up' && c.node === node.id)
-}
-
-async function restart(node: NodeStatus): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      runnerOfNode(runners.value, props.slug, node)?.running.includes(node.id)
-        ? `The agent working '${node.id}' is stopped, its claim released, and the node launched again from a fresh attempt. Its worktree stays.`
-        : `'${node.id}' is launched again from a fresh attempt.`,
-      'Restart this node?',
-      { confirmButtonText: 'Restart', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
-    )
-  } catch {
-    return
-  }
-  await commandRunner('restart-node', node.id)
-}
 
 const status = computed(() => plans.statusOf(props.slug))
 
@@ -299,17 +193,15 @@ const bandOfCard = computed(() => new Map(bands.value.flatMap((band) => band.car
 
 /**
  * Under a lens, a band with nothing at full strength folds to its header (stoat#238). A person can open or fold any band for this
- * visit, one at a time or all at once from the plan's bar; a band whose runner is calling out never folds, so a give-up or a drift
- * stays in sight.
+ * visit, one at a time or all at once from the plan's bar.
  */
 const openedBands = ref(new Set<string | null>())
 const foldedBands = ref(new Set<string | null>())
-const callingBands = computed(() => new Set<string | null>(speakingRunners.value.filter((r) => r.callouts.length > 0).map((r) => r.repository)))
 const collapsed = computed(() => collapsedBands(
   bands.value,
   new Set([...highlighted.value, ...traced.value.nodes]),
   lens.value !== 'all',
-  new Set([...openedBands.value, ...callingBands.value]),
+  openedBands.value,
   foldedBands.value,
 ))
 
@@ -378,18 +270,17 @@ function placeOf(id: string): { slot: number; top: number; height: number } {
   return places.value.get(id) ?? { slot: 0, top: 0, height: CARD_H }
 }
 
-/** What a band's header says: its row and runner, its own cards' counts and go-aheads, and the repository's limit. */
+/** What a band's header says: its own cards' counts and go-aheads, and whether the repository's CI is on. */
 function bandHeadOf(repository: string | null, cards: { id: string; col: number; row: number }[]) {
-  const row = (status.value?.runners ?? []).find((r) => r.repository === repository) ?? null
   const own = cards.map((c) => c.id).filter((id) => !isBorrowed(id)).map((id) => nodeById.value.get(id)!)
+  const withCi = own.filter((n) => n.kind === 'issue' || n.kind === 'pr')
   return {
-    row,
-    runner: row?.runner ? runners.value.find((r) => r.runnerId === row.runner!.runnerId) ?? null : null,
     done: own.filter((n) => n.status === 'done').length,
     total: own.length,
     ready: own.filter((n) => showsReady(n)).length,
     approvals: cardApprovals(cards, nodeById.value, props.slug),
-    limit: repository === null ? null : (status.value?.limits ?? []).find((l) => l.scope === repository) ?? null,
+    ciApplies: withCi.length > 0,
+    ciOff: withCi.find((n) => n.ciOff)?.ciOff ?? null,
     borrowedOnly: own.length === 0,
   }
 }
@@ -583,29 +474,13 @@ function sourceLabel(source: string): string {
  * an unattended agent starts on open-ended work. Given here, by a person; there is deliberately no
  * agent-facing way to give it.
  */
-/** A one-click hold (stoat#197): no new work, on every plan, until someone releases it. Work already running carries on. */
-async function holdWork(repository: string | null): Promise<void> {
-  let reason = ''
-  try {
-    const answer = await ElMessageBox.prompt(`Why? Every held node says this, so people know when it can lift.`, `Hold ${repository ?? 'the whole machine'}?`, {
-      confirmButtonText: 'Hold', cancelButtonText: 'Cancel',
-    })
-    reason = (answer as { value?: string }).value ?? ''
-  } catch {
-    return
-  }
-  const sent = await setSessionLimit({ repository, limit: 0, reason, by: currentActor() })
-  if (!sent.ok) ElMessage.error(`The hold did not land: ${sent.reason}`)
-  await plans.fetchStatus(props.slug)
-}
-
 /** A repository's CI off on purpose, or back on (stoat#224): with it off nothing waits for checks, and only merge-on-green cards merge without them. */
 async function setRepositoryCi(repository: string, off: boolean): Promise<void> {
   let reason = ''
   if (off) {
     try {
       const answer = await ElMessageBox.prompt(
-        'Agents will stop waiting for checks and prove their changes locally. Manual-review PRs still wait for you; only merge-on-green cards merge without CI.',
+        'Nothing waits for checks, and changes are proved locally. Manual-review PRs still wait for you; only merge-on-green cards merge without CI.',
         `Turn CI off for ${repository}?`,
         { confirmButtonText: 'Turn off', cancelButtonText: 'Cancel', inputPlaceholder: 'Why, e.g. "Actions queue; CI gates the release only"' },
       )
@@ -619,14 +494,14 @@ async function setRepositoryCi(repository: string, off: boolean): Promise<void> 
   await plans.fetchStatus(props.slug)
 }
 
-/** Whether this plan's runners create issues (stoat#193). A person's call: an issue may be public. */
+/** Whether agents may create this plan's issues (stoat#193). A person's call: an issue may be public. */
 async function toggleRealize(): Promise<void> {
   const on = !status.value?.realizeIssues
   if (on) {
     try {
       await ElMessageBox.confirm(
-        "A runner will create a GitHub issue, from its title and brief, for each unbound node you approve here. That's an action in the node's repository.",
-        'Let runners create issues?',
+        "An agent may create a GitHub issue, from its title and brief, for each unbound node you approve here. That's an action in the node's repository.",
+        'Let agents create issues?',
         { confirmButtonText: 'Let them', cancelButtonText: 'Keep binding by hand', type: 'warning', autofocus: false },
       )
     } catch {
@@ -642,7 +517,7 @@ async function toggleRealize(): Promise<void> {
   await plans.fetchStatus(props.slug)
 }
 
-/** A worker said it left work out (stoat#200): a person accepts it as enough. To send it back, restart the node or add a node for the rest. */
+/** A worker said it left work out (stoat#200): a person accepts it as enough. To send it back, add a node for the rest. */
 async function acceptPartial(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
@@ -698,12 +573,12 @@ async function toggleDone(node: NodeStatus): Promise<void> {
   else await setApproval(node, 'POST', { by: currentActor() }, 'done')
 }
 
-/** The fix-base need's button (stoat#260): only while no runner in that repository is up to propose the fix itself. */
+/** The fix-base need's button (stoat#260), while the red has no fix node. */
 function offersFix(node: NodeStatus): boolean {
-  return offersBaseFix(node, status.value?.runners)
+  return offersBaseFix(node)
 }
 
-/** Add the fix node a runner would have proposed, as this person. It still waits for a go-ahead. */
+/** Add the fix node, as this person. It still waits for a go-ahead. */
 async function proposeFix(node: NodeStatus): Promise<void> {
   const sent = await addBaseFix(node.plan, node.id, currentActor())
   if (!sent.ok) ElMessage.error(`No fix node added: ${sent.reason}`)
@@ -774,8 +649,8 @@ async function withdrawCards(ids: string[]): Promise<void> {
 }
 
 /**
- * Expedite (stoat#131): the plan runner launches this node ahead of every other, whatever its leverage. A person's,
- * like the go-ahead: no agent-facing way to set it. It never skips the go-ahead, a dependency or a shared resource.
+ * Expedite (stoat#131): this node comes first among the ready nodes, whatever its leverage. A person's, like the
+ * go-ahead. It never skips the go-ahead, a dependency or a shared resource.
  */
 async function toggleExpedite(node: NodeStatus): Promise<void> {
   if (node.expedited) await setApproval(node, 'DELETE', undefined, 'expedite')
@@ -783,8 +658,8 @@ async function toggleExpedite(node: NodeStatus): Promise<void> {
 }
 
 /**
- * Keep a node for a cloud agent (stoat#140): the plan runner never takes a local slot for it, and hands it to its
- * --cloud-launcher when it has one. A person's mark; a node the plan itself declares `agent: cloud` is changed by editing it.
+ * Keep a node for a cloud agent (stoat#140). A person's mark; a node the plan itself declares `agent: cloud` is changed by
+ * editing it.
  */
 async function toggleCloud(node: NodeStatus): Promise<void> {
   if (node.cloud?.declared && node.cloud.by === 'plan') {
@@ -805,10 +680,10 @@ async function toggleMachineUse(node: NodeStatus, change: { heavy?: boolean; exc
 
 /** The ☁ button's tooltip (stoat#140). */
 function cloudTitle(node: NodeStatus): string {
-  if (!node.cloud) return 'Keep this node for a cloud agent: the plan runner takes no local slot for it, and hands it to its --cloud-launcher if it has one'
+  if (!node.cloud) return 'Keep this node for a cloud agent, not one on this machine'
   return node.cloud.by === 'plan'
     ? 'The plan keeps this node for a cloud agent (agent: cloud). Edit the node to run it locally.'
-    : `Kept for a cloud agent by ${node.cloud.by}: the plan runner takes no local slot for it. Click to take it back.`
+    : `Kept for a cloud agent by ${node.cloud.by}. Click to take it back.`
 }
 
 /**
@@ -910,7 +785,7 @@ async function nodeSaved(): Promise<void> {
 
 /**
  * How an issue or pr node's PR lands, set per node from its pill: reviewed by a person (the default),
- * or merged by the plan runner as soon as Stoat sees its CI green. Turning review OFF asks first,
+ * or merged as soon as its CI is green, with no review. Turning review OFF asks first,
  * because it removes the one look a person gets before the change reaches the default branch.
  */
 function mergePolicyOf(node: NodeStatus): 'manual-review' | 'merge-on-green' {
@@ -918,7 +793,7 @@ function mergePolicyOf(node: NodeStatus): 'manual-review' | 'merge-on-green' {
 }
 
 function hasMergePolicy(node: NodeStatus, id: string): boolean {
-  // A consume's policy is its pin-bump PR's (stoat#226), so it has one once the runner has opened that PR.
+  // A consume's policy is its pin-bump PR's (stoat#226), so it has one once that PR is recorded.
   const opensPrs = node.kind === 'issue' || node.kind === 'pr' || (node.kind === 'consume' && (node.prs?.length ?? 0) > 0)
   return opensPrs && !isBorrowed(id) && !['done', 'merged', 'closed'].includes(node.status)
 }
@@ -934,7 +809,7 @@ async function toggleMergePolicy(node: NodeStatus): Promise<void> {
   if (next === 'merge-on-green') {
     try {
       await ElMessageBox.confirm(
-        `The plan runner will merge ${mergedPr(node)} as soon as its CI is green, with no review by a person. A PR with no CI, failing CI, or two PRs for one issue still wait for you.`,
+        `With merge on green, ${mergedPr(node)} may be merged as soon as its CI is green, with no review by a person.`,
         'Merge on green?',
         { confirmButtonText: 'Auto-merge', cancelButtonText: 'Keep review', type: 'warning', autofocus: false },
       )
@@ -967,7 +842,7 @@ async function allowAsserted(node: NodeStatus): Promise<void> {
 async function reverify(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `'${node.id}' goes stale and ready again: its last pass stops counting, and the plan runner verifies it afresh. Its evidence and grants stay.`,
+      `'${node.id}' goes stale and ready again: its last pass stops counting until it is verified afresh. Its evidence and grants stay.`,
       'Verify this gate again?',
       { confirmButtonText: 'Re-verify', cancelButtonText: 'Keep it done', type: 'warning', autofocus: false },
     )
@@ -1288,7 +1163,7 @@ const peeked = computed(() => (peeking.value && cursor.value ? nodeById.value.ge
 const actionsOpen = ref(false)
 
 function actionsOf(node: NodeStatus, id: string) {
-  return nodeActions({ node, borrowed: isBorrowed(id), restartable: restartable(node), hasMergePolicy: hasMergePolicy(node, id), offersBaseFix: offersFix(node) })
+  return nodeActions({ node, borrowed: isBorrowed(id), hasMergePolicy: hasMergePolicy(node, id), offersBaseFix: offersFix(node) })
 }
 
 const targetActions = computed(() => (target.value && targetId.value ? actionsOf(target.value, targetId.value) : []))
@@ -1356,7 +1231,6 @@ async function runAction(id: NodeActionId): Promise<void> {
     case 'send-back': return sendBackPartial(node)
     case 'accept-stale': return acceptStalePass(node)
     case 'take-back-stale': return takeBackStalePass(node)
-    case 'restart': return restart(node)
     case 'answer': return answer(node)
     case 'done': return toggleDone(node)
     case 'base-fix': return proposeFix(node)
@@ -1417,12 +1291,11 @@ function foldCursorBand(): void {
   const band = bandOfCard.value.get(targetId.value!)
   if (band === undefined) return
   if (collapsed.value.has(band)) openBand(band)
-  else if (callingBands.value.has(band)) say(`${bandName(band)}'s runner is calling out, so its band stays open.`)
   else foldBand(band)
 }
 
 function toggleAllBands(): void {
-  if (bands.value.some((b) => !collapsed.value.has(b.repository) && !callingBands.value.has(b.repository))) collapseAllBands()
+  if (bands.value.some((b) => !collapsed.value.has(b.repository))) collapseAllBands()
   else expandAllBands()
 }
 
@@ -1447,7 +1320,6 @@ const cardKeys: Partial<Record<ShortcutId, () => unknown>> = {
   expedite: () => runAction('expedite'),
   merge: () => runAction('merge'),
   partial: () => runAction('partial'),
-  restart: () => runAction('restart'),
   answer: () => runAction('answer'),
   pr: () => runAction('pr'),
   issue: () => runAction('issue'),
@@ -1563,17 +1435,9 @@ watch([view, status], () => {
           <router-link :to="{ name: 'agent', params: { sessionId: status.lead.session } }">{{ leadLabel(status.lead) }}</router-link>
           <button type="button" class="bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
         </span>
-        <!-- stoat#178: what the plan's agents have cost so far, from each attempt's reported cost; stoat#209: its tokens one press away. -->
-        <el-popover v-if="status?.usage?.length" trigger="click" placement="bottom-start" width="auto">
-          <template #reference>
-            <el-button size="small" data-testid="plan-cost" :title="costTitle">{{ costLabel(status) ?? 'tokens' }} ▾</el-button>
-          </template>
-          <TokenUsage :usage="status.usage" />
-        </el-popover>
-        <span v-else-if="costLabel(status)" class="bm-plan-cost" data-testid="plan-cost" :title="costTitle">{{ costLabel(status) }}</span>
       </div>
       <div class="bm-plan-controls">
-        <!-- A toggle that reads as one (stoat#236): the machine's hold moved to the top bar, since it holds every plan. -->
+        <!-- A toggle that reads as one (stoat#236). -->
         <button
           type="button"
           class="bm-plan-toggle"
@@ -1581,14 +1445,13 @@ watch([view, status], () => {
           :aria-pressed="!!status?.realizeIssues"
           data-test="realize-issues"
           :title="status?.realizeIssues
-            ? 'Runners create the issue for a node you approve. Click to stop.'
-            : 'Let runners create the issue for an unbound node you approve, from its title and brief. Issues may be public.'"
+            ? 'Agents may create the issue for a node you approve. Click to stop.'
+            : 'Let agents create the issue for an unbound node you approve, from its title and brief. Issues may be public.'"
           @click="toggleRealize"
-        ><span class="bm-plan-toggle-icon" aria-hidden="true">⚙</span> runners create issues: {{ status?.realizeIssues ? 'on' : 'off' }}</button>
+        ><span class="bm-plan-toggle-icon" aria-hidden="true">⚙</span> agents create issues: {{ status?.realizeIssues ? 'on' : 'off' }}</button>
       </div>
     </div>
 
-    <SessionLimitsBar v-if="status?.limits?.length" :limits="status.limits" @changed="plans.fetchStatus(slug)" />
     <div ref="needsMark" class="bm-plan-needs-mark">
       <PlanNeedsPanel
         v-if="status?.needs"
@@ -1603,27 +1466,6 @@ watch([view, status], () => {
       <PlanNeedsBar v-if="status?.needs && needsPassed" :needs="status.needs" @jump="bringIntoView" />
     </div>
 
-    <!-- Each repository's runner heads its band on the board (stoat#235); a runner with something more to say (callouts, a usage
-         limit, a base that moved) also stands open here, so nothing it waits on a person for is ever folded or banded away. -->
-    <template v-if="banded">
-      <PlanRunnerPanel
-        v-for="r in speakingRunners"
-        :key="r.runnerId"
-        :plan="slug"
-        :runner="r"
-        @command="(kind, node) => commandRunner(kind, node ?? null, r.runnerId)"
-        @answer="(node) => chat.open(slug, node)"
-      />
-    </template>
-    <PlanRunnerPanel
-      v-else-if="status"
-      :plan="slug"
-      :runner="runner"
-      :collapsed="runnersCollapsed"
-      @toggle="toggleRunners"
-      @command="(kind, node) => commandRunner(kind, node ?? null)"
-      @answer="(node) => chat.open(slug, node)"
-    />
 
     <PlanAgents v-if="status" :status="status" class="bm-plan-page-agents" />
 
@@ -1695,12 +1537,9 @@ watch([view, status], () => {
       </div>
       <!-- The plan's own controls, where they stay in reach however far down the board a person is (stoat#235). -->
       <div class="bm-plan-bar-controls">
-        <button v-if="anyPaused" type="button" class="bm-plan-bar-button" data-test="start-all" title="Start every paused runner of this plan" @click="commandAll('start')">Start all</button>
-        <button v-if="anyRunning" type="button" class="bm-plan-bar-button" data-test="pause-all" title="Pause every runner of this plan: no new claims; agents already out there finish" @click="commandAll('pause')">Pause all</button>
         <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="expand-all" :title="withKey('Open every repository\'s band', 'bands.all')" @click="expandAllBands">Expand all</button>
-        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" :title="withKey('Fold every repository\'s band to its header (a band whose runner is calling out stays open)', 'bands.all')" @click="collapseAllBands">Collapse all</button>
+        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" :title="withKey('Fold every repository\'s band to its header', 'bands.all')" @click="collapseAllBands">Collapse all</button>
         <button type="button" class="bm-plan-bar-button" data-test="find-card" :title="withKey('Find a card by id, title, or issue or PR number', 'search')" @click="openSearch">⌕ find</button>
-        <AgentCapControl :slug="slug" :cap="status.agentCap ?? null" @changed="plans.fetchStatus(slug)" />
       </div>
       </div>
     </nav>
@@ -1735,7 +1574,7 @@ watch([view, status], () => {
           >
             <div class="bm-band-sticky">
               <!-- A disclosure arrow first on the band's line: a person folds or opens any band (stoat#205), and under a lens a band with
-                   nothing at full strength starts folded (stoat#238). A band whose runner is calling out never folds, so it has none. -->
+                   nothing at full strength starts folded (stoat#238). -->
               <button
                 v-if="g.folded"
                 type="button"
@@ -1747,7 +1586,7 @@ watch([view, status], () => {
                 @click="openBand(g.band.repository)"
               >▶</button>
               <button
-                v-else-if="!callingBands.has(g.band.repository)"
+                v-else
                 type="button"
                 class="bm-band-fold"
                 data-test="band-fold"
@@ -1758,8 +1597,6 @@ watch([view, status], () => {
                 :plan="slug"
                 :repository="g.band.repository"
                 v-bind="bandHeadOf(g.band.repository, g.band.cards)"
-                @command="(kind, runnerId) => commandRunner(kind, null, runnerId)"
-                @hold="holdWork"
                 @ci="setRepositoryCi"
                 @approve="approveCards"
                 @withdraw="withdrawCards"
@@ -1812,7 +1649,7 @@ watch([view, status], () => {
               :node="nodeById.get(placed.id)!"
               :borrowed="isBorrowed(placed.id)"
               :progress="liveProgress(nodeById.get(placed.id)!)"
-              :hold="launchHold(nodeById.get(placed.id)!, runner)"
+              :hold="launchHold(nodeById.get(placed.id)!)"
               :warnings="eventModel.warnings"
               shortcuts
               @answer="answer"
@@ -1832,8 +1669,8 @@ watch([view, status], () => {
                   class="bm-node-expedite"
                   :class="{ 'is-expedited': !!nodeById.get(placed.id)!.expedited }"
                   :title="nodeById.get(placed.id)!.expedited
-                    ? withKey(`expedited by ${nodeById.get(placed.id)!.expedited!.by}: the plan runner launches it next. Click to take it back.`, 'expedite')
-                    : withKey('Expedite: the plan runner launches this node next, ahead of everything else ready (it still needs its go-ahead)', 'expedite')"
+                    ? withKey(`expedited by ${nodeById.get(placed.id)!.expedited!.by}: it comes first among the ready nodes. Click to take it back.`, 'expedite')
+                    : withKey('Expedite: put this node first among the ready nodes (it still needs its go-ahead)', 'expedite')"
                   @click="toggleExpedite(nodeById.get(placed.id)!)"
                 >⇡</button>
                 <button
@@ -1919,7 +1756,7 @@ watch([view, status], () => {
                       v-else
                       type="button"
                       class="bm-node-approve"
-                      :title="withKey('Give the agent loop the go-ahead to claim this issue (stoat run-plan)', 'approve')"
+                      :title="withKey('Give agents the go-ahead to claim this issue', 'approve')"
                       @click="approve(nodeById.get(placed.id)!)"
                     >
                       approve for agents
@@ -1931,8 +1768,8 @@ watch([view, status], () => {
                     class="bm-node-merge"
                     :class="`is-${mergePolicyOf(nodeById.get(placed.id)!)}`"
                     :title="mergePolicyOf(nodeById.get(placed.id)!) === 'merge-on-green'
-                      ? withKey('Merge on green: the plan runner merges the PR once its CI is green. Click to require a person\'s review again.', 'merge')
-                      : withKey('Manual review: a person reviews and merges the PR. Click to let the runner merge it once its CI is green.', 'merge')"
+                      ? withKey('Merge on green: the PR may be merged once its CI is green, with no review. Click to require a person\'s review again.', 'merge')
+                      : withKey('Manual review: a person reviews and merges the PR. Click to let it merge once its CI is green.', 'merge')"
                     :aria-label="mergePolicyOf(nodeById.get(placed.id)!) === 'merge-on-green' ? 'merge on green' : 'manual review'"
                     @click="toggleMergePolicy(nodeById.get(placed.id)!)"
                   >
@@ -1946,16 +1783,6 @@ watch([view, status], () => {
                     :title="nodeById.get(placed.id)!.kind === 'test-run-gate' ? 'The findings on this gate\'s red: accept each as fix work, or reject it' : 'The review\'s findings: accept, edit or reject each one'"
                     @click="reviewing = placed.id"
                   >{{ reviewLabel(nodeById.get(placed.id)!.review) }}</button>
-                  <ResumeCommand v-if="resumeOf(nodeById.get(placed.id)!)" :resume="resumeOf(nodeById.get(placed.id)!)!" compact />
-                  <button
-                    v-if="restartable(nodeById.get(placed.id)!)"
-                    type="button"
-                    class="bm-node-approve bm-node-restart"
-                    :title="withKey('Stop this node\'s agent, release its claim and launch it again', 'restart')"
-                    @click="restart(nodeById.get(placed.id)!)"
-                  >
-                    {{ resumeOf(nodeById.get(placed.id)!) ? '↻' : '↻ restart' }}
-                  </button>
                   <template v-if="nodeById.get(placed.id)!.kind === 'test-run-gate' && !isBorrowed(placed.id)">
                     <span
                       v-if="nodeById.get(placed.id)!.evidence"
@@ -2243,7 +2070,7 @@ watch([view, status], () => {
 }
 
 /* How the node's PR lands (merge policy): a quiet outline when a person reviews, the running colour
-   when the runner merges it on green, since that is the one where something happens on its own. */
+   when it merges on green, since that is the one where something happens on its own. */
 .bm-node-merge {
   flex-shrink: 0;
   white-space: nowrap;
@@ -2288,7 +2115,7 @@ watch([view, status], () => {
   font-size: 11px;
   line-height: 16px;
   /* One line like its neighbours: "gate exec" wrapping to two doubled the links row on a failed
-     gate (restart + evidence + allow asserted), and the card squeezed every other row to fit. */
+     gate (evidence + allow asserted), and the card squeezed every other row to fit. */
   white-space: nowrap;
   color: var(--stoat-neutral-300);
   background: var(--stoat-surface-soft);
@@ -2378,16 +2205,6 @@ watch([view, status], () => {
 
 .bm-go-worked {
   margin-left: auto;
-}
-
-/* stoat#178: the plan's running cost. */
-.bm-plan-cost {
-  font-size: 12px;
-  color: var(--bm-menu-text);
-  border: 1px solid var(--stoat-neutral-800);
-  border-radius: 10px;
-  padding: 1px 8px;
-  white-space: nowrap;
 }
 
 /* stoat#120: the plan's lead agent, beside the title. */
@@ -2524,7 +2341,7 @@ watch([view, status], () => {
   color: var(--stoat-accent-300);
 }
 
-/* Expedited (stoat#131): the runner's next launch, so it reads as the running colour, like auto-merge. */
+/* Expedited (stoat#131): next among the ready nodes, so it reads as the running colour, like auto-merge. */
 .bm-node-expedite.is-expedited {
   color: var(--bm-state-running);
   font-weight: 700;
@@ -2972,7 +2789,7 @@ a.bm-activity-by:hover {
   margin-top: auto;
   display: flex;
   align-items: center;
-  /* 6px, not 10: a failed gate's three (restart, evidence, allow asserted) need the room. */
+  /* 6px, not 10: a failed gate's controls (evidence, allow asserted) need the room. */
   gap: 6px;
   min-width: 0;
   overflow: hidden;

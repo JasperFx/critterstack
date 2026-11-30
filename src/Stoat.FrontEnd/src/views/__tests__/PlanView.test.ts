@@ -110,7 +110,6 @@ let summaries: PlanSummary[]
 let history: unknown[]
 let timeline: unknown[]
 let requests: Sent[]
-let planRunners: unknown[] = []
 
 function json(code: number, value: unknown) {
   return Promise.resolve({ ok: code >= 200 && code < 300, status: code, json: () => Promise.resolve(value), text: () => Promise.resolve(String(value)) } as Response)
@@ -122,8 +121,6 @@ function stubFetch() {
     const method = init?.method ?? 'GET'
     requests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
     if (url.includes('/approve') || url.includes('/expedite') || url.includes('/cloud') || url.includes('/allow-asserted') || url.includes('/reverify') || url.includes('/answer') || url.endsWith('/merge') || url.endsWith('/machine-use')) return json(approveCode, approveBody)
-    if (url === '/api/plans/runners') return json(200, planRunners)
-    if (url.startsWith('/api/plans/runners/')) return json(202, { commandId: 'c1' })
     if (url === '/api/plans') return json(200, summaries)
     if (url === '/api/plans/train/status') return statusCode === 200 ? json(200, status) : json(statusCode, { errors: statusErrors })
     if (url === '/api/plans/train/history') return json(200, history)
@@ -273,14 +270,11 @@ describe('PlanView', () => {
         ],
         ready: [],
         borrowed: [],
-        runners: [
-          { repository: 'JasperFx/polecat', state: 'no-runner', detail: 'no runner', ready: 0, awaitingGoAhead: 0, working: [], runner: null },
-          { repository: 'JasperFx/marten', state: 'no-runner', detail: 'no runner', ready: 0, awaitingGoAhead: 0, working: [], runner: null },
-        ],
+        repositoryOrder: ['JasperFx/polecat', 'JasperFx/marten'],
       } as Partial<PlanStatus>)
       const page = await render()
 
-      // The runner rows' order, then the plan-level band.
+      // The server's repository order, then the plan-level band.
       expect(page.findAll('[data-test="band-head"]').map((h) => h.attributes('data-repository'))).toEqual(['JasperFx/polecat', 'JasperFx/marten', ''])
       const top = (title: string) => Number.parseInt(card(page, title).attributes('style')!.match(/top: (\d+)px/)![1]!, 10)
       expect(top('Title of polecat-take')).toBeLessThan(top('Title of marten-take'))
@@ -289,11 +283,6 @@ describe('PlanView', () => {
       const left = (title: string) => card(page, title).attributes('style')!.match(/left: (\d+)px/)![1]
       expect(left('Title of polecat-take')).toBe(left('Title of marten-take'))
       expect(left('Title of sdk')).toBe('0')
-      // No runner says so plainly, with its start command one press away.
-      expect(page.findAll('[data-test="band-state"]').map((x) => x.text())).toEqual(['no runner', 'no runner'])
-      expect(page.get('[data-test="row-command"]').attributes('title')).toContain('stoat run-plan train <a checkout of JasperFx/polecat>')
-      // Gone: the Runners section and the Ready chip row.
-      expect(page.find('[data-test="runner-rows"]').exists()).toBe(false)
       expect(page.find('.bm-ready-tag').exists()).toBe(false)
     })
 
@@ -434,18 +423,6 @@ describe('PlanView', () => {
       const [sent] = requestsTo('/accept-partial')
       expect(sent.method).toBe('DELETE')
       expect(sent.url).toContain('/api/plans/train/nodes/docs/accept-partial?by=')
-    })
-
-    it('says what a ready node is held back for instead of ready (stoat#101)', async () => {
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, claimedBy: null, claimHealth: null, waitingOn: ['postgres'] } : n)),
-      })
-      const page = await render()
-
-      const docs = card(page, 'Title of docs')
-      expect(docs.find('.bm-node-ready').text()).toBe('waiting on postgres')
-      expect(docs.find('.bm-node-ready').classes()).toContain('is-waiting-on')
-      expect(page.find('.bm-ready-tag').exists()).toBe(false)
     })
 
     it('badges only a stalled or orphaned claim, with the reason as its tooltip', async () => {
@@ -675,7 +652,6 @@ describe('PlanView', () => {
         if (url === '/api/plans/train/history') return json(200, history)
         if (url === '/api/plans/train/status') return json(200, status)
         if (url === '/api/plans') return json(200, summaries)
-        if (url === '/api/plans/runners') return json(200, [])
         return json(404, init ? {} : {})
       })
       const page = await render({ view: 'activity' })
@@ -714,39 +690,16 @@ describe('PlanView', () => {
       expect(requestsTo('/api/plans/jasperfx/status')).toHaveLength(1)
     })
 
-    it('keeps the tokens in a popover on the cost, and shows them with no cost to hang them on', async () => {
-      const usage = [{ model: 'claude-sonnet-5-5', input: 3400, output: 778200, cacheRead: 225800000, cacheWrite: 6100000, thinking: 0, costUsd: 54.95, total: 232681600 }]
-      status = trainStatus({ spentUsd: 54.96, costedAttempts: 46, usage })
-      let page = await render()
-      expect(page.get('button[data-testid="plan-cost"]').text()).toBe('$54.96 · 46 attempts ▾')
-      expect(page.get('[data-test="token-usage-row"]').text()).toContain('claude-sonnet-5-5')
-
-      status = trainStatus({ usage })
-      page = await render()
-      expect(page.get('button[data-testid="plan-cost"]').text()).toBe('tokens ▾')
-    })
-
-    it('shows a cost with no tokens as plain status, with nothing to press', async () => {
-      status = trainStatus({ spentUsd: 1.5, costedAttempts: 1 })
-      const page = await render()
-
-      expect(page.get('[data-testid="plan-cost"]').element.tagName).toBe('SPAN')
-    })
-
-    it("makes the plan's controls toggles that say whether they are on, and leaves the machine's hold to the top bar (stoat#236)", async () => {
+    it("makes the plan's controls toggles that say whether they are on (stoat#236)", async () => {
       const page = await render()
 
       const realize = page.get('[data-test="realize-issues"]')
       expect(realize.attributes('aria-pressed')).toBe('false')
-      expect(realize.text()).toContain('runners create issues: off')
-      expect(page.get('[data-test="agent-cap-pill"]').attributes('aria-pressed')).toBe('false')
-      expect(page.find('[data-test="hold-target"]').exists()).toBe(false)
+      expect(realize.text()).toContain('agents create issues: off')
 
-      status = trainStatus({ realizeIssues: true, agentCap: { cap: 2, inUse: 1, holders: [], full: false } })
+      status = trainStatus({ realizeIssues: true })
       const on = await render()
       expect(on.get('[data-test="realize-issues"]').attributes('aria-pressed')).toBe('true')
-      expect(on.get('[data-test="agent-cap-pill"]').attributes('aria-pressed')).toBe('true')
-      expect(on.get('[data-test="agent-cap-pill"]').text()).toContain('1 of 2 agents')
     })
 
     it('shows the agents working the plan above the graph, worst health first', async () => {
@@ -853,7 +806,7 @@ describe('PlanView', () => {
       expect(requestsTo('/merge')[0].body).toEqual({ merge: 'manual-review', by: 'jeremy' })
     })
 
-    it('shows a consume’s pin-bump PR and pills its merge policy, only once the runner has opened one (stoat#226)', async () => {
+    it('shows a consume’s pin-bump PR and pills its merge policy, only once it has one (stoat#226)', async () => {
       localStorage.setItem('stoat.by', 'jeremy')
       const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
       const bumpPr = { number: 40, url: 'https://github.com/JasperFx/wolverine/pull/40', state: 'open', checks: 'success',
@@ -1082,7 +1035,7 @@ describe('PlanView', () => {
   })
 
   describe('heavy and exclusive on a card (stoat#236)', () => {
-    it('marks a card heavy through its own endpoint, which keeps the go-ahead, and offers it on no card the runner never launches', async () => {
+    it('marks a card heavy through its own endpoint, which keeps the go-ahead, and offers it on no card of a kind no agent works', async () => {
       localStorage.setItem('stoat.by', 'jeremy')
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, expeditable: true } : n)),
@@ -1184,7 +1137,7 @@ describe('PlanView', () => {
     it("says a claim is held in the cloud and links the agent's session", async () => {
       status = trainStatus({
         nodes: trainStatus().nodes.map((n) =>
-          n.id === 'docs' ? { ...n, claimedBy: 'stoat-runner', claimWhere: 'cloud', claimLink: 'https://claude.ai/code/session_1' } : n),
+          n.id === 'docs' ? { ...n, claimedBy: 'claude', claimWhere: 'cloud', claimLink: 'https://claude.ai/code/session_1' } : n),
       })
       const page = await render()
 
@@ -1200,7 +1153,7 @@ describe('PlanView', () => {
       headline: 'Nothing is running. To continue:',
       actions: [
         { kind: 'merge', title: 'Merge', count: 1, items: [{ label: '#3301: Bump Marten', node: 'bump-marten', link: 'https://github.com/JasperFx/marten/pull/3301' }] },
-        { kind: 'start-runner', title: 'Start a runner', count: 1, items: [{ label: 'JasperFx/marten (2 ready)', command: 'stoat run-plan train <a checkout> --watch --paused' }] },
+        { kind: 'bump', title: 'Bump a package', count: 1, items: [{ label: 'Marten: 9.1.0 has shipped', command: 'dotnet add package Marten --version 9.1.0' }] },
       ],
     }
 
@@ -1278,7 +1231,7 @@ describe('PlanView', () => {
       await flushPromises()
       const bar = page.get('[data-test="plan-needs-bar"]')
       expect(bar.text()).toContain('Nothing is running. To continue:')
-      expect(page.findAll('[data-test="needs-bar-action"]').map((x) => x.text())).toEqual(['Merge 1', 'Start a runner 1'])
+      expect(page.findAll('[data-test="needs-bar-action"]').map((x) => x.text())).toEqual(['Merge 1', 'Bump a package 1'])
       // The panel stays where it is in the page.
       expect(page.find('.bm-plan-needs').exists()).toBe(true)
 
@@ -1307,7 +1260,7 @@ describe('PlanView', () => {
       const bar = page.get('[data-test="plan-needs-bar"]')
 
       expect(bar.findAll('[data-test="need-copy"]')).toHaveLength(1)
-      expect(bar.text()).toContain('stoat run-plan train')
+      expect(bar.text()).toContain('dotnet add package Marten')
 
       await bar.get('[data-test="need-jump"]').trigger('click')
       await flushPromises()
@@ -1587,74 +1540,12 @@ describe('PlanView', () => {
     })
   })
 
-  describe('runners on their bands (stoat#235)', () => {
-    afterEach(() => {
-      planRunners = []
-    })
-
-    const live = (runnerId: string, state: string) =>
-      ({ runnerId, host: 'box', projectDir: `/code/${runnerId}`, state, registeredAt: '2026-10-14T12:00:00Z', connected: true })
-    const row = (repository: string, state: string, overrides = {}) =>
-      ({ repository, state, detail: 'why', ready: 0, awaitingGoAhead: 0, working: [], runner: null, ...overrides })
-    const repositories = () => [
-      row('JasperFx/marten', 'paused', { runner: live('marten-1', 'paused') }),
-      row('JasperFx/polecat', 'paused', { runner: live('polecat-1', 'paused'), duplicates: ['polecat-1', 'polecat-2'] }),
-    ]
-    const polled = (runnerId: string, repository: string, overrides = {}) => ({
-      runnerId, plan: 'train', projectDir: `/code/${runnerId}`, repository, host: 'box', pid: 4242,
-      state: 'paused', connected: true, registeredAt: '2026-10-14T12:00:00Z', lastSeenAt: '2026-10-14T12:01:00Z',
-      running: [], commands: [], detail: null, callouts: [],
-      ...overrides,
-    })
-    const banded = () => trainStatus({
-      runners: repositories(),
-      nodes: [
-        node('marten-take', { repository: 'JasperFx/marten' }),
-        node('polecat-take', { repository: 'JasperFx/polecat' }),
-      ],
-      ready: [],
-      borrowed: [],
-    } as Partial<PlanStatus>)
-
-    it('heads each band with its runner, and names a duplicate runner there', async () => {
-      status = banded()
-      const page = await render()
-
-      const heads = page.findAll('[data-test="band-head"]')
-      expect(heads.map((h) => h.get('[data-test="band-state"]').text())).toEqual(['paused', 'paused'])
-      expect(heads[1]!.get('[data-test="runner-duplicate"]').text()).toContain('polecat-1, polecat-2')
-      expect(page.find('[data-test="runners-toggle"]').exists()).toBe(false)
-    })
-
-    it('starts one band\'s runner from its header, and every paused runner from the plan bar', async () => {
-      status = banded()
-      planRunners = [polled('marten-1', 'JasperFx/marten'), polled('polecat-1', 'JasperFx/polecat')]
-      const page = await render()
-
-      await page.findAll('[data-test="band-head"]')[0]!.get('[data-test="row-start"]').trigger('click')
-      await flushPromises()
-      expect(requestsTo('/api/plans/runners/').map((r) => r.url)).toEqual(['/api/plans/runners/marten-1/commands'])
-
-      requests.length = 0
-      await page.get('[data-test="start-all"]').trigger('click')
-      await flushPromises()
-      expect(requestsTo('/api/plans/runners/').map((r) => r.url).sort()).toEqual(['/api/plans/runners/marten-1/commands', '/api/plans/runners/polecat-1/commands'])
-    })
-
-    it('never bands a callout away: a runner with one stands open above the board', async () => {
-      status = banded()
-      planRunners = [polled('marten-1', 'JasperFx/marten', {
-        callouts: [{ kind: 'give-up', node: 'marten-take', detail: 'gave up after 3 attempts', at: '2026-10-14T12:00:00Z' }],
-      })]
-      const page = await render()
-
-      expect(page.get('.bm-runner-callouts').text()).toContain('gave up after 3 attempts')
-      expect(page.findAll('[data-test="band-head"]')[0]!.get('[data-test="band-callouts"]').text()).toBe('⚠ 1')
-    })
+  describe('bands per repository (stoat#235)', () => {
+    const order = ['JasperFx/marten', 'JasperFx/polecat']
 
     /** Marten's card needs you; Polecat's only waits. */
     const lensed = () => trainStatus({
-      runners: repositories(),
+      repositoryOrder: order,
       needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [] },
       nodes: [
         node('marten-take', { repository: 'JasperFx/marten', stance: 'you', stanceWhy: 'your go-ahead' }),
@@ -1679,16 +1570,8 @@ describe('PlanView', () => {
       expect(page.findAll('.bm-band')[1]!.find('[data-test="band-fold"]').exists()).toBe(true)
     })
 
-    it('never folds a band under All, or one whose runner is calling out (stoat#238)', async () => {
+    it('never folds a band under All (stoat#238)', async () => {
       status = lensed()
-      planRunners = [polled('polecat-1', 'JasperFx/polecat', {
-        callouts: [{ kind: 'drift', node: 'polecat-take', detail: 'main conflicts with the branch', at: '2026-10-14T12:00:00Z' }],
-      })]
-      const lensedPage = await render({ lens: 'you' })
-      expect(lensedPage.findAll('.bm-band')[1]!.attributes('data-folded')).toBeUndefined()
-      expect(lensedPage.find('[data-node-id="polecat-take"]').exists()).toBe(true)
-
-      planRunners = []
       const allPage = await render()
       await allPage.get('[data-test="lens-all"]').trigger('click')
       await flushPromises()
@@ -1697,7 +1580,7 @@ describe('PlanView', () => {
 
     it('lays each band out on only its own columns (stoat#238)', async () => {
       status = trainStatus({
-        runners: repositories(),
+        repositoryOrder: order,
         nodes: [
           node('marten-take', { repository: 'JasperFx/marten' }),
           node('polecat-take', { repository: 'JasperFx/polecat', dependsOn: ['marten-take'] }),
@@ -1712,13 +1595,13 @@ describe('PlanView', () => {
       expect(page.get('[data-node-id="marten-take"]').attributes('style')).toContain('left: 0px')
     })
 
-    it('says CI in one toggle that switches it (stoat#238)', async () => {
+    it('says CI in one toggle that switches it, read from the band’s own cards (stoat#238)', async () => {
       status = trainStatus({
-        runners: [
-          row('JasperFx/marten', 'paused', { runner: live('marten-1', 'paused') }),
-          row('JasperFx/polecat', 'paused', { runner: live('polecat-1', 'paused'), ciOff: { sentence: 'CI is off for the train.' } }),
+        repositoryOrder: order,
+        nodes: [
+          node('marten-take', { repository: 'JasperFx/marten' }),
+          node('polecat-take', { repository: 'JasperFx/polecat', ciOff: { by: 'jeremy', at: '2026-11-05T10:00:00Z', sentence: 'CI is off for the train.' } }),
         ],
-        nodes: [node('marten-take', { repository: 'JasperFx/marten' }), node('polecat-take', { repository: 'JasperFx/polecat' })],
         ready: [],
         borrowed: [],
       } as Partial<PlanStatus>)
@@ -1728,99 +1611,25 @@ describe('PlanView', () => {
       expect(marten!.findAll('[data-test="row-ci"]').map((b) => [b.text(), b.attributes('aria-pressed')])).toEqual([['● CI on', 'true']])
       expect(polecat!.findAll('[data-test="row-ci"]').map((b) => [b.text(), b.attributes('aria-pressed')])).toEqual([['◯ CI off', 'false']])
     })
-  })
 
-  describe('the plan\'s resident runner (stoat#102)', () => {
-    afterEach(() => {
-      planRunners = []
-    })
-
-    function liveRunner(overrides = {}) {
-      return {
-        runnerId: 'train-1', plan: 'train', projectDir: '/code/marten', repository: 'JasperFx/marten', host: 'box', pid: 4242,
-        state: 'running', connected: true, registeredAt: '2026-10-14T12:00:00Z', lastSeenAt: '2026-10-14T12:01:00Z',
-        running: ['bump-marten'], callouts: [], detail: null, commands: [],
-        ...overrides,
-      }
-    }
-
-    it('says how to start a runner when the plan has none', async () => {
-      const page = await render()
-      expect(page.find('.bm-runner').text()).toContain('no runner')
-    })
-
-    it('starts a paused runner with a POST that says who', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      planRunners = [liveRunner({ state: 'paused', running: [] })]
-      const page = await render()
-      requests = []
-
-      await page.find('.bm-runner-button').trigger('click')
-      await flushPromises()
-
-      const [start] = requestsTo('/api/plans/runners/train-1/commands')
-      expect(start).toEqual({ url: '/api/plans/runners/train-1/commands', method: 'POST', body: { kind: 'start', node: null, by: 'jeremy' } })
-    })
-
-    it('restarts a node the runner is working, after a confirm that says its agent is stopped', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      planRunners = [liveRunner()]
-      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const page = await render()
-      requests = []
-
-      expect(card(page, 'Title of docs').find('.bm-node-restart').exists()).toBe(false)
-      await card(page, 'Title of bump-marten').find('.bm-node-restart').trigger('click')
-      await flushPromises()
-
-      expect(confirm.mock.calls[0][0]).toContain("The agent working 'bump-marten' is stopped")
-      const [restart] = requestsTo('/api/plans/runners/train-1/commands')
-      expect(restart.body).toEqual({ kind: 'restart-node', node: 'bump-marten', by: 'jeremy' })
-    })
-
-    it('offers the resume on the card of a node whose agent the runner ran, and nowhere else (stoat#113)', async () => {
-      planRunners = [liveRunner({
-        callouts: [{ kind: 'give-up', node: 'bump-marten', detail: 'given up after 1 attempt(s)', at: 'x', resume: { session: 's-1', worktree: '/code/x-core-mode', command: 'cd /code/x-core-mode && claude --resume s-1' } }],
-      })]
+    it('offers no CI toggle on a band with no issue or pr card', async () => {
+      status = trainStatus({
+        repositoryOrder: order,
+        nodes: [
+          node('marten-take', { repository: 'JasperFx/marten' }),
+          node('polecat-pin', { repository: 'JasperFx/polecat', kind: 'consume' }),
+        ],
+        ready: [],
+        borrowed: [],
+      } as Partial<PlanStatus>)
       const page = await render()
 
-      const resume = card(page, 'Title of bump-marten').find('.bm-resume.is-compact')
-      expect(resume.text()).toBe('↩')
-      // Beside it, restart is an icon too: the row is a fixed width and a failed gate fills it.
-      expect(card(page, 'Title of bump-marten').find('.bm-node-restart').text()).toBe('↻')
-      expect(resume.attributes('title')).toContain('cd /code/x-core-mode && claude --resume s-1')
-      expect(card(page, 'Title of docs').find('.bm-resume').exists()).toBe(false)
-    })
-
-    it('dismisses a question from the panel with a POST naming the node and who (stoat#115)', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      planRunners = [liveRunner({
-        callouts: [{ kind: 'question', node: 'bump-marten', detail: 'Question for a person: which version?', at: 'x', resume: null, asked: true }],
-      })]
-      const page = await render()
-      requests = []
-
-      await page.find('.bm-runner-dismiss').trigger('click')
-      await flushPromises()
-
-      const [dismiss] = requestsTo('/api/plans/runners/train-1/commands')
-      expect(dismiss.body).toEqual({ kind: 'dismiss-question', node: 'bump-marten', by: 'jeremy' })
-    })
-
-    it('restarts nothing when the confirm is dismissed', async () => {
-      planRunners = [liveRunner()]
-      vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
-      const page = await render()
-      requests = []
-
-      await card(page, 'Title of bump-marten').find('.bm-node-restart').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/api/plans/runners/train-1/commands')).toHaveLength(0)
+      const [marten, polecat] = page.findAll('[data-test="band-head"]')
+      expect(marten!.find('[data-test="row-ci"]').exists()).toBe(true)
+      expect(polecat!.find('[data-test="row-ci"]').exists()).toBe(false)
     })
   })
 
-  /** stoat#157: a gate card with steps — the in-progress widget while one runs, the compact tally otherwise. */
   describe('a gate’s steps on the card', () => {
     const RUNNING = '9a1f1a1e-0000-0000-0000-000000000002'
 
@@ -2202,24 +2011,6 @@ describe('PlanView', () => {
       await press('c')
       await press('m')
       expect(requests.filter((r) => r.method !== 'GET')).toEqual([])
-    })
-
-    it('r restarts only after the same confirm the button asks', async () => {
-      status = keyedStatus()
-      planRunners = [{
-        runnerId: 'r1', plan: 'train', projectDir: '/c', repository: null, host: 'h', pid: 1, connected: true, state: 'running',
-        running: ['bump-marten'], callouts: [], detail: null, commands: [],
-        registeredAt: '2026-10-14T09:00:00Z', lastSeenAt: '2026-10-14T09:00:00Z',
-      }]
-      try {
-        const confirm = vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
-        await render({ focus: 'bump-marten' })
-        await press('r')
-        expect(confirm).toHaveBeenCalled()
-        expect(requestsTo('/api/plans/runners/r1')).toEqual([])
-      } finally {
-        planRunners = []
-      }
     })
 
     it('⌥↵ opens the card\'s actions, each with its key', async () => {
