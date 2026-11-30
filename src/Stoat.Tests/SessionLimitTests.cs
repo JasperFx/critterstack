@@ -5,7 +5,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.PlanRunners;
-using Stoat.Coordination.Runner;
 using Stoat.Hosting;
 using Wolverine;
 
@@ -138,19 +137,6 @@ public class SessionLimitTests : IAsyncLifetime
 
         launch!.Reason.ShouldBe(LaunchReasons.SessionLimit);
         launch.Detail.ShouldBe("Held: JasperFx/marten is on hold, set by jeremy: docker");
-    }
-
-    [Theory]
-    [InlineData("""{"limits":[{"scope":"machine","limit":3,"inUse":1}]}""", "JasperFx/marten", 2)]
-    [InlineData("""{"limits":[{"scope":"JasperFx/marten","limit":1,"inUse":1}]}""", "JasperFx/marten", 0)]
-    [InlineData("""{"limits":[{"scope":"JasperFx/polecat","limit":1,"inUse":1}]}""", "JasperFx/marten", null)]
-    [InlineData("""{"agentCap":{"cap":4,"inUse":1},"limits":[{"scope":"machine","limit":3,"inUse":2}]}""", "jasperfx/marten", 1)]
-    [InlineData("""{"agentCap":{"cap":2,"inUse":1},"limits":[{"scope":"machine","limit":9,"inUse":0}]}""", null, 1)]
-    public void a_runner_gets_the_least_room_of_the_cap_and_the_limits_that_bind_it(string status, string? repository, int? free)
-    {
-        using var document = System.Text.Json.JsonDocument.Parse(status);
-
-        RunPlanCommand.planSlots(document.RootElement, repository).ShouldBe(free);
     }
 
     [Fact]

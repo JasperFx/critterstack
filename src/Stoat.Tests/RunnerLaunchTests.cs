@@ -7,7 +7,6 @@ using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -71,69 +70,6 @@ public class RunnerLaunchTests
 
     private void register(int parallel = 2, bool paused = false)
         => _runners.Register(new PlanRunnerRegistration("ui-1", "ui", "/code/bobcat", "JasperFx/bobcat", "box", 4242, paused, null, parallel));
-
-    /// <summary>The issue's acceptance, as the runner and the registry play it: paused, the node becomes ready, the status
-    /// says it is held by the pause and names who and when, a resume clears it, and once launched it says nothing.</summary>
-    [Fact]
-    public void a_node_that_becomes_ready_under_a_paused_runner_says_so_and_a_resume_launches_it()
-    {
-        register();
-        _runners.Report("ui-1", new PlanRunnerStatus("running", [], []));
-
-        // A person pauses the runner from the plan page; the runner applies it and reports its state, as run-plan does.
-        var resident = ResidentState.Starting(paused: false, _time.GetUtcNow());
-        var pause = new PlanRunnerCommand(_runners.Enqueue("ui-1", PlanRunnerCommands.Pause, null, "stoat-ui")!.Value,
-            PlanRunnerCommands.Pause, null, "stoat-ui", _time.GetUtcNow());
-        var paused = ResidentControl.Apply(resident, pause, ["run-page", "ui-suites-green"]);
-        resident = paused.State;
-        resident.PausedBy.ShouldBe(new PlanRunnerPause("stoat-ui", pause.At), "the runner says who paused it, rather than leaving the registry to guess");
-        _runners.Acknowledge("ui-1", paused.Ack);
-        _runners.Report("ui-1", new PlanRunnerStatus("paused", [], [], Paused: resident.PausedBy));
-
-        // Not ready yet: its upstream is open, so it says nothing about a launch.
-        gate(stores(upstreamClosed: false)).Launch.ShouldBeNull();
-
-        // The upstream closes: ready, and held by the pause, naming who and when.
-        var held = stores(upstreamClosed: true);
-        var view = gate(held);
-        view.Ready.ShouldBeTrue();
-        view.Status.ShouldBe("waiting");
-        view.Launch.ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Paused);
-        view.Launch.Detail.ShouldContain("stoat-ui");
-        view.Launch.Detail.ShouldContain("2026-10-26 14:12Z");
-
-        var runner = PlanStatus.For(plan(), held).Runner;
-        runner.State.ShouldBe("paused");
-        runner.Paused.ShouldBe(new PlanRunnerPause("stoat-ui", new DateTimeOffset(2026, 10, 26, 14, 12, 0, TimeSpan.Zero)));
-        runner.Parallel.ShouldBe(2);
-
-        // A person resumes it.
-        var resume = ResidentControl.Apply(resident, new PlanRunnerCommand(Guid.NewGuid(), PlanRunnerCommands.Resume, null, "jeremy", _time.GetUtcNow()), []);
-        resident = resume.State;
-        resident.PausedBy.ShouldBeNull();
-        _runners.Report("ui-1", new PlanRunnerStatus("running", [], [], Paused: resident.PausedBy));
-        gate(stores(upstreamClosed: true)).Launch.ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Next);
-
-        // The runner launches it: claimed and running, so there is nothing left to explain.
-        _runners.Report("ui-1", new PlanRunnerStatus("running", ["ui-suites-green"], []));
-        var claim = new NodeClaim
-        {
-            Id = NodeClaim.KeyFor("ui", "ui-suites-green"), Plan = "ui", NodeId = "ui-suites-green", Agent = "stoat-runner",
-            ClaimedAt = DateTimeOffset.UtcNow, ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30)
-        };
-        var launched = gate(stores(upstreamClosed: true, claim));
-        launched.ClaimedBy.ShouldBe("stoat-runner");
-        launched.Launch.ShouldBeNull();
-    }
-
-    [Fact]
-    public void a_second_pause_keeps_the_first_ones_who_and_when()
-    {
-        var first = ResidentControl.Apply(new ResidentState(false), new PlanRunnerCommand(Guid.NewGuid(), PlanRunnerCommands.Pause, null, "stoat-ui", _time.GetUtcNow()), []).State;
-        var second = ResidentControl.Apply(first, new PlanRunnerCommand(Guid.NewGuid(), PlanRunnerCommands.Pause, null, "jeremy", _time.GetUtcNow().AddMinutes(5)), []).State;
-        second.PausedBy.ShouldBe(first.PausedBy);
-        ResidentState.Starting(paused: true, _time.GetUtcNow()).PausedBy!.By.ShouldBe(PlanRunnerPauses.StartedPaused);
-    }
 
     [Fact]
     public void a_ready_node_with_no_runner_says_how_to_start_one()

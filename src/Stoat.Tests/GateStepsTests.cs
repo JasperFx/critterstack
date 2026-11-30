@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -369,56 +368,6 @@ public class GateStepsTests
     }
 
     // ------------------------------------------------------------------- the runner's prompt
-
-    [Fact]
-    public void the_gate_prompt_wraps_each_steps_command_so_its_run_is_one_the_gate_can_see()
-    {
-        var text = RunPlanCommand.gatePrompt("epic", new SpawnAgent("suite-green", 1),
-            new RunnerNode("suite-green", "test-run-gate", "waiting", true, null, Title: "Everything green",
-                Steps: [new RunnerStep("core", "CoreTests", "dotnet test --project src/CoreTests", "passed"),
-                        new RunnerStep("postgres", null, "dotnet test --project src/PostgresqlTests", "pending"),
-                        new RunnerStep("docs", null, null, "pending")]),
-            "/code/x", "stoat/epic/suite-green");
-
-        text.ShouldContain("This gate is 3 declared steps, and it is done only when EVERY one has passed");
-        text.ShouldContain("- core (CoreTests): already passed");
-        text.ShouldContain("- postgres: stoat gate exec --step postgres -- dotnet test --project src/PostgresqlTests");
-        text.ShouldContain("- docs: run it through `stoat gate exec --step docs -- <command>`");
-    }
-
-    [Fact]
-    public void the_gate_prompt_offers_gate_run_for_the_steps_still_to_pass_that_declare_a_command()
-    {
-        // stoat#167: core passed and docs declares no command, so gate run is offered for postgres alone.
-        var some = RunPlanCommand.GateSteps([
-            new RunnerStep("core", null, "dotnet test --project src/CoreTests", "passed"),
-            new RunnerStep("postgres", null, "dotnet test --project src/PostgresqlTests", "pending"),
-            new RunnerStep("docs", null, null, "pending")]);
-        some.ShouldContain("`stoat gate run --step postgres` runs that step exactly as above");
-        some.ShouldContain("publishes one run per unit under the step; every unit must pass");
-
-        var every = RunPlanCommand.GateSteps([
-            new RunnerStep("core", null, "dotnet test --project src/CoreTests", "failed"),
-            new RunnerStep("postgres", null, "dotnet test --project src/PostgresqlTests", "pending")]);
-        every.ShouldContain("`stoat gate run` runs those steps exactly as above (add `--parallel <n>`");
-
-        RunPlanCommand.GateSteps([new RunnerStep("docs", null, null, "pending")]).ShouldNotContain("stoat gate run");
-    }
-
-    [Fact]
-    public void the_gate_prompt_puts_a_steps_cwd_env_and_timeout_on_its_exec_line_quoted_where_the_shell_needs_it()
-    {
-        // stoat#154: the agent's command line and the plan agree, and Stoat still stamps the tag itself.
-        var text = RunPlanCommand.GateSteps([
-            new RunnerStep("http", null, "dotnet test --project Wolverine.Http.Tests -f net9.0", "pending",
-                "src/Http", new Dictionary<string, string> { ["CI_JOB_NAME"] = "http tests", ["ConnectionStrings__postgres"] = "Host=localhost;Port=5433" },
-                TimeSpan.FromMinutes(20)),
-            new RunnerStep("docs", null, null, "pending", Timeout: TimeSpan.FromSeconds(90))]);
-
-        text.ShouldContain("- http: stoat gate exec --step http --cwd src/Http --env 'CI_JOB_NAME=http tests' "
-                           + "--env 'ConnectionStrings__postgres=Host=localhost;Port=5433' --timeout 20m -- dotnet test --project Wolverine.Http.Tests -f net9.0");
-        text.ShouldContain("- docs: run it through `stoat gate exec --step docs --timeout 1m30s -- <command>`");
-    }
 
     // ------------------------------------------------------------------- per-step Bobcat runs (stoat#99)
 

@@ -7,7 +7,6 @@ using Stoat.Coordination.Gates;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.PlanRunners;
-using Stoat.Coordination.Runner;
 using Wolverine;
 
 namespace Stoat.Tests;
@@ -150,22 +149,6 @@ public class ExclusiveNodeTests : IAsyncLifetime
         launch.Reason.ShouldBe(LaunchReasons.Draining);
         launch.Detail.ShouldContain("1 other piece of work is still running (worker on work/build)");
         statuses["work"].Nodes.Single(x => x.Id == "suite").Launch!.Detail.ShouldContain("which runs alone once 1 other piece of work finishes");
-    }
-
-    [Fact]
-    public async Task a_runner_skips_a_node_the_reservation_holds_and_says_why()
-    {
-        var nodes = new List<RunnerNode>
-        {
-            new("build", "test-run-gate", "waiting", true, null, Reserved: "ready, but the machine is reserved for stress/stress, which is running alone"),
-            new("suite", "test-run-gate", "waiting", true, null)
-        };
-        var none = new HashSet<string>();
-
-        var decision = ChapterRun.Decide(nodes, none, new Dictionary<string, int>(), none, new RunnerConfig(2, 1));
-
-        decision.Spawn.Select(x => x.NodeId).ShouldBe(["suite"]);
-        decision.Skipped.Single().Reason.ShouldContain("reserved for stress/stress");
     }
 
     [Fact]

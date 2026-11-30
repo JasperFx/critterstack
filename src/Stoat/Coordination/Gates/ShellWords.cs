@@ -59,7 +59,7 @@ public static class ShellWords
 
         if (quote is not null)
         {
-            errors.Add($"--agent-args has an unterminated {quote} quote: {text}");
+            errors.Add($"an unterminated {quote} quote in: {text}");
             return [];
         }
 

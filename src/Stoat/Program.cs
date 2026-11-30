@@ -46,8 +46,8 @@ var builder = WebApplication.CreateBuilder(args);
 // it belongs to `bobcat ui`, which serves the run board and the Event Model canvas, and is where
 // every Bobcat publisher looks by default. Stoat still receives runs, because a test-run gate
 // resolves from them and the run MCP tools read them, so it listens on a port of its own and a run
-// reaches both: BOBCAT_MONITOR_URL is a list (bobcat#530), and run-plan and `gate exec`
-// add this receiver to the list they hand what they launch (MonitorTargets). Gates and the run tools
+// reaches both: BOBCAT_MONITOR_URL is a list (bobcat#530), and `gate exec` and `gate run`
+// add this receiver to the list they hand the command they start (MonitorTargets). Gates and the run tools
 // therefore keep working whether or not anyone started `bobcat ui`.
 //
 // The receiver is Stoat:RunReceiverUrl, else STOAT_RUN_RECEIVER_URL, else 5527 (RunReceiver). Every

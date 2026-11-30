@@ -5,7 +5,6 @@ using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Repositories;
-using Stoat.Coordination.Runner;
 using Wolverine;
 
 namespace Stoat.Tests;
@@ -57,42 +56,6 @@ public class ConflictResolutionTests
         pr("ffffffffffffff", "mergeable").KeepingKnownFacts(resolved).ResolvedAt.ShouldBe(Resolution);
     }
 
-    private static readonly CiOffView Off = new("Actions queue", "jeremy", At, "CommitGate", "./build.sh CommitGate", "src/Http → dotnet test src/Http/Http.Tests");
-
-    private static PullRequestView view(string? resolvedAt, bool untested, string checks = "success")
-        => new(802, PullRequestView.UrlFor("JasperFx/weasel", 802), "open", checks, null, [], null, "mergeable", "clean", Resolution, null, "main",
-            ResolvedAt: resolvedAt, ResolvedUntested: untested);
-
-    private static RunnerNode node(PullRequestView pr, CiOffView? ciOff, IReadOnlyList<LocalGateView>? gates = null) => new(
-        "tfm", "issue", "pr-open", false, null, Repo: "JasperFx/weasel", Merge: MergeOnGreen.Policy, Ref: "JasperFx/weasel#790", OpenPrNumbers: [802],
-        Checks: pr.Checks, Prs: [pr], CiOff: ciOff, LocalGates: gates);
-
-    [Fact]
-    public void a_conflict_resolution_is_never_merged_on_green_untested_with_ci_off()
-    {
-        var gate = new LocalGateView("CommitGate", "./build.sh CommitGate", RepositoryGateRoles.Commit, false, false, LocalGateStates.NotRun,
-            "stoat gate run p/tfm --step CommitGate");
-
-        var step = MergeOnGreen.Decide(node(view(Resolution, untested: true), Off, [gate]))!;
-
-        step.Action.ShouldBe(MergeAction.Hold);
-        step.Why.ShouldContain("JasperFx/weasel#802 was resolved at 1a2b3c4, not tested");
-        step.Why.ShouldContain("stoat gate run p/tfm --step CommitGate");
-        step.Blocked.ShouldBeNull(); // nothing to rebase: the branch merges, it is just not tested
-
-        MergeOnGreen.Decide(node(view(Resolution, untested: true), Off, [gate with { State = LocalGateStates.Running }]))!.Action.ShouldBe(MergeAction.Wait);
-        MergeOnGreen.Decide(node(view(Resolution, untested: true), Off with { Gate = null, GateCommand = null }))!.Why.ShouldContain("a person merges it");
-    }
-
-    [Fact]
-    public void a_conflict_resolution_with_ci_on_still_merges_on_its_green_checks()
-    {
-        // ResolvedUntested is never stamped with CI on, and even a stale one changes nothing there: CI ran on the head.
-        MergeOnGreen.Decide(node(view(Resolution, untested: true), null))!.Action.ShouldBe(MergeAction.Merge);
-        MergeOnGreen.Decide(node(view(Resolution, untested: true, checks: "failure"), null))!.Action.ShouldBe(MergeAction.Hold);
-        view(Resolution, untested: false).WithResolutionTested(null, _ => false).ResolvedUntested.ShouldBeFalse();
-    }
-
     [Fact]
     public void a_resolution_needs_a_clean_pass_on_its_own_head()
     {
@@ -111,7 +74,7 @@ public class ConflictResolutionTests
     }
 }
 
-/// <summary>stoat#268 through the store: the sweep's transition, the gate's evidence and the derived status merge-on-green reads.</summary>
+/// <summary>stoat#268 through the store: the sweep's transition, the gate's evidence and the derived status.</summary>
 public class ConflictResolutionStatusTests : IAsyncLifetime
 {
     private const string Conflicted = "aaaaaaa1111111";
@@ -141,15 +104,12 @@ public class ConflictResolutionStatusTests : IAsyncLifetime
         => _host.Recorder.RecordAsync(new GitHubObservation("JasperFx/weasel#790", "issue", "open", "TFMs", [], [],
             [new ClosingPr(802, "open", false, Mergeable: mergeable, HeadSha: head, Base: "main")], false, DateTimeOffset.UtcNow), ct);
 
-    private async Task<RunnerNode> runnerNode()
+    /// <summary>The node's open PR, through the wire as a client reads it.</summary>
+    private async Task<PullRequestView> openPr()
     {
         var status = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["weasel-tfm"];
         var view = status.Nodes.Single(x => x.Id == "tfm");
-
-        // Through the wire, as the runner reads it.
-        var prs = JsonSerializer.Deserialize<List<PullRequestView>>(JsonSerializer.Serialize(view.Prs, JsonSerializerOptions.Web), JsonSerializerOptions.Web)!;
-        return new RunnerNode("tfm", "issue", view.Status, view.Ready, null, Repo: "JasperFx/weasel", Merge: view.Merge, Ref: "JasperFx/weasel#790",
-            OpenPrNumbers: view.OpenPrs, Checks: view.Checks, Prs: prs, CiOff: view.CiOff, LocalGates: view.LocalGates);
+        return JsonSerializer.Deserialize<List<PullRequestView>>(JsonSerializer.Serialize(view.Prs, JsonSerializerOptions.Web), JsonSerializerOptions.Web)!.Single();
     }
 
     private async Task seed(bool ciOff)
@@ -173,38 +133,31 @@ public class ConflictResolutionStatusTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_resolution_with_a_passing_scoped_gate_merges_on_green_with_ci_off()
+    public async Task a_resolution_is_untested_with_ci_off_until_a_scoped_gate_passes_on_its_head()
     {
         await seed(ciOff: true);
 
-        var before = await runnerNode();
-        var pr = before.Prs!.Single();
+        var pr = await openPr();
         pr.ResolvedAt.ShouldBe(Resolution);
         pr.ResolvedUntested.ShouldBeTrue();
         pr.Untested.ShouldBe("resolved at 1a2b3c4, not tested");
-        MergeOnGreen.Decide(before)!.Action.ShouldBe(MergeAction.Hold);
 
         // A pass on the conflicted head proves nothing about the resolution.
         await gatePasses(Conflicted, "./build.sh CommitGate");
-        MergeOnGreen.Decide(await runnerNode())!.Action.ShouldBe(MergeAction.Hold);
+        (await openPr()).ResolvedUntested.ShouldBeTrue();
 
         // A scoped run, not the declared command, on the resolution's head.
         await gatePasses(Resolution, "dotnet test src/Http/Http.Tests");
-        var after = await runnerNode();
-        after.Prs!.Single().ResolvedUntested.ShouldBeFalse();
-        var step = MergeOnGreen.Decide(after)!;
-        step.Action.ShouldBe(MergeAction.Merge);
-        step.HeadSha.ShouldBe(Resolution);
+        (await openPr()).ResolvedUntested.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task with_ci_on_a_resolution_is_never_marked_untested_and_merges_on_its_checks()
+    public async Task with_ci_on_a_resolution_is_never_marked_untested()
     {
         await seed(ciOff: false);
 
-        var node = await runnerNode();
-        node.Prs!.Single().ResolvedAt.ShouldBe(Resolution);
-        node.Prs!.Single().ResolvedUntested.ShouldBeFalse();
-        MergeOnGreen.Decide(node with { Checks = "success" })!.Action.ShouldBe(MergeAction.Merge);
+        var pr = await openPr();
+        pr.ResolvedAt.ShouldBe(Resolution);
+        pr.ResolvedUntested.ShouldBeFalse();
     }
 }

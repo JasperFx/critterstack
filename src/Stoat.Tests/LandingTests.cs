@@ -2,7 +2,6 @@ using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -55,11 +54,6 @@ public class LandingTests
         return PlanStatus.ForAll(new PlanRegistry([plan(document(merge))]), stores)["weasel"].Nodes.ToDictionary(x => x.Id);
     }
 
-    private static RunnerNode runnerNode(NodeStatusView view)
-        => new(view.Id, view.Kind, view.Status, view.Ready, null, Repo: "JasperFx/weasel", Ref: view.Ref, Merge: view.Merge, Checks: view.Checks,
-            OpenPrNumbers: view.OpenPrs, OpenPrs: view.OpenPrs?.Count ?? 0, Prs: view.Prs, Unmet: view.Unmet,
-            DependsOn: view.DependsOn);
-
     [Fact]
     public void a_node_with_an_open_pr_never_counts_as_done_for_its_dependents()
     {
@@ -99,36 +93,4 @@ public class LandingTests
         }
     }
 
-    [Fact]
-    public void a_done_nodes_open_pr_is_never_nobodys()
-    {
-        // jasperfx#1165, #1167 and #1168 sat green after their nodes read done (gotcha 11).
-        var auto = status(merge: "merge-on-green")["weasel-tfm"];
-        auto.Status.ShouldBe("done");
-        auto.Stance.ShouldBe(Stances.Moving);
-        auto.StanceWhy.ShouldBe("landing #790");
-
-        var step = MergeOnGreen.Decide(runnerNode(auto))!;
-        step.Action.ShouldBe(MergeAction.Merge);
-        step.PullRequest.ShouldBe("JasperFx/weasel#790");
-
-        // Under manual review it is a person's merge, never silence.
-        var manual = status()["weasel-tfm"];
-        manual.Needs.ShouldContain(NodeNeeds.Merge);
-        MergeOnGreen.Decide(runnerNode(manual)).ShouldBeNull();
-    }
-
-    [Fact]
-    public void a_landing_issue_is_never_integrated_before_its_pr_merges()
-    {
-        // Asking GitHub for its merge commit now would find none and remember "nothing to carry" for good.
-        var config = new RunnerConfig(1, 2, "JasperFx/weasel");
-
-        var landing = status().Values.Select(runnerNode).ToList();
-        UpstreamIssues.IsLanding(landing.Single(x => x.Id == "weasel-tfm")).ShouldBeTrue();
-        UpstreamIssues.ToIntegrate(landing, config).ShouldBeEmpty();
-
-        var landed = status("merged", true).Values.Select(runnerNode).ToList();
-        UpstreamIssues.ToIntegrate(landed, config).Single().Id.ShouldBe("weasel-tfm");
-    }
 }

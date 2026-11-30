@@ -40,25 +40,6 @@ public class AgentDeclarationHttpSpecs(SpecHost spec) : HostedSpec(spec)
         => (await Host.GetAsJson<Roster>("/api/agents"))!.Sessions.Single(s => s.SessionId == sessionId);
 
     [Fact]
-    public async Task A_worker_the_plan_runner_declared_can_report_its_activity()
-    {
-        // Given a worker session nothing has declared
-        // When it reports what it is doing, as a runner-launched worker on 2026-10-26 did
-        // Then it is refused: the session has no agent declaration
-        await post<Refusal>("/api/agents/s-worker/activity", new ReportActivityRequest("stoat-runner", "running the suites"), 400);
-
-        // When the plan runner declares it on launch, with the request the runner sends (stoat#178)
-        await post<Declared>("/api/agents/s-worker/declare", Stoat.Coordination.Runner.WorkerDeclaration.For(
-            "stoat-runner", "box", "/code/bobcat-ui-suites-green", "JasperFx/bobcat", "stoat/ui/ui-suites-green",
-            "attempt 1 on 'ui-suites-green' of plan 'ui'"), 200);
-
-        // Then the worker's heartbeat renews it
-        var renewed = await post<Declared>("/api/agents/s-worker/activity", new ReportActivityRequest("stoat-runner", "running the suites"), 200);
-        renewed.Declaration.Activity.ShouldBe("running the suites");
-        renewed.Declaration.Live.ShouldBeTrue();
-    }
-
-    [Fact]
     public async Task An_agent_on_another_box_declares_itself_over_REST_and_is_on_the_roster_as_declared()
     {
         // When an agent on the build box declares itself

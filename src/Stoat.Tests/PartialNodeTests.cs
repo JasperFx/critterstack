@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -79,7 +78,7 @@ public class PartialNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task an_issue_left_open_with_a_partial_is_held_rather_than_relaunched()
+    public async Task an_issue_left_open_with_a_partial_is_held_and_never_ready()
     {
         await seed();
         await report("the rest");
@@ -89,7 +88,6 @@ public class PartialNodeTests : IAsyncLifetime
 
         page.Status.ShouldBe("partial");
         page.Ready.ShouldBeFalse();
-        ChapterRun.Succeeded(new RunnerNode("page", "issue", "partial", false, null)).ShouldBeTrue();
     }
 
     [Fact]
@@ -198,18 +196,6 @@ public class PartialNodeTests : IAsyncLifetime
         await release();
 
         (await status()).Page.Status.ShouldNotBe("done");
-    }
-
-    [Fact]
-    public void the_prompt_no_longer_tells_a_worker_to_close_the_issue_regardless()
-    {
-        var node = new RunnerNode("x", "issue", "open", true, null, Repo: "JasperFx/stoat", Approved: true, Ref: "JasperFx/stoat#68");
-
-        var text = RunPlanCommand.issuePrompt("p", new SpawnAgent("x", 1), node, "/w", "b");
-
-        text.ShouldContain("Write \"Fixes #68\" in its description only if every item of the issue is done");
-        text.ShouldContain("Otherwise write \"Part of #68\"");
-        text.ShouldContain("a brief adds to the issue, it does not shrink it");
     }
 
     [Fact]

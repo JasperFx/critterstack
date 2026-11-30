@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Reviews;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -131,17 +130,4 @@ public class ReviewNodeTests : IAsyncLifetime
         (edited.Id, edited.Title, edited.Brief).ShouldBe(("inline-send", "Send inline", "Send inline."));
     }
 
-    [Fact]
-    public void the_runner_launches_a_review_and_its_work_ends_at_its_findings()
-    {
-        ChapterRun.IsLaunchable("review").ShouldBeTrue();
-        ChapterRun.Succeeded(new RunnerNode("review", "review", "findings", false, null)).ShouldBeTrue();
-        ChapterRun.Succeeded(new RunnerNode("review", "review", "waiting", true, null)).ShouldBeFalse();
-
-        var prompt = RunPlanCommand.reviewPrompt("outbox", new SpawnAgent("review", 1), new RunnerNode("review", "review", "waiting", true, null),
-            "/code/wolverine-review", "stoat/outbox/review", integration: "gh-5016", brief: "Look hardest at the inline send path.");
-        prompt.ShouldContain("submit_review");
-        prompt.ShouldContain("Do NOT change, commit or push any code.");
-        prompt.ShouldContain("<brief>\nLook hardest at the inline send path.\n</brief>");
-    }
 }

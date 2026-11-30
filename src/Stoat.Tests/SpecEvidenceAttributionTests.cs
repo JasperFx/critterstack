@@ -1,6 +1,5 @@
 using Shouldly;
 using Stoat.Coordination.Bobcat;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -84,65 +83,6 @@ public class SpecEvidenceAttributionTests
         RunTag.Variable.ShouldBe("BOBCAT_RUN_TAG");
     }
 
-    [Fact]
-    public void a_run_with_no_observable_evidence_at_all_is_refused_before_any_agent_starts()
-    {
-        // Both usual causes — no Bobcat viewer, or a suite publishing to none — present as agents
-        // working and nothing ever going green.
-        var nodes = new[]
-        {
-            new RunnerNode("confirm-appointment", "slice", "unknown", true, "ConfirmAppointment", "Bobcat unreachable — connection refused"),
-            new RunnerNode("cancel-appointment", "slice", "unknown", true, "CancelAppointment", "Bobcat unreachable — connection refused"),
-        };
-
-        var why = RunPlanCommand.EvidenceIsBlind(nodes);
-
-        why.ShouldNotBeNull();
-        why.ShouldContain("connection refused");
-        why.ShouldContain("all 2 of them");
-    }
-
-    [Fact]
-    public void a_plan_of_gates_whose_runs_cannot_be_observed_is_refused_too()
-    {
-        // stoat#97: a gate reads the same run evidence a slice does, so the same absent source
-        // runs every gate agent to give-up with its work done.
-        var nodes = new[]
-        {
-            new RunnerNode("core-mode", "test-run-gate", "unknown", true, null, "Bobcat unreachable — connection refused"),
-            new RunnerNode("ship", "publish", "waiting", false, null),
-        };
-
-        RunPlanCommand.EvidenceIsBlind(nodes).ShouldNotBeNull().ShouldContain("gate's runs");
-    }
-
-    [Fact]
-    public void one_unknown_slice_is_ordinary_and_does_not_refuse_the_run()
-    {
-        // Every slice unknown is the evidence source being absent; one is just a slice whose specs
-        // have not run yet, which is the state every plan starts in.
-        var nodes = new[]
-        {
-            new RunnerNode("confirm-appointment", "slice", "unknown", true, "ConfirmAppointment", "Bobcat not polled yet"),
-            new RunnerNode("cancel-appointment", "slice", "waiting", true, "CancelAppointment", "1 of 1 specs unproven"),
-        };
-
-        RunPlanCommand.EvidenceIsBlind(nodes).ShouldBeNull();
-    }
-
-    [Fact]
-    public void an_unrealized_slice_does_not_make_a_plan_look_blind()
-    {
-        // MyAppointments is deliberately spec-less, and a plan of nothing but unrealized slices
-        // has no evidence to be missing.
-        var nodes = new[]
-        {
-            new RunnerNode("my-appointments", "slice", "unrealized", true, "MyAppointments", "no specifications bound"),
-            new RunnerNode("confirm-appointment", "slice", "waiting", true, "ConfirmAppointment", "1 of 1 specs unproven"),
-        };
-
-        RunPlanCommand.EvidenceIsBlind(nodes).ShouldBeNull();
-    }
 }
 
 /// <summary>
@@ -157,19 +97,6 @@ public class SpecEvidenceAttributionTests
 /// </remarks>
 public class RunPlanFlagAliasTests
 {
-    [Fact]
-    public void the_two_allow_flags_do_not_share_a_short_alias()
-    {
-        var aliases = typeof(RunPlanInput).GetProperties()
-            .Select(x => x.GetCustomAttributes(typeof(JasperFx.CommandLine.FlagAliasAttribute), false)
-                .Cast<JasperFx.CommandLine.FlagAliasAttribute>()
-                .FirstOrDefault())
-            .Where(x => x?.OneLetterAlias is not null)
-            .Select(x => x!.OneLetterAlias)
-            .ToList();
-
-        aliases.ShouldBeUnique();
-    }
 }
 
 /// <summary>

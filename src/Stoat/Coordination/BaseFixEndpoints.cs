@@ -6,17 +6,15 @@ using Wolverine.Http;
 
 namespace Stoat.Coordination;
 
-/// <summary>Who adds a base fix (stoat#260): a person (the default), or a runner, which says so with <paramref name="FromRunner"/> and signs
-/// <c>runner:{agent}</c>.</summary>
-public record BaseFixRequest(string? By = null, bool FromRunner = false);
+/// <summary>Who adds a base fix (stoat#260).</summary>
+public record BaseFixRequest(string? By = null);
 
 /// <summary>What adding a base fix did: the fix node (<c>plan/node</c>), whether this call added it, and which nodes now wait on it.</summary>
 public record BaseFixAnswer(string Node, bool Added, IReadOnlyList<string> Held);
 
 /// <summary>
-/// The fix node for a red default branch (stoat#260, design #248 3.3-3.4). A runner in the red repository adds it on its own; with no runner
-/// up, the <c>fix-base</c> need's button adds the same node as a person. Over MCP only the plan's live lead relays a person's
-/// (<c>propose_base_fix</c>, stoat#244). Either way it is unbound, manual review and waits for a person's go-ahead.
+/// The fix node for a red default branch (stoat#260). The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
+/// lead relays a person's (<c>propose_base_fix</c>, stoat#244). Either way it is unbound, manual review and waits for a person's go-ahead.
 /// </summary>
 public static class BaseFixEndpoints
 {
@@ -26,20 +24,9 @@ public static class BaseFixEndpoints
         string slug, string id, BaseFixRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
         var (answer, errors, notFound) = await ProposeAsync(bus, plans, observations, slug, id,
-            string.IsNullOrWhiteSpace(request.By) ? PersonWord.Anonymous : request.By.Trim(), request.FromRunner, null, ct);
+            string.IsNullOrWhiteSpace(request.By) ? PersonWord.Anonymous : request.By.Trim(), false, null, ct);
         if (answer is not null) return Results.Ok(answer);
         return notFound ? Results.NotFound(new { errors }) : Results.BadRequest(new { errors });
-    }
-
-    /// <summary>A runner takes back its own untouched proposal once the branch is green another way: <c>?by=runner:{agent}&amp;why=…</c>.</summary>
-    [WolverineDelete("/api/plans/{slug}/nodes/{id}/base-fix")]
-    public static async Task<IResult> Withdraw(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        var result = await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawBaseFix(slug, id, request.Query["why"].FirstOrDefault() ?? "its branch is green again", request.Query["by"].FirstOrDefault() ?? PersonWord.Anonymous),
-            request.HttpContext.RequestAborted);
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
     }
 
     /// <summary>The proposal, from the plan's status as it stands: what the endpoint and the lead's relay both send.</summary>

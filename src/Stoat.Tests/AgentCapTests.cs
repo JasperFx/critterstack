@@ -6,7 +6,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.PlanRunners;
-using Stoat.Coordination.Runner;
 using Stoat.Coordination.Observations;
 using Wolverine;
 
@@ -157,16 +156,6 @@ public class AgentCapTests : IAsyncLifetime
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("cap")).ShouldBe(["set_agent_cap"]);
     }
 
-    [Fact]
-    public void a_runner_launches_no_further_than_what_the_cap_has_free()
-    {
-        var nodes = Enumerable.Range(1, 3).Select(x => new RunnerNode($"gate-{x}", "test-run-gate", "waiting", true, null)).ToList();
-        var none = new HashSet<string>();
-
-        ChapterRun.Decide(nodes, none, new Dictionary<string, int>(), none, new RunnerConfig(3, 1, PlanSlots: 1)).Spawn.Count.ShouldBe(1);
-        ChapterRun.Decide(nodes, none, new Dictionary<string, int>(), none, new RunnerConfig(3, 1, PlanSlots: 0)).Spawn.ShouldBeEmpty();
-        ChapterRun.Decide(nodes, none, new Dictionary<string, int>(), none, new RunnerConfig(3, 1)).Spawn.Count.ShouldBe(3);
-    }
 }
 
 /// <summary>

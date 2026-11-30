@@ -8,7 +8,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 using Stoat.Coordination.Sessions;
 using Stoat.Coordination.Notifications;
 
@@ -214,53 +213,6 @@ public class PersonAnswerRuleTests
         view.Entries[^1].Text.ShouldBe("Moved to v2.");
         view.Waiting.ShouldBeNull();
         view.Context.Tail.ShouldBe("log tail");
-    }
-
-    [Fact]
-    public void the_runner_resumes_the_agent_with_the_answer_only_when_it_can()
-    {
-        var accepted = ResidentControl.Apply(new ResidentState(false), answer(), ["dogfood"], _ => null);
-        accepted.Ack.Accepted.ShouldBeTrue();
-        accepted.Answer.ShouldBe(new AnswerForAgent("dogfood", "v2", "jeremy"));
-
-        var refused = ResidentControl.Apply(new ResidentState(false), answer(), ["dogfood"], _ => "an agent is on 'dogfood' right now");
-        refused.Ack.Accepted.ShouldBeFalse();
-        refused.Ack.Reason.ShouldBe("an agent is on 'dogfood' right now");
-        refused.Answer.ShouldBeNull();
-
-        ResidentControl.Apply(new ResidentState(false), answer(text: " "), ["dogfood"], _ => null).Ack.Accepted.ShouldBeFalse();
-        ResidentControl.Apply(new ResidentState(false), answer(node: "nope"), ["dogfood"], _ => null).Ack.Accepted.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void the_resumed_agent_is_told_what_it_asked_who_answered_and_that_nothing_else_changed()
-    {
-        var text = AgentFinalMessage.AnswerPrompt("Question for a person: keep v1?", "move to v2", "jeremy");
-
-        text.ShouldContain("jeremy answered the question you left");
-        text.ShouldContain("<question>\nQuestion for a person: keep v1?\n</question>");
-        text.ShouldContain("<answer>\nmove to v2\n</answer>");
-        text.ShouldContain("same worktree");
-        AgentFinalMessage.AskInstruction.ShouldContain("call it again with the questionId");
-    }
-
-    [Fact]
-    public void the_chat_reads_the_end_of_an_agents_log_while_it_writes()
-    {
-        var log = Path.Combine(Path.GetTempPath(), $"agent-{Guid.NewGuid():N}.log");
-        try
-        {
-            File.WriteAllText(log, new string('x', 4000) + "\nrunning dotnet test\n");
-            using var writer = new FileStream(log, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-            var tail = RunPlanCommand.tailOf(log).ShouldNotBeNull();
-            tail.ShouldEndWith("running dotnet test");
-            tail.Length.ShouldBeLessThanOrEqualTo(1536);
-            RunPlanCommand.tailOf(null).ShouldBeNull();
-        }
-        finally
-        {
-            File.Delete(log);
-        }
     }
 
     [Fact]

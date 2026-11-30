@@ -389,11 +389,12 @@ public static class ClaimEndpoints
         return approval(await bus.InvokeAsync<PlanCommandResult>(new SetRealizeIssues(slug, request.On, request.By ?? "stoat-ui"), ct));
     }
 
-    /// <summary>The runner created a node's issue and binds it (stoat#193), keeping the go-ahead. The runner's, with no MCP twin.</summary>
+    /// <summary>Whoever created an approved unbound node's issue binds it (stoat#193), keeping the go-ahead. Refused unless a person turned
+    /// the plan's realize-issues on.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/realize")]
     public static async Task<IResult> Realize(string slug, string id, RealizeRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new RealizeNode(slug, id, request.Issue, request.By ?? "stoat run-plan"), ct));
+        return approval(await bus.InvokeAsync<PlanCommandResult>(new RealizeNode(slug, id, request.Issue, request.By ?? "agent"), ct));
     }
 
     /// <summary>
@@ -521,22 +522,22 @@ public static class ClaimEndpoints
             : Results.Conflict(new { errors = new[] { $"no live claim on '{slug}/{id}' held by '{request.Agent}'" } });
     }
 
-    /// <summary>The pin-bump PR a consume node's pin rides (stoat#226), recorded by the runner that opened or found it, so the sweep observes it and
-    /// the node's merge policy applies. No MCP twin: an agent has no PR of the runner's to record.</summary>
+    /// <summary>The pin-bump PR a consume node's pin rides (stoat#226), recorded by whoever opened or found it, so the sweep observes it and
+    /// the node's merge policy applies.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/bump-pr")]
     public static async Task<IResult> RecordPinBumpPr(string slug, string id, BumpPrRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new RecordBumpPr(slug, id, request.Repo, request.Number, request.Url, request.By ?? "stoat run-plan"), ct));
+            new RecordBumpPr(slug, id, request.Repo, request.Number, request.Url, request.By ?? "agent"), ct));
     }
 
-    /// <summary>A PR the runner links to an issue node (stoat#265), read from what its worker opened (the session journal) or said (its final
-    /// result). The worker's own way is <c>report_node</c>'s <c>pr</c>; this is the runner's, with no claim, like the pin-bump PR's.</summary>
+    /// <summary>A PR linked to an issue node (stoat#265) by someone other than the claim's holder, with no claim, like the pin-bump PR's.
+    /// The holder's own way is <c>report_node</c>'s <c>pr</c>.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/linked-pr")]
     public static async Task<IResult> LinkPr(string slug, string id, LinkPrRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new LinkNodePr(slug, id, request.Number, request.By ?? "stoat run-plan", request.Repo, request.Url), ct));
+            new LinkNodePr(slug, id, request.Number, request.By ?? "agent", request.Repo, request.Url), ct));
     }
 
     /// <summary>What an attempt on the node cost (stoat#178), recorded by the runner after its agent exits. No MCP twin: an agent

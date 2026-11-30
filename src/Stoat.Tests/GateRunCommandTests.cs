@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
 using Stoat.Coordination.Gates;
-using Stoat.Coordination.Runner;
 using Stoat.Console.Hosting;
 using Stoat.Hosting;
 
@@ -329,7 +328,7 @@ public class GateRunCommandTests
 
         exit.ShouldBe(2);
         log.ShouldContain($"epic/suite-green is {GateRunCommand.NotThisCheckout("JasperFx/marten", "JasperFx/stoat")}");
-        log.ShouldContain("in JasperFx/marten, not this checkout (JasperFx/stoat) — run the loop from that repository");
+        log.ShouldContain("in JasperFx/marten, not this checkout (JasperFx/stoat) — run it from a checkout of that repository");
         stoat.Posts.ShouldBeEmpty();
     }
 

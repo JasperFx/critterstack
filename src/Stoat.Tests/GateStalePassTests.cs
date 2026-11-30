@@ -4,7 +4,6 @@ using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -262,25 +261,4 @@ public class GateStalePassTests
         node(derive([red], document: asked(Noon)), "jfx-gate").Status.ShouldBe("failed");
     }
 
-    [Fact]
-    public void a_reverified_gate_worker_is_told_which_steps_are_unproven()
-    {
-        // gotcha 18: the worker read every step as passed, ran nothing, and exited; twice, and the runner gave up.
-        var partly = node(derive([evidence("jfx-gate", exec("core", Noon.AddMinutes(5)), exec("http", Noon.AddMinutes(-10)))], document: asked(Noon)), "jfx-gate");
-        var prompt = RunPlanCommand.GateSteps(partly.Steps!.Select(x => new RunnerStep(x.Id, x.Title, x.Run, x.State)).ToList());
-
-        prompt.ShouldContain("- core: already passed");
-        prompt.ShouldContain("- http: stoat gate exec --step http -- dotnet test http");
-        prompt.ShouldContain("Not proven yet, so run it even if an earlier attempt passed it: http.");
-
-        var stale = node(derive([passed(dirty: true)]), "jfx-gate");
-        RunPlanCommand.GateSteps(stale.Steps!.Select(x => new RunnerStep(x.Id, x.Title, x.Run, x.State)).ToList())
-            .ShouldContain("Not proven yet, so run each even if an earlier attempt passed it: core (its pass is stale), http (its pass is stale).");
-    }
-
-    [Fact]
-    public void a_gate_whose_steps_all_passed_tells_its_worker_nothing_is_unproven()
-    {
-        RunPlanCommand.GateSteps([new RunnerStep("core", null, "dotnet test core", "passed")]).ShouldNotContain("Not proven yet");
-    }
 }

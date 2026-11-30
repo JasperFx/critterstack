@@ -107,7 +107,7 @@ public static class GateExec
         target ??= environment(RunTag.Variable);
         if (string.IsNullOrWhiteSpace(target))
         {
-            errors.Add($"no gate: name it as <plan>/<node>, or run under {RunTag.Variable} (run-plan sets it)");
+            errors.Add($"no gate: name it as <plan>/<node>, or run under {RunTag.Variable}");
             return null;
         }
 

@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Reviews;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -52,13 +51,6 @@ public class GateFindingsTests : IAsyncLifetime
 
     private Task<FindingAcceptance> accept(string findingId, NodeSpec? edits = null)
         => ReviewEndpoints.AcceptFindingAsync(_host.Bus, _host.Plans, _host.Reader, "net11", "marten-gate", findingId, edits, "jeremy", null, ct);
-
-    /// <summary>The runner's view of the plan, as run-plan reads it off the status.</summary>
-    private static List<RunnerNode> runnerNodes(IEnumerable<NodeStatusView> views)
-        => views.Select(x => new RunnerNode(x.Id, x.Kind, x.Status, x.Ready, null, x.Detail, Repo: x.Kind == "test-run-gate" && x.Id == "marten-gate" ? "JasperFx/marten" : null,
-            DependsOn: x.DependsOn, Unmet: x.Unmet, FixNodes: x.Review?.FixNodes.ToList())).ToList();
-
-    private static readonly RunnerConfig Config = new(Parallel: 2, MaxAttempts: 2, ProjectRepository: "JasperFx/marten", Agent: "runner");
 
     private static readonly ReviewFindingSpec Precision = new(
         "Decimal precision changed under .NET 11", "Npgsql maps decimal to numeric(28,8) now: pin the column type in the mapping.",
@@ -136,98 +128,6 @@ public class GateFindingsTests : IAsyncLifetime
         gate.Ready.ShouldBeFalse();
         gate.Unmet.ShouldBe(["marten-gate-f1"]);
         gate.Detail.ShouldContain("waiting on its fixes: marten-gate-f1");
-    }
-
-    [Fact]
-    public async Task a_red_gate_with_findings_is_never_relaunched_until_its_fixes_are_done()
-    {
-        await claim();
-        await submit(Xcode);
-        await _host.Bus.InvokeAsync<ClaimResult>(new ReleaseNode(NodeClaim.KeyFor("net11", "marten-gate"), "claude"), ct);
-        var attempts = new Dictionary<string, int> { ["marten-gate"] = 1 };
-
-        // Open findings: not ready, so nothing launches it, and its attempt was work done, not a failure.
-        var withFindings = runnerNodes(await nodes());
-        ChapterRun.Decide(withFindings, new HashSet<string>(), attempts, new HashSet<string>(), Config).Spawn.ShouldBeEmpty();
-        ChapterRun.Succeeded(withFindings.Single(x => x.Id == "marten-gate")).ShouldBeTrue();
-        // Not even a run vouching for its upstream takes a node whose findings wait on a person.
-        ChapterRun.ReadyFor(withFindings.Single(x => x.Id == "marten-gate"),
-            Config with { Only = new HashSet<string> { "marten-gate" }, IgnoreDependencies = true }).ShouldBeFalse();
-
-        // Accepted as a person's step: the gate waits on it.
-        (await accept("f1", new NodeSpec { Kind = "person" })).Errors.ShouldBeEmpty();
-        var fix = (await _host.Plans.LoadAsync(ct)).Find("net11")!.Document!.FindNode("marten-gate-f1")!;
-        (fix.Kind, fix.Repo).ShouldBe((PlanNodeKind.Person, (string?)null));
-        var fixing = runnerNodes(await nodes());
-        ChapterRun.Decide(fixing, new HashSet<string>(), attempts, new HashSet<string>(), Config).Spawn.ShouldBeEmpty();
-        ChapterRun.Succeeded(fixing.Single(x => x.Id == "marten-gate")).ShouldBeTrue();
-
-        // The person did it: the gate is ready again, and the runner launches it.
-        (await _host.Bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone("net11", "marten-gate-f1", "jeremy"), ct)).Succeeded.ShouldBeTrue();
-        var fixedUp = runnerNodes(await nodes());
-        fixedUp.Single(x => x.Id == "marten-gate").Ready.ShouldBeTrue();
-        ChapterRun.Decide(fixedUp, new HashSet<string>(), attempts, new HashSet<string>(), Config).Spawn
-            .ShouldBe([new SpawnAgent("marten-gate", 2)]);
-    }
-
-    [Fact]
-    public void a_gate_whose_fixes_landed_is_never_left_given_up()
-    {
-        RunnerNode gate(bool fixDone) => new("marten-gate", "test-run-gate", "failed", fixDone, null, Repo: "JasperFx/marten",
-            DependsOn: ["marten-gate-f1"], Unmet: fixDone ? null : ["marten-gate-f1"]);
-        var fixNode = new RunnerNode("marten-gate-f1", "person", "open", true, null, ForPerson: true);
-        var attempts = new Dictionary<string, int> { ["marten-gate"] = Config.MaxAttempts };
-        var announced = new HashSet<string> { "marten-gate" };
-        var gaveUp = new List<GiveUp> { new("marten-gate", Config.MaxAttempts, "failed") };
-
-        // While its fix is open, the done dependencies are what they were.
-        var before = AttemptResets.DoneDependencies([gate(fixDone: false), fixNode]);
-        AttemptResets.Due(null, before, attempts).ShouldBeEmpty("a runner that just started has spent nothing");
-
-        // The fix is done: more of what it depends on is done, so its attempts start over and its give-up is taken back.
-        var now = AttemptResets.DoneDependencies([gate(fixDone: true), fixNode with { Status = "done" }]);
-        var due = AttemptResets.Due(before, now, attempts);
-        due.ShouldBe(["marten-gate"]);
-        foreach (var id in due) AttemptResets.Apply(id, attempts, announced, gaveUp);
-
-        (attempts.ContainsKey("marten-gate"), announced.Contains("marten-gate"), gaveUp.Count).ShouldBe((false, false, 0));
-        ChapterRun.Decide([gate(fixDone: true), fixNode with { Status = "done" }], new HashSet<string>(), attempts, announced, Config).Spawn
-            .ShouldBe([new SpawnAgent("marten-gate", 1)]);
-
-        // And the same dependencies again reset nothing: only growth is news.
-        attempts["marten-gate"] = 1;
-        AttemptResets.Due(now, now, attempts).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void a_gate_worker_without_an_integration_branch_is_never_told_to_fix_on_its_branch()
-    {
-        var red = new RunnerNode("marten-gate", "test-run-gate", "failed", true, null, Title: "Marten green on .NET 11",
-            Steps: [new RunnerStep("core", null, "dotnet test --project src/CoreTests", "failed"), new RunnerStep("docs", null, null, "passed")]);
-
-        var alone = RunPlanCommand.gatePrompt("net11", new SpawnAgent("marten-gate", 2), red, "/code/marten-gate", "stoat/net11/marten-gate");
-        alone.ShouldNotContain("Make the change that gate describes");
-        alone.ShouldNotContain("commit with a clear message");
-        alone.ShouldContain("Do NOT change, commit or push any code");
-        alone.ShouldContain("Record each group as ONE finding with the Stoat submit_review tool for plan 'net11', node 'marten-gate'");
-
-        // Every worker diagnoses before it retries, and a red step is named.
-        foreach (var text in new[] { alone, RunPlanCommand.gatePrompt("net11", new SpawnAgent("marten-gate", 2), red, "/w", "b", integration: "net11-train") })
-        {
-            text.ShouldContain("stop re-running the whole gate");
-            text.ShouldContain("Red now: core (failed)");
-            text.ShouldContain("failing_tests and failing_spec tools, and flaky_ledger");
-            text.ShouldContain("env -u BOBCAT_RUN_TAG");
-            foreach (var cause in FindingCauses.All) text.ShouldContain(cause);
-        }
-
-        // With an integration branch it may fix what is plainly its own, and commits as before.
-        var integrated = RunPlanCommand.gatePrompt("net11", new SpawnAgent("marten-gate", 2), red, "/w", "b", integration: "net11-train");
-        integrated.ShouldContain("Make the change that gate describes");
-        integrated.ShouldContain("Fix only what is plainly in");
-        integrated.ShouldContain("Fix a group only when it is plainly within this gate's own scope");
-        integrated.ShouldContain("Only the COMMITTED branch counts");
-        integrated.ShouldNotContain("Do NOT change, commit or push any code");
     }
 
     [Fact]

@@ -28,8 +28,7 @@ namespace Stoat.Coordination.Gates;
 /// </para>
 /// <para>
 /// A step's <c>cwd</c> is relative to the root of the checkout this runs in. A gate naming its <c>repo:</c> runs only
-/// from a checkout of that repository, refused otherwise with the run-plan's own words
-/// (<see cref="NotThisCheckout"/>).
+/// from a checkout of that repository, and is refused otherwise (<see cref="NotThisCheckout"/>).
 /// </para>
 /// </remarks>
 public static class GateRunCommand
@@ -47,7 +46,7 @@ public static class GateRunCommand
 
     /// <summary>Why a gate naming another repository is not this checkout's to run (stoat#155).</summary>
     public static string NotThisCheckout(string? repository, string? checkout)
-        => $"in {repository ?? "no repository"}, not this checkout ({checkout ?? "no remote"}) — run the loop from that repository";
+        => $"in {repository ?? "no repository"}, not this checkout ({checkout ?? "no remote"}) — run it from a checkout of that repository";
 
     /// <summary>The options, or null with the reasons in <paramref name="errors"/>.</summary>
     public static Options? Parse(IReadOnlyList<string> args, Func<string, string?> environment, List<string> errors)
@@ -81,7 +80,7 @@ public static class GateRunCommand
         target ??= environment(RunTag.Variable);
         if (string.IsNullOrWhiteSpace(target))
         {
-            errors.Add($"no gate: name it as <plan>/<node>, or run under {RunTag.Variable} (run-plan sets it)");
+            errors.Add($"no gate: name it as <plan>/<node>, or run under {RunTag.Variable}");
             return null;
         }
 

@@ -4,7 +4,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -68,50 +67,6 @@ public class NodeQuestionTests : IAsyncLifetime
 
         var routed = QuestionRouting.Open(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct), DateTimeOffset.UtcNow);
         routed.ShouldHaveSingleItem().Node.ShouldBe("fisher-519");
-    }
-
-    [Fact]
-    public async Task a_node_holding_an_unanswered_question_is_never_relaunched()
-    {
-        await raise();
-
-        (await node()).Ready.ShouldBeFalse();
-
-        // And the runner, reading the node as the status serves it, skips it for the question, never for a lack of attempts.
-        var held = new RunnerNode("fisher-519", "test-run-gate", "waiting", true, null, AgentQuestion: (await node()).AgentQuestion);
-        var decision = ChapterRun.Decide([held], new HashSet<string>(), new Dictionary<string, int> { ["fisher-519"] = 1 }, new HashSet<string>(),
-            new RunnerConfig(2, 3));
-        decision.Spawn.ShouldBeEmpty();
-        decision.Skipped.ShouldHaveSingleItem().ShouldBe(new SkippedNode("fisher-519", ChapterRun.AwaitingAnswer));
-    }
-
-    [Fact]
-    public async Task an_attempt_that_ended_on_a_persons_question_is_never_counted_as_failed()
-    {
-        // stoat#264: #5472 spent its budget on a question that timed out twice, and 43 nodes waited on it.
-        RunnerNode asRunnerSees(NodeStatusView view)
-            => new(view.Id, view.Kind, view.Status, view.Ready, null, AgentQuestion: view.AgentQuestion, QuestionRoute: view.QuestionRoute,
-                QuestionSource: view.QuestionSource);
-
-        // Before the agent asked anything, an attempt that did not finish the node is a failure.
-        QuestionAttempts.Judge(asRunnerSees(await node())).ShouldBe(AttemptOutcome.Failed);
-
-        // Kept on the plan for a person (an agent's "Question for a person:", or its open ask_person question carried as it exited).
-        await raise();
-        var held = await node();
-        (held.QuestionSource, held.QuestionRoute).ShouldBe(("runner", QuestionRoutes.Person));
-        QuestionAttempts.Judge(asRunnerSees(held)).ShouldBe(AttemptOutcome.AwaitingPerson);
-
-        // Just raised and not yet on the status the runner read, or held only in its memory: the route it was raised with says.
-        QuestionAttempts.Judge(asRunnerSees(await node("fisher-publish")), QuestionRoutes.Person).ShouldBe(AttemptOutcome.AwaitingPerson);
-
-        // Closing words are not a question, and one waiting on the plan's live lead is answered while the agent waits.
-        await raise("I stopped: the fixture would not start.", asked: false);
-        QuestionAttempts.Judge(asRunnerSees(await node())).ShouldBe(AttemptOutcome.Failed);
-        QuestionAttempts.Judge(asRunnerSees(held) with { QuestionRoute = QuestionRoutes.Lead }).ShouldBe(AttemptOutcome.Failed);
-
-        // The node's own evidence still comes first.
-        QuestionAttempts.Judge(asRunnerSees(held) with { Status = "done" }).ShouldBe(AttemptOutcome.Succeeded);
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -124,19 +123,6 @@ public class PersonNodeTests : IAsyncLifetime
         yaml.ShouldContain("kind: person");
         yaml.ShouldNotContain("marked");
         (await send(new ImportPlan("reviews", yaml, "seed"))).EventsAppended.ShouldBe(0);
-    }
-
-    [Fact]
-    public void a_runner_never_launches_a_persons_node()
-    {
-        var nodes = new[]
-        {
-            new RunnerNode("review-model", "issue", "open", true, null, Repo: "JasperFx/app", Approved: true, ForPerson: true),
-            new RunnerNode("agent-work", "test-run-gate", "waiting", true, null)
-        };
-        var none = new HashSet<string>();
-
-        ChapterRun.Decide(nodes, none, new Dictionary<string, int>(), none, new RunnerConfig(3, 1)).Spawn.Select(x => x.NodeId).ShouldBe(["agent-work"]);
     }
 
     [Fact]

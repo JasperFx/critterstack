@@ -9,7 +9,6 @@ using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Repositories;
-using Stoat.Coordination.Runner;
 
 namespace Stoat.Tests;
 
@@ -85,109 +84,7 @@ public class LocalGateTests
         LocalGates.For("p", "n", repository(new RepositoryGate("Compile", "./build.sh Compile", [], null)), null, Head, Now, null).ShouldBeNull();
     }
 
-    private static PullRequestView pr(string? checks = null)
-        => new(12, "https://github.com/JasperFx/CritterWatch/pull/12", "open", checks, null, [], null, "mergeable", "clean", Head, null, "main");
-
-    private static RunnerNode issue(LocalGateView? local, string? checks = null, IReadOnlyList<PullRequestView>? prs = null)
-        => new("n", "issue", "pr-open", false, null, Repo: "JasperFx/CritterWatch", Merge: MergeOnGreen.Policy, Checks: checks, OpenPrNumbers: [12],
-            Prs: prs ?? [pr(checks)], LocalGates: local is null ? null : [local]);
-
     private static LocalGateView standing(GateEvidence? evidence) => gate(evidence, declared: commitGate(standsInBy: "jeremy"));
-
-    [Fact]
-    public void a_gate_standing_in_for_ci_merges_a_pr_with_no_ci()
-    {
-        var step = MergeOnGreen.Decide(issue(standing(ran())))!;
-
-        step.Action.ShouldBe(MergeAction.Merge);
-        step.Why.ShouldBe("CommitGate passed on abc1234, standing in for CI");
-    }
-
-    [Fact]
-    public void a_gate_nobody_trusted_never_stands_in_for_ci()
-    {
-        var step = MergeOnGreen.Decide(issue(gate(ran())))!;
-
-        step.Action.ShouldBe(MergeAction.Hold);
-        step.Why.ShouldContain("reports no CI");
-    }
-
-    [Fact]
-    public void a_gate_standing_in_reads_in_place_of_ci_whatever_ci_says()
-    {
-        MergeOnGreen.Decide(issue(standing(ran()), "failure"))!.Action.ShouldBe(MergeAction.Merge);
-        MergeOnGreen.Decide(issue(standing(ran(exit: 1)), "success"))!.Action.ShouldBe(MergeAction.Hold);
-    }
-
-    [Fact]
-    public void a_stale_pass_holds_the_merge_and_names_the_command()
-    {
-        var step = MergeOnGreen.Decide(issue(standing(ran(commit: "0000000aaaa"))))!;
-
-        step.Action.ShouldBe(MergeAction.Hold);
-        step.Why.ShouldContain("stoat gate run p/n --step CommitGate");
-    }
-
-    [Fact]
-    public void a_running_gate_waits_and_a_failed_one_holds()
-    {
-        MergeOnGreen.Decide(issue(standing(ran(exit: null))))!.Action.ShouldBe(MergeAction.Wait);
-        MergeOnGreen.Decide(issue(standing(ran(exit: 1))))!.Action.ShouldBe(MergeAction.Hold);
-    }
-
-    [Fact]
-    public void a_gate_never_merges_a_head_nobody_observed()
-    {
-        var unobserved = pr() with { HeadSha = null };
-
-        MergeOnGreen.Decide(issue(standing(ran()), prs: [unobserved]))!.Action.ShouldBe(MergeAction.Wait);
-    }
-
-    [Fact]
-    public void a_conflict_still_comes_first()
-    {
-        var conflicting = pr() with { Mergeable = "conflicting" };
-
-        MergeOnGreen.Decide(issue(standing(ran()), prs: [conflicting]))!.Action.ShouldBe(MergeAction.Hold);
-    }
-
-    private static FollowUpState ours(int used = 0, params string[] resumed) => new(true, true, false, used, resumed.ToHashSet());
-
-    [Fact]
-    public void a_commit_gate_left_unproven_resumes_the_worker_with_what_it_said()
-    {
-        var followUp = FollowUps.Decide(issue(gate(ran(exit: 1))), ours(), 2).Resume!;
-
-        followUp.Kind.ShouldBe(FollowUpKind.FixGate);
-        followUp.Gate!.Name.ShouldBe("CommitGate");
-        FollowUps.Prompt(followUp, "/wt", "branch", []).ShouldContain("stoat gate run p/n --step CommitGate");
-    }
-
-    [Fact]
-    public void a_running_or_passed_gate_owes_nothing()
-    {
-        FollowUps.OwedGate(issue(gate(ran()))).ShouldBeNull();
-        FollowUps.OwedGate(issue(gate(ran(exit: null)))).ShouldBeNull();
-    }
-
-    [Fact]
-    public void a_gate_only_the_primary_checkout_can_run_is_never_a_workers()
-    {
-        var primary = gate(null, declared: commitGate(checkout: RepositoryGateCheckouts.Primary));
-
-        FollowUps.OwedGate(issue(primary)).ShouldBeNull();
-        RunPlanCommand.LocalGateLine("p", "n", issue(primary)).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void the_worker_is_told_the_command_and_why_its_word_does_not_count()
-    {
-        var line = RunPlanCommand.LocalGateLine("p", "n", issue(gate(null)));
-
-        line.ShouldContain("stoat gate run p/n");
-        line.ShouldContain("(CommitGate)");
-        line.ShouldContain("run it again after any further commit");
-    }
 
     [Fact]
     public void an_agent_that_is_not_the_plans_live_lead_has_no_tool_that_makes_a_gate_stand_in_for_ci()
