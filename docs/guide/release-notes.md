@@ -20,6 +20,11 @@ with `CritterStack:RunReceiverUrl`, `CRITTERSTACK_RUN_RECEIVER_URL`, setup's `--
 `critterstack gate exec` used to build. A `bobcat ui` started after critterstack stands aside; one already on 5525 makes
 critterstack say so and not start. See [Ports and wire contracts](/reference/ports).
 
+**A node's runs beside its agent's activity** (critterstack#16). The node view lists every Bobcat run tagged for the node, one
+of its gate steps or a step its holder declared, with a live bar and a link to the run, beside the claim's lease, steps and
+reports; the plan's Activity carries the claim's steps and each run's start and finish, with the live count while it runs
+and a **runs** filter; and a run starting, moving or finishing for a node is pushed to the page as activity on that node.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds and test runs to say what is done.

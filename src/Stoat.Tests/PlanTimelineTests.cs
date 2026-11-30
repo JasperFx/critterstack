@@ -1,5 +1,6 @@
 using Shouldly;
 using Stoat.Coordination;
+using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
@@ -249,5 +250,83 @@ public class PlanTimelineTests
     public void the_nodes_to_read_are_every_node_with_its_github_ref()
     {
         PlanTimeline.NodesOf([gate("g"), issue("settle", 5017)]).ShouldBe([("g", null), ("settle", "JasperFx/wolverine#5017")]);
+    }
+
+    // ------------------------------------------------------------------- critterstack#16: steps and runs beside the claim
+
+    [Fact]
+    public void the_holders_steps_and_each_report_are_lines_on_its_node()
+    {
+        var entries = PlanTimeline.Build(sources(claims: new()
+        {
+            ["core"] =
+            [
+                at(1, new NodeClaimed("p", "core", "worker", Noon.AddMinutes(1), Noon.AddMinutes(31))),
+                at(2, new ClaimStepsDeclared("worker", [new("build", "Build it"), new("specs", "Specs green", RunTag: "p/core")], Noon.AddMinutes(2))),
+                at(3, new ClaimStepReported("worker", "build", ClaimStepStates.Done, null, 0, Noon.AddMinutes(3))),
+                at(4, new ClaimStepReported("worker", "specs", ClaimStepStates.Failed, "two red", null, Noon.AddMinutes(4)))
+            ]
+        }));
+
+        entries.Take(3).Select(x => (x.Summary, x.Tone, x.Provenance)).ShouldBe(
+        [
+            ("worker: step Specs green failed: two red", "failed", "asserted"),
+            ("worker: step Build it done (exit 0)", "passed", "asserted"),
+            ("worker declared 2 steps: Build it, Specs green", null, "asserted")
+        ]);
+    }
+
+    private static readonly Guid RunA = Guid.Parse("00000000-0000-0000-0000-00000000000a");
+
+    private static BobcatRun bobcat(string tag, bool finished, int? exit = null, bool orphaned = false)
+        => new(RunA, "CoreTests", finished, orphaned, exit, Noon.AddMinutes(5), tag, 120,
+            finished ? 120 : 0, finished ? 118 : null, finished ? 2 : null, finished ? 0 : null, finished ? 0 : null);
+
+    private static TimelineSources withRuns(IEnumerable<TimelineEvent> runs, Dictionary<string, IReadOnlyList<TimelineEvent>>? claims = null)
+        => new([], claims ?? new() { ["core"] = [], ["gate"] = [] }, new Dictionary<string, IReadOnlyList<TimelineEvent>>(), new Dictionary<string, IReadOnlyList<TimelineEvent>>(),
+            new Dictionary<string, IReadOnlyList<GateStep>> { ["gate"] = [new GateStep("http", null, null)] }, "p", runs.ToList());
+
+    private static TimelineEvent changed(int minute, params BobcatRun[] runs)
+        => new(new BobcatRunsChanged(runs, [], null, Noon.AddMinutes(minute)), Noon.AddMinutes(minute), minute * 10);
+
+    [Fact]
+    public void a_run_tagged_for_a_node_starts_and_finishes_on_that_node_with_a_link_to_the_console()
+    {
+        var entries = PlanTimeline.Build(withRuns([changed(6, bobcat("p/core", false)), changed(9, bobcat("p/core", true, exit: 1))]));
+
+        entries.Select(x => (x.Node, x.Source, x.Summary, x.Tone, x.Provenance)).ShouldBe(
+        [
+            ("core", "run", "run CoreTests failed (exit 1): 118 passed, 2 failed of 120", "failed", "observed"),
+            ("core", "run", "run CoreTests started", null, "observed")
+        ]);
+        entries.ShouldAllBe(x => x.Run == RunA && x.Link == $"/runs/{RunA}");
+        entries[1].At.ShouldBe(Noon.AddMinutes(5));
+    }
+
+    [Fact]
+    public void a_steps_run_names_its_step_and_a_holders_declared_run_tag_is_its_steps()
+    {
+        var claims = new Dictionary<string, IReadOnlyList<TimelineEvent>>
+        {
+            ["core"] = [at(1, new ClaimStepsDeclared("worker", [new("specs", "Specs", RunTag: "nightly/specs")], Noon.AddMinutes(1)))],
+            ["gate"] = []
+        };
+
+        var gateRun = bobcat("p/gate/http", true, exit: 0);
+        var declared = bobcat("nightly/specs", true, exit: 0) with { RunId = Guid.NewGuid() };
+        var entries = PlanTimeline.Build(withRuns([changed(6, gateRun, declared)], claims)).Where(x => x.Source == "run").ToList();
+
+        entries.Where(x => x.Node == "gate").Select(x => x.Summary).ShouldContain("run CoreTests (step http) passed: 118 passed, 2 failed of 120");
+        entries.Where(x => x.Node == "core").Select(x => x.Summary).ShouldContain("run CoreTests (step specs) started");
+    }
+
+    [Fact]
+    public void a_run_another_plan_tagged_is_never_a_line_here_and_a_compacted_window_says_nothing_new()
+    {
+        var compacted = new TimelineEvent(new JasperFx.Events.Compacted<BobcatRunsState>(
+            new BobcatRunsState { Latest = new BobcatObservation([bobcat("p/core", true, exit: 0)], null, Noon) }, Guid.Empty, BobcatRunsState.Key), Noon, 1);
+        var elsewhere = bobcat("q/core", false) with { RunId = Guid.NewGuid() };
+
+        PlanTimeline.Build(withRuns([compacted, changed(6, elsewhere)])).ShouldBeEmpty();
     }
 }

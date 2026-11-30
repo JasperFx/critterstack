@@ -537,11 +537,15 @@ in: a modal with everything critterstack knows about the node, and the GitHub te
   mergeability, diff stat and every check. **A failing check shows its summary, its first annotations and, for a
   GitHub Actions job, the tail of its log.** The text is fetched when the modal opens, through the GitHub sweep's
   token, and kept a minute; it is never stored in the plan. Raw HTML in an issue body shows as the text it is.
-- **What is happening now:** the claim (who, since when, the session it named, whether its lease is live), the agent's last
-  report and its open question, answerable in place. A ready node nobody holds shows a line to copy that starts a
+- **What is happening now:** the claim (who, since when, the session it named, how long its lease has left), the agent's last
+  report, its declared steps with the run tag each names, and its open question, answerable in place. A ready node nobody holds shows a line to copy that starts a
   session on it.
 - **Test runs** (a gate): its steps as a list, each with its state, its latest run, its progress bar while the run is
   going, and the command that runs it again; see [Gate steps](#gate-steps).
+- **Bobcat runs:** every run the console holds that is tagged for the node (`BOBCAT_RUN_TAG` `{plan}/{node}`), for one of its
+  gate steps (`{plan}/{node}/{step}`), for a unit under either, or with a run tag the holder declared on a claim step, newest
+  first: its suite, the step it ran for, its verdict, a live bar (scenarios finished, green, red) while it is in flight, and a
+  link to the run on the console.
 - **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `critterstack gate exec` runs.
 - **Neighbourhood:** what it depends on and what it unblocks, across plans, each a link that zooms to that node, plus
   the repository notes and memories an agent starting it would recall.
@@ -776,10 +780,18 @@ a merge policy, a note). The plan is an event stream, so this is the stream, not
 remembered to write.
 
 The plan page's **Activity** (`GET /api/plans/{slug}/timeline`) is wider: the plan's stream joined with
-each node's claim, gate-run and GitHub streams, newest first, one line per change naming its node, who
-(with the session for a claim), and whether it was **asserted** (an agent or a person said so) or
+each node's claim, gate-run and GitHub streams and the Bobcat runs tagged for its nodes, newest first, one line per change
+naming its node, who (with the session for a claim), and whether it was **asserted** (an agent or a person said so) or
 **observed** (GitHub, a feed, a run). Only news: a lease renewal is a line when its note changed, a
-GitHub sweep only for what moved. A person's note (**+ note**, on the plan's strip) is a line of its own.
+GitHub sweep only for what moved. A claim's declared steps and each step its holder reports are lines (the holder's word,
+never a status). A Bobcat run tagged for a node is a line when it starts and one when it finishes or is orphaned, linking to
+the run; while it is in flight its line carries the live count, and the **runs** filter shows only these. A person's note
+(**+ note**, on the plan's strip) is a line of its own.
+
+A run starting, progressing or finishing for a node also goes out as activity on that node, pushed to the page as
+`node_run_activity` (the node view and the Activity fetch again when a run starts or finishes). It is never stored: the
+start and the finish are on the Activity anyway, and progress lives in the console's memory. The supervisor event stream
+(critterstack#8) is to carry the same activity.
 
 ## Editing and archiving
 

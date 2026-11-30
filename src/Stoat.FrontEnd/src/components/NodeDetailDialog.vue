@@ -20,8 +20,8 @@ import FailingTests from '@/components/FailingTests.vue'
 import { usePlansStore, type FailingTest, type GateStepView, type GateUnitView } from '@/stores/plans-store'
 import { useRunsStore } from '@/stores/runs-store'
 import {
-  diffStat, fetchNodeDetail, fetchNodeGitHub, liveNode, neighbourName, nodeControl, pullRequestFacts,
-  visibleComments, type NodeDetail, type NodeGitHub, type NodeNeighbour,
+  diffStat, fetchNodeDetail, fetchNodeGitHub, leaseWords, liveNode, neighbourName, nodeControl, nodeRunLabel, pullRequestFacts,
+  visibleComments, type NodeDetail, type NodeGitHub, type NodeNeighbour, type NodeRunDetail,
 } from '@/lib/nodeDetail'
 
 /**
@@ -98,6 +98,12 @@ watch(() => JSON.stringify(live.value), (next, previous) => {
   if (props.open && previous !== undefined && next !== previous) void loadDetail()
 })
 
+// A run tagged for this node started or finished (critterstack#16): its list and its timeline lines moved. Progress needs no
+// fetch: the runs store carries it.
+watch(() => plans.runActivity, (activity) => {
+  if (props.open && activity && activity.plan === props.slug && activity.node === props.nodeId && activity.kind !== 'run-progressed') void loadDetail()
+})
+
 const where = computed(() => (node.value && node.value.plan !== props.slug ? `${node.value.plan} / ` : ''))
 
 function neighbourLabel(neighbour: NodeNeighbour): string {
@@ -148,6 +154,22 @@ function unitRun(unit: GateUnitView): RunCard {
 }
 function unitBar(unit: GateUnitView): GateProgress | null {
   return unit.state === 'running' ? gateProgress(runs.runById(unit.runId), unit.progress) : null
+}
+// Every run tagged for the node (critterstack#16): the runs store's copy when the page has it, the detail's otherwise.
+const nodeRuns = computed<NodeRunDetail[]>(() => detail.value?.runs ?? [])
+function nodeRun(run: NodeRunDetail): RunCard {
+  return unitCard(
+    { name: nodeRunLabel(run), runId: run.runId, suite: run.suite, state: run.state === 'orphaned' ? 'failed' : run.state, exitCode: run.exitCode, at: run.startedAt, progress: run.progress },
+    runs.runById(run.runId))
+}
+function nodeRunBar(run: NodeRunDetail): GateProgress | null {
+  return run.state === 'running' ? gateProgress(runs.runById(run.runId), run.progress) : null
+}
+/** A running run's line in the timeline carries its live count, from the runs store. */
+function timelineCount(runId: string | null | undefined): string | null {
+  if (!runId) return null
+  const bar = gateProgress(runs.runById(runId), detail.value?.runs?.find((r) => r.runId === runId)?.progress)
+  return bar ? `${bar.done}${bar.total !== null ? `/${bar.total}` : ''} finished${bar.failed ? `, ${bar.failed} failed` : ''}` : null
 }
 // Every failing test of a red step: the detail's read lists them all where the pushed card carries five.
 function stepFailing(step: GateStepView): FailingTest[] {
@@ -319,10 +341,11 @@ async function answer(): Promise<void> {
           <span class="bm-nd-muted" :title="exactly(detail.claim.claimedAt)">
             {{ detail.claim.live ? 'holds it' : detail.claim.released ? 'released it' : 'held it (lease lapsed)' }}, claimed {{ when(detail.claim.claimedAt) }}
           </span>
+          <span v-if="leaseWords(detail.claim.expiresAt, detail.claim.live, now)" class="bm-nd-muted" data-test="lease" :title="exactly(detail.claim.expiresAt)">· {{ leaseWords(detail.claim.expiresAt, detail.claim.live, now) }}</span>
           <span v-if="detail.claim.session" class="bm-nd-session">session {{ detail.claim.session }}</span>
           <div v-if="detail.claim.note" class="bm-nd-report" data-test="report">“{{ detail.claim.note }}”</div>
           <ul v-if="detail.claim.steps.length" class="bm-nd-list">
-            <li v-for="step in detail.claim.steps" :key="step.id" :class="`is-${step.state}`">{{ step.title }}: {{ step.state }}<span v-if="step.note"> — {{ step.note }}</span></li>
+            <li v-for="step in detail.claim.steps" :key="step.id" :class="`is-${step.state}`" data-test="claim-step">{{ step.title }}: {{ step.state }}<span v-if="step.note"> — {{ step.note }}</span><span v-if="step.runTag" class="bm-nd-muted"> · runs tagged <code>{{ step.runTag }}</code></span></li>
           </ul>
         </div>
         <p v-if="!openQuestion && !detail?.claim" class="bm-nd-muted">No agent has claimed it.</p>
@@ -400,6 +423,22 @@ async function answer(): Promise<void> {
               <span v-if="unitRun(unit).duration" class="bm-nd-muted"> · {{ unitRun(unit).duration }}</span>
             </div>
             <GateProgressBar v-if="unitBar(unit)" :progress="unitBar(unit)!" :now="now" />
+          </li>
+        </ul>
+      </section>
+
+      <!-- Every Bobcat run tagged for the node, one of its gate steps or a step its holder declared (critterstack#16), newest
+           first, beside the claim above: each with its live bar while in flight and a link to the run on the console. -->
+      <section v-if="nodeRuns.length" class="bm-nd-section" data-test="node-runs">
+        <h3>Bobcat runs</h3>
+        <ul class="bm-nd-units">
+          <li v-for="run in nodeRuns" :key="run.runId" data-test="node-run">
+            <div class="bm-nd-run-card" :class="`is-${nodeRun(run).outcome}`">
+              <a :href="nodeRun(run).href" target="_blank" rel="noopener">{{ nodeRun(run).words }}</a>
+              <span v-if="run.startedAt" class="bm-nd-muted" :title="exactly(run.startedAt)"> · started {{ when(run.startedAt) }}</span>
+              <span v-if="nodeRun(run).duration" class="bm-nd-muted"> · {{ nodeRun(run).duration }}</span>
+            </div>
+            <GateProgressBar v-if="nodeRunBar(run)" :progress="nodeRunBar(run)!" :now="now" />
           </li>
         </ul>
       </section>
@@ -519,6 +558,7 @@ async function answer(): Promise<void> {
             <span class="bm-nd-source">{{ entry.source }}</span>
             <a v-if="entry.link" :href="entry.link" target="_blank" rel="noopener">{{ entry.summary }}</a>
             <span v-else>{{ entry.summary }}</span>
+            <span v-if="entry.source === 'run' && timelineCount(entry.run)" class="bm-nd-muted" data-test="timeline-count">{{ timelineCount(entry.run) }}</span>
             <span class="bm-nd-muted">{{ entry.by ?? '' }}</span>
           </div>
         </div>

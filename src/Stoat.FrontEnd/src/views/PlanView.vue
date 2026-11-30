@@ -31,7 +31,7 @@ import { usePlansStore, type NodeStatus } from '@/stores/plans-store'
 import { useChatStore } from '@/stores/chat-store'
 import { useEventModelStore } from '@/stores/event-model-store'
 import { useRunsStore } from '@/stores/runs-store'
-import type { GateProgress } from '@/lib/gateProgress'
+import { gateProgress, type GateProgress } from '@/lib/gateProgress'
 import { ciRunning, ciShort, ciWords } from '@/lib/ciCounts'
 import { isWorked, nextWorked, showsReady, shownStatus, statusChanges } from '@/lib/cardMotion'
 import { addBaseFix, baseFixLabel, baseFixTitle, offersBaseFix } from '@/lib/brokeBase'
@@ -394,7 +394,7 @@ function ciGlyph(checks: string): string {
 /** One line of the plan's activity, as /api/plans/{slug}/timeline serves it (PlanTimeline.cs). */
 interface TimelineEntry {
   at: string
-  /** plan | claim | gate | github */
+  /** plan | note | claim | gate | run | github */
   source: string
   /** asserted (a person or an agent said so) | observed (a poll or gate exec saw it) */
   provenance: string
@@ -405,10 +405,13 @@ interface TimelineEntry {
   link: string | null
   /** passed | failed | running */
   tone: string | null
+  /** The Bobcat run a `run` line is about (critterstack#16): its live count comes from the runs store. */
+  run?: string | null
 }
 
 /**
- * The plan's activity, newest first: authoring, claims, gate runs and GitHub, each line naming its
+ * The plan's activity, newest first: authoring, claims and their steps, gate runs, the Bobcat runs tagged for its nodes and GitHub,
+ * each line naming its
  * node and who. Refetched whenever a status push lands for this plan, so a change made anywhere shows
  * up without a reload.
  */
@@ -441,6 +444,7 @@ const activitySources = [
   { key: 'all', label: 'all' },
   { key: 'claim', label: 'agents' },
   { key: 'gate', label: 'gates' },
+  { key: 'run', label: 'runs' },
   { key: 'github', label: 'GitHub' },
   { key: 'plan', label: 'plan' },
   { key: 'note', label: 'people' },
@@ -452,6 +456,18 @@ const activity = computed(() =>
 function sourceLabel(source: string): string {
   return activitySources.find((x) => x.key === source)?.label ?? source
 }
+
+/** A run line's live count while its run is in flight (critterstack#16), from the runs store; null once it is over. */
+function activityCount(entry: TimelineEntry): string | null {
+  if (entry.source !== 'run' || !entry.run) return null
+  const bar = gateProgress(runs.runById(entry.run), null)
+  return bar ? `${bar.done}${bar.total !== null ? `/${bar.total}` : ''} finished${bar.failed ? `, ${bar.failed} failed` : ''}` : null
+}
+
+// A run tagged for one of this plan's nodes started or finished: its lines are on the Activity now. Progress needs no fetch.
+watch(() => plans.runActivity, (activity) => {
+  if (view.value === 'activity' && activity?.plan === props.slug && activity.kind !== 'run-progressed') void fetchTimeline()
+})
 
 /**
  * A person's go-ahead for the agent loop to claim an issue node — the checkpoint before
@@ -1513,6 +1529,7 @@ watch([view, status], () => {
             <span v-else-if="entry.node" class="bm-activity-node is-gone">{{ entry.node }}</span>
             <a v-if="entry.link" :href="entry.link" target="_blank" rel="noopener" class="bm-activity-summary">{{ entry.summary }}</a>
             <span v-else class="bm-activity-summary">{{ entry.summary }}</span>
+            <span v-if="activityCount(entry)" class="bm-activity-live" data-test="activity-count">{{ activityCount(entry) }}</span>
           </span>
           <span class="bm-activity-by" :title="entry.session ? `session ${entry.session}` : undefined">{{ entry.by ?? '' }}</span>
         </div>

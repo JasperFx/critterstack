@@ -595,6 +595,29 @@ describe('PlanView', () => {
       expect(page.find('.bm-activity-count').text()).toBe('1 of 4')
     })
 
+    it('lays a running run’s live count beside its line, narrows to runs, and fetches again when a run starts (critterstack#16)', async () => {
+      timeline = [
+        { at: '2026-10-13T12:10:00Z', source: 'run', provenance: 'observed', node: 'gate', summary: 'run PostgresqlTests (step core) started', by: null, session: null, link: '/runs/run-live', tone: null, run: 'run-live' },
+        ...timeline,
+      ]
+      const runs = useRunsStore()
+      runs.handleRunStarted({ runId: 'run-live', suite: 'PostgresqlTests', repository: '/repo', branch: 'main', mode: 'supervised', startedAt: '2026-10-13T12:10:00Z', totalScenarios: 275 })
+      const page = await render({ view: 'activity' })
+
+      const line = page.findAll('.bm-activity-row')[0]!
+      expect(line.find('a.bm-activity-summary').attributes('href')).toBe('/runs/run-live')
+      expect(line.find('[data-test="activity-count"]').text()).toBe('0/275 finished')
+
+      await page.findAll('.bm-activity-filter').find((b) => b.text() === 'runs')!.trigger('click')
+      expect(page.findAll('.bm-activity-row')).toHaveLength(1)
+
+      const fetched = () => requests.filter((r) => r.url === '/api/plans/train/timeline').length
+      const before = fetched()
+      usePlansStore().noteRunActivity({ plan: 'train', node: 'gate', kind: 'run-finished', run: {} as never, at: '2026-10-13T12:20:00Z' })
+      await flushPromises()
+      expect(fetched()).toBe(before + 1)
+    })
+
     it('offers every valid plan from the dropdown, with this one marked current', async () => {
       const page = await render()
 

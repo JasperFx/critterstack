@@ -179,6 +179,15 @@ public sealed class BobcatStatusCache
         }
     }
 
+    /// <summary>Every run the console holds right now, newest first: the window a node's run list reads (critterstack#16).</summary>
+    public IReadOnlyList<BobcatRun> All()
+    {
+        lock (_gate)
+        {
+            return _latest.Runs.OrderByDescending(x => x.StartedAt ?? DateTimeOffset.MinValue).ThenByDescending(x => x.RunId).ToList();
+        }
+    }
+
     /// <summary>
     /// The most recent run per tag at or under this one: the run tagged exactly <paramref name="tag"/>,
     /// as <see cref="LatestFor"/> finds it, with a null <see cref="UnitRun.Unit"/>, and the latest under each

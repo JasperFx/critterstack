@@ -212,7 +212,7 @@ Reads:
 | `GET /api/plans/{slug}` | One plan's full DAG. |
 | `GET /api/plans/{slug}/status` | Per-node derived status plus the ready set, the plan's grouped `needs`, its `lead`, the machine's `reservation` and `machineResources`. Each ready node nobody holds carries `launch` (`reason`: `next`, `go-ahead`, `machine-resource`, `exclusive`; `detail`). |
 | `GET /api/plans/{slug}/history` | Every event on the plan's stream, with who and when. **404** for a stream with no events — the plan never existed here. |
-| `GET /api/plans/{slug}/timeline?limit=` | The plan page's **Activity**, newest first (default 100, at most 2000): the plan's own stream joined with each node's claim, gate-run and GitHub streams, one line per change naming its node, who (with the session for a claim), and whether it was `asserted` or `observed`. Only news: a renewal is a line when its note changed, a GitHub sweep only for what moved. |
+| `GET /api/plans/{slug}/timeline?limit=` | The plan page's **Activity**, newest first (default 100, at most 2000): the plan's own stream joined with each node's claim, gate-run and GitHub streams and the Bobcat runs tagged for its nodes (`source: run`, with the `run` id), one line per change naming its node, who (with the session for a claim), and whether it was `asserted` or `observed`. Only news: a renewal is a line when its note changed, a GitHub sweep only for what moved. |
 | `GET /api/plans/{slug}/export` | The plan as a schema-1 YAML document, as text. Importing it back (`PUT`) appends nothing. |
 | `GET /api/plans/archived` | Archived plans, newest archive first: slug, title, colour, node count, when and by whom. |
 | `GET /api/plans/{slug}/nodes/{id}` | One node, zoomed in ([below](#one-node)). |
@@ -268,7 +268,8 @@ page's node modal shows, and what the [`get_node`](/reference/mcp-tools#plans) M
 | `questions` | Every question asked on that claim, answered and open. |
 | `notes` | Every note a person left on the node, oldest first. |
 | `gateRuns` | A test-run gate's `critterstack gate exec` runs, newest first, with exit code and output tail. |
-| `timeline` | This node's lines of the plan's Activity, newest first (at most 100). |
+| `timeline` | This node's lines of the plan's Activity, newest first (at most 100). A `run` line carries the `run` it is about. |
+| `runs` | Every Bobcat run the console holds that is tagged for the node, one of its gate steps or a step its holder declared, newest first (at most 25): `runId`, `tag`, `step`, `unit`, `suite`, `state` (`running`, `passed`, `failed`, `orphaned`), `exitCode`, `startedAt`, the counts, `progress` (live, for a run in flight) and `href` (the run on the console). |
 | `recall` | The repository's notes, and the memories filed under the plan and the repository, newest first: what `recall` would give an agent starting it. |
 
 **404** for no such plan or node, or a plan with document errors.

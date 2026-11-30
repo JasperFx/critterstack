@@ -398,6 +398,19 @@ export interface RepositoryPill {
   live: boolean
 }
 
+/**
+ * A Bobcat run starting, progressing or finishing for a plan node (critterstack#16), as the server pushes it
+ * (`node_run_activity`, NodeRunActivity.cs). Ephemeral: the start and finish are on the plan's Activity anyway.
+ */
+export interface NodeRunActivity {
+  plan: string
+  node: string
+  /** run-started | run-progressed | run-finished */
+  kind: string
+  run: import('@/lib/nodeDetail').NodeRunDetail
+  at: string
+}
+
 export const usePlansStore = defineStore('plans', () => {
   const summaries = ref<PlanSummary[]>([])
   const statuses = ref<Record<string, PlanStatus>>({})
@@ -460,5 +473,11 @@ export const usePlansStore = defineStore('plans', () => {
     }
   }
 
-  return { summaries, statuses, invalid, allPlans, summaryOf, statusOf, fetchPlans, fetchStatus, applyStatus, dropPlan }
+  /** The latest run activity on any node: the node view and the plan's Activity fetch again when a run starts or finishes. */
+  const runActivity = ref<NodeRunActivity | null>(null)
+  function noteRunActivity(activity: NodeRunActivity): void {
+    runActivity.value = activity
+  }
+
+  return { summaries, statuses, invalid, allPlans, summaryOf, statusOf, fetchPlans, fetchStatus, applyStatus, dropPlan, runActivity, noteRunActivity }
 })

@@ -239,6 +239,11 @@ else
 {
     builder.Services.AddSingleton<IBobcatRunsClient, LocalRunsClient>();
     if (pollersEnabled) builder.Services.AddHostedService<RunObservationService>();
+
+    // A run starting, progressing or finishing for a plan node goes out as activity on that node (critterstack#16): pushed to the
+    // page today, and the supervisor event stream (critterstack#8) adds its own INodeActivitySink here.
+    builder.Services.AddSingleton<Stoat.Coordination.Plans.INodeActivitySink, Stoat.Coordination.Plans.PushedNodeActivity>();
+    if (pollersEnabled) builder.Services.AddHostedService<Stoat.Coordination.Plans.NodeRunActivityService>();
 }
 
 builder.Services.AddSingleton<BobcatPoller>();

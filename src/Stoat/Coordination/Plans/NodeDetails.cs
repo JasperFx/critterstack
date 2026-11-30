@@ -42,6 +42,8 @@ public record NodeRecall(string? Repository, IReadOnlyList<RepositoryNote> Repos
 /// <param name="Notes">Every note a person left on it, oldest first.</param>
 /// <param name="GateRuns">A test-run gate's <c>critterstack gate exec</c> runs, newest first.</param>
 /// <param name="Timeline">This node's lines of the plan's Activity, newest first.</param>
+/// <param name="Runs">Every Bobcat run the console holds that is tagged for the node, one of its gate steps or one of its claim's steps,
+/// newest first, with live progress for a run still in flight (critterstack#16).</param>
 public record NodeDetailView(
     NodeStatusView Node,
     string Readiness,
@@ -55,7 +57,8 @@ public record NodeDetailView(
     IReadOnlyList<PlanNote> Notes,
     IReadOnlyList<GateRun> GateRuns,
     IReadOnlyList<TimelineEntry> Timeline,
-    NodeRecall Recall);
+    NodeRecall Recall,
+    IReadOnlyList<NodeRunView>? Runs = null);
 
 /// <summary>
 /// The node detail: <c>GET /api/plans/{slug}/nodes/{id}</c> and the <c>get_node</c> MCP tool, one read
@@ -201,7 +204,8 @@ public static class NodeDetails
             plan!.Document!.Notes.Where(x => x.NodeId == id).ToList(),
             gateRuns,
             timeline.Where(x => x.Node == id).Take(TimelineLimit).ToList(),
-            recall);
+            recall,
+            NodeRuns.For(slug, node, latest, stores.Runs, stores.LiveRuns));
     }
 
     /// <summary>

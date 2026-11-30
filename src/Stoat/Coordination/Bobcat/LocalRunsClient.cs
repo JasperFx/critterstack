@@ -35,23 +35,25 @@ public sealed class LocalRunsClient : IBobcatRunsClient
     public LocalRunsClient(MonitorRunRegistry registry) => _registry = registry;
 
     public Task<IReadOnlyList<BobcatRun>> FetchAsync(CancellationToken ct)
-        => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatRun>>(all => all
-            .Select(r => new BobcatRun(
-                r.RunId,
-                r.Suite,
-                r.Finished,
-                r.Orphaned,
-                r.ExitCode,
-                r.StartedAt,
-                r.Tag,
-                r.TotalScenarios,
-                r.Scenarios.Count(s => s.Outcome != null),
-                r.Passed,
-                r.Failed,
-                r.PassedOnRetry,
-                r.Indeterminate,
-                SpecOutcomes.AcceptanceFailingCount(r)))
-            .ToList()));
+        => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatRun>>(all => all.Select(ToRun).ToList()));
+
+    /// <summary>The console's run as critterstack observes it.</summary>
+    public static BobcatRun ToRun(RunProjection r)
+        => new(
+            r.RunId,
+            r.Suite,
+            r.Finished,
+            r.Orphaned,
+            r.ExitCode,
+            r.StartedAt,
+            r.Tag,
+            r.TotalScenarios,
+            r.Scenarios.Count(s => s.Outcome != null),
+            r.Passed,
+            r.Failed,
+            r.PassedOnRetry,
+            r.Indeterminate,
+            SpecOutcomes.AcceptanceFailingCount(r));
 
     public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
         => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios

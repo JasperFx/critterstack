@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  diffStat, fetchNodeDetail, fetchNodeGitHub, liveNode, neighbourName, nodeControl, opensZoom,
+  diffStat, fetchNodeDetail, fetchNodeGitHub, leaseWords, liveNode, neighbourName, nodeControl, nodeRunLabel, opensZoom,
   pullRequestFacts, visibleComments, type GitHubPullRequestText,
 } from '@/lib/nodeDetail'
 import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
@@ -92,5 +92,23 @@ describe('nodeDetail', () => {
     expect(opensZoom(on(false))).toBe(true)
     expect(opensZoom(on(true))).toBe(false)
     expect(opensZoom(null)).toBe(true)
+  })
+})
+
+describe('a node’s runs and its claim’s lease (critterstack#16)', () => {
+  it('names a run by its suite, then the step and unit it ran for', () => {
+    expect(nodeRunLabel({ suite: 'CoreTests', step: null, unit: null })).toBe('CoreTests')
+    expect(nodeRunLabel({ suite: 'CoreTests', step: 'http', unit: null })).toBe('CoreTests (step http)')
+    expect(nodeRunLabel({ suite: 'CoreTests', step: 'http', unit: 'Core.Tests.net10.0' })).toBe('CoreTests (step http, Core.Tests.net10.0)')
+    expect(nodeRunLabel({ suite: 'CoreTests', step: null, unit: 'Core.Tests.net11.0' })).toBe('CoreTests (Core.Tests.net11.0)')
+  })
+
+  it('says how long a live lease has left, and nothing for one that is not live', () => {
+    const now = Date.parse('2026-10-16T09:00:00Z')
+    expect(leaseWords('2026-10-16T09:25:00Z', true, now)).toBe('lease runs out in 25m')
+    expect(leaseWords('2026-10-16T10:40:00Z', true, now)).toBe('lease runs out in 1h 40m')
+    expect(leaseWords('2026-10-16T11:00:00Z', true, now)).toBe('lease runs out in 2h')
+    expect(leaseWords('2026-10-16T08:59:00Z', true, now)).toBe('lease runs out now')
+    expect(leaseWords('2026-10-16T09:25:00Z', false, now)).toBeNull()
   })
 })

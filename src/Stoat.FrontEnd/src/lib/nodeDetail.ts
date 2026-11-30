@@ -23,6 +23,40 @@ export interface ClaimStepDetail {
   title: string
   state: string
   note: string | null
+  /** The BOBCAT_RUN_TAG whose run is the step's evidence, when its holder declared one. */
+  runTag?: string | null
+}
+
+/**
+ * A Bobcat run tagged for the node, one of its gate steps or one of its claim's steps (critterstack#16, NodeRuns.cs), newest
+ * first. The runs store's copy is the live one; this is the fallback for a run the page has not heard about.
+ */
+export interface NodeRunDetail {
+  runId: string
+  tag: string
+  /** The gate step or claim step the tag names; null for the node's own tag. */
+  step: string | null
+  /** What follows the node's or step's tag: a Bobcat Gate's `{project}.{framework}`. */
+  unit: string | null
+  suite: string
+  /** running | passed | failed | orphaned */
+  state: string
+  exitCode: number | null
+  startedAt: string | null
+  total: number | null
+  finished: number
+  passed: number | null
+  failed: number | null
+  acceptanceFailing: number | null
+  progress: import('@/lib/gateProgress').LiveRunProgress | null
+  /** The run on the composed console, on this origin. */
+  href: string
+}
+
+/** A node's run as a run card names it: the suite, then the step and unit it ran for. */
+export function nodeRunLabel(run: Pick<NodeRunDetail, 'suite' | 'step' | 'unit'>): string {
+  const under = [run.step ? `step ${run.step}` : null, run.unit].filter((x): x is string => !!x)
+  return under.length ? `${run.suite} (${under.join(', ')})` : run.suite
 }
 
 export interface NodeClaimDetail {
@@ -66,6 +100,8 @@ export interface TimelineLine {
   session: string | null
   link: string | null
   tone: string | null
+  /** The Bobcat run a `run` line is about (critterstack#16). */
+  run?: string | null
 }
 
 export interface NodeMemory {
@@ -89,6 +125,8 @@ export interface NodeDetail {
   notes: PersonNote[]
   gateRuns: GateRunDetail[]
   timeline: TimelineLine[]
+  /** Every run the console holds that is tagged for the node, newest first (critterstack#16). Absent from an older server. */
+  runs?: NodeRunDetail[] | null
   recall: { repository: string | null; repositoryNotes: { markdown: string; by: string; at: string }[]; memories: NodeMemory[] }
 }
 
@@ -244,4 +282,18 @@ export function opensZoom(target: unknown): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null
   if (!element || typeof element.closest !== 'function') return true
   return element.closest('a, button, input, textarea, select, [role="button"]') === null
+}
+
+/**
+ * A live claim's lease in words: "lease runs out in 25m", "in 1h 40m". The holder renews it with each report, so a lease running
+ * down is an agent gone quiet. Null for a claim that is not live, or a stamp that does not read.
+ */
+export function leaseWords(expiresAt: string, live: boolean, now: number = Date.now()): string | null {
+  const at = Date.parse(expiresAt)
+  if (!live || Number.isNaN(at)) return null
+  const minutes = Math.max(0, Math.round((at - now) / 60_000))
+  if (minutes < 1) return 'lease runs out now'
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return `lease runs out in ${hours ? `${hours}h${rest ? ` ${rest}m` : ''}` : `${minutes}m`}`
 }

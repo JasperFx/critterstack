@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
@@ -7,7 +8,7 @@ using Stoat.Coordination.Observations;
 namespace Stoat.Coordination.Plans;
 
 /// <summary>One line of a plan's activity.</summary>
-/// <param name="Source"><c>plan</c> (authoring), <c>claim</c>, <c>gate</c> or <c>github</c>.</param>
+/// <param name="Source"><c>plan</c> (authoring), <c>note</c>, <c>claim</c>, <c>gate</c>, <c>run</c> (a Bobcat run tagged for the node) or <c>github</c>.</param>
 /// <param name="Provenance"><c>asserted</c> (a person or an agent said so) or <c>observed</c> (a poll or
 /// <c>critterstack gate exec</c> saw it): the line says which, the way every event does.</param>
 /// <param name="Node">The node the line is about; null for the plan as a whole.</param>
@@ -17,10 +18,11 @@ namespace Stoat.Coordination.Plans;
 /// <param name="Sequence">The store's sequence of the event behind the line: the order of two lines with one
 /// <see cref="At"/>. Never on the wire.</param>
 /// <param name="RelayedBy">The plan's lead that applied a person's decision over MCP; <see cref="By"/> is the person.</param>
+/// <param name="Run">The Bobcat run a <c>run</c> line is about, so the page can lay its live progress beside the line.</param>
 public record TimelineEntry(
     DateTimeOffset At, string Source, string Provenance, string? Node, string Summary,
     string? By = null, string? Session = null, string? Link = null, string? Tone = null,
-    [property: JsonIgnore] long Sequence = 0, string? RelayedBy = null);
+    [property: JsonIgnore] long Sequence = 0, string? RelayedBy = null, Guid? Run = null);
 
 /// <summary>An event off one of the streams the timeline reads, with when it happened and its store sequence.</summary>
 public record TimelineEvent(object Data, DateTimeOffset At, long Sequence = 0);
@@ -32,11 +34,16 @@ public record TimelineSources(
     IReadOnlyDictionary<string, IReadOnlyList<TimelineEvent>> Gates,
     IReadOnlyDictionary<string, IReadOnlyList<TimelineEvent>> GitHub,
     // Each gate's declared steps, so a run under another command than its step's says so.
-    IReadOnlyDictionary<string, IReadOnlyList<GateStep>>? Steps = null);
+    IReadOnlyDictionary<string, IReadOnlyList<GateStep>>? Steps = null,
+    // The plan's slug and the bobcat/runs observation stream: a run whose tag names one of the plan's nodes, one of its steps or a
+    // run tag its holder declared is a line on that node (critterstack#16).
+    string? Slug = null,
+    IReadOnlyList<TimelineEvent>? Runs = null);
 
 /// <summary>
 /// The plan page's Activity (2026-10-15): one timeline, newest first, over the plan's own stream, its
-/// nodes' claims, their <c>critterstack gate exec</c> runs and the GitHub observations of their issues and PRs.
+/// nodes' claims and their steps, their <c>critterstack gate exec</c> runs, the Bobcat runs tagged for them (critterstack#16) and the
+/// GitHub observations of their issues and PRs.
 /// <see cref="PlanHistory"/> answered "what happened to the plan document"; this answers "what
 /// happened on this plan", naming the node, the agent and the issue or PR on every line.
 /// </summary>
@@ -73,7 +80,8 @@ public static class PlanTimeline
         }
 
         var steps = nodes.Where(x => x.Steps.Count > 0).ToDictionary(x => x.Id, x => x.Steps);
-        return Build(new TimelineSources(await read(PlanRecord.KeyFor(slug), ownTime: true), claims, gates, gitHub, steps)).Take(limit).ToList();
+        return Build(new TimelineSources(await read(PlanRecord.KeyFor(slug), ownTime: true), claims, gates, gitHub, steps,
+            slug, await read(BobcatRunsState.Key))).Take(limit).ToList();
     }
 
     public static IReadOnlyList<TimelineEntry> Build(TimelineSources sources)
@@ -83,6 +91,7 @@ public static class PlanTimeline
         foreach (var (node, events) in sources.Claims) entries.AddRange(claimLines(node, events));
         foreach (var (node, events) in sources.Gates) entries.AddRange(gateLines(node, events, sources.Steps?.GetValueOrDefault(node) ?? []));
         foreach (var (node, events) in sources.GitHub) entries.AddRange(gitHubLines(node, events));
+        if (sources is { Slug: { } slug, Runs: { Count: > 0 } runs }) entries.AddRange(runLines(slug, sources, runs));
 
         // Two lines in one millisecond go by the store's sequence, newest first, or a gate step's start could read
         // above its own finish. Stable, so lines from one event keep the order they were said in.
@@ -161,13 +170,38 @@ public static class PlanTimeline
     private static IEnumerable<TimelineEntry> claimLines(string node, IReadOnlyList<TimelineEvent> events)
     {
         string? note = null;
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var e in events)
         {
             switch (e.Data)
             {
                 case NodeClaimed x:
                     note = null;
+                    titles.Clear();
                     yield return new TimelineEntry(e.At, "claim", "asserted", node, $"claimed by {x.Agent}", x.Agent, x.Session, Sequence: e.Sequence);
+                    break;
+
+                // The holder's checklist, and each step it reports: its word, never a status (ClaimStepsDerivationTests).
+                case ClaimStepsDeclared x:
+                    foreach (var step in x.Steps) titles[step.Id] = step.Title;
+                    yield return new TimelineEntry(e.At, "claim", "asserted", node,
+                        $"{x.Agent} declared {(x.Steps.Count == 1 ? "a step" : $"{x.Steps.Count} steps")}: {string.Join(", ", x.Steps.Select(st => st.Title))}",
+                        x.Agent, Sequence: e.Sequence);
+                    break;
+
+                case ClaimStepReported x:
+                    var title = titles.GetValueOrDefault(x.StepId) ?? x.StepId;
+                    var exit = x.ExitCode is { } code ? $" (exit {code})" : "";
+                    yield return new TimelineEntry(e.At, "claim", "asserted", node,
+                        $"{x.Agent}: step {title} {x.State}{exit}{(x.Note is { Length: > 0 } stepNote ? $": {stepNote}" : "")}", x.Agent,
+                        Tone: x.State switch
+                        {
+                            ClaimStepStates.Done => "passed",
+                            ClaimStepStates.Failed => "failed",
+                            ClaimStepStates.Running => "running",
+                            _ => null
+                        },
+                        Sequence: e.Sequence);
                     break;
 
                 // A renewal every few minutes is not news; a new note from the agent is.
@@ -263,6 +297,96 @@ public static class PlanTimeline
 
         static string at(string? commit, bool dirty)
             => (commit is { Length: > 0 } ? $" at {commit[..Math.Min(7, commit.Length)]}" : "") + (dirty ? " (uncommitted changes)" : "");
+    }
+
+    // ------------------------------------------------------------------- Bobcat runs
+
+    /// <summary>
+    /// A Bobcat run tagged for one of the plan's nodes: a line when it starts and one when it finishes (or is orphaned), read off the
+    /// observation stream, so the lines outlive the console's window. Progress is memory and never a line: the page lays the live count
+    /// beside a running run's line by <see cref="TimelineEntry.Run"/>.
+    /// </summary>
+    private static IEnumerable<TimelineEntry> runLines(string slug, TimelineSources sources, IReadOnlyList<TimelineEvent> events)
+    {
+        // Every node's tags: its own, its declared gate steps', and the run tags its claims' holders declared on their steps.
+        var tags = new List<(string Node, NodeRunTags Tags)>();
+        var nodes = sources.Claims.Keys.Concat(sources.Gates.Keys).Concat(sources.GitHub.Keys).Distinct(StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            var steps = new List<(string Tag, string Step)>();
+            foreach (var step in sources.Steps?.GetValueOrDefault(node) ?? []) steps.Add((RunTag.ForStep(slug, node, step.Id), step.Id));
+            foreach (var declared in (sources.Claims.GetValueOrDefault(node) ?? []).Select(x => x.Data).OfType<ClaimStepsDeclared>())
+            {
+                foreach (var step in declared.Steps)
+                {
+                    steps.Add((RunTag.ForStep(slug, node, step.Id), step.Id));
+                    if (step.RunTag is { Length: > 0 } runTag) steps.Add((runTag, step.Id));
+                }
+            }
+
+            tags.Add((node, new NodeRunTags(RunTag.For(slug, node), steps.DistinctBy(x => x.Tag).ToList())));
+        }
+
+        (string Node, string? Step, string? Unit)? attribute(string? tag)
+        {
+            foreach (var (node, nodeTags) in tags)
+            {
+                if (nodeTags.Attribute(tag) is { } at) return (node, at.Step, at.Unit);
+            }
+
+            return null;
+        }
+
+        var known = new Dictionary<Guid, BobcatRun>();
+        foreach (var e in events)
+        {
+            IEnumerable<BobcatRun> changed;
+            switch (e.Data)
+            {
+                // A compacted stream starts from its snapshot: what it held is known, and says nothing new.
+                case JasperFx.Events.Compacted<BobcatRunsState> { Snapshot.Latest: { } snapshot }:
+                    foreach (var run in snapshot.Runs) known[run.RunId] = run;
+                    continue;
+                case BobcatRunsChanged x:
+                    changed = x.Changed;
+                    break;
+                case BobcatRunsObserved x:
+                    changed = x.Observation.Runs.Select(r => r.Settled()).Where(r => !known.TryGetValue(r.RunId, out var was) || was != r).ToList();
+                    break;
+                default:
+                    continue;
+            }
+
+            foreach (var run in changed)
+            {
+                var before = known.GetValueOrDefault(run.RunId);
+                known[run.RunId] = run;
+                if (attribute(run.Tag) is not { } at) continue;
+
+                var what = $"{run.Suite}{(at.Step is { } step ? $" (step {step}{(at.Unit is { } unit ? $", {unit}" : "")})" : at.Unit is { } part ? $" ({part})" : "")}";
+                TimelineEntry line(DateTimeOffset when, string summary, string? tone, long sequence)
+                    => new(when, "run", "observed", at.Node, summary, Link: NodeRuns.Href(run.RunId), Tone: tone, Sequence: sequence, Run: run.RunId);
+
+                // First seen: it started, whenever it is first observed. Its own start stamp places the line. No tone: the line stays
+                // on the record after the run is over, and the page lays the live count beside it while the run is in flight.
+                if (before is null)
+                    yield return line(run.StartedAt ?? e.At, $"run {what} started", null, e.Sequence - 1);
+
+                if (before is { Orphaned: false, Finished: false } or null && (run.Finished || run.Orphaned))
+                    yield return line(e.At, finished(what, run), run.Orphaned ? "failed" : run.ExitCode == 0 ? "passed" : "failed", e.Sequence);
+            }
+        }
+
+        static string finished(string what, BobcatRun run)
+        {
+            if (run.Orphaned) return $"run {what} orphaned: its publisher stopped without finishing";
+            var counts = run.Passed is { } passed
+                ? $": {passed} passed{(run.Failed is > 0 ? $", {run.Failed} failed" : "")}{(run.PassedOnRetry is > 0 ? $", {run.PassedOnRetry} on retry" : "")}"
+                  + (run.TotalScenarios is { } total ? $" of {total}" : "")
+                  + (run.AcceptanceFailing is > 0 ? $"; acceptance: failing {run.AcceptanceFailing}" : "")
+                : "";
+            return run.ExitCode == 0 ? $"run {what} passed{counts}" : $"run {what} failed (exit {run.ExitCode?.ToString() ?? "?"}){counts}";
+        }
     }
 
     // ------------------------------------------------------------------- GitHub

@@ -390,4 +390,77 @@ describe('NodeDetailDialog', () => {
       expect(modal.find('[data-test="step-state"]').text()).toBe('passed')
     })
   })
+
+  // critterstack#16: the node's runs beside its claim, steps and reports.
+  describe('runs tagged for the node', () => {
+    const running = {
+      runId: 'r-2', tag: 'outbox/fix/specs', step: 'specs', unit: null, suite: 'OutboxSpecs', state: 'running', exitCode: null,
+      startedAt: '2026-10-16T09:12:00Z', total: 120, finished: 0, passed: null, failed: null, acceptanceFailing: null,
+      progress: { runId: 'r-2', done: 37, total: 120, inFlight: 3, stalled: 0, longest: null, passed: 35, failed: 2 },
+      href: '/runs/r-2',
+    }
+    const failed = {
+      ...running, runId: 'r-1', tag: 'outbox/fix', step: null, state: 'failed', exitCode: 1, finished: 120, passed: 118, failed: 2,
+      progress: null, href: '/runs/r-1', startedAt: '2026-10-16T09:01:00Z',
+    }
+
+    it('lists each run with its step, a link to the console and a live bar while one is in flight', async () => {
+      answers = { detail: detail({ runs: [running, failed] }), gitHub }
+      const modal = await render()
+
+      const rows = modal.findAll('[data-test="node-run"]')
+      expect(rows).toHaveLength(2)
+      expect(rows[0]!.find('a').attributes('href')).toBe('/runs/r-2')
+      expect(rows[0]!.find('a').text()).toBe('OutboxSpecs (step specs) running')
+      expect(rows[0]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(true)
+      expect(rows[1]!.find('a').text()).toContain('OutboxSpecs failed')
+      expect(rows[1]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(false)
+    })
+
+    it('shows no runs section for a node no run was tagged for, or a server that predates it', async () => {
+      answers = { detail: detail({ runs: undefined }), gitHub }
+      const modal = await render()
+
+      expect(modal.find('[data-test="node-runs"]').exists()).toBe(false)
+    })
+
+    it('says how long a live claim’s lease has left, and the run tag a step declared', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-10-16T09:05:00Z'))
+      try {
+        answers = {
+          detail: detail({
+            claim: {
+              agent: 'claude', claimedAt: '2026-10-16T09:00:00Z', expiresAt: '2026-10-16T09:30:00Z', lastActivityAt: '2026-10-16T09:10:00Z',
+              live: true, released: false, session: 'sess-1', note: null,
+              steps: [{ id: 'specs', title: 'Specs green', state: 'running', note: null, runTag: 'outbox/fix/specs' }],
+            },
+          }),
+          gitHub,
+        }
+        const modal = await render()
+
+        expect(modal.find('[data-test="lease"]').text()).toBe('· lease runs out in 25m')
+        expect(modal.find('[data-test="claim-step"]').text()).toContain('runs tagged outbox/fix/specs')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('fetches the detail again when a run for this node starts, and not for another node or a progress tick', async () => {
+      const modal = await render()
+      const before = requests.filter((r) => r.url === '/api/plans/outbox/nodes/fix').length
+      const plans = usePlansStore()
+
+      plans.noteRunActivity({ plan: 'outbox', node: 'other', kind: 'run-started', run: running, at: '2026-10-16T09:12:00Z' })
+      plans.noteRunActivity({ plan: 'outbox', node: 'fix', kind: 'run-progressed', run: running, at: '2026-10-16T09:12:01Z' })
+      await flushPromises()
+      expect(requests.filter((r) => r.url === '/api/plans/outbox/nodes/fix').length).toBe(before)
+
+      plans.noteRunActivity({ plan: 'outbox', node: 'fix', kind: 'run-started', run: running, at: '2026-10-16T09:12:02Z' })
+      await flushPromises()
+      expect(requests.filter((r) => r.url === '/api/plans/outbox/nodes/fix').length).toBe(before + 1)
+      modal.unmount()
+    })
+  })
 })

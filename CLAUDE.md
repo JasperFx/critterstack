@@ -472,7 +472,10 @@ the active plans as a `PlanRegistry` snapshot per request; `PlanHistory` reads a
 node's claim, gate and GitHub streams into one newest-first list, a line per change naming its node, who
 (with the session for a claim) and whether it was asserted or observed. Only news: a renewal is a line when
 its note changed, a GitHub sweep only for what moved. Pure in `PlanTimeline.Build`; the page falls back to
-`/history` on a server without it.
+`/history` on a server without it. Since #16 it also carries a claim's declared steps and each step report (asserted), and a
+Bobcat run tagged for a node (`source: run`, observed, with `Run`): a start and a finish line read off the `bobcat/runs`
+observation stream (`BobcatRunsChanged`, a `Compacted<BobcatRunsState>` being a baseline that says nothing), so the lines
+outlive the console's window. Progress is never a line: the page lays the runs store's live count beside a run's line.
 Archiving removes a plan from the active set and keeps its stream. **Purging** (`PlanPurger`, `POST /api/plans/{slug}/purge`, the plans page's archived list) deletes an ARCHIVED
 plan's stream, claim streams and baselines with their documents, after exporting its YAML to
 `CritterStack:PurgedPath`. People only, no MCP tool; refused while an active plan depends on it. The seam has
@@ -675,7 +678,16 @@ card on the plan page or a ready-board row opens a modal, deep-linked as `/plans
 same `PlanView`). `GET /api/plans/{slug}/nodes/{id}` and the `get_node` MCP tool serve one `NodeDetailView`: the card's own
 `NodeStatusView` from `PlanStatus.ForAll` (so the zoom never disagrees with the card), a `readiness` sentence, the latest
 claim, its questions, notes, gate runs, this node's
-`PlanTimeline` lines, direct neighbours across plans, and a recall of repository notes and plan/repository memories.
+`PlanTimeline` lines, direct neighbours across plans, a recall of repository notes and plan/repository memories, and
+(#16) `Runs`: `NodeRuns.For`, pure, every run the console's window holds whose tag is the node's, a declared gate step's, a unit
+under either, or a run tag the holder declared on a claim step (`NodeRunTags.Attribute`, the longest step tag first), newest
+first, at most 25, with `LiveRunProgress` for one in flight and `/runs/{id}` as its link. ⚠️ A node's runs describe; they decide
+nothing (a gate's verdict stays `GateEvidence`'s). **Run activity per node** (`Plans/NodeRunActivity.cs`): `NodeRunActivityService`
+watches `MonitorRunRegistry.Changed` (debounced 1s, a 1-minute backstop for an orphan), sights runs on the active plans' nodes
+with the same tags and sends what moved (`NodeRunActivities.Between`, pure: started, progressed when the finished count moved,
+finished) to every `INodeActivitySink`. Today's sink is `PushedNodeActivity` (`node_run_activity` over SignalR, which the zoom and
+the Activity fetch again on, progress aside). ⚠️ `INodeActivitySink` is the hook point the supervisor event stream (#8) plugs
+into, as another registered sink; nothing is stored.
 `GET .../github` is separate on purpose so the modal opens fast: `NodeGitHubReader` reads the issue (body, labels, milestone,
 last 10 comments) and its closing PRs (description, diff stat, checks with summaries and annotations, and a failing GitHub
 Actions job's log tail via `IGitHubQueryClient.GetTextAsync`, a default member) through the sweep's token, cached a minute in

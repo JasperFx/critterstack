@@ -1,6 +1,6 @@
 import { useEventModelStore } from '@/stores/event-model-store'
 import { useMemoriesStore, type MemoryChange } from '@/stores/memories-store'
-import { usePlansStore, type PlanStatus } from '@/stores/plans-store'
+import { usePlansStore, type NodeRunActivity, type PlanStatus } from '@/stores/plans-store'
 import { useRunsStore } from '@/stores/runs-store'
 import type {
   BatchedWebSocketPayload,
@@ -147,6 +147,13 @@ export function relayToStore(message: unknown): void {
     case 'memory_changed':
       useMemoriesStore().notify(envelope.data as MemoryChange)
       break
+    // A run tagged for a plan node started, moved or finished (critterstack#16). Not a MonitorEvent either: the run's own events
+    // reach the runs store above; this one says which node it speaks for.
+    case 'node_run_activity': {
+      const activity = envelope.data as NodeRunActivity
+      if (activity?.plan && activity.node) usePlansStore().noteRunActivity(activity)
+      break
+    }
     default:
       // Unknown message types are forward-compatibility, not errors.
       break
