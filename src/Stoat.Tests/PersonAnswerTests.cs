@@ -1,6 +1,5 @@
 using System.Text.Json;
 using JasperFx.Events.Documents;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Stoat.Coordination;
@@ -8,7 +7,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Sessions;
-using Stoat.Coordination.Notifications;
 
 namespace Stoat.Tests;
 
@@ -140,25 +138,5 @@ public class PersonAnswerRuleTests
             ("agent", "asked"), ("agent", "stopped-waiting"), ("person", "answered")]);
         view.Entries[0].Text.ShouldContain("If nobody answers: v2");
         view.Waiting.ShouldBeNull();
-    }
-
-    [Fact]
-    public void on_a_mac_with_nothing_configured_a_question_notifies_on_the_desktop_and_nothing_leaves_the_box()
-    {
-        var mac = NotificationSettings.From(new ConfigurationBuilder().Build(), macOS: true);
-        mac.Desktop.ShouldBeTrue();
-        mac.Webhook.ShouldBeNull();
-        mac.Discord.ShouldBeNull();
-        // stoat#222: a question still notifies, among everything else that waits on a person.
-        mac.Kinds.ShouldContain("question");
-        mac.Kinds.ShouldBe(NotificationSettings.DefaultKinds, ignoreOrder: true);
-
-        var off = NotificationSettings.From(new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Stoat:Notifications:Desktop"] = "false" }).Build(), macOS: true);
-        off.Enabled.ShouldBeFalse();
-
-        var named = NotificationSettings.From(new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Stoat:Notifications:Kinds:0"] = "give-up" }).Build(), macOS: true);
-        named.Kinds.ShouldBe(["give-up"]);
     }
 }

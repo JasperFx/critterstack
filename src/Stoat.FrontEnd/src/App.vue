@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useSignalR } from '@/composables/useSignalR'
 import { useConnectionStore } from '@/stores/connection-store'
 import { pageDocs } from '@/lib/docs'
@@ -8,12 +8,8 @@ import AboutDialog from '@/components/AboutDialog.vue'
 import ActorName from '@/components/ActorName.vue'
 import { bobcatUiHref } from '@/lib/bobcatUi'
 import NeedsHumanAlert from '@/components/NeedsHumanAlert.vue'
-import MachineControls from '@/components/MachineControls.vue'
 import AgentChat from '@/components/AgentChat.vue'
 import { useChatStore } from '@/stores/chat-store'
-import ShortcutsOverlay from '@/components/ShortcutsOverlay.vue'
-import { shortcutHelpOpen, useShortcuts } from '@/composables/useShortcuts'
-import { withKey } from '@/lib/keyboard'
 import { loadRepoIcons } from '@/lib/repoIcons'
 
 const connectionStore = useConnectionStore()
@@ -32,19 +28,6 @@ onMounted(() => {
   void loadRepoIcons()
   setInterval(() => void loadRepoIcons(), 10 * 60 * 1000)
 })
-
-// stoat#254: the keys every page has. `?` lists them all; `g` then a letter goes to a page (GitHub's and Gmail's idiom).
-const router = useRouter()
-useShortcuts({
-  help: () => { shortcutHelpOpen.value = !shortcutHelpOpen.value },
-  'go.board': () => router.push('/'),
-  'go.plans': () => router.push('/plans'),
-  'go.agents': () => router.push('/agents'),
-  'go.repositories': () => router.push('/repositories'),
-  'go.memories': () => router.push('/memories'),
-  'go.event-model': () => router.push('/event-model'),
-})
-const shortcutsTitle = withKey('Keyboard shortcuts', 'help')
 
 const onPlans = computed(() => route.path.startsWith('/plans'))
 const onAgents = computed(() => route.path.startsWith('/agents'))
@@ -76,12 +59,9 @@ const onBoard = computed(
         <router-link to="/event-model" class="bm-tab" :class="{ 'is-active': onEventModel }">Event Model</router-link>
       </nav>
       <!-- stoat#141: what waits on a person, reachable from every page. -->
-      <!-- stoat#236: the machine (the claims being worked now), not any one plan's. -->
-      <MachineControls class="bm-topbar-machine" />
       <NeedsHumanAlert class="bm-topbar-alert" />
       <ActorName />
       <a :href="docs.href" target="_blank" rel="noopener" class="bm-topbar-docs" :title="`Docs: ${docs.title}`" data-testid="page-docs">Docs ↗</a>
-      <button type="button" class="bm-about-trigger bm-keys-trigger" :title="shortcutsTitle" aria-label="Keyboard shortcuts" data-testid="shortcuts-trigger" @click="shortcutHelpOpen = true">⌨</button>
       <button type="button" class="bm-about-trigger" title="About Stoat" aria-label="About Stoat" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
       <!-- stoat#239: below 1280px the word gives way to its dot, and the tooltip keeps it. -->
       <div class="bm-connection" :data-status="connectionStore.status" :title="connectionStore.status" data-testid="connection">
@@ -93,7 +73,6 @@ const onBoard = computed(
       <router-view />
     </main>
     <AboutDialog :open="showAbout" @close="showAbout = false" />
-    <ShortcutsOverlay :open="shortcutHelpOpen" @close="shortcutHelpOpen = false" />
     <AgentChat
       v-if="chat.target"
       :plan="chat.target.plan"
@@ -152,12 +131,6 @@ const onBoard = computed(
 }
 
 .bm-topbar-docs:hover,
-.bm-keys-trigger {
-  /* ⌨ is drawn a third the size of ⓘ in the system fonts; at 13px it read as a dash. */
-  font-size: 22px;
-  line-height: 1;
-}
-
 .bm-about-trigger:hover {
   color: var(--stoat-coat);
 }

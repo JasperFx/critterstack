@@ -56,13 +56,9 @@ describe('NodeCardBody', () => {
     expect(card.element.lastElementChild!.className).toBe('page-links')
   })
 
-  it('names the board keys in its tooltips only where the page has them', () => {
-    const question = { id: 'q1', text: 'Which schema?', options: [], agent: 'codex', session: null, askedAt: '2026-11-12T08:00:00Z' }
-    const plain = render({ node: node({ claimedBy: 'codex', question }) })
+  it('titles a card with its own title', () => {
+    const plain = render({ node: node() })
     expect(plain.find('.bm-node-title').attributes('title')).toBe('Fix the codegen')
-    const board = render({ node: node({ claimedBy: 'codex', question }), shortcuts: true })
-    expect(board.find('.bm-node-title').attributes('title')).toMatch(/^Fix the codegen\n.+ open · .+ peek/)
-    expect(board.find('.bm-node-question').attributes('title')!.length).toBeGreaterThan(plain.find('.bm-node-question').attributes('title')!.length)
   })
 
   it('hands a click on ? answer to the page, with the node', async () => {

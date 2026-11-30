@@ -4,7 +4,7 @@ import { buildNeedsHuman, type NeedsHumanItem, type RosterSession } from '@/lib/
 import { alertCount, alertItems, alertTone } from '@/lib/personAlerts'
 import { usePlansStore } from '@/stores/plans-store'
 import PersonQueue from '@/components/PersonQueue.vue'
-import { PersonIcon } from '@/lib/machineControls'
+import { PersonIcon } from '@/lib/cardIcons'
 
 /**
  * "Waiting on you", in the top bar on every page (stoat#141): a count of what waits on a person, questions first, and a

@@ -7,7 +7,6 @@ import PrLines from '@/components/PrLines.vue'
 import { cardApprovals } from '@/lib/columnApproval'
 import { landingText, landingTitle, shownDetail, shownStatus, showsReady } from '@/lib/cardMotion'
 import { describeTally, stepTally } from '@/lib/gateSteps'
-import { keysOf, withKey } from '@/lib/keyboard'
 import { NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
 import { stanceIcons, withBlockers } from '@/lib/stances'
 import { mergeAfterLine } from '@/lib/mergeOrder'
@@ -73,11 +72,11 @@ function rowClick(event: MouseEvent, id: string): void {
   emit('zoom', id)
 }
 
-const approveTitle = withKey('Give the go-ahead to every selected card that can take one', 'approve')
-const withdrawTitle = withKey('Withdraw the go-ahead from every selected card that has one', 'withdraw')
-const selectTitle = withKey('Select every row in view, or clear the selection', 'select.all')
-const rowSelectTitle = withKey('Select this row', 'select')
-const clearTitle = withKey('Clear the selection', 'clear')
+const approveTitle = 'Give the go-ahead to every selected card that can take one'
+const withdrawTitle = 'Withdraw the go-ahead from every selected card that has one'
+const selectTitle = 'Select every row in view, or clear the selection'
+const rowSelectTitle = 'Select this row'
+const clearTitle = 'Clear the selection'
 </script>
 
 <template>
@@ -107,7 +106,7 @@ const clearTitle = withKey('Clear the selection', 'clear')
         <button type="button" class="bm-table-bulk-button" data-test="bulk-clear" :title="clearTitle" @click="emit('clear')">clear</button>
       </template>
       <template v-else>
-        <span class="bm-table-bulk-note">Select rows (<kbd>{{ keysOf('select') }}</kbd>) to give or withdraw go-aheads in one go. Select:</span>
+        <span class="bm-table-bulk-note">Select rows to give or withdraw go-aheads in one go. Select:</span>
       </template>
       <button
         type="button"

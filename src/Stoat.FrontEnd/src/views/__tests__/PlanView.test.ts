@@ -6,7 +6,6 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { Component } from 'vue'
 import { usePlansStore, type NodeStatus, type PlanStatus, type PlanSummary } from '@/stores/plans-store'
 import { useRunsStore } from '@/stores/runs-store'
-import NodeEditor from '@/components/NodeEditor.vue'
 
 // Loaded through a glob rather than an import on purpose: `vue-tsc -b` type-checks whatever a test
 // imports under the vitest config, whose `lib: []` has no DOM — and PlanView (`replaceAll`) and its
@@ -20,13 +19,6 @@ const PlanView = Object.values(import.meta.glob<Component>('../PlanView.vue', { 
  * the shapes PlanStatus.cs serves; what is pinned is what the page does with them.
  */
 enableAutoUnmount(afterEach)
-
-/** The DOM, typed by hand: this file is checked under the vitest config, whose `lib: []` has none (see the glob above). */
-const dom = globalThis as unknown as {
-  window: { dispatchEvent(event: unknown): boolean }
-  document: { createElement(tag: string): { dispatchEvent(event: unknown): boolean; remove(): void }; body: { appendChild(node: unknown): void } }
-  KeyboardEvent: new (type: string, init: Record<string, unknown>) => unknown
-}
 
 const Dummy = { template: '<div />' }
 
@@ -146,8 +138,7 @@ async function render(query: Record<string, string> = {}, nodeId?: string) {
   })
   await router.push({ path: '/plans/train', query })
   await router.isReady()
-  // ElSelect recurses forever when rendered open in jsdom (the node editor's dialog); NodeEditor.test.ts
-  // drives the editor itself, and the real selects are checked in a browser.
+  // ElSelect recurses forever when rendered open in jsdom; the real selects are checked in a browser.
   const wrapper = mount(PlanView, { props: { slug: 'train', ...(nodeId ? { nodeId } : {}) }, global: { plugins: [router], stubs: { teleport: true, ElSelect: true, ElOption: true } } })
   await flushPromises()
   return wrapper
@@ -394,7 +385,7 @@ describe('PlanView', () => {
       requests = []
 
       const button = card(page, 'Title of docs').find('.bm-node-question')
-      expect(button.attributes('title')).toBe('codex asks: Which default? (.)')
+      expect(button.attributes('title')).toBe('codex asks: Which default?')
       await button.trigger('click')
       await flushPromises()
 
@@ -489,36 +480,6 @@ describe('PlanView', () => {
       status = trainStatus({ nodes: trainStatus().nodes.map((n) => ({ ...n, claimedBy: null, claimHealth: null, claimSession: null })) })
       const unclaimed = await render()
       expect(unclaimed.findAll('.bm-node').every((c) => c.attributes('style')?.includes('height: 118px'))).toBe(true)
-    })
-
-    it('opens the node editor to add a node, or to edit one of this plan’s own cards but not a borrowed one', async () => {
-      const page = await render()
-      const editor = page.findComponent(NodeEditor)
-      expect(editor.props('request')).toBeNull()
-
-      await page.find('.bm-add-node').trigger('click')
-      expect(editor.props('request')).toEqual({ mode: 'add' })
-      editor.vm.$emit('close')
-      await flushPromises()
-      expect(editor.props('request')).toBeNull()
-
-      // Another plan's node is that plan's to edit.
-      expect(card(page, 'Title of publish-core').find('.bm-node-edit').exists()).toBe(false)
-      await card(page, 'Title of gate').find('.bm-node-edit').trigger('click')
-      expect(editor.props('request')).toEqual({ mode: 'edit', id: 'gate' })
-      expect(editor.props('nodes').map((n: NodeStatus) => n.id)).toEqual(['fix-codegen', 'bump-marten', 'docs', 'gate'])
-    })
-
-    it('closes the editor and refetches the status when a node is saved', async () => {
-      const page = await render()
-      await page.find('.bm-add-node').trigger('click')
-      requests = []
-
-      page.findComponent(NodeEditor).vm.$emit('saved')
-      await flushPromises()
-
-      expect(page.findComponent(NodeEditor).props('request')).toBeNull()
-      expect(requestsTo('/api/plans/train/status')).toHaveLength(1)
     })
 
     it('spins on a node an agent is on right now or that is observed running, and no other', async () => {
@@ -723,7 +684,7 @@ describe('PlanView', () => {
       expect(router.currentRoute.value.params).toEqual({ slug: 'train', nodeId: 'bump-marten' })
 
       await router.push({ name: 'plan', params: { slug: 'train' } })
-      await card(page, 'Title of docs').find('.bm-node-edit').trigger('click')
+      await card(page, 'Title of docs').find('.bm-node-kind').trigger('click')
       await flushPromises()
       expect(router.currentRoute.value.name).toBe('plan')
     })
@@ -1889,159 +1850,27 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the keyboard (stoat#250-#254)', () => {
-    function press(key: string, init: Record<string, unknown> = {}, target: { dispatchEvent(event: unknown): boolean } = dom.window) {
-      target.dispatchEvent(new dom.KeyboardEvent('keydown', { key, bubbles: true, ...init }))
-      return flushPromises()
-    }
-
-    /** docs needs a go-ahead, bump-marten broke, the gate waits; fix-codegen is done. */
-    function keyedStatus(): PlanStatus {
-      return trainStatus({
-        nodes: trainStatus().nodes.map((n) => {
-          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', stanceWhy: 'your go-ahead', approvable: true, needs: ['go-ahead'] }
-          if (n.id === 'bump-marten') return { ...n, stance: 'broken', stanceWhy: 'its agent stalled' }
-          if (n.id === 'gate') return { ...n, stance: 'waiting', blockedBy: [{ id: 'bump-marten', plan: 'train', stance: 'broken', why: 'its agent stalled', holds: 1 }], blockedByTotal: 1 }
-          return n
-        }),
-      })
-    }
-
+  describe('the focus and the search (stoat#253)', () => {
     function cursorTitle(page: Awaited<ReturnType<typeof render>>) {
       return page.find('.bm-node[data-cursor="true"] .bm-node-title').text()
     }
 
-    it('switches the lens from the number keys, and a key typed into a field switches nothing (stoat#250)', async () => {
-      status = keyedStatus()
-      await render()
-
-      await press('2')
-      expect(router.currentRoute.value.query.lens).toBe('you')
-      await press('3')
-      expect(router.currentRoute.value.query.lens).toBe('stuck')
-
-      const input = dom.document.createElement('input')
-      dom.document.body.appendChild(input)
-      await press('4', {}, input)
-      expect(router.currentRoute.value.query.lens).toBe('stuck')
-      input.remove()
-
-      await press('1')
-      expect(router.currentRoute.value.query.lens).toBeUndefined()
-    })
-
-    it('every lens pill names its key', async () => {
-      const page = await render()
-      expect(page.get('[data-test="lens-you"]').attributes('title')).toMatch(/\(2\)$/)
-    })
-
-    it('j and k walk the cards in reading order, and the focus stays on the card (stoat#251)', async () => {
-      status = keyedStatus()
-      const page = await render()
-
-      await press('j')
-      const first = cursorTitle(page)
-      await press('j')
-      expect(cursorTitle(page)).not.toBe(first)
-      await press('k')
-      expect(cursorTitle(page)).toBe(first)
-    })
-
-    it('n goes to the next card that needs you or is stuck, whatever the lens, and wraps', async () => {
-      status = keyedStatus()
-      const page = await render()
-
-      await press('n')
-      const one = cursorTitle(page)
-      await press('n')
-      const two = cursorTitle(page)
-      expect([one, two].sort()).toEqual(['Title of bump-marten', 'Title of docs'])
-      await press('n')
-      expect(cursorTitle(page)).toBe(one)
-    })
-
-    it('u goes only to what waits on a person', async () => {
-      status = keyedStatus()
-      const page = await render()
-      await press('u')
-      expect(cursorTitle(page)).toBe('Title of docs')
-      await press('u')
-      expect(cursorTitle(page)).toBe('Title of docs')
-    })
-
-    it('b jumps from a waiting card to what it is ultimately waiting on', async () => {
-      status = keyedStatus()
-      const page = await render({ focus: 'gate' })
-      expect(cursorTitle(page)).toBe('Title of gate')
-      await press('b')
-      expect(cursorTitle(page)).toBe('Title of bump-marten')
-      await press('[')
-      expect(cursorTitle(page)).toBe('Title of gate')
-      await press(']')
-      expect(cursorTitle(page)).toBe('Title of bump-marten')
-    })
-
-    it('?focus= focuses a card without opening it (stoat#253)', async () => {
-      status = keyedStatus()
+    it('?focus= focuses a card without opening it', async () => {
       const page = await render({ focus: 'docs' })
       expect(cursorTitle(page)).toBe('Title of docs')
       expect(router.currentRoute.value.name).toBe('plan')
       expect(router.currentRoute.value.query.focus).toBeUndefined()
     })
 
-    it('Enter opens the focused card, a gives its go-ahead with no confirm (stoat#252)', async () => {
-      status = keyedStatus()
-      const confirm = vi.spyOn(ElMessageBox, 'confirm')
-      await render({ focus: 'docs' })
-
-      await press('a')
-      expect(confirm).not.toHaveBeenCalled()
-      expect(requestsTo('/nodes/docs/approve')[0]).toMatchObject({ method: 'POST' })
-
-      await press('Enter')
-      expect(router.currentRoute.value.name).toBe('plan-node')
-      expect(router.currentRoute.value.params.nodeId).toBe('docs')
-    })
-
-    it('a key whose action does not apply changes nothing', async () => {
-      status = keyedStatus()
-      await render({ focus: 'gate' })
-      requests = []
-      await press('a')
-      await press('c')
-      await press('m')
-      expect(requests.filter((r) => r.method !== 'GET')).toEqual([])
-    })
-
-    it('⌥↵ opens the card\'s actions, each with its key', async () => {
-      status = keyedStatus()
-      const page = await render({ focus: 'docs' })
-      await press('Enter', { altKey: true })
-      const approve = page.get('.bm-actions-item[data-action="approve"]')
-      expect(approve.text()).toContain('Give the go-ahead')
-      expect(approve.find('kbd').text()).toBe('a')
-      expect(page.get('.bm-actions-item[data-action="partial"]').classes()).toContain('is-off')
-    })
-
-    it('/ opens the search, and a number finds the card it binds', async () => {
-      status = keyedStatus()
+    it('⌕ find opens the search, and a number finds the card it binds', async () => {
       const page = await render()
-      await press('/')
+      await page.get('[data-test="find-card"]').trigger('click')
       await page.get('input[data-test="node-picker-input"]').setValue('marten#3302')
       expect(page.findAll('[data-test="node-picker-result"]').map((r) => r.attributes('data-node-id'))).toEqual(['docs'])
       await page.get('input[data-test="node-picker-input"]').trigger('keydown', { key: 'Enter', shiftKey: true })
       await flushPromises()
       expect(cursorTitle(page)).toBe('Title of docs')
       expect(router.currentRoute.value.name).toBe('plan')
-    })
-
-    it('Space peeks at the focused card and Esc closes the peek', async () => {
-      status = keyedStatus()
-      const page = await render({ focus: 'gate' })
-      await press(' ')
-      expect(page.get('[data-test="peek"]').text()).toContain('waits on bump-marten')
-      await press('Escape')
-      expect(page.find('[data-test="peek"]').exists()).toBe(false)
     })
   })
 
@@ -2086,30 +1915,6 @@ describe('PlanView', () => {
       expect(sent).toHaveLength(1)
       expect(sent[0]!.body).toMatchObject({ nodes: ['docs'] })
       expect(page.find('[data-test="bulk-approve"]').exists()).toBe(false)
-    })
-
-    it('withdraws from the selection with ⇧A, and x selects the focused row', async () => {
-      status = tableStatus()
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const page = await render({ view: 'table', focus: 'bump-marten' })
-
-      dom.window.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'x', bubbles: true }))
-      await flushPromises()
-      expect(page.get('tr[data-node-id="bump-marten"]').attributes('data-selected')).toBe('true')
-
-      dom.window.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 'A', shiftKey: true, bubbles: true }))
-      await flushPromises()
-      expect(requests.find((r) => r.method === 'DELETE' && r.url.startsWith('/api/plans/train/approve?node=bump-marten'))).toBeTruthy()
-    })
-
-    it('t switches between the board and the table', async () => {
-      await render()
-      dom.window.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 't', bubbles: true }))
-      await flushPromises()
-      expect(router.currentRoute.value.query.view).toBe('table')
-      dom.window.dispatchEvent(new dom.KeyboardEvent('keydown', { key: 't', bubbles: true }))
-      await flushPromises()
-      expect(router.currentRoute.value.query.view).toBeUndefined()
     })
   })
 })

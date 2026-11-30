@@ -457,7 +457,7 @@ panel ranks its items by how many waiting cards each one holds ("unblocks 12").
 
 **The views.** Graph (the default), **Table**, **Activity** and **YAML** share one switcher, and the
 choice rides the URL (`?view=table`). The table lists the same cards as rows, what needs you first,
-and gives and withdraws go-aheads in bulk; see [Keyboard shortcuts](/guide/keyboard#the-table).
+and gives and withdraws go-aheads in bulk; see [The table](#the-table).
 
 **Bands per repository.** The graph keeps its dependency columns, and stacks each repository's cards
 in a band, upstream repositories first (a repository whose cards others depend on, or whose packages
@@ -478,11 +478,38 @@ you scroll. Merges are listed in the order they should land (see
 **The header** carries the plan's own controls: the title's ✎ renames the plan (the title only; the
 slug is its identity), ⚙ [agents create issues](#unbound-issue-nodes) and its
 [lead](/guide/people#a-lead-agent). The views row beside the view switcher has **Expand all** /
-**Collapse all** and find. The app's top bar says, on every page, how many claims are being worked
-across the active plans (⟳ N).
+**Collapse all** and **⌕ find**.
 
 **On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, and 👤
-a person's step. Every card button has a key: see [Keyboard shortcuts](/guide/keyboard).
+a person's step.
+
+### The table
+
+The **Table** view lists the same cards as the board, as rows, with the same cues: the class icon, status
+colour, what a person owes, the agent and its claim health, the PR line with its checks, a gate's steps,
+and the go-ahead. Rows come in three groups, each in the board's reading order, and the lens filters them
+the same way it mutes the board:
+
+1. **Needs you or stuck**: a go-ahead, a merge, a partial, a question, a failed gate, a stalled claim or a hold.
+2. **Being worked**: claimed, running, or with a PR open.
+3. **Everything else**, in band order, repository by repository, upstream first.
+
+Select rows with their boxes to give or withdraw go-aheads in bulk. The bar above the table also selects every
+card **awaiting a go-ahead**, or every card **approved** and not done. A bulk go-ahead names every card it
+covers and asks first, exactly like a band's **approve all**, and it is one request recording one go-ahead per
+card. A selected card that cannot take a go-ahead (not an issue, done, a person's own node, or another plan's
+card) is left out, and the bar says how many.
+
+### Finding a card
+
+**⌕ find** searches the plan as you type, on the node **id** (`wv-hc-api-identity`, or fuzzily, `wvhc`), words
+from the **title**, and an **issue or PR number** (`5139`, `#5139`, `wolverine#5139` or
+`JasperFx/wolverine#5139`; a PR number finds the card whose PR it is). <kbd>↵</kbd> focuses the card and opens
+its detail, and <kbd>⇧↵</kbd> only focuses it. The search finds cards a lens mutes, and says which lens mutes
+each.
+
+To link to a card from a chat message or another session, use `/plans/{plan}/nodes/{id}`, which opens the
+card; `/plans/{plan}?focus={id}` focuses it without opening it.
 
 ### Repository icons
 
@@ -523,7 +550,7 @@ in: a modal with everything Stoat knows about the node, and the GitHub text it i
   allow asserted, re-verify, a note, and open in GitHub.
 
 The modal is live: it follows the same pushed status the board does, and reloads its detail when the node changes.
-It is deep-linkable as `/plans/{slug}/nodes/{id}`, so a notification or an `ask_person` link can open straight onto
+It is deep-linkable as `/plans/{slug}/nodes/{id}`, so a chat message or an `ask_person` link can open straight onto
 it. An agent gets the same view from [`get_node`](/reference/mcp-tools#plans), and anything else from
 [`GET /api/plans/{slug}/nodes/{id}`](/reference/rest-api#one-node).
 
@@ -671,7 +698,7 @@ done: every other node is done by what Stoat observed. An agent cannot take `ass
 ## Unbound issue nodes
 
 An issue node does not have to be bound to a GitHub issue first. Unbound, it reads `unrealized`, and when
-it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`, or the node editor).
+it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`).
 
 With **⚙ agents create issues** turned on in the plan header, a person can give an unbound node its
 go-ahead straight away, and an agent may then create the issue from the node's title and brief and record
@@ -762,15 +789,13 @@ The plan page's **Activity** (`GET /api/plans/{slug}/timeline`) is wider: the pl
 each node's claim, gate-run and GitHub streams, newest first, one line per change naming its node, who
 (with the session for a claim), and whether it was **asserted** (an agent or a person said so) or
 **observed** (GitHub, a feed, a run). Only news: a lease renewal is a line when its note changed, a
-GitHub sweep only for what moved. A person's note (**+ note**, on the plan's strip or in the node
-editor) is a line of its own.
+GitHub sweep only for what moved. A person's note (**+ note**, on the plan's strip) is a line of its own.
 
 ## Editing and archiving
 
-The plan page edits the plan through the same commands: **+ node** and a card's **✎** add, change,
-remove and rewire nodes, with a preview of what the save does. Archiving takes a plan out of
-the active set and keeps its stream; an archived plan can be purged for good. See
-[A person's controls](/guide/people#editing-the-plan-from-its-page).
+A plan is edited through the commands above, over MCP or REST; the plan page shows it and does not edit
+its nodes. Archiving takes a plan out of the active set and keeps its stream; an archived plan can be
+purged for good.
 
 The store is the master copy. YAML is an import and export format only: `export_plan` (the plan page's
 YAML view) writes a document that, imported back, records nothing; the `Stoat:PlansPath` directory only
@@ -783,6 +808,5 @@ file.
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop a session runs over a plan
 - [Gates](/guide/gates) — running a gate, and what it records
 - [A person's controls](/guide/people) — the go-ahead, notes, reviews, and answering an agent
-- [Keyboard shortcuts](/guide/keyboard) — the plan page and its table without the mouse
 - [MCP tool reference](/reference/mcp-tools#plans) — all 29 plan tools
 - [REST API](/reference/rest-api) — the same surface over HTTP, including the agent roster

@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { searchNodes, type PickerCandidate } from '@/lib/nodeSearch'
 import { stanceIcons } from '@/lib/stances'
-import { keysOf } from '@/lib/keyboard'
 
 /**
  * Finding a card (stoat#253) and choosing among a card's dependents (`⇧B`): one dialog over the board. As a search it shows
@@ -73,7 +72,7 @@ function onKey(raw: Event | KeyboardEvent): void {
   }
 }
 
-const hint = `↑ ↓ to pick · ↵ open · ⇧↵ focus only · Esc close · ${keysOf('search')} opens this`
+const hint = '↑ ↓ to pick · ↵ open · ⇧↵ focus only · Esc close'
 </script>
 
 <template>

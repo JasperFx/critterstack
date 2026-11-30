@@ -11,16 +11,15 @@ import { NO_WARNINGS, sliceBadge, type ModelWarnings } from '@/lib/modelWarnings
 import { describeProgress, type GateProgress } from '@/lib/gateProgress'
 import { describeTally, failureChip, failureTitle, gateLiveText, isGateLive, stepStateWord, tallyWords } from '@/lib/gateSteps'
 import { isWorked, landingText, landingTitle, shownDetail, showsReady, shownStatus } from '@/lib/cardMotion'
-import { PersonIcon } from '@/lib/machineControls'
+import { PersonIcon } from '@/lib/cardIcons'
 import { stanceIcons } from '@/lib/stances'
-import { keysOf, withKey } from '@/lib/keyboard'
 import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
 
 /**
  * A card's progress parts (stoat#273, #246's "one card, two pages"): the head line, the title, the claim line, the detail
  * line, the gate row and the PR lines, drawn from the server's `NodeStatus` and nothing else, so the plan board and the
  * Agents page can never disagree about a node. Several roots, no wrapper: the page's card element (its position, the
- * `data-*` the keyboard layer, the lens and the flash read, its click) stays the page's, and these are its children.
+ * `data-*` the lens and the flash read, its click) stays the page's, and these are its children.
  *
  * Slots: `head` ends the head line (the plan board's ✎ ⇡ ☁ ⛰ 🔒), `controls` ends the card (the plan board's control
  * row; the Agents page's worker strip). The body adds no line of its own: the plan board's `cardHeight` counts these.
@@ -35,22 +34,13 @@ const props = withDefaults(defineProps<{
   hold?: { kind: string; label: string; title: string } | null
   /** The Event Model tools' warnings (stoat#91), for a slice card's badge. */
   warnings?: ModelWarnings
-  /** The page has the board's keys, so the tooltips name them. */
-  shortcuts?: boolean
-}>(), { borrowed: false, progress: null, hold: null, warnings: () => NO_WARNINGS, shortcuts: false })
+}>(), { borrowed: false, progress: null, hold: null, warnings: () => NO_WARNINGS })
 
 const emit = defineEmits<{ answer: [node: NodeStatus] }>()
 
-/** What a card's title tooltip adds on the board: how to reach it from the keyboard. */
-const cardHint = `${keysOf('open')} open · ${keysOf('peek')} peek · ${keysOf('actions')} actions · ${keysOf('help')} every key`
-
-const titleText = computed(() => (props.shortcuts ? `${props.node.title}\n${cardHint}` : props.node.title))
-
 const answerTitle = computed(() => {
   const question = props.node.question
-  if (!question) return undefined
-  const title = questionTitle(question, props.node.questionRoute)
-  return props.shortcuts ? withKey(title, 'answer') : title
+  return question ? questionTitle(question, props.node.questionRoute) : undefined
 })
 </script>
 
@@ -146,7 +136,7 @@ const answerTitle = computed(() => {
     <!-- The page's own controls on this line (the plan board: ✎ ⇡ ☁ ⛰ 🔒). -->
     <slot name="head" />
   </div>
-  <div class="bm-node-title" :title="titleText">
+  <div class="bm-node-title" :title="node.title">
     {{ node.title }}
   </div>
   <div v-if="node.claimedBy" class="bm-node-claim">

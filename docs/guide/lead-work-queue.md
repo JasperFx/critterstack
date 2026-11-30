@@ -23,7 +23,7 @@ answers its workers' questions, and asks you when a decision is yours. This page
   `add_repository_note`) and your notes on the plan, so the next session, lead or worker, recalls them.
 - **Stoat stays the shared record.** What is ready, what is claimed and by whom, what waits on you, every
   decision with who made it and when, the gates' evidence: all of it is on the plan page, the Agents page
-  and in notifications, whoever is doing the work.
+  and the needs panel, whoever is doing the work.
 
 Two things to plan for:
 
@@ -147,7 +147,7 @@ escalate_question(plan: "net11-train", node: "marten-tfm", questionId: "…",
 A worker asks with `ask_person` and parks on its claim. A question marked `needs: "agent"`, or left
 unmarked while the lead is alive, comes to the lead; `answer_question` names it by its `questionId`, and the
 worker wakes with the answer, recorded as the lead's. A question marked `needs: "person"` never reaches the
-lead, and an escalated one is yours for good: it is on the top bar, the strip and in notifications, and you
+lead, and an escalated one is yours for good: it is on the top bar and the strip, and you
 answer it from the plan page.
 
 ### Change the plan as it learns

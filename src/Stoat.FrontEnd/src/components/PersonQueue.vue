@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { PersonIcon } from '@/lib/machineControls'
+import { PersonIcon } from '@/lib/cardIcons'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AgentConversation from '@/components/AgentConversation.vue'

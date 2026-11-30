@@ -125,10 +125,6 @@ It is built to be re-run:
 Setup never starts a server. While none answers, every hook is quiet: each sidecar is a file
 write, and each journal and context hook is a `curl … || true` that fails at once.
 
-On macOS, setup also says when `terminal-notifier` is not installed: without it, Stoat's desktop
-notifications are posted by `osascript` and show as Script Editor's (see
-[Notifications](/guide/configuration#notifications)).
-
 Prefer to write the configuration yourself? It is all on
 [An agent's first session](/guide/first-agent#the-configuration-setup-writes).
 

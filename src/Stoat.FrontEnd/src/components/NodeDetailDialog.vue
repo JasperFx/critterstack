@@ -7,8 +7,7 @@ import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
 import StartNodeCommand from '@/components/StartNodeCommand.vue'
 import { currentActor } from '@/lib/actor'
-import { withKey } from '@/lib/keyboard'
-import { mergePolicyIcon } from '@/lib/machineControls'
+import { mergePolicyIcon } from '@/lib/cardIcons'
 import { answerQuestion, questionPrompt } from '@/lib/planQuestions'
 import { postNote } from '@/lib/planNotes'
 import { reviewLabel } from '@/lib/reviews'
@@ -290,13 +289,13 @@ async function answer(): Promise<void> {
       <!-- The card's own actions, repeated: a zoom must not send a person back to the card to act. -->
       <div class="bm-nd-actions" data-test="actions">
         <template v-if="isIssue && notDone">
-          <el-button v-if="node.approvedForAgents" size="small" :disabled="busy" class="bm-nd-withdraw" :title="withKey('Withdraw the go-ahead', 'withdraw')" @click="withdraw">✓ agents (withdraw)</el-button>
-          <el-button v-else size="small" type="primary" :disabled="busy" class="bm-nd-approve" :title="withKey('Give the go-ahead', 'approve')" @click="approve">approve for agents</el-button>
+          <el-button v-if="node.approvedForAgents" size="small" :disabled="busy" class="bm-nd-withdraw" title="Withdraw the go-ahead" @click="withdraw">✓ agents (withdraw)</el-button>
+          <el-button v-else size="small" type="primary" :disabled="busy" class="bm-nd-approve" title="Give the go-ahead" @click="approve">approve for agents</el-button>
         </template>
-        <el-button v-if="node.expedited || node.expeditable" size="small" :disabled="busy" class="bm-nd-expedite" :title="withKey('Expedite', 'expedite')" @click="toggleExpedite">
+        <el-button v-if="node.expedited || node.expeditable" size="small" :disabled="busy" class="bm-nd-expedite" title="Expedite" @click="toggleExpedite">
           {{ node.expedited ? `⇡ expedited by ${node.expedited.by} (take back)` : '⇡ expedite' }}
         </el-button>
-        <el-button v-if="hasMergePolicy" size="small" :disabled="busy" class="bm-nd-merge" :title="withKey('Merge policy', 'merge')" @click="toggleMerge">
+        <el-button v-if="hasMergePolicy" size="small" :disabled="busy" class="bm-nd-merge" title="Merge policy" @click="toggleMerge">
           {{ mergePolicyIcon(node.merge) }} {{ node.merge === 'merge-on-green' ? 'merge on green' : 'manual review' }}
         </el-button>
         <template v-if="isGate">
@@ -305,7 +304,7 @@ async function answer(): Promise<void> {
           <el-button v-if="!notDone" size="small" :disabled="busy" class="bm-nd-reverify" @click="reverify">⟲ re-verify</el-button>
         </template>
         <el-button size="small" :disabled="busy" class="bm-nd-note" @click="addNote">+ note</el-button>
-        <a v-if="detail?.url" :href="detail.url" target="_blank" rel="noopener" class="bm-nd-open" :title="withKey('Open in GitHub', 'issue')">open in GitHub ↗</a>
+        <a v-if="detail?.url" :href="detail.url" target="_blank" rel="noopener" class="bm-nd-open" title="Open in GitHub">open in GitHub ↗</a>
       </div>
 
       <section v-if="detail?.brief" class="bm-nd-section">
@@ -320,7 +319,7 @@ async function answer(): Promise<void> {
         <div v-if="openQuestion" class="bm-nd-question" data-test="open-question">
           <strong>{{ openQuestion.agent }} asks:</strong> {{ openQuestion.text }}
           <span v-if="openQuestion.options.length" class="bm-nd-muted">({{ openQuestion.options.join(' · ') }})</span>
-          <el-button size="small" type="primary" :disabled="busy" class="bm-nd-answer" :title="withKey('Answer', 'answer')" @click="answer">answer</el-button>
+          <el-button size="small" type="primary" :disabled="busy" class="bm-nd-answer" title="Answer" @click="answer">answer</el-button>
         </div>
         <div v-if="detail?.claim" class="bm-nd-claim" data-test="claim">
           <span>⚑ {{ detail.claim.agent }}</span>

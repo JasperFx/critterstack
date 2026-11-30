@@ -719,32 +719,14 @@ is the `.nupkg` on the feed, never anybody's word (`a_pack_command_that_wrote_no
   `bumped_by: <node>` on a consume (YAML, MCP `bumpedBy`, exported) says another node moves the pin, e.g. the release PR: the card names that node and no person is asked to bump it.
 - Every pin is read from GitHub, at the node's branch (`PinBranchFor`): a pin committed on a branch nobody pushed is not seen until it is pushed.
 
-**Node authoring on the plan page** (stoat#109, `components/NodeEditor.vue` over the pure
-`lib/nodeAuthoring.ts`): **+ node** and a card's ✎ add, change, remove and rewire a plan's own nodes
-through the existing REST twins, with no new backend. ⚠️ A change to a node's own fields is a full replace
-(`NodeChanged`), which CLEARS its go-ahead and asserted grant, so `planEdits` sends a rewire as
-link/unlink and a new number as bind, and the preview warns before a replace that would clear one.
-A node's **brief** (stoat#123, `PlanNode.Brief`, YAML `brief:`, `add_plan_node` / `change_plan_node`, the
-editor's textarea) is the author's markdown instructions on any kind, which `get_node` hands to whoever works the node;
-it never changes status. `PlanParser.NormalizeBrief` (and `normalizeBrief` in
-the SPA, the same rule) stores `\n` endings with no trailing whitespace, so a `|` block's final newline or a
-CRLF save is no change; the export writes it as a literal block. A new brief is a `NodeChanged` and clears
-the go-ahead, on purpose. "Needed by" links OTHER nodes to this one (the motivating case: a new node four waiting gates must
-depend on). Removal unlinks the plan's own dependents first (the handler refuses otherwise, on purpose)
-after a confirm naming them. merge-on-green is never edited here, only carried through a replace. The
-preview says what the save does to the run and warns before an upstream goes under a running or done
-node. ⚠️ Element Plus's `ElSelect` recurses forever when rendered open in jsdom, so the tests stub it
-and drive the draft; check the real selects in a browser.
-
-**Notifications** (stoat#116, #222, `Notifications/CalloutNotifications.cs`), opt-in: nothing leaves the
-box unless `Stoat:Notifications` names a channel (a Mac's desktop notification is on by default, stoat#141) — `Desktop: true` (osascript / notify-send), `Webhook: <url>` (JSON
-with a Slack-readable `text`, or `WebhookFormat: text` for ntfy), `Discord:Webhook` (an embed per notification, `allowed_mentions` empty, a 429's `retry_after` honoured once,
-`DiscordNotification`), `Kinds`, `BaseUrl` for the link (the node's page, `LinkFor`). `CalloutNotificationService` checks every 5s and re-reads the store only when the coordination signal moved.
-Kinds are `NotificationKinds`, all on by default: `question` (an `ask_person` question waiting on a person, `QuestionRouting.Open`), `review` (a manual-review PR, per PR), `person` (a
-person's node that came ready) and `stalled` (`PlanNeedsView.Stalled`), the last three read from `PlanStatus.ForAll` (`NodeStatusView.Needs`), so a notification never disagrees with a card.
-Each has a key: it notifies when it appears and again only after it went away and came back. `Batch` caps a pass at `MaxAtOnce` (5) with a summary, since a restart with forty PRs open must
-not be forty notifications. On macOS `terminal-notifier` is used when installed (`TerminalNotifier.Find`, PATH then Homebrew's homes; `-open` the node's page, `-group` the key), since
-`osascript` posts as Script Editor, and `stoat setup` says to install it.
+**The plan page does not author nodes.** A plan is authored over MCP (`add_plan_node`, `change_plan_node`, `link_plan_nodes`,
+`bind_plan_node`, `import_plan`) or their REST twins; the page shows each change as it is pushed. ⚠️ A change to a node's own fields is a
+full replace (`NodeChanged`), which CLEARS its go-ahead and asserted grant; a rewire (link/unlink) and a new number (bind) clear nothing.
+A node's **brief** (stoat#123, `PlanNode.Brief`, YAML `brief:`, `add_plan_node` / `change_plan_node`) is the author's markdown
+instructions on any kind, which `get_node` hands to whoever works the node; it never changes status. `PlanParser.NormalizeBrief`
+stores `\n` endings with no trailing whitespace, so a `|` block's final newline or a CRLF save is no change; the export writes it as a
+literal block. A new brief is a `NodeChanged` and clears the go-ahead, on purpose. Element Plus's `ElSelect` recurses forever when
+rendered open in jsdom, so the page tests stub it.
 
 **A person's note** (stoat#119): `POST /api/plans/{slug}/notes` and `/nodes/{id}/notes` (a person's, MCP
 only as the lead's relay — `a_note_over_mcp_is_only_ever_a_persons_word_relayed_by_the_live_lead`; an agent's notes ride its claim) append an ASSERTED `PlanNoteAdded` to the plan stream,
@@ -775,7 +757,7 @@ has needs, shown or not, so the page never resizes as it comes and goes. `.bm-da
 
 **The lens** (stoat#234, pure in `lib/planLens.ts`): All · ✋ You · Stuck (broken and held, together for now) · Moving, in the sticky views row, read from the server's
 `Stance` (#233), never re-derived. A lens mutes every other card and edge; a click on a muted WAITING card traces its path to its `BlockedBy` (`traceOf`) instead of
-zooming; `n` / `p` step the highlighted cards by id. `?lens=` in the URL (All left out). A stalled plan opens in ✋ once per visit (`openingLens`), unless this browser
+zooming; the ‹ › counter steps the highlighted cards. `?lens=` in the URL (All left out). A stalled plan opens in ✋ once per visit (`openingLens`), unless this browser
 turned that off (`stoat.planLens.stalledDefault`) or no card is `you`, since a lens that mutes everything hides the plan; a person who picks All is never put back.
 
 **Bands per repository** (stoat#235, pure in `lib/planBands.ts`, `components/PlanBandHeader.vue`): the dependency columns and edges stay `layoutDag`'s, and each repository's cards
@@ -812,27 +794,15 @@ never a health), a running gate step timed from `GateStepView.At` (an exec-only 
 (`cd <cwd> && claude --resume <session>`, built from the roster's own session) is offered only for a session that is gone. Read-mostly: `? answer`, copy a resume command, eject;
 nothing else. A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with the same cards (`cardsOf`).
 
-**The keyboard** (stoat#250-#254, `lib/keyboard.ts`, `composables/useShortcuts.ts`, guide `docs/guide/keyboard.md`): ONE table of
-every shortcut (`SHORTCUTS`, by id), a pure reader (`createKeyReader`: sequences like `g p`, Shift Shift, Mod as ⌘ or Ctrl) and the
-words (`keysOf`, `withKey` for a tooltip); the `?` overlay (`ShortcutsOverlay.vue`) is generated from it, so a key exists there or
-nowhere. One window listener hands an id to the newest active scope (`useShortcuts`): the app shell's `?` and `g` keys, the plan
-page's. Nothing fires while typing (bar Esc), on Enter/Space over a focused control, or while a modal other than the node zoom is
-open. The plan page has ONE cursor (a card's page id, `PlanView`'s `cursor`; the lens's ‹ › counter reads it), moved by
-`lib/boardCursor.ts` (`nextWhere` for `n`/F2, `spatialMove` for arrows, `[`/`]` history, `b` blockers); with a node zoomed the
-action keys act on it and moving keys move the zoom. Card actions are `lib/nodeActions.ts`, the card buttons' own predicates, for
-both the keys and the `⌥↵` menu (`NodeActionsMenu.vue`): one that does not apply says why and changes nothing. ⚠️ A key does what
-its button does, confirm included; the one change is `a` (go-ahead) with an Undo toast and no confirm (decided 2026-11-12).
-`n`/`p` stepped the lens until then: `j`/`k` do now, and `p` opens the PR. Search is `lib/nodeSearch.ts` (`/`, ⌘K, Shift Shift;
-id, title, `#n`, `repo#n`, a PR's number), and `?focus={id}` focuses a card without opening it. **The table** (stoat#243,
-`lib/planTable.ts`, `components/PlanTable.vue`, `?view=table`, `t`): attention, then worked, then the rest, each in the board's
-reading order, lens-filtered; a selection (`x`, `⇧X`, the boxes) gives or withdraws go-aheads through the band's batch endpoint and
-confirm, and a row that leaves the table leaves the selection (`stillSelected`).
+**The focus, the search and the table** (stoat#243, #251, #253). The plan page has ONE cursor (a card's page id, `PlanView`'s
+`cursor`), set by the lens's ‹ › counter, the search, `?focus={id}` (focuses a card without opening it) and `bringIntoView`. The search is
+`lib/nodeSearch.ts` behind **⌕ find** (`NodePicker.vue`: id, title, `#n`, `repo#n`, a PR's number). **The table** (`lib/planTable.ts`,
+`components/PlanTable.vue`, `?view=table`): attention, then worked, then the rest, each in the board's reading order, lens-filtered; a
+selection (the boxes) gives or withdraws go-aheads through the band's batch endpoint and confirm, and a row that leaves the table leaves
+the selection (`stillSelected`). There are no keyboard shortcuts.
 
-**Controls read as controls** (stoat#236): the plan's toggle says on or off (`aria-pressed`; ⚙ agents create issues), and the machine is in the
-app's top bar, not a plan's header (`components/MachineControls.vue`, pure in `lib/machineControls.ts`): "⟳ N" (the words in its tooltip since stoat#239,
-so the bar fits a 1,024px window; below 1280px the tabs and gaps tighten and the connection is a dot), the live claims whose agent is there across
-active plans (`workingClaims`, from the roster's claims, polled every 30s; it counted live Claude sessions until stoat#238, this conversation included).
-A person's step carries `PersonIcon` (👤) on the card, "Ready for you" and the
+**Controls read as controls** (stoat#236): the plan's toggle says on or off (`aria-pressed`; ⚙ agents create issues). Below 1280px the top bar's
+tabs and gaps tighten and the connection is a dot (stoat#239). A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
 ⚑ menu and queue. A card of a kind an agent works toggles ⛰ heavy (#191) and 🔒 exclusive (#221) through `POST .../nodes/{id}/machine-use`
 (`SetNodeMachineUse` → `NodeMachineUseChanged`, `NodeStatusView.Heavy` / `Exclusive`): its own event because a replace clears the go-ahead, and how much of the
 machine a node takes says nothing about whether an agent may start on it (`marking_a_card_heavy_or_exclusive_never_clears_its_go_ahead`). A person's REST, MCP
@@ -920,9 +890,8 @@ code is 124 and the finish carries `TimeoutSeconds`, so `GateRun.Timeout` / `Des
 rather than a bare exit code. `GateStep` has value equality over `Env` on purpose: a record's reference equality on the
 map would make every save a `NodeChanged` and every export a diff. A gate may also name its `repo:` (stoat#154): the
 checkout its steps run in, which `gate run` honours (refused from a checkout of any other repository; a gate
-naming none runs anywhere). The SPA's `nodeAuthoring.ts` carries the three
-step fields and the gate's repo through a replace without inputs for them yet; `change_plan_node` replaces wholesale,
-so dropping them there would have silently changed the gate. ⚠️ **The command is compared**
+naming none runs anywhere). `change_plan_node` replaces wholesale, so a caller that drops the three step fields
+or the gate's repo silently changes the gate. ⚠️ **The command is compared**
 (stoat#122, `GateCommands`): a pass whose recorded command is not the step's `run:` word for word (shell
 tokenized) is a `mismatch`, which never passes the step (`a_step_passed_under_another_command_than_declared_never_counts_silently`);
 a person accepts it by editing the step to what ran, or the declared command is run. And a `dotnet test` step is
@@ -1006,7 +975,7 @@ TURN (`BaseRedView.Turned`, green on its previous read): after a restart `Since`
 (`a_red_main_the_sweep_never_saw_turn_is_never_attributed_to_its_latest_merge`). Not covered: two merges between two sweeps
 blame the later one.
 **The base fix as a node** (stoat#260, `Plans/BaseFixes.cs`, pure): the `fix-base` need carries "add the fix node" (`lib/brokeBase.ts` `offersBaseFix`;
-needs panel, card, zoom, `⌥↵` `base-fix` with no key), which posts `POST .../nodes/{broken}/base-fix` as a person; the lead relays it (`propose_base_fix`).
+needs panel, card, zoom), which posts `POST .../nodes/{broken}/base-fix` as a person; the lead relays it (`propose_base_fix`).
 The endpoint builds the node from the status (`BaseFixes.Propose`): `{node}-fix-{branch}` (unique), unbound issue, manual review, brief with
 the failing checks and tests, the merge and PR, "fix it on {branch} in a new PR; do not revert unless a person says", the `workflow`-scope note
 and `BaseBreaks.Marker` last. `ProposeBaseFix` (`BaseFixHandler`) appends `NodeAdded` + `BaseFixProposed` + a `DependencyAdded` for each node of
@@ -1313,8 +1282,8 @@ is pending, and to call again with the `questionId`.
 **Answering an agent from Stoat** (stoat#141, `Plans/NodeConversation.cs`): one conversation per node, `GET|POST
 /api/plans/{slug}/nodes/{id}/conversation`, built from the claim stream's questions. A reply goes to the question an agent is parked on in `ask_person`, on its
 claim; with nothing waiting it is a 409. The SPA's top bar (`NeedsHumanAlert.vue`, `lib/personAlerts.ts`) counts `buildNeedsHuman` on every page,
-questions first, and opens `AgentChat.vue` (one dialog, `stores/chat-store.ts`). Desktop notifications default ON for
-`question` on macOS (`NotificationSettings.From`, `macOS`), still nothing off the box.
+questions first, and opens `AgentChat.vue` (one dialog, `stores/chat-store.ts`). Nothing notifies outside the page: no desktop,
+webhook or chat notification.
 
 **Working through what waits on you** (stoat#223, `lib/personQueue.ts` pure, `components/PersonQueue.vue`): the ⚑'s own list (`alertItems`), one item at a time from "Work through them" or any
 item in its menu, with Previous / Next and ← → (j / k). A question shows `AgentConversation` (the chat's body, which `AgentChat` now wraps in its own dialog), a go-ahead has Approve, a node of
@@ -1330,8 +1299,7 @@ person (`DELETE /api/plans/{slug}/lead`, the header chip's ×) appends `PlanLead
 alive, where alive is the session probe's answer (running, idle or awaiting input), never a timeout of the lead's own.
 `await_questions` parks for the lead's questions (`not-routed` at once when Stoat cannot see the lead), `answer_question`
 answers one (`QuestionAnswered.ByLead`), `escalate_question` flips it to `person` for good. `NodeStatusView.QuestionRoute`
-and `PlanStatusView.Lead` feed the card ("? with lead"), the header and the strip (which leaves out lead-routed ones);
-`CalloutNotifier.Due` takes person-routed questions, re-read when the coordination signal moves.
+and `PlanStatusView.Lead` feed the card ("? with lead"), the header and the strip (which leaves out lead-routed ones).
 ⚠️ Refused answers: `a_question_marked_person_is_never_answerable_over_mcp` and
 `a_lead_whose_session_is_gone_never_leaves_a_question_unrouted`; #114's `an_answer_is_never_accepted_from_an_agent` is now
 `..._that_is_not_the_plans_live_lead` and pins `answer_question` as the only answering tool. The lead holds none of the

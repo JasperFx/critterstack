@@ -166,9 +166,6 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         }
 
         foreach (var note in report.Notes) output.WriteLine($"Note: {note}");
-        // Without it, macOS credits Stoat's notifications to Script Editor, and a click opens Script Editor rather than the node (stoat#222).
-        if (!options.Uninstall && OperatingSystem.IsMacOS() && Coordination.Notifications.TerminalNotifier.Find() is null)
-            output.WriteLine($"Note: desktop notifications come from Script Editor until terminal-notifier is installed: {Coordination.Notifications.TerminalNotifier.Install}");
         foreach (var problem in report.Problems) output.WriteLine($"Not changed: {problem}");
         if (options.DryRun) output.WriteLine("Dry run: nothing was written.");
         output.WriteLine();

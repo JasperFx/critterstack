@@ -18,8 +18,7 @@ recorded as yours with the lead beside it, and the Activity says both ("approved
 net11-lead · Jeremy D. Miller"). A lead is refused on a node it holds a claim on itself. The tools
 are listed in the [MCP reference](/reference/mcp-tools#relay).
 
-Every control on a card has a key, and a plan's **Table** view gives and withdraws go-aheads in bulk: see
-[Keyboard shortcuts](/guide/keyboard).
+A plan's **Table** view gives and withdraws go-aheads in bulk: see [The table](/guide/plans#the-table).
 
 ## Who you are
 
@@ -47,9 +46,6 @@ These places say it, and they read the same list, so they never disagree.
   yours, publish to the real feed, bump a package, align a version, bind an issue), with a "stalled"
   banner when work is ready and nothing is running; and the **✋ You** lens, which mutes every other
   card (see [Reading the plan page](/guide/plans#reading-the-plan-page)).
-- **Notifications**, when configured: a desktop notification, a Discord channel or a webhook for the
-  kinds you name. On a Mac a desktop notification for each question is on by default. See
-  [Configuration](/guide/configuration#notifications).
 
 A plan with ready work and nothing running is **stalled**. When it owes you something, the panel says
 "Nothing is running, and work is ready. To continue:" with the actions; when it owes you nothing, it
@@ -140,7 +136,7 @@ session (a hide in this browser). Everything else stays on the plan page.
 | Control | What it does | More |
 |---|---|---|
 | **approve for agents** | The go-ahead: an issue node waits for one before an agent may claim it. Cleared when the node changes or is rebound, since it covered what you saw. | [The go-ahead](#the-go-ahead) |
-| **approve all N** / **withdraw all** | The same, for every card in a repository's band that can take one (or a selection of rows in the Table view), after a confirm naming each card. A card that went done, lost its binding or was approved meanwhile is skipped and named. | [Keyboard shortcuts](/guide/keyboard#bulk-go-aheads) |
+| **approve all N** / **withdraw all** | The same, for every card in a repository's band that can take one (or a selection of rows in the Table view), after a confirm naming each card. A card that went done, lost its binding or was approved meanwhile is skipped and named. | [The table](/guide/plans#the-table) |
 | **🔎 / 🤖** (🔎 manual review / 🤖 merge on green in the zoom) | The merge policy pill: `manual-review` or `merge-on-green`. Asks before turning review off; keeps the go-ahead. | [The merge policy](#the-merge-policy) |
 | **⇡** expedite | Ask for this node to be taken next. Changes the order only. | [Expediting a node](#expediting-a-node) |
 | **☁** | Keep the node for a cloud agent: no session on this machine should take it. | [Cloud agents](#cloud-agents) |
@@ -154,7 +150,7 @@ session (a hide in this browser). Everything else stays on the plan page.
 | **CI on / off** | On a repository's band: turn its CI off on purpose, with a reason, so nobody waits for checks that will not run. Your review stays yours. | [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose) |
 | **⚙ agents create issues** | On the plan: whether an agent may file the GitHub issue for an approved unbound node, from its title and brief. Off by default, since an issue may be public. | [Unbound issue nodes](/guide/plans#unbound-issue-nodes) |
 | **stand in for CI** | On the Repositories page: let a repository's commit or push gate stand in for CI for a merge-on-green PR. | [A repository's own gates](/guide/gates#local-gates) |
-| **add the fix node** | On a card whose merge turned the default branch red (and in the needs panel, the zoom and the `⌥↵` menu): adds an unbound issue node for the fix, as you, ahead of the nodes whose open PRs are red only because of it. It still waits for your go-ahead. | [A merge that turned main red](/guide/plans#a-merge-that-turned-main-red) |
+| **add the fix node** | On a card whose merge turned the default branch red (and in the needs panel and the zoom): adds an unbound issue node for the fix, as you, ahead of the nodes whose open PRs are red only because of it. It still waits for your go-ahead. | [A merge that turned main red](/guide/plans#a-merge-that-turned-main-red) |
 
 None of them is exported, apart from the merge policy (`merge:`) and heavy / exclusive (`uses`, `exclusive`), which are part of the node. An
 expedite and a cloud mark survive a change to the node and are dropped by a rebind; the go-ahead is
@@ -173,7 +169,7 @@ is fixed by the plan.
 **Many at once**: **approve all N** in a repository band's header approves every card in the band that
 can take a go-ahead (an issue node that is bound, or unbound where
 [agents create issues](/guide/plans#unbound-issue-nodes), not done and not yet approved) after a confirm
-that names each card. The plan's [Table view](/guide/keyboard#the-table) does the same for any selection
+that names each card. The plan's [Table view](/guide/plans#the-table) does the same for any selection
 of rows. It is one request (`POST /api/plans/{slug}/approve` with `{ "nodes": [...], "by": "..." }`) and
 one approval per node with the same who and when. A card that went done, lost its binding or was approved
 by someone else after you confirmed is skipped and named, never approved behind your back. **withdraw
@@ -229,20 +225,13 @@ the node for one, and the plan can say so up front with `agent: cloud` on the no
   machine can see it, so it renews its own lease with `report_node` (up to 240 minutes), and its claim's
   health reads `unlinked`, which says why.
 
-## Editing the plan from its page
+## Changing a plan
 
-**+ node** and a card's **✎** add, change, remove and rewire a plan's own nodes through the same
-commands the MCP tools send. The preview says what the save does before it happens:
-
-- **A change to a node's own fields replaces it** and so clears its go-ahead and asserted-results
-  grant; the preview warns first. A rewire is sent as link/unlink and a new number as a bind, which
-  clear nothing.
-- **"Needed by"** links other nodes to this one: a new node that four waiting gates must depend on is
-  one edit, not four.
-- **Removing** a node first unlinks the plan's own nodes that depend on it, after a confirm naming
-  them.
-- A node's **brief** is Markdown instructions for whoever works it, on any kind; a session reads it
-  with `get_node`. A new brief is a change, and clears the go-ahead, on purpose.
+The plan page shows a plan; it does not edit its nodes. A plan is authored over MCP (`add_plan_node`,
+`change_plan_node`, `link_plan_nodes`, `bind_plan_node`, `import_plan`) or through the same commands'
+REST endpoints, usually by the agent you are planning with, and the page shows each change as it lands.
+A change to a node's own fields replaces the node, and so clears its go-ahead and asserted-results
+grant; a rewire or a new binding clears nothing. See [Authoring](/guide/plans#authoring).
 
 ## Deciding a review
 

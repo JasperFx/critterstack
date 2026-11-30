@@ -80,23 +80,6 @@ what it sees differs from what it last saw.
 | `Stoat:SessionActivitySeconds` | `90` | How recently a transcript must have changed to read as activity. |
 | `Stoat:AskPersonParkSeconds` | `240` | The longest one `ask_person` call parks before it answers `pending` with the question's id. Kept under the 300 seconds an MCP client commonly allows a tool call, so the client never cuts the call off; the question stays open either way. |
 
-## Notifications
-
-When something waits on you, you should hear about it wherever you are. The top bar's
-**waiting on you** badge is on every page; these reach further. Nothing leaves the machine unless a webhook or Discord is set.
-
-| Key | Default | What it does |
-|---|---|---|
-| `Stoat:Notifications:Desktop` | **on on macOS**, off elsewhere | An OS notification on this machine. On macOS it uses `terminal-notifier` when it is installed (`brew install terminal-notifier`): the notification says Stoat, a click opens the node's page, and a repeat replaces the earlier one. Without it, `osascript` posts it, and macOS shows it as Script Editor's. `notify-send` on Linux. `false` turns it off. |
-| `Stoat:Notifications:Discord:Webhook` | — | A Discord channel's webhook URL. Each notification is an embed with the plan, node, repository and a link to the node, in the plan's colour, and nothing in it can ping anyone. Always opt-in; keep it out of plans and commits. |
-| `Stoat:Notifications:Webhook` | — | A URL each notification is POSTed to: ntfy, a Slack incoming webhook, anything that takes a POST. Always opt-in. |
-| `Stoat:Notifications:WebhookFormat` | `json` | `json` (a `text` field Slack reads, plus the fields) or `text` (the sentence alone, as ntfy shows it). |
-| `Stoat:Notifications:Kinds` | `question`, `review`, `person`, `stalled` | What notifies: `question` (an agent asks you), `review` (a manual-review PR waits for you), `person` (a node of yours came ready), `stalled` (a plan with work ready and nothing running). |
-| `Stoat:Notifications:BaseUrl` | `http://localhost:5526` | Where Stoat is, for the link to the node's page. |
-
-Each thing notifies when it appears, and again only after it went away and came back. A question routed to the plan's
-lead does not notify; one for a person does. When more than five are due at once (Stoat restarting with forty PRs open,
-say), the most urgent four are sent and the rest are summed up in one.
 
 ## Runs and the Event Model
 

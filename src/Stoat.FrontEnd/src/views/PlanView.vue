@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { layoutDag, rowGeometry } from '@/lib/dagLayout'
 import { externalLink } from '@/lib/nodeLinks'
 import { PLAN_VIEWS, planViewOf, viewParam, type PlanViewKey } from '@/lib/planViews'
-import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import YamlView from '@/components/YamlView.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
@@ -14,7 +13,6 @@ import { postNote } from '@/lib/planNotes'
 import { answerQuestion, clearLead, leadLabel, questionPrompt } from '@/lib/planQuestions'
 import { reviewLabel } from '@/lib/reviews'
 import ReviewFindings from '@/components/ReviewFindings.vue'
-import NodeEditor from '@/components/NodeEditor.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { opensZoom } from '@/lib/nodeDetail'
 import { renamePlan, titleChanged, titleProblem } from '@/lib/planRename'
@@ -22,8 +20,7 @@ import PlanBandHeader from '@/components/PlanBandHeader.vue'
 import { bandLayout, bandOrder, bandName, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
 import PlanNeedsBar from '@/components/PlanNeedsBar.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
-import { mergePolicyIcon } from '@/lib/machineControls'
-import type { NodeEditorRequest } from '@/lib/nodeAuthoring'
+import { mergePolicyIcon } from '@/lib/cardIcons'
 import { launchHold } from '@/lib/launchHold'
 import { setCiMode } from '@/lib/ciMode'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -35,10 +32,8 @@ import { useEventModelStore } from '@/stores/event-model-store'
 import { useRunsStore } from '@/stores/runs-store'
 import type { GateProgress } from '@/lib/gateProgress'
 import { ciRunning, ciShort, ciWords } from '@/lib/ciCounts'
-import { isWorked, landingText, nextWorked, shownDetail, showsReady, shownStatus, statusChanges } from '@/lib/cardMotion'
-import { withProof } from '@/lib/gateProof'
+import { isWorked, nextWorked, showsReady, shownStatus, statusChanges } from '@/lib/cardMotion'
 import { addBaseFix, baseFixLabel, baseFixTitle, offersBaseFix } from '@/lib/brokeBase'
-import { stanceIcons } from '@/lib/stances'
 import {
   edgeKey,
   inLens,
@@ -55,15 +50,9 @@ import {
   type Lens,
 } from '@/lib/planLens'
 import { approvalPrompt, cardApprovals, skippedMessage, withdrawalPrompt } from '@/lib/columnApproval'
-import { keysOf, withKey, type ShortcutId } from '@/lib/keyboard'
-import { shortcutHelpOpen, useShortcuts } from '@/composables/useShortcuts'
-import { emptyHistory, nextBlocker, nextWhere, spatialMove, travel, visit, type Direction } from '@/lib/boardCursor'
 import { focusOf, type PickerCandidate } from '@/lib/nodeSearch'
-import { actionFor, issueLink, nodeActions, prLink, type NodeActionId } from '@/lib/nodeActions'
 import { stillSelected, tableRows, toggled, toggledAll } from '@/lib/planTable'
-import { blockerLine } from '@/lib/stances'
 import NodePicker from '@/components/NodePicker.vue'
-import NodeActionsMenu from '@/components/NodeActionsMenu.vue'
 import PlanTable from '@/components/PlanTable.vue'
 
 /** `nodeId` is the zoomed-in node (stoat#139), from the `/plans/{slug}/nodes/{id}` deep link. */
@@ -356,8 +345,8 @@ function goToWorked(): void {
 }
 
 /**
- * Scroll a card into view, ring it and put the keyboard's focus on it (stoat#251): "go to running", a node named in the activity,
- * what the plan needs, and every key that moves. In the table it is the row; from any other view it is the board.
+ * Scroll a card into view, ring it and focus it (stoat#251): "go to running", a node named in the activity, what the plan
+ * needs, the lens's ‹ › and the search. In the table it is the row; from any other view it is the board.
  */
 async function bringIntoView(id: string): Promise<void> {
   focusCard(id)
@@ -686,12 +675,6 @@ function cloudTitle(node: NodeStatus): string {
     : `Kept for a cloud agent by ${node.cloud.by}. Click to take it back.`
 }
 
-/**
- * Node authoring (stoat#109): the editor dialog's request, null while closed. A save is pushed back as
- * plan_status_updated like any other change; the fetch makes it immediate for this tab.
- */
-const editor = ref<NodeEditorRequest | null>(null)
-
 /** The review node whose findings dialog is open (stoat#125). */
 const reviewing = ref<string | null>(null)
 const reviewingNode = computed(() => (reviewing.value === null ? null : nodeById.value.get(reviewing.value) ?? null))
@@ -776,11 +759,6 @@ async function addNote(node: string | null): Promise<void> {
   }
   await plans.fetchStatus(props.slug)
   await fetchTimeline()
-}
-
-async function nodeSaved(): Promise<void> {
-  editor.value = null
-  await plans.fetchStatus(props.slug)
 }
 
 /**
@@ -1006,29 +984,24 @@ const lensPosition = computed(() => {
   return index < 0 ? null : index + 1
 })
 
-/** `j` / `k`, and the lens's ‹ ›: the next card in the order the person sees, stopping at either end. */
+/** The lens's ‹ ›: the next card in the order the person sees, stopping at either end. */
 function stepLens(direction: 1 | -1): void {
   const next = stepIds(navOrder.value, cursor.value, direction)
   if (next === null) return
   moveTo(next)
 }
 
-// ── The keyboard (stoat#250-#254) ───────────────────────────────────────────────────────────────────────────────────
-// One cursor (a card's page id) shared by the lens's stepping, the board, the table and the detail. Every key is in
-// lib/keyboard.ts; this is only what each does here.
+// One cursor (a card's page id) shared by the lens's stepping, the search, the board and the table.
 
-/** The keyboard's focus: a card's page id. Persistent, unlike the ring `focused` flashes. */
+/** The focused card: a card's page id. Persistent, unlike the ring `focused` flashes. */
 const cursor = ref<string | null>(null)
-const focusHistory = ref(emptyHistory())
 
-/** Put the focus on a card without scrolling: where `bringIntoView` starts. Moving somewhere new is remembered for `[`. */
+/** Put the focus on a card without scrolling: where `bringIntoView` starts. */
 function focusCard(id: string): void {
-  if (cursor.value === id) return
-  focusHistory.value = visit(focusHistory.value, cursor.value, id)
   cursor.value = id
 }
 
-/** Move the focus and show the card; with a card's detail open, the detail follows (Gmail's next message). */
+/** Move the focus and show the card; with a card's detail open, the detail follows. */
 function moveTo(id: string): void {
   void bringIntoView(id)
   if (props.nodeId && nodeById.value.get(id)) {
@@ -1037,7 +1010,7 @@ function moveTo(id: string): void {
   }
 }
 
-/** The order `j` and `k` walk: the table's rows in the table, else the shown cards, only the lit ones under a lens. */
+/** The order the lens's ‹ › walk: the table's rows in the table, else the shown cards, only the lit ones under a lens. */
 const navOrder = computed(() => {
   if (view.value === 'table') return tableOrder.value
   // A folded band's cards are skipped: a person folded it to pass it by.
@@ -1045,216 +1018,22 @@ const navOrder = computed(() => {
   return lens.value === 'all' ? shown : shown.filter((id) => highlighted.value.has(id) || traced.value.nodes.has(id))
 })
 
-/** The card the action keys act on: the one open in its detail, else the focused one. */
-const target = computed<NodeStatus | null>(() => {
-  if (props.nodeId) return nodeById.value.get(props.nodeId) ?? null
-  return cursor.value === null ? null : nodeById.value.get(cursor.value) ?? null
-})
-
-const targetId = computed(() => (props.nodeId ? props.nodeId : cursor.value))
-
-function say(message: string): void {
-  ElMessage({ message, type: 'info', duration: 2500, grouping: true })
-}
-
-function needsCard(): NodeStatus | null {
-  if (target.value) return target.value
-  say(`Pick a card first: ${keysOf('card.next')}, ${keysOf('attention.next')}, or ${keysOf('search')} to search.`)
-  return null
-}
-
-/** A card that needs a person or is stuck: what `n` and F2 visit, whatever the lens. */
-function needsAttention(id: string): boolean {
-  const stance = nodeById.value.get(id)?.stance
-  return stance === 'you' || stance === 'broken' || stance === 'held'
-}
-
-function nextAttention(direction: 1 | -1, wanted: (id: string) => boolean, none: string): void {
-  const order = view.value === 'table' ? tableOrder.value : boardOrder.value
-  const next = nextWhere(order, cursor.value, wanted, direction)
-  if (next === null) say(none)
-  else moveTo(next)
-}
-
-/** The cells the arrow keys move over: every placed card, by band, slot and row. */
-const cells = computed(() => bandGeometry.value.flatMap((g, band) => (g.folded ? [] : g.band.cards.map((c) => ({ id: c.id, band, slot: c.slot, row: c.row })))))
-
-function arrow(direction: Direction): void {
-  if (view.value === 'table') {
-    if (direction === 'up' || direction === 'down') stepLens(direction === 'down' ? 1 : -1)
-    return
-  }
-  const next = spatialMove(cells.value, cursor.value, direction)
-  if (next !== null) moveTo(next)
-}
-
-/** `b` again from one of a card's blockers goes to the next of that card's blockers, not to the blocker's own. */
-let blockerTrail: { from: string; blockers: string[] } | null = null
-
-function blockerPageId(blocker: { id: string; plan: string }): string {
-  return dependencyOnPage(blocker.plan, blocker.id.includes('/') ? blocker.id : `${blocker.plan}/${blocker.id}`)
-}
-
-function goToBlocker(): void {
-  const node = needsCard()
-  if (!node) return
-  const here = targetId.value!
-  if (blockerTrail === null || !blockerTrail.blockers.includes(here)) {
-    const blockers = (node.blockedBy ?? []).map(blockerPageId)
-    if (blockers.length === 0) {
-      say(node.status === 'done' ? `'${node.id}' is done.` : `'${node.id}' names no root blocker: it is ${node.stance ?? node.status}${node.stanceWhy ? `, ${node.stanceWhy}` : ''}.`)
-      return
-    }
-    blockerTrail = { from: here, blockers }
-  }
-  const next = nextBlocker(blockerTrail.blockers, blockerTrail.blockers.includes(here) ? here : null)
-  if (next === null) return
-  if (!nodeById.value.has(next)) {
-    say(`'${next}' is not drawn on this plan.`)
-    return
-  }
-  moveTo(next)
-}
-
-/** Each lens's key, for its pill's tooltip. */
-const lensKeys: Record<Lens, ShortcutId> = { all: 'lens.all', you: 'lens.you', stuck: 'lens.stuck', moving: 'lens.moving' }
-
-/** The picker (stoat#253): a search over the plan, or a card's dependents for `⇧B`. */
-const picker = ref<{ mode: 'search' | 'list'; title: string; ids: string[] | null } | null>(null)
+/** The search (stoat#253), opened from ⌕ find. */
+const searching = ref(false)
 const lensLabels: Record<Lens, string> = { all: 'All', you: '✋ You', stuck: '⨯ Stuck', moving: '⟳ Moving' }
 
-const pickerCandidates = computed<PickerCandidate[]>(() => {
-  const ids = picker.value?.ids ?? boardOrder.value
-  return ids.filter((id) => nodeById.value.has(id)).map((id) => ({
+const pickerCandidates = computed<PickerCandidate[]>(() =>
+  boardOrder.value.filter((id) => nodeById.value.has(id)).map((id) => ({
     pageId: id,
     node: nodeById.value.get(id)!,
     mutedBy: lens.value !== 'all' && !highlighted.value.has(id) ? lensLabels[lens.value] : null,
-  }))
-})
-
-function openSearch(): void {
-  picker.value = { mode: 'search', title: 'Find a card', ids: null }
-}
-
-function openDependents(): void {
-  const node = needsCard()
-  if (!node) return
-  const here = targetId.value!
-  const ids = layout.value.edges.filter((e) => e.from === here).map((e) => e.to)
-  if (ids.length === 0) {
-    say(`Nothing on this plan depends on '${node.id}'.`)
-    return
-  }
-  picker.value = { mode: 'list', title: `Needed by '${node.id}' (${ids.length})`, ids }
-}
+  })))
 
 function picked(id: string, open: boolean): void {
-  picker.value = null
+  searching.value = false
   moveTo(id)
   const node = nodeById.value.get(id)
   if (open && node) void router.push({ name: 'plan-node', params: { slug: node.plan, nodeId: node.id }, query: route.query })
-}
-
-/** Space: the peek (JetBrains' quick documentation), which follows the focus until Space or Esc closes it. */
-const peeking = ref(false)
-const peeked = computed(() => (peeking.value && cursor.value ? nodeById.value.get(cursor.value) ?? null : null))
-
-/** `⌥↵`: every action on the card, its key beside it. */
-const actionsOpen = ref(false)
-
-function actionsOf(node: NodeStatus, id: string) {
-  return nodeActions({ node, borrowed: isBorrowed(id), hasMergePolicy: hasMergePolicy(node, id), offersBaseFix: offersFix(node) })
-}
-
-const targetActions = computed(() => (target.value && targetId.value ? actionsOf(target.value, targetId.value) : []))
-
-function openZoom(): void {
-  const node = needsCard()
-  if (!node || props.nodeId) return
-  void router.push({ name: 'plan-node', params: { slug: node.plan, nodeId: node.id }, query: route.query })
-}
-
-async function copy(text: string, what: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text)
-    say(`Copied ${what}: ${text}`)
-  } catch {
-    ElMessage.error(`Could not copy ${what}`)
-  }
-}
-
-/**
- * A go-ahead from the keyboard (decided 2026-11-12): no confirm, like the card's button, but a toast with Undo, since one
- * key now starts an agent on the issue.
- */
-async function approveWithUndo(node: NodeStatus): Promise<void> {
-  await approve(node)
-  if (!plans.statusOf(props.slug)?.nodes.find((n) => n.id === node.id)?.approvedForAgents) return
-  const toast = ElMessage({
-    type: 'success',
-    duration: 6000,
-    message: h('span', [
-      `Go-ahead given to '${node.id}'. `,
-      h('button', {
-        type: 'button',
-        class: 'bm-undo',
-        onClick: async () => {
-          toast.close()
-          await setApproval(node, 'DELETE')
-        },
-      }, 'Undo'),
-    ]),
-  })
-}
-
-/** Run one card action, from its key or the `⌥↵` menu. Inapplicable, it says why and does nothing. */
-async function runAction(id: NodeActionId): Promise<void> {
-  const node = needsCard()
-  if (!node) return
-  const pageId = targetId.value!
-  const action = actionsOf(node, pageId).find((a) => a.id === id)
-  if (action && !action.enabled) {
-    say(`${action.label}: not on '${node.id}', ${action.why}.`)
-    return
-  }
-  actionsOpen.value = false
-  switch (id) {
-    case 'open': return openZoom()
-    case 'peek':
-      peeking.value = !peeking.value
-      return
-    case 'approve': return approveWithUndo(node)
-    case 'withdraw': return withdraw(node)
-    case 'expedite': return toggleExpedite(node)
-    case 'merge': return toggleMergePolicy(node)
-    case 'partial': return acceptPartial(node)
-    case 'send-back': return sendBackPartial(node)
-    case 'accept-stale': return acceptStalePass(node)
-    case 'take-back-stale': return takeBackStalePass(node)
-    case 'answer': return answer(node)
-    case 'done': return toggleDone(node)
-    case 'base-fix': return proposeFix(node)
-    case 'pr': window.open(prLink(node)!, '_blank', 'noopener'); return
-    case 'issue': window.open(issueLink(node)!, '_blank', 'noopener'); return
-    case 'copy': return copy(node.id, 'the node id')
-    case 'copy-link': return copy(`${window.location.origin}/plans/${encodeURIComponent(node.plan)}/nodes/${encodeURIComponent(node.id)}`, 'a link')
-    case 'edit':
-      editor.value = { mode: 'edit', id: node.id }
-      return
-    case 'note': return addNote(node.id)
-  }
-}
-
-/** `a` and `⇧A`: in the table with rows selected, every selected card (the bulk bar's buttons); else the one card. */
-function goAhead(withdrawing: boolean): void {
-  if (view.value === 'table' && selected.value.size > 0) {
-    const approvals = cardApprovals([...selected.value].map((id, row) => ({ id, col: 0, row })), nodeById.value, props.slug)
-    const ids = withdrawing ? approvals.approved : approvals.approvable
-    if (ids.length === 0) say(withdrawing ? 'No selected card has a go-ahead to withdraw.' : 'No selected card is waiting for a go-ahead.')
-    else void (withdrawing ? withdrawSelected(ids) : approveSelected(ids))
-    return
-  }
-  void runAction(withdrawing ? 'withdraw' : 'approve')
 }
 
 // ── The table (stoat#243) ──────────────────────────────────────────────────────────────────────────────────────────
@@ -1278,100 +1057,6 @@ async function withdrawSelected(ids: string[]): Promise<void> {
   await withdrawCards(ids)
   selected.value = new Set()
 }
-
-function toggleView(): void {
-  void showView(view.value === 'table' ? 'graph' : 'table').then(() => {
-    if (cursor.value) void bringIntoView(cursor.value)
-  })
-}
-
-function foldCursorBand(): void {
-  const node = needsCard()
-  if (!node) return
-  const band = bandOfCard.value.get(targetId.value!)
-  if (band === undefined) return
-  if (collapsed.value.has(band)) openBand(band)
-  else foldBand(band)
-}
-
-function toggleAllBands(): void {
-  if (bands.value.some((b) => !collapsed.value.has(b.repository))) collapseAllBands()
-  else expandAllBands()
-}
-
-/** Esc, one layer at a time: the peek, the selection, the trace, then the focus. */
-function clearOne(): boolean {
-  if (peeking.value) peeking.value = false
-  else if (selected.value.size > 0) selected.value = new Set()
-  else if (trace.value) trace.value = null
-  else if (cursor.value) cursor.value = null
-  else return false
-  return true
-}
-
-const cardKeys: Partial<Record<ShortcutId, () => unknown>> = {
-  open: () => runAction('open'),
-  peek: () => runAction('peek'),
-  actions: () => {
-    if (needsCard()) actionsOpen.value = true
-  },
-  approve: () => goAhead(false),
-  withdraw: () => goAhead(true),
-  expedite: () => runAction('expedite'),
-  merge: () => runAction('merge'),
-  partial: () => runAction('partial'),
-  answer: () => runAction('answer'),
-  pr: () => runAction('pr'),
-  issue: () => runAction('issue'),
-  copy: () => runAction('copy'),
-  'copy-link': () => runAction('copy-link'),
-}
-
-useShortcuts({
-  ...cardKeys,
-  'card.next': () => stepLens(1),
-  'card.previous': () => stepLens(-1),
-  'card.left': () => arrow('left'),
-  'card.right': () => arrow('right'),
-  'card.up': () => arrow('up'),
-  'card.down': () => arrow('down'),
-  'attention.next': () => nextAttention(1, needsAttention, 'Nothing on this plan needs you or is stuck.'),
-  'attention.previous': () => nextAttention(-1, needsAttention, 'Nothing on this plan needs you or is stuck.'),
-  'yours.next': () => nextAttention(1, (id) => nodeById.value.get(id)?.stance === 'you', 'Nothing on this plan is waiting on a person.'),
-  blocker: goToBlocker,
-  dependents: openDependents,
-  'history.back': () => {
-    const step = travel(focusHistory.value, cursor.value, 'back')
-    if (!step) return say('Nothing further back.')
-    focusHistory.value = step.history
-    cursor.value = step.id
-    void bringIntoView(step.id)
-  },
-  'history.forward': () => {
-    const step = travel(focusHistory.value, cursor.value, 'forward')
-    if (!step) return say('Nothing further forward.')
-    focusHistory.value = step.history
-    cursor.value = step.id
-    void bringIntoView(step.id)
-  },
-  search: openSearch,
-  'lens.all': () => showLens('all'),
-  'lens.you': () => showLens('you'),
-  'lens.stuck': () => showLens('stuck'),
-  'lens.moving': () => showLens('moving'),
-  'view.toggle': toggleView,
-  'band.fold': () => (view.value === 'graph' ? foldCursorBand() : false),
-  'bands.all': () => (view.value === 'graph' ? toggleAllBands() : false),
-  clear: () => (props.nodeId ? false : clearOne()),
-  select: () => {
-    if (view.value !== 'table' || !cursor.value) return false
-    selected.value = toggled(selected.value, cursor.value)
-  },
-  'select.all': () => {
-    if (view.value !== 'table') return false
-    selected.value = toggledAll(selected.value, tableOrder.value)
-  },
-}, () => !!status.value && editor.value === null && reviewing.value === null && picker.value === null && !actionsOpen.value && !shortcutHelpOpen.value)
 
 /** `?focus={id}` (stoat#253): a link that focuses a card without opening it. Opening is the `/nodes/{id}` route's. */
 watch(status, async (current) => {
@@ -1497,7 +1182,7 @@ watch([view, status], () => {
         class="bm-plan-view"
         :class="{ 'is-current': view === option.key }"
         :aria-selected="view === option.key"
-        :title="option.key === 'graph' || option.key === 'table' ? withKey(option.key === 'graph' ? 'The board' : 'The cards as rows, what needs you first; select rows for bulk go-aheads', 'view.toggle') : undefined"
+        :title="option.key === 'graph' ? 'The board' : option.key === 'table' ? 'The cards as rows, what needs you first; select rows for bulk go-aheads' : undefined"
         @click="showView(option.key)"
       >{{ option.label }}</button>
       <div class="bm-plan-views-right">
@@ -1511,17 +1196,17 @@ watch([view, status], () => {
           :class="[`is-${option.key}`, { 'is-current': lens === option.key }]"
           :aria-pressed="lens === option.key"
           :data-test="`lens-${option.key}`"
-          :title="withKey(option.title, lensKeys[option.key])"
+          :title="option.title"
           @click="showLens(option.key)"
         >{{ option.label }} <span class="bm-plan-lens-count">{{ lensCount[option.key] }}</span></button>
-        <span v-if="lens !== 'all'" class="bm-plan-lens-step" data-test="lens-step" :title="`${keysOf('card.next')} and ${keysOf('card.previous')} step through the highlighted cards`">
-          <button type="button" :disabled="lensOrder.length === 0" :title="withKey('Previous highlighted card', 'card.previous')" @click="stepLens(-1)">‹</button>
+        <span v-if="lens !== 'all'" class="bm-plan-lens-step" data-test="lens-step">
+          <button type="button" :disabled="lensOrder.length === 0" title="Previous highlighted card" @click="stepLens(-1)">‹</button>
           {{ lensPosition ?? '–' }} of {{ lensOrder.length }}
-          <button type="button" :disabled="lensOrder.length === 0" :title="withKey('Next highlighted card', 'card.next')" @click="stepLens(1)">›</button>
+          <button type="button" :disabled="lensOrder.length === 0" title="Next highlighted card" @click="stepLens(1)">›</button>
         </span>
         <span v-if="trace" class="bm-plan-lens-trace" data-test="lens-trace">
           tracing {{ trace }}
-          <button type="button" :title="withKey('Stop tracing', 'clear')" @click="trace = null">×</button>
+          <button type="button" title="Stop tracing" @click="trace = null">×</button>
         </span>
         <button
           type="button"
@@ -1537,9 +1222,9 @@ watch([view, status], () => {
       </div>
       <!-- The plan's own controls, where they stay in reach however far down the board a person is (stoat#235). -->
       <div class="bm-plan-bar-controls">
-        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="expand-all" :title="withKey('Open every repository\'s band', 'bands.all')" @click="expandAllBands">Expand all</button>
-        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" :title="withKey('Fold every repository\'s band to its header', 'bands.all')" @click="collapseAllBands">Collapse all</button>
-        <button type="button" class="bm-plan-bar-button" data-test="find-card" :title="withKey('Find a card by id, title, or issue or PR number', 'search')" @click="openSearch">⌕ find</button>
+        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="expand-all" title="Open every repository's band" @click="expandAllBands">Expand all</button>
+        <button v-if="bands.length > 1 && view === 'graph'" type="button" class="bm-plan-bar-button" data-test="collapse-all" title="Fold every repository's band to its header" @click="collapseAllBands">Collapse all</button>
+        <button type="button" class="bm-plan-bar-button" data-test="find-card" title="Find a card by id, title, or issue or PR number" @click="searching = true">⌕ find</button>
       </div>
       </div>
     </nav>
@@ -1557,7 +1242,6 @@ watch([view, status], () => {
         >
           <span v-if="worked.size > 0" class="bm-spinner" />go to running ({{ worked.size }})
         </el-button>
-        <el-button size="small" class="bm-add-node" title="Add a node to this plan" @click="editor = { mode: 'add' }">+ node</el-button>
         <el-button size="small" class="bm-add-note" title="A note on this plan, as your word: it moves no status" @click="addNote(null)">+ note</el-button>
       </div>
 
@@ -1651,26 +1335,17 @@ watch([view, status], () => {
               :progress="liveProgress(nodeById.get(placed.id)!)"
               :hold="launchHold(nodeById.get(placed.id)!)"
               :warnings="eventModel.warnings"
-              shortcuts
               @answer="answer"
             >
               <template #head>
-                <button
-                  v-if="!isBorrowed(placed.id)"
-                  type="button"
-                  class="bm-node-edit"
-                  :class="{ 'is-pushed': !showsReady(nodeById.get(placed.id)!) }"
-                  :title="`Edit, rewire or remove '${placed.id}', or add a node after it (also in ${keysOf('actions')})`"
-                  @click="editor = { mode: 'edit', id: placed.id }"
-                >✎</button>
                 <button
                   v-if="!isBorrowed(placed.id) && (nodeById.get(placed.id)!.expedited || nodeById.get(placed.id)!.expeditable)"
                   type="button"
                   class="bm-node-expedite"
                   :class="{ 'is-expedited': !!nodeById.get(placed.id)!.expedited }"
                   :title="nodeById.get(placed.id)!.expedited
-                    ? withKey(`expedited by ${nodeById.get(placed.id)!.expedited!.by}: it comes first among the ready nodes. Click to take it back.`, 'expedite')
-                    : withKey('Expedite: put this node first among the ready nodes (it still needs its go-ahead)', 'expedite')"
+                    ? `expedited by ${nodeById.get(placed.id)!.expedited!.by}: it comes first among the ready nodes. Click to take it back.`
+                    : 'Expedite: put this node first among the ready nodes (it still needs its go-ahead)'"
                   @click="toggleExpedite(nodeById.get(placed.id)!)"
                 >⇡</button>
                 <button
@@ -1722,7 +1397,7 @@ watch([view, status], () => {
                     type="button"
                     class="bm-node-approve bm-node-findings"
                     data-test="accept-partial"
-                    :title="withKey(`${nodeById.get(placed.id)!.partial?.label}. Left out: ${nodeById.get(placed.id)!.partial?.leftOut.join('; ')}. Accepting lets what depends on it go on.`, 'partial')"
+                    :title="`${nodeById.get(placed.id)!.partial?.label}. Left out: ${nodeById.get(placed.id)!.partial?.leftOut.join('; ')}. Accepting lets what depends on it go on.`"
                     @click="acceptPartial(nodeById.get(placed.id)!)"
                   >accept {{ nodeById.get(placed.id)!.partial?.label }}</button>
                   <button
@@ -1747,7 +1422,7 @@ watch([view, status], () => {
                       v-if="nodeById.get(placed.id)!.approvedForAgents"
                       type="button"
                       class="bm-node-approve is-approved"
-                      :title="withKey(`approved for agents by ${nodeById.get(placed.id)!.approvedForAgents!.by} — click to withdraw`, 'withdraw')"
+                      :title="`approved for agents by ${nodeById.get(placed.id)!.approvedForAgents!.by} — click to withdraw`"
                       @click="withdraw(nodeById.get(placed.id)!)"
                     >
                       ✓ agents
@@ -1756,7 +1431,7 @@ watch([view, status], () => {
                       v-else
                       type="button"
                       class="bm-node-approve"
-                      :title="withKey('Give agents the go-ahead to claim this issue', 'approve')"
+                      :title="'Give agents the go-ahead to claim this issue'"
                       @click="approve(nodeById.get(placed.id)!)"
                     >
                       approve for agents
@@ -1768,8 +1443,8 @@ watch([view, status], () => {
                     class="bm-node-merge"
                     :class="`is-${mergePolicyOf(nodeById.get(placed.id)!)}`"
                     :title="mergePolicyOf(nodeById.get(placed.id)!) === 'merge-on-green'
-                      ? withKey('Merge on green: the PR may be merged once its CI is green, with no review. Click to require a person\'s review again.', 'merge')
-                      : withKey('Manual review: a person reviews and merges the PR. Click to let it merge once its CI is green.', 'merge')"
+                      ? 'Merge on green: the PR may be merged once its CI is green, with no review. Click to require a person\'s review again.'
+                      : 'Manual review: a person reviews and merges the PR. Click to let it merge once its CI is green.'"
                     :aria-label="mergePolicyOf(nodeById.get(placed.id)!) === 'merge-on-green' ? 'merge on green' : 'manual review'"
                     @click="toggleMergePolicy(nodeById.get(placed.id)!)"
                   >
@@ -1899,40 +1574,13 @@ watch([view, status], () => {
       />
     </div>
 
-    <!-- Space's peek (stoat#252): the focused card in brief, following the focus until Space or Esc closes it. -->
-    <aside v-if="peeked" class="bm-peek" data-test="peek" :style="{ '--plan-color': peeked.color }" aria-live="polite">
-      <div class="bm-peek-head">
-        <NodeKindIcon :kind="peeked.kind" />
-        <strong>{{ cursor }}</strong>
-        <span class="bm-peek-status" :data-status="shownStatus(peeked)">{{ shownStatus(peeked) }}<template v-if="landingText(peeked)"> · {{ landingText(peeked) }}</template></span>
-        <span v-if="peeked.stance" class="bm-peek-stance">{{ stanceIcons[peeked.stance] }} {{ peeked.stanceWhy }}</span>
-      </div>
-      <div class="bm-peek-title">{{ peeked.title }}</div>
-      <div v-if="blockerLine(peeked)" class="bm-peek-line">{{ blockerLine(peeked) }}</div>
-      <div v-if="shownDetail(peeked)" class="bm-peek-line">{{ withProof(peeked, shownDetail(peeked)) }}</div>
-      <div v-if="peeked.claimedBy" class="bm-peek-line">⚑ {{ peeked.claimedBy }}{{ peeked.claimHealth ? ` (${peeked.claimHealth})` : '' }}</div>
-      <div v-if="peeked.question" class="bm-peek-line">? {{ peeked.question.agent }} asks: {{ peeked.question.text }}</div>
-      <div v-if="peeked.needs?.length" class="bm-peek-line">You owe: {{ peeked.needs.join(', ') }}</div>
-      <div v-if="peeked.ref" class="bm-peek-line">{{ peeked.ref }}{{ peeked.repository && !peeked.ref.startsWith(peeked.repository) ? ` · ${peeked.repository}` : '' }}</div>
-      <div class="bm-peek-keys">{{ keysOf('open') }} open · {{ keysOf('actions') }} actions · {{ keysOf('peek') }} close</div>
-    </aside>
-
     <NodePicker
-      :open="picker !== null"
-      :title="picker?.title ?? ''"
-      :mode="picker?.mode ?? 'search'"
+      :open="searching"
+      title="Find a card"
+      mode="search"
       :candidates="pickerCandidates"
-      @close="picker = null"
+      @close="searching = false"
       @pick="picked"
-    />
-
-    <NodeActionsMenu
-      v-if="target"
-      :open="actionsOpen"
-      :node-id="target.id"
-      :actions="targetActions"
-      @close="actionsOpen = false"
-      @run="(id: NodeActionId) => runAction(id)"
     />
 
     <section v-if="status && view === 'activity'" class="bm-activity">
@@ -2010,16 +1658,6 @@ watch([view, status], () => {
       @close="closeZoom"
       @zoom="zoomTo"
       @changed="fetchTimeline"
-    />
-
-    <NodeEditor
-      v-if="status"
-      :slug="slug"
-      :nodes="status.nodes"
-      :request="editor"
-      @close="editor = null"
-      @saved="nodeSaved"
-      @note="(id: string) => addNote(id)"
     />
   </div>
 </template>
@@ -2254,19 +1892,8 @@ watch([view, status], () => {
   font-style: italic;
 }
 
-.bm-go-worked + .bm-add-node {
+.bm-go-worked + .bm-add-note {
   margin-left: 8px;
-}
-
-/* A card's edit control: quiet until the card is looked at. */
-.bm-node-edit {
-  padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--stoat-neutral-500);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .bm-node-expedite {
@@ -2349,14 +1976,6 @@ watch([view, status], () => {
 
 .bm-node[data-expedited='true'] {
   box-shadow: 0 0 0 1px var(--bm-state-running);
-}
-
-.bm-node-edit.is-pushed {
-  margin-left: auto;
-}
-
-.bm-node-edit:hover {
-  color: var(--stoat-accent-300);
 }
 
 /* Sticky under the views row, like it: the window scrolls past the board's own height, and a tools row that scrolled with
@@ -2520,60 +2139,10 @@ watch([view, status], () => {
   animation: bm-focus-ring 1.6s ease-out forwards;
 }
 
-/* The keyboard's focus (stoat#251): a steady ring, unlike the flash, that stays until the focus moves. */
+/* The focused card (stoat#251): a steady ring, unlike the flash, that stays until the focus moves. */
 .bm-node[data-cursor='true'] {
   outline: 2px solid var(--stoat-accent);
   outline-offset: 2px;
-}
-
-.bm-peek {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 30;
-  width: 360px;
-  max-width: calc(100vw - 40px);
-  padding: 10px 12px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-left: 3px solid var(--plan-color, var(--stoat-accent));
-  border-radius: 6px;
-  background: var(--stoat-ground);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
-  font-size: 12px;
-}
-
-.bm-peek-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.bm-peek-status {
-  padding: 0 6px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-}
-
-.bm-peek-stance {
-  color: var(--stoat-neutral-400);
-}
-
-.bm-peek-title {
-  margin: 6px 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.bm-peek-line {
-  margin-top: 3px;
-  color: var(--stoat-neutral-300, inherit);
-}
-
-.bm-peek-keys {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--stoat-neutral-500);
 }
 
 @keyframes bm-status-flash {

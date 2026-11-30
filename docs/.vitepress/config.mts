@@ -60,7 +60,6 @@ export default defineConfig({
             { text: 'Working a plan with a supervising agent', link: '/guide/lead-work-queue' },
             { text: 'Gates', link: '/guide/gates' },
             { text: "A person's controls", link: '/guide/people' },
-            { text: 'Keyboard shortcuts', link: '/guide/keyboard' },
             { text: 'The Event Model', link: '/guide/event-model' },
             { text: 'Runs and evidence', link: '/guide/run-board' }
           ]

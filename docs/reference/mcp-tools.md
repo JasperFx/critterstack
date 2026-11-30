@@ -127,7 +127,7 @@ the rest. Stoat records the lead and routes to it; it never depends on it. See
 | `release_plan_lead` | Step down. The plan's questions go to the person from then on. |
 | `await_questions` | As the lead, **park** until a worker's question you may answer is open, and return them all. Says `not-routed` at once when Stoat does not see your session alive, since nothing would ever reach you. |
 | `answer_question` | As the plan's live lead, answer a question marked `agent`, by its `questionId`. The parked worker wakes with your answer, recorded as the lead's. A question marked `person` is refused: only a person answers it. |
-| `escalate_question` | As the lead, hand a question to the person, with why: it is theirs from then on, on the strip and in notifications. |
+| `escalate_question` | As the lead, hand a question to the person, with why: it is theirs from then on, on the strip and the needs panel. |
 
 ::: warning The lead is an agent, and holds none of a person's checkpoints of its own
 A question marked `person` is never answerable over MCP, by the lead or anyone. The go-ahead, merge policy and the

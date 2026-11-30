@@ -30,7 +30,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **The machine**: a `heavy` node, or one using a resource declared with `scope: machine`, runs one at a
   time across every plan, enforced on every claim and every `stoat gate exec`. An `exclusive` node waits
   for the machine to drain, and reserves it while it holds its claim.
-- **Memory, the session journal, the Agents page, the Event Model page and notifications**, as before.
+- **Memory, the session journal, the Agents page and the Event Model page**, as before.
 
 ### The surface
 
@@ -45,9 +45,11 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **A gate's proof** is the commit it passed on and whether the tree was dirty: `proven at 96b9202 · dirty`.
   A dirty pass reads stale. `reverify: on-branch-change` is the plan's statement about a gate; Stoat
   watches no branch, so the gate is run again by whoever works the plan, or when a person asks with ⟲.
-- **Notifications** are of four kinds, all on by default: `question`, `review`, `person` and `stalled`.
 - **A question** lives on the claim it was asked under, and is answered while that claim is live.
 - **Memory** is this machine's: the local store, with full-text recall. There is no PostgreSQL tier.
+- **The plan page shows a plan and does not edit its nodes**: plans are authored over MCP or REST. It has no
+  keyboard shortcuts; **⌕ find** searches the plan. Nothing notifies outside the page: the desktop, Discord and
+  webhook notifications (`Stoat:Notifications`) are gone, and so is the top bar's count of claims being worked.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
 
@@ -69,7 +71,7 @@ repository you wired: it adds the new session-context hook and changes nothing e
   work waits and nothing runs, kept reachable as a one-line bar while you scroll.
 - **Views**: Graph, **Table**, Activity and YAML. The table lists what needs you first and gives or
   withdraws go-aheads in bulk.
-- **[Keyboard shortcuts](/guide/keyboard)** for the whole loop: move by reading order or by what needs
+- **Keyboard shortcuts** for the whole loop: move by reading order or by what needs
   you, jump to a card's root blocker, search by id, title or PR number, act on a card, and `?` for the list.
 - **Merge order**: merges are listed in the order they should land, and a dependent's says what it waits on
   (`after #790 (weasel-tfm): this depends on it`).

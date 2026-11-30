@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PlanNeeds } from '@/stores/plans-store'
 import PlanNeedLine from '@/components/PlanNeedLine.vue'
-import { PersonIcon } from '@/lib/machineControls'
+import { PersonIcon } from '@/lib/cardIcons'
 
 /**
  * What a plan needs from a person (stoat#196), by action. The server says it, so this renders and decides nothing. With `plan` it stands on the ready
