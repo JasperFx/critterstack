@@ -13,7 +13,7 @@ to turn that one on.
 
 The one exception is the plan's [lead agent](#a-lead-agent), the session you work the plan
 through: it may **relay** a decision you made in your conversation with it. Each control
-has an MCP twin only it may call while its session is alive, naming you in `relayFor`; the decision is
+has an MCP twin only it may call while it is alive, naming you in `relayFor`; the decision is
 recorded as yours with the lead beside it, and the Activity says both ("approved for agents, relayed by
 net11-lead · Jeremy D. Miller"). A lead is refused on a node it holds a claim on itself. The tools
 are listed in the [MCP reference](/reference/mcp-tools#relay).
@@ -35,12 +35,11 @@ says. Keep such a server where only the team can reach it.
 These places say it, and they read the same list, so they never disagree.
 
 - **The top bar**, on every page: a **waiting on you** count. Questions come first, since an agent
-  is stopped on each, then go-aheads, merges and partial work, stalled claims, and nodes of your own.
+  is stopped on each, then go-aheads, merges and partial work, and nodes of your own.
   Clicking a question opens the chat below.
-- **The ready board's "needs a human" strip** (the landing page): agents blocked on a permission prompt,
-  questions for a person, issue nodes waiting for a go-ahead, PRs open under `manual-review`, partial
-  work to accept, stalled claims (alive, idle and holding a node), and nodes of yours that have come
-  ready.
+- **The ready board's "needs a human" strip** (the landing page): questions for a person, issue nodes
+  waiting for a go-ahead, PRs open under `manual-review`, partial work to accept, and nodes of yours that
+  have come ready.
 - **A plan's page**: what the plan needs from you, at the top, grouped by action (answer a question,
   give a go-ahead, fix a red default branch, merge, accept partial work, decide findings, a node of
   yours, publish to the real feed, bump a package, align a version, bind an issue), with a "stalled"
@@ -91,45 +90,15 @@ goes to the lead while one is alive, else to a person.
 - **The lead is never the authority.** A question marked `person` is never answerable over MCP, by
   the lead or anyone, and the lead holds none of the controls below of its own: it relays the ones you
   decide (`approve_for_agents`, `set_merge_policy`, `accept_partial` and the rest), recorded as yours
-  with its name beside them, and only while Stoat sees its session alive.
-- **Stoat decides whether the lead is alive** from what it observes of the lead's session, not from
-  anything the lead reports. A lead whose session is gone leaves no question unrouted: everything it
-  held is a person's at once.
+  with its name beside them, and only while it is alive.
+- **A lead is alive while it keeps calling**: `lead_plan`, `await_questions`, an answer, an escalation
+  or a relay, within ten minutes. Stoat watches no session itself. A lead not heard from for ten
+  minutes leaves no question unrouted: everything it held is a person's until it calls again.
 - The plan header shows the lead, and its **×** clears it (`DELETE /api/plans/{slug}/lead`), alive or
-  not. Only one lead at a time, and taking the lead is refused while another lead's session is alive.
+  not. Only one lead at a time, and taking the lead is refused while another lead is alive.
 
 Stoat routes to the lead and never depends on it, and never starts one. How to run one is on
 [Working a plan with a supervising agent](/guide/lead-work-queue).
-
-## Watching the agents work
-
-The **Agents** page answers "who is doing what, and how far along is it" across every plan. Each
-node an agent holds is drawn as the **same card** the plan board draws, from the same status, so
-the two pages never disagree; clicking a card opens the node in place, as on the plan page. Every
-session appears once:
-
-- **Leads**: the plans a session leads, whether Stoat sees it alive, the questions with it and the
-  oldest one's age, how many it escalated, and the plan's needs. A lead whose session runs but whose
-  declaration lapsed says `declaration lapsed: report_activity will be refused`. A lead that is gone
-  says so, and its questions are a person's.
-- **Sessions** holding claims, then the live ones holding nothing ("no plan work"), then the ended
-  ones, folded. An ended session still holding a claim is not folded: it reads **gone, still holding**
-  until its lease lapses.
-
-Under each card a strip says how recently the session did anything. A running gate step says which
-step and for how long, from the step's own start; a step that reports no progress says it will have an
-exit code only.
-
-Repositories are named with their own [icon](/guide/plans#repository-icons) where they have one, here and
-on the plan page, the ready board and the Repositories page.
-
-`quiet 47m` marks an agent at work (holding a claim, or running) with no tool call for ten minutes or more. It is a label, never a
-health: whether the agent is there is still the session probe's word, on the claim. A resume command
-(`cd <directory> && claude --resume <session>`) is offered only for a session that is gone; never for
-one alive, idle or waiting, since two processes on one session are two writers.
-
-The page is read-mostly. It offers **? answer**, copying a resume command and **eject** on an ended
-session (a hide in this browser). Everything else stays on the plan page.
 
 ## The controls on a card
 

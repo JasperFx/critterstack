@@ -19,8 +19,8 @@ GitHub, the package feeds, test runs and the sessions on the machine to say what
 
 ## Status
 
-**Public preview: 0.6.0.** Plans, GitHub, NuGet and npm observation, agent claims and the roster,
-the Agents page, memories, session journals, a plan's lead agent, test-run gates (`stoat gate exec`,
+**Public preview: 0.6.0.** Plans, GitHub, NuGet and npm observation, agent claims, memories, a plan's
+lead agent, test-run gates (`stoat gate exec`,
 `stoat gate run`), the run receiver and the MCP surface all work and are in daily use.
 It is still 0.x: surfaces can change before 1.0. What changed since 0.5.0 is in the
 [release notes](docs/guide/release-notes.md).
@@ -29,7 +29,7 @@ It is still 0.x: surfaces can change before 1.0. What changed since 0.5.0 is in 
 
 ```bash
 dotnet tool install -g Stoat
-stoat setup      # from your repository: the MCP server in .mcp.json, the session hooks in ~/.claude/settings.json
+stoat setup      # from your repository: the MCP server in .mcp.json
 stoat            # the server: UI, API and MCP on http://localhost:5526, the run receiver on 5527
 ```
 

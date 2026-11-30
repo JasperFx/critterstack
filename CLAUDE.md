@@ -224,14 +224,14 @@ says what is free to take, `claim_node` / `report_node` / `release_node` hold an
 `stoat gate exec` / `gate run` prove a gate, and the `await_*` tools park on upstream. Stoat records
 what it is told and observes the rest; it launches, steers and merges nothing.
 
-### Four pollers, one shape
+### Three pollers, one shape
 
-`GitHubPoller`, `NuGetPoller`, `BobcatPoller` and `SessionPoller` are the same pattern: a client seam, an
+`GitHubPoller`, `NuGetPoller` and `BobcatPoller` are the same pattern: a client seam, an
 `IObservationRecorder` they hand every observation to, and a `BackgroundService` sweeping on an
 interval. The recorder sends each observation through Wolverine as a command
 (`RecordGitHubObservation` etc.); `ObservationHandler` loads the current snapshot with
 `[Entity]`, appends an event (`GitHubIssueObserved`, `PackageFeedObserved`, `PackagePinObserved`,
-`BobcatRunsChanged`, `SpecEvidenceChanged`, `AgentSessionObserved`, `PublishBaselineCaptured`) only when something
+`BobcatRunsChanged`, `SpecEvidenceChanged`, `PublishBaselineCaptured`) only when something
 changed, and answers whether it was news. Change detection lives in the handler so idempotency is a property of the
 store, not of poller discipline. `InMemoryObservationRecorder` folds into a snapshot directly for
 poller unit tests.
@@ -322,180 +322,28 @@ Gates and the run MCP tools therefore never depend on `bobcat ui` running.
 - **Tests never bind 5525, 5526 or 5527**: a live Stoat may own them. Use in-process hosts or a
   throwaway port.
 
-### The fourth source is a filesystem (issue #10)
+### No agent session is watched
 
-**Built 2026-08-28.** `Coordination/Sessions` observes the Claude Code sessions on the box by
-reading `~/.claude` — the only source that is a directory rather than a wire, and the only one
-that can see the two supervision failures of 2026-08-10: **stopped-while-claiming-to-wait** (the
-wait-trap) and **silent user-stop casualties**. It needs no cooperation from the agent, which is
-the whole point — a crashed agent cannot report its own death.
+Stoat reads no agent's session files, transcripts or hooks, and keeps no roster. What it knows about who is working
+comes from what agents tell it:
 
-`IClaudeSessionSource` is the seam; `ClaudeFileSessionSource` reads three things per sweep
-(default 5s, `Stoat:SessionPollSeconds`; root from `Stoat:ClaudeConfigPath` → `CLAUDE_CONFIG_DIR`
-→ `~/.claude`):
-
-- `sessions/{pid}.json` — session id, cwd, pid, `procStart`, version, entrypoint, name, and
-  Claude Code's own `status` (busy, idle, waiting, with a `waitingFor`).
-- `projects/{encoded-cwd}/{sessionId}.jsonl` — the transcript, **tail only** (64 KB, memoised on
-  length+mtime): branch, last activity, and the shape of the last turn.
-- `{sessionId}/subagents/agent-*.meta.json` — Task runs in flight.
-
-State is `running` / `idle` / `stopped` / `awaiting-input` / `unknown`.
-
-**`awaiting-input` comes from the session file** (stoat#188): `status: "waiting"` with a `waitingFor`, confirmed live on Claude Code 2.1.314 as `permission prompt`. It needs no hook.
-`dialog open` is a person using a menu, not blocked on one, and reads as whatever the transcript says
-(`a_dialog_the_person_opened_is_never_awaiting_input`). `waitingFor` rides `AgentSessionObservation` into the claim's reason. Hooks stay as a fallback for an older
-Claude Code (`HookSidecars.cs`), and `SessionEnd` is still the only source of `user-exited`: `HookAwareSessionSource` is the second
-implementation of `IClaudeSessionSource` and a **decorator**, not a peer: what a hook knows is a
-refinement of a session, not a second view of one, so the poller, the recorder and the roster still
-see one source returning whole observations.
-
-`stoat setup` wires it (below); by hand it is a one-liner with no parsing because the sidecar is Claude
-Code's own hook payload written verbatim:
-
-```json
-// ~/.claude/settings.json
-{
-  "hooks": {
-    "Notification": [
-      { "hooks": [ { "type": "command",
-          "command": "mkdir -p ~/.claude/stoat/hooks && cat > ~/.claude/stoat/hooks/$CLAUDE_CODE_SESSION_ID.json" } ] }
-    ],
-    "SessionEnd": [
-      { "hooks": [ { "type": "command",
-          "command": "mkdir -p ~/.claude/stoat/hooks && cat > ~/.claude/stoat/hooks/$CLAUDE_CODE_SESSION_ID.json" } ] }
-    ]
-  }
-}
-```
-
-With no hooks installed the directory is absent, the decorator is a pass-through, and the roster is
-exactly what it was.
-
-⚠️ **Every merge rule refuses a specific wrong answer, and each has a test named for the answer it
-refuses** — `HookSidecarTests` for `Notification`, `Stoat.ProjectedSpecs/SessionEndSpecs.cs` for `SessionEnd`.
-
-On `Notification`:
-
-- **A sidecar can never revive a stopped session.** Liveness is the process probe's, and a killed
-  agent fires no closing hook, so its last `Notification` sidecar outlives it by days. Overlaying it
-  would render a dead agent as alive and waiting — the exact failure this source exists to prevent,
-  reached from the other direction, and indistinguishable on the roster from an agent that really is
-  waiting.
-- **Activity after the prompt means it was answered.** Without that check the state latches and every
-  session ever prompted reads as awaiting input for the rest of its life. A permanently amber roster
-  is one nobody reads, which is worse than never emitting the state.
-
-On `SessionEnd` (issue #16), where the trap is bigger than it looks:
-
-⚠️ **`SessionEnd` does not mean the process ended.** Two of its five documented reasons —
-`clear` and `resume` — fire in the middle of a session that carries straight on. Reading the event
-name as "ended" would strike a working agent off the roster and free the node it is holding, so the
-merge asks `SessionEndReasons.MeansTheProcessIsGone` rather than trusting the event.
-
-- **A stop cause is never written onto a live session.** Only a session the probe has already found
-  gone gets one — `unknown` does not either, because a cause for a session we cannot see is an
-  invention. This is the liveness rule again, running the other way.
-- **Activity after the hook means the hook is stale.** Nothing prunes the sidecar directory, so a
-  file outlives the moment it describes, and a session that went on working past a `SessionEnd` is
-  exactly what `clear` and `resume` look like from here.
-- **Only `logout` and `prompt_input_exit` upgrade the cause.** `other` is Claude Code's catch-all
-  and says nothing about how the process went; acting on a reason whose meaning has not been decided
-  is how a vocabulary drifts.
-
-Stop causes, and where each comes from:
-
-| Cause | Source | Means |
-|---|---|---|
-| `user-interrupted` | transcript tail | it literally contains `[Request interrupted by user]` — the "silent" stop is not silent, just unread |
-| `killed-mid-turn` | transcript tail | died with a tool call outstanding |
-| `ended-idle` | transcript tail | gone, and not in the middle of anything. Note what it does NOT say: a tidy quit and a terminal closed between turns are the same sentence to the tail |
-| `exited` | transcript's last record | it ran its exit path between turns: `cost-state` is written only by a graceful exit (checked: a SIGKILL, SIGTERM or SIGHUP leaves none, idle or mid-turn). Says the process ended itself, not who asked |
-| `user-exited` | `SessionEnd` hook | a human closed it down. **The one cause no file can name** — files record what a session did, never that somebody chose to stop it, which is exactly why `ended-idle` above stays ambiguous without hooks |
-| `unknown` | — | gone, with no readable transcript |
-
-Four things that cost real time to get right, in `ClaudeSessionSource.cs` and `SessionPoller.cs`:
-
-- **`procStart` is UTC; `Process.StartTime` is local.** Reading one as the other declares every
-  live session on the box stopped — a systematic failure the tool cannot detect in itself, so
-  `ProcessProbe.Matches` accepts either reading rather than being strict and wrong. The start-time
-  check is not decoration: a killed session's file outlives its process and pids wrap, so a stale
-  file on a recycled pid would render a long-dead agent as running.
-- **A session's file goes at a graceful exit** (stoat#188). It stays after a kill, until something cleans it up. So the poller gives a gone session one sweep's grace (the
-  exit's last records land around that moment, and a file being rewritten skips a sweep), then closes it with `IClaudeSessionSource.StopCauseOf`: the transcript,
-  sharpened by a `SessionEnd` sidecar, since a closed session is no longer in `ReadAsync` for the decorator to refine. A cause already derived stands
-  (`a_vanished_session_never_loses_a_cause_already_derived`): the vanish used to overwrite `killed-mid-turn` with `unknown`. Sessions closed before this keep their `unknown`.
-- **What ended while Stoat was down is closed on the first sweep** (stoat#188, `SessionPoller.closeGhostsAsync`). `_lastSeen` is process memory, so a session gone across a
-  restart stayed live in the store for good: 54 alive and 7 contested trees on a box with 11 and 2, and one holding a claim would never read orphaned. A declaration is left to its lease.
-- **Change detection ignores `LastActivityAt` and `ObservedAt`** (`AgentSessionObservation.SameAs`).
-  A running agent's transcript ticks on every tool call; if that were news the store would grow a
-  row every few seconds for every open terminal. Transitions are the news. The cost is that
-  `LastActivityAt` on the snapshot is as old as the last transition — it is informational, and
-  nothing derives from it. The fresh reading is kept in MEMORY (stoat#272): `SessionPoller` hands it to the
-  `SessionActivityCache` singleton (like `CheckCountsCache`), `ObservationStores.SessionActivity` carries it and
-  `AgentSessionView.ActiveAt` is the newer of it and `LastActivityAt`
-  (`live_activity_is_never_older_than_the_last_transition`), so empty after a restart until the first sweep; the roster
-  sorts on it. Nothing is appended (`a_tool_call_never_appends_an_agent_session_event`).
-
-### The roster: what the fourth source is FOR
-
-`AgentRoster.For(registry, stores)` is a pure derivation like `PlanStatus`, and everything
-interesting in it is **cross-source** — a claim alone cannot be stalled, a session alone cannot be
-orphaning anything. It answers "is anyone actually working this node right now", which the lease
-never could.
-
-- **Claim health** (`ClaimHealth`): `held` (session running) / `stalled` (session alive but idle —
-  the wait-trap) / `orphaned` (session gone, carrying its stop cause as the reason) / `unknown` /
-  `unlinked` (no session correlated — exactly today's behaviour, and it says so). It rides on
-  `NodeStatusView.ClaimHealth` too, so the DAG shows it without a second page.
-- **It never releases anything.** A stalled claim is still a claim: the lease is the mechanism,
-  and quietly freeing a node because a session looked idle would be Stoat deciding something it
-  observed. Marking is the whole intervention.
-- **Tree ownership**: sessions grouped by the git root above their cwd. A worktree is its own
-  root, so two agents in two worktrees of one repo are correctly not sharing — the distinction
-  resource locking needed and never had. `Contested` = more than one live session in a tree;
-  `NeedsCleanup` = a `.claude/worktrees` tree whose sessions are all gone and which is still on
-  disk.
-
-**Correlation has two strengths and says which it used.** `claim_node` / `report_node` take an
-optional `session` (agents pass `$CLAUDE_CODE_SESSION_ID`), recorded on `NodeClaimed` /
-`ClaimRenewed`; that is the strong link. Without it, a claim is matched to the single live session
-whose repository matches the node's — reported as inferred. "Repository" there is the session's
-canonical `owner/name` from its checkout's git remote (stoat#64); the folder-name `Project` is only
-the fallback for a session whose remote could not be read. **Ambiguity refuses to guess**: two
-live sessions on one repository leaves the claim `unlinked`, and that ambiguity is itself a
-contested tree the roster surfaces.
-
-**Per plan** (stoat#71/#72): `PlanStatusView.Live` is true only when one of the plan's claims is
-`held` — a stalled or orphaned claim never spins — and `LastActivityAt` is the latest of the
-plan's edit, its nodes' own `ObservedAt` (each is about that node alone: a gate's is its
-correlated run, so someone else's suite moves nothing), and its claims' `NodeClaim.ActivityAt()`,
-releases included. The plans list sorts on it and `lib/planActivity.ts` groups each plan's claims
-into agents by session, worst health first; `PlanAgents.vue` renders them on the list and the
-plan page.
-
-Read surface: `GET /api/agents`, `GET /api/agents/{sessionId}` (session id is a first-class key —
-the deep-link target issue #11 builds the UI route over), and the `agent_roster` MCP tool.
-
-**Declarations (stoat#53) are the only way off the box.** Every observed input above is local by
-construction (files in `~/.claude`, a pid on this machine), so an agent on another machine, or a
-non-Claude agent, can only be seen if it pushes. `declare_agent` / `report_activity` /
-`depart_agent` (and REST twins under `/api/agents/{sessionId}/`) append ASSERTED
-events to `declaration/{sessionId}`, folded into an inline `AgentDeclaration`: leased (default 10
-minutes, liveness `ExpiresAt > now` at read time), with a heartbeat inside the lease's first half
-appending nothing. `AgentDeclarations.Merge` joins them into the session cache once, in
-`StoatObservationReader`, so the roster, claim health and correlation all see one list:
-
-- ⚠️ **A declaration never overrules the probe — either way.** Where both exist the observation is
-  kept whole; the declaration contributes intent and activity only (`AgentSessionView.Declaration`).
-  `AgentDeclarationMergeTests.a_declaration_never_revives_a_session_the_probe_found_stopped` is the
-  test named for the refused answer, and its mirror pins that a lapsed declaration cannot stop a
-  running session.
-- **A declaration nothing observes is its own roster entry**, `Provenance = declared`, running while
-  its lease holds and then stopped as `departed` or `lapsed`, so it ages out by construction.
-- **A path is only an identity on its own machine**: a remote declaration's tree is
-  `{host}:{cwd}`, so two agents in `/code/stoat` on two boxes are not a contested tree; one
-  declared from THIS box keeps its plain path, so a real contest is still seen.
+- **A claim is held while its lease is live** (`NodeClaim.IsLiveAt`): a claimed card is `moving`, a plan and a pill are
+  `Live` while one of their nodes has a live claim, machine resources and exclusive nodes count every live claim, and the
+  stalled banner reads live claims and running gates. A claim names who holds it (`agent`) and the `session` the claimant
+  passed, as said (`NodeStatusView.ClaimSession`); nothing correlates it with anything. An agent that stops renewing lets
+  the node go when the lease runs out.
+- **A plan's lead is alive while it keeps calling** (`Leads/LeadPresence.cs`, memory only, a ten-minute window): `lead_plan`,
+  `await_questions`, `answer_question`, `escalate_question` and every relay mark its session heard (see the lead section
+  below). After a restart no lead is alive until it calls again, which routes its questions to the person meanwhile.
+- **Per plan** (stoat#71/#72): `LastActivityAt` is the latest of the plan's edit, its nodes' own `ObservedAt` (each is about
+  that node alone: a gate's is its correlated run, so someone else's suite moves nothing), and its claims'
+  `NodeClaim.ActivityAt()`, releases included. The plans list sorts on it, and `PlanAgents.vue` lists who holds the plan's
+  nodes by the name each claimed under (`lib/planActivity.ts`).
+- ⚠️ **Earlier versions' session events still load.** `AgentSessionObserved` (its observation now plain JSON), the
+  declaration events (`AgentDeclared`, `AgentActivityReported`, `AgentDeparted`) and the journal events (`SessionBegan`,
+  `SessionEnded`, `SessionCommitted`, `SessionOpenedPullRequest`) are kept in `Sessions/EarlierSessionEvents.cs` and
+  `ObservationEvents.cs`, with their snapshots (`AgentSessionState`, `AgentDeclaration`, `SessionJournal`) registered and
+  folding to nothing, so a store that carries their streams still loads. Never rename them.
 
 ### Plan model
 
@@ -552,8 +400,8 @@ cross-plan cycles, and a borrowed node cannot be removed from under its dependen
 a server-assigned colour (`PlanColors`, stored on `PlanCreated`/`PlanHeaderChanged`); the
 cross-plan ready board (`ReadyBoardView`, `/`) is the landing page, derived client-side from the
 pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (stoat#66,
-`lib/needsHuman.ts`) lists what waits on a person: agents blocked on a permission prompt (the
-roster, polled), stalled claims, and open PRs under `manual-review` (an issue's open closing PR
+`lib/needsHuman.ts`) lists what waits on a person: questions for a person, go-aheads, partial work, a person's
+nodes, and open PRs under `manual-review` (an issue's open closing PR
 links to the PR itself; `merge-on-green` is left out, since no person is asked to review it) (stoat#129, #132).
 `NodeStatusView.Merge` carries the policy. The link/unlink endpoints take the dependency in the
 body/query — a slash in a path segment does not survive routing.
@@ -608,10 +456,10 @@ cards and a lead agent reads the same answer. `Stalled` is work waiting and noth
 
 **Every card is in one of five classes, and a waiting card names its root blocker** (stoat#233, `Plans/NodeStances.cs`, pure, stamped LAST in
 `PlanStatus.ForAll` over every per-plan rewrite): `NodeStatusView.Stance` is `you` / `broken` / `held` / `moving` / `waiting` with `StanceWhy` in a few
-words, in that precedence after one exception: an agent on it with a healthy claim reads `moving` even with red CI (`lib/cardMotion.ts`'s "agent still on
+words, in that precedence after one exception: an agent on it (a live claim) reads `moving` even with red CI (`lib/cardMotion.ts`'s "agent still on
 it"). ⚠️ `you` is exactly `Needs` non-empty, on a done node too (a diamond on a done pin), so a card cannot disagree with the panel
-(`a_cards_stance_never_disagrees_with_the_needs_panel`); review findings are a need (`NodeNeeds.Findings`) for that reason. A stalled or orphaned claim is
-`broken`, as is an `unknown` issue, pr or consume while the GitHub sweep fails.
+(`a_cards_stance_never_disagrees_with_the_needs_panel`); review findings are a need (`NodeNeeds.Findings`) for that reason. An `unknown` issue, pr or
+consume is `broken` while the GitHub sweep fails.
 A waiting card that is not ready walks upstream, across plans, to the frontier (a node that is `you`, `broken` or `held`, or whose own dependencies are
 done) and carries it as `BlockedBy` (at most five, `BlockedByTotal`), spelled as its plan would reference it; the card leads its detail with
 `waits on p0-sdk (✋ your go-ahead)` (`lib/stances.ts`). `Holds` is how many not-done nodes wait on a `you` / `broken` / `held` node, and `PlanNeeds`
@@ -681,8 +529,8 @@ told which skills to load, never forced. A plan's and a node's `model:` are the 
 (`PlanWorkersDeclared`, `PlanNode.Model`), exported, and read by whoever starts the session.
 
 **Exclusive nodes** (stoat#221, `Claims/MachineReservation.cs`, pure): `exclusive: machine` on a node an agent works (YAML, `add_plan_node` / `change_plan_node`, exported) keeps the machine
-to itself, for a memory stress test or a benchmark another agent would spoil. Its own claim is refused (`Held`, "waiting for the machine to drain") until every other live claim (stalled
-included, orphaned not) and every running `gate exec` on this host (hand-run included, gone not) has finished. While it holds a live claim the machine is reserved: every other claim in
+to itself, for a memory stress test or a benchmark another agent would spoil. Its own claim is refused (`Held`, "waiting for the machine to drain") until every other live claim and
+every running `gate exec` on this host (hand-run included, gone not) has finished. While it holds a live claim the machine is reserved: every other claim in
 every plan is refused as `Held`, a ready node's `Launch` says `exclusive`, and `PlanStatusView.Reservation` carries it. ⚠️ A node that is merely ready reserves nothing, so a forgotten
 exclusive node can never freeze the box. While any exclusive node exists every fresh claim appends to `slots/machine` (`Claims/MachineSlots.cs`), so an exclusive claim and a rival cannot
 both read an empty machine (`ExclusiveNodeRaceTests`). ⚠️ Running work is never stopped, and `gate exec` is never refused: its start answer carries `reserved`, which it says on stderr.
@@ -777,21 +625,10 @@ lands on its first card once (`landsOnFirstCard`), in reading order (band, then 
 
 **Cards at a glance** (stoat#237): a title wraps to two lines (`cardHeight` adds a line past ~30 characters, still arithmetic), the merge policy is an icon (🔎 manual review,
 🤖 merge-on-green, `mergePolicyIcon`; it was 👤, the person-step icon, until stoat#238), every needs item carries its node's `Repository` (`PlanNeedItem.Repository`, a chip on
-`PlanNeedLine`), and the board's outline shows until the status lands. **The card's body is `components/NodeCardBody.vue`** (stoat#273, #246's
-"one card, two pages"): head line, title, claim, detail, gate row and `PrLines`, several roots with no wrapper, drawn from the `NodeStatus` alone
+`PlanNeedLine`), and the board's outline shows until the status lands. **The card's body is `components/NodeCardBody.vue`** (stoat#273): head line, title, claim, detail, gate row and `PrLines`, several roots with no wrapper, drawn from the `NodeStatus` alone
 (helpers in `lib/cardProgress.ts`; the live count, launch hold and model warnings come in as props). The board keeps the card element (position,
 `data-*`, click) and passes its controls in the `head` and `controls` slots; `cardHeight` stays in `PlanView.vue`. ⚠️ Its scoped styles target the
 body's own elements, so a rule for them belongs there; `PlanViewCards.test.ts` pins the board's card whole.
-
-**The Agents page** (stoat#274-#276, pure in `lib/agentBoard.ts`, `views/AgentsView.vue`, `components/AgentCard.vue`, guide `people.md#watching-the-agents-work`):
-`agentBoard(roster, plans.statuses, now)` places every session ONCE, in the first group that claims it: a plan's lead (read off `PlanStatusView.Lead`, so the page loads every valid
-plan's status), a session holding claims (an ended one too, as "gone, still holding" while its lease holds: claims on the roster are live ones), a live one holding
-nothing, an ended one. Within a group, attention (a `you` / `broken` stance, a stalled or orphaned claim) first, then `activeAt`. ⚠️ A card IS the plans store's own `NodeStatus`
-("a card on the Agents page is the plan store's own node status"), through `NodeCardBody`; the page fetches any claimed plan the store lacks, and shows the
-roster's one line until it lands. The strip: `active Ns ago`, `quiet 47m` past ten minutes (not on an idle session holding nothing; a label,
-never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). A resume command
-(`cd <cwd> && claude --resume <session>`, built from the roster's own session) is offered only for a session that is gone. Read-mostly: `? answer`, copy a resume command, eject;
-nothing else. A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with the same cards (`cardsOf`).
 
 **The focus, the search and the table** (stoat#243, #251, #253). The plan page has ONE cursor (a card's page id, `PlanView`'s
 `cursor`), set by the lens's ‹ › counter, the search, `?focus={id}` (focuses a card without opening it) and `bringIntoView`. The search is
@@ -838,7 +675,7 @@ themselves. The server enforces only what is scoped to the machine (below).
 machine }`, `PlanResourcesDeclared.Machine`, `declare_plan_resources`' `machine`, exported) makes it the whole machine's, and `heavy` is built in: a node with
 `uses: [heavy]` needs no declaration and runs one at a time across every plan and repository, while light work carries on (nov-5: the Polecat and
 Wolverine local gates overloaded the box; `exclusive` would have stopped everything). Enforced by the SERVER: a node HOLDS while it has a live
-claim (orphaned not) or a `gate exec` of it is still running on this host, released claim or not (stoat#204,
+claim or a `gate exec` of it is still running on this host, released claim or not (stoat#204,
 `a_released_claim_never_releases_a_resource_its_running_gate_still_holds`). A claim is refused as `Held` ("waiting on heavy, held by polecat/pc-gate for 41
 minutes"), a ready node's `Launch` says `machine-resource`, and `PlanStatusView.MachineResources` lists holders.
 Two plans declaring different capacities share the smaller. ⚠️ A `gate exec` start asks to wait (`GateRunStartRequest.Wait`): while another node holds the
@@ -1001,13 +838,11 @@ launching one IS the action), but worth revisiting if it ever surprises someone.
 
 ### One canonical repository identity (stoat#64)
 
-Plans name a repository `JasperFx/bobcat`, sessions used to name it by folder (`bobcat`), and runs by
-local path (`/Users/…/code/bobcat`). `owner/name` is now the key everything joins on, and
+Plans name a repository `JasperFx/bobcat`, and runs by local path (`/Users/…/code/bobcat`). `owner/name` is now the key everything joins on, and
 `Stoat.Console/Repositories/RepositoryIdentity.cs` is the one place a path becomes it: it reads the
 checkout's `origin` remote straight from the git files (a worktree's `.git` FILE → `gitdir` →
 `commondir` → the main `.git/config`), with no `git` process per sweep, cached per root for five
-minutes. It's shared by the session source (`AgentSessionObservation.Repository`) and the run
-registry (`RunProjection.RepositorySlug`, resolved on `run_started` and on archive replay).
+minutes. The run registry uses it (`RunProjection.RepositorySlug`, resolved on `run_started` and on archive replay).
 `RepositoryAttribution.For(node, repositories)` is the node half: issue/pr/consume name it, a publish
 belongs to the ONE repository whose `publishes` lists the package (two is a conflict, so null), and
 slices and gates are plan-level.
@@ -1026,15 +861,10 @@ slices and gates are plan-level.
 counted through `RepositoryAttribution` (the same rule as the lanes), with one plan-level pill
 (null repository) for slices, gates and unclaimed publishes. It needs the registered
 repositories for publish attribution, so `ObservationStores.Repositories` carries them, loaded by
-`StoatObservationReader` like the declarations. A pill is `Live` only while one of its nodes is
-`held`, and the spinner lives on the pill rather than the plan.
+`StoatObservationReader`. A pill is `Live` only while one of its nodes has a live claim, and the
+spinner lives on the pill rather than the plan.
 
-**Runs tie to agents** (stoat#76) through `AgentRuns.For` (`GET /api/agents/{id}/runs`), strongest
-link first and labelled: `session` (the run's `run_started.session`, which Bobcat stamps from
-`CLAUDE_CODE_SESSION_ID`, bobcat#389), `claim` (its tag is `{plan}/{node}` of a claim the
-session holds), `inferred` (its checkout is the session's tree). ⚠️ A run stamped by ANOTHER
-session is never inferred onto this one by its path: that is the shared-checkout case the stamp
-exists for. The run board shows the repository slug as a pill (learned from `/api/runs`, since
+**Runs.** The run board shows the repository slug as a pill (learned from `/api/runs`, since
 events carry only the local path) and filters by it. Bobcat 0.29.0 carries `session` and
 `command`, and `ContractRoundTripTests` round-trips both through Bobcat's own client (stoat#80).
 ⚠️ `Contracts/MonitorEvents.cs` is a hand-kept MIRROR of Bobcat's wire (Stoat references no Bobcat
@@ -1060,57 +890,28 @@ Since rc.3 the check also covers `run_progress`'s verdict split and busy workers
 (bobcat#767/#771), which `IngestionToleranceTests` had pinned from raw JSON while the package predated them.
 
 **The repository lanes** (stoat#74, `GET /api/repositories/lanes`, the Repositories tab) are
-`RepositoryLanes.For`, a pure join built FROM `PlanStatus.ForAll`, `AgentRoster.For` and
-`RepositoryAttribution` rather than beside them, so a lane cannot disagree with the plan page,
-the roster or the per-plan agents about status, readiness or claim health. One lane per canonical
-slug that is registered, owns a plan item, has an agent in it, or ran a suite (case never splits a
-lane). Items split into being worked / ready / waiting, with done only counted. A stopped session
-holding nothing is not a presence, and a live one with no readable remote is listed as unplaced,
-not dropped. Slices and gates name no repository and are in no lane.
+`RepositoryLanes.For`, a pure join built FROM `PlanStatus.ForAll` and `RepositoryAttribution` rather than
+beside them, so a lane cannot disagree with the plan page about status or readiness. One lane per canonical
+slug that is registered, owns a plan item, or ran a suite (case never splits a lane). Items split into being
+worked / ready / waiting, with done only counted, each with its holder and the steps it declared
+(`Claims/ClaimStepViews.cs`). Slices and gates name no repository and are in no lane.
 
-### Session journals: session memory at metadata depth (stoat#4)
-
-What a session DID. `POST /api/agents/hooks` takes a Claude Code hook's payload verbatim (the
-`SessionStart` / `SessionEnd` / Bash `PostToolUse` hooks in `docs/guide/first-agent.md`, a `curl
---data-binary @-` each, always 202), and `SessionHooks.Read` keeps only what is a fact about the
-session: why it started (startup / resume / clear / compact) and ended, the commits it made (read
-off what `git commit` PRINTED, so one that commits nothing is no commit, and a `[main abc1234]` line
-from `git show` is no commit either) and the pull requests it opened (the URL `gh pr create`
-printed). Those append to `journal/{sessionId}`, folded inline into `SessionJournal`; a commit sha
-or PR url already there appends nothing.
-
-`SessionJournals.For` JOINS the rest rather than copying it: the session's claims (latest per node,
-from the claim snapshots — a node it claimed and someone else later re-claimed reads as theirs), its
-Session-scope memories (the decisions and notes it recorded), and its runs (`AgentRuns`). Every line
-carries a `Source` (`hook` / `claim` / `memory` / `run`) so an agent's own words read apart from what
-was observed. Read surface: `GET /api/agents/{id}/journal`, the `session_journal` MCP tool, and the
-agent page's Journal section. Deviates from the design doc's "posting to /api/ingest" on purpose:
-`/api/ingest` is Bobcat's run wire; this is Stoat's, under `/api/agents`.
-
-### What a starting session hears (stoat#186)
-
-`Sessions/SessionContext.cs`, pure, behind `POST /api/agents/session-context`. A sixth hook, `SessionStart` on `startup|clear|compact`, posts its payload and PRINTS the
-answer, which is Claude Code's `hookSpecificOutput.additionalContext`: the repository's ready nodes with their skills, the claims on it, and its memories, at most
-five of each. ⚠️ The hook is on every session on the box, so an empty 200 is the ordinary answer: only a repository registered, or named by an active plan, hears
-anything (decided 2026-10-30), and `-f` plus `|| true` keep a refused or absent server silent. A nudge, and the text says so.
-The zoom view's copy-to-start line (`lib/startCommand.ts`) opens a session on a ready node; Stoat launches nothing.
-
-### `stoat setup`: one command wires a machine and a repository (stoat#174)
+### `stoat setup`: one command wires a repository (stoat#174)
 
 `Hosting/Setup/`. `ClaudeSetup` is the pure file half: the `stoat` entry merged into the repository's `.mcp.json`
-(the git root above the cwd, a worktree's own root included), and six hooks merged into `{claude config}/settings.json`
-— the two sidecars (`HookEvents`), the three journal hooks above and the session context, in the exact text `docs/guide/first-agent.md`
-shows. `SetupCommand` adds the server check (`GET /api/about`, the receiver's `/api/ping`).
-Answered in `Program.cs` BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines;
-it is still a JasperFx command, so `stoat help` lists it.
+(the git root above the cwd, a worktree's own root included). It installs no Claude Code hooks; the hooks an earlier
+version wrote into `{claude config}/settings.json` are taken out on the next run, exactly as its record lists them
+(`uninstallSettings`, also run by `--uninstall`). `SetupCommand` adds the server check (`GET /api/about`, the receiver's
+`/api/ping`), the folder feeds (`NuGetSetup`) and the skills plans use that this machine lacks. Answered in `Program.cs`
+BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines; it is still a JasperFx command,
+so `stoat help` lists it.
 
 ⚠️ **Ownership is by RECORD, never by resemblance.** `{claude config}/stoat/setup.json` lists every hook and server
-setup wrote. A hand-written hook identical to setup's is "already present", never recorded, so `--uninstall` cannot
-take it; an entry setup wrote and a person then edited no longer matches the record, so neither an upgrade nor an
-uninstall touches it. A later `setup` replaces only recorded entries whose text changed (a new URL, a new command).
-Refused answers, each with a test in `SetupTests`: a file with comments (System.Text.Json would drop them), a file
-that does not parse, and a `stoat` server setup did not write are all left exactly as they were. Each file it changes
-is copied to `{claude config}/stoat/backups/` first; `--dry-run` writes nothing at all, backups and record included.
+setup wrote. A hand-written entry identical to setup's was never recorded, so setup cannot take it; an entry setup wrote
+and a person then edited no longer matches the record, so setup never touches it. Refused answers, each with a test in
+`SetupTests`: a file with comments (System.Text.Json would drop them), a file that does not parse, and a `stoat` server
+setup did not write are all left exactly as they were. Each file it changes is copied to `{claude config}/stoat/backups/`
+first; `--dry-run` writes nothing at all, backups and record included.
 
 `./build.sh PackSmoke` packs, evicts the version from `~/.nuget/packages`, installs from the folder feed alone into a
 clean `DOTNET_CLI_HOME` + throwaway `NUGET_PACKAGES`, runs `setup --dry-run`, boots on free ports with every data path
@@ -1133,7 +934,7 @@ MCP surface; REST is read-only (`/api/repositories`). Repository events are NOT 
 UI wants live updates.
 
 **Repository icons** (0.6.0, `Repositories/RepositoryIcons.cs` pure, `RepositoryIconStore.cs`): a repository's own favicon beside its name in the
-SPA (`components/RepoIcon.vue`, `lib/repoIcons.ts`; bands, cards, needs chips, pills, the Table, Repositories, Agents, ready rows). `RepositoryIconService`
+SPA (`components/RepoIcon.vue`, `lib/repoIcons.ts`; bands, cards, needs chips, pills, the Table, Repositories, ready rows). `RepositoryIconService`
 reads each known repository's tree (`RepositoryIcons.Known`: registered plus every valid plan's nodes) through the sweep's token, REST, once a day
 (`Stoat:RepositoryIconRefreshHours`), the blob only when its sha changed, standing down while the rate limit is spent; no token, no icons. `Pick`: `favicon.ico`
 / `.svg` / `.png` up to 512 KB, `docs/` first, then shallowest; ⚠️ samples, scratch, test, `*_Old` and node_modules folders and the ASP.NET / Vue CLI template
@@ -1212,7 +1013,7 @@ tolerates a null scope, which is the old behaviour for exactly those documents r
 one. Both the service and the tolerance can be deleted when no store predating stoat#52 is left.
 
 **One tier, on this machine.** Memory lives in the local Fisher store and nowhere else; there is no
-PostgreSQL tier. Shared memory for a team is CritterWatch's, not this tool's.
+PostgreSQL tier.
 
 **The MCP surface is `MemoryTools`** (stoat#37): `record_memory`, `recall`, `get_memory` (with
 `includeHistory` reading the stream through `MemoryHistory`), `revise_memory`, `refile_memory`,
@@ -1257,8 +1058,7 @@ A claim is a stream per plan node (`{plan}/{nodeId}`): `NodeClaimed` / `ClaimRen
 `ClaimReleased`, folded inline into the `NodeClaim` snapshot. 30-minute default lease, renewed
 by `report_node`; expiry is NOT an event — liveness is `ExpiresAt > now` at read time, so a dead
 agent's claim evaporates by construction and a live one is held indefinitely. A claim optionally
-names the Claude Code session it was made from (`NodeClaim.Session`), which is what makes that
-expiry *explainable* rather than mysterious — see the roster above.
+names the Claude Code session it was made from (`NodeClaim.Session`), kept as the claimant said it.
 
 **A claim can carry a question** (stoat#114): `ask_person` (MCP) appends ASSERTED `QuestionAsked` to the claim's
 stream — holder-only, live-only, one open at a time — and PARKS on the coordination signal until `QuestionAnswered`
@@ -1287,12 +1087,13 @@ are reading, and when the item in front clears, for any reason, the queue moves 
 
 **A plan run can have a lead agent** (stoat#120, `Coordination/Leads/`): the session supervising the run with the person,
 first responder for its workers' questions and never the authority. `lead_plan` (MCP, the lead names its session) appends
-ASSERTED `PlanLeadTaken` to the plan stream, refused while another lead's session is alive; `release_plan_lead` or a
+ASSERTED `PlanLeadTaken` to the plan stream, refused while another lead is alive; `release_plan_lead` or a
 person (`DELETE /api/plans/{slug}/lead`, the header chip's ×) appends `PlanLeadCleared`. Never exported. A question carries
 `needs: agent | person` on `QuestionAsked`, settled when asked (left out: `agent` while the plan has a live lead, else
 `person`). `QuestionRouting` is the pure rule: a question goes to the lead only when it is marked `agent` AND the lead is
-alive, where alive is the session probe's answer (running, idle or awaiting input), never a timeout of the lead's own.
-`await_questions` parks for the lead's questions (`not-routed` at once when Stoat cannot see the lead), `answer_question`
+alive, where alive is heard from within ten minutes (`LeadPresence`, memory only): `lead_plan`, `await_questions`, `answer_question`,
+`escalate_question` and every relay mark the lead's session heard, since Stoat watches no session. `await_questions` parks for the
+lead's questions (every pass is a sign of life), `answer_question`
 answers one (`QuestionAnswered.ByLead`), `escalate_question` flips it to `person` for good. `NodeStatusView.QuestionRoute`
 and `PlanStatusView.Lead` feed the card ("? with lead"), the header and the strip (which leaves out lead-routed ones).
 ⚠️ Refused answers: `a_question_marked_person_is_never_answerable_over_mcp` and
@@ -1303,10 +1104,10 @@ person-only checkpoints of its own (`a_lead_holds_no_persons_checkpoint_of_its_o
 **The lead relays a person's controls** (stoat#244, decided 2026-11-09, reversing #120's "no MCP twin" on purpose; `Leads/LeadRelay.cs`,
 `Leads/LeadRelayTools.cs`): every person-only control above has an MCP twin (`approve_for_agents`, `set_merge_policy`, `accept_partial`,
 `mark_person_node_done`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`, `propose_base_fix`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`) that ONLY the plan's
-declared lead may call, while `QuestionRouting.IsLive` sees its session, sending the endpoint's own command. Each takes `relayFor` (the
+declared lead may call, while `QuestionRouting.IsLive` (a relay is itself a call from the lead, so it is heard), sending the endpoint's own command. Each takes `relayFor` (the
 person) and stores it as `By`, the lead as `RelayedBy` (`IRelayedDecision`, an optional field, so old streams fold), and the Activity reads
 "approved for agents, relayed by net11-lead" by the person. `LeadRelay.WhyNot` is the one gate: refused for a non-lead
-(`an_agent_that_is_not_the_plans_live_lead_can_never_relay_a_decision`), a gone lead (`a_lead_whose_session_is_gone_can_never_relay_a_decision`),
+(`an_agent_that_is_not_the_plans_live_lead_can_never_relay_a_decision`), a lead not heard from lately (`a_lead_not_heard_from_lately_can_never_relay_a_decision`, through the pure `WhyNot`),
 an empty or self-naming `relayFor`, a node the lead holds a live claim on (`a_lead_never_relays_a_decision_on_a_node_it_holds_itself`: a worker
 still cannot approve or merge its own node), and a repository no node of the plan names. Still a person's
 alone: a purge and clearing a lead. The old "no twin" tests now pin this rule
@@ -1318,8 +1119,8 @@ to the claim's own stream. They are holder-only and live-only, and they die with
 (`Apply(NodeClaimed)` starts a fresh, empty list, so a lapsed agent's checklist is never
 inherited). ⚠️ **They never move derived status.**
 `ClaimStepsDerivationTests.every_step_reported_done_never_makes_the_node_done` is named for the
-refused answer. A step's `runTag` is the one way its completion is OBSERVED: the roster shows the
-latest run carrying it as `Evidence`, beside the agent's `State` and never in place of it. A
+refused answer. A step's `runTag` is the one way its completion is OBSERVED: the repository lanes show the
+latest run carrying it as `Evidence` (`ClaimStepViews`), beside the agent's `State` and never in place of it. A
 step reported running and untouched for a claim's default lease reads `Stalled`. Step events stay
 OFF `CoordinationEvents.All`, like memory events, because they change no plan's status. `ClaimHandler`
 decides (`[WriteModel(Required = false)] IEventStream<NodeClaim>`, appends explicitly, returns a

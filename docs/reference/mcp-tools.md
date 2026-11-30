@@ -120,13 +120,13 @@ until it calls again.
 ## Relaying a person's decision — 12 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
-the session that took `lead_plan`, while the session probe sees it running, idle or awaiting input.
+the session that took `lead_plan`, while it is alive: heard from within ten minutes.
 The lead relays what the person decided in its conversation; it holds no checkpoint of its own. Each takes
 `agent` and `session` (the lead's) and `relayFor` (the person, as they would sign it), sends the very command the
 REST endpoint sends, and records the person as `by` and the lead as `relayedBy` on the event. The plan's
 Activity names both ("approved for agents, relayed by net11-lead · Jeremy D. Miller").
 
-Refused, each with a test named for it: an agent that is not the plan's lead, a lead whose session is gone, a
+Refused, each with a test named for it: an agent that is not the plan's lead, a lead not heard from lately, a
 `relayFor` that is missing or names the lead itself, and a decision about a node the lead holds a claim on (a
 worker still cannot approve its own node). A repository's controls are relayed only for a repository
 the plan works in.

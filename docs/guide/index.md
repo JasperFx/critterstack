@@ -20,7 +20,7 @@ Three things share this space, and the line between them is worth stating once:
 > it, and the evidence that closes it. **CritterWatch** is the running system.
 
 Bobcat is MIT and free, and its `bobcat ui` shows the run board and the Event Model canvas. Stoat
-is where coordination lives: plans, claims, the agent roster, memories and the MCP surface agents
+is where coordination lives: plans, claims, memories and the MCP surface agents
 use. It is MIT and free too.
 
 ## What it actually holds
@@ -28,7 +28,7 @@ use. It is MIT and free too.
 | | |
 |---|---|
 | **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices and reviews. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
-| **Agents** | A roster, and claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; expiry is derived at read time rather than written down. |
+| **Agents** | Claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; a claim is a lease, and expiry is derived at read time rather than written down. |
 | **People** | What only a person decides — the go-ahead on an issue, the merge policy, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
 | **Runs** | The Bobcat runs sent to Stoat's receiver: the evidence a gate or a slice closes on, what the run MCP tools read, and CTRF/JUnit/NDJSON exports. Watching runs live is `bobcat ui`'s job. |

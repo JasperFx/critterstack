@@ -7,7 +7,7 @@ What changed in each release that a person or an agent using Stoat would notice.
 
 Stoat coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
-package feeds, test runs and the sessions on the machine to say what is done.
+package feeds and test runs to say what is done.
 
 ### What it does
 
@@ -16,11 +16,11 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **The queue**: `next_ready_nodes`, `plan_status` and `get_node` say what is ready and whether it is free
   to take. Each ready node nobody holds carries `launch`: `next`, or what holds it (`go-ahead`,
   `machine-resource`, `exclusive`).
-- **Claims**: `claim_node`, `report_node`, `release_node`, leased, with the roster saying whether anyone is
-  working each one.
+- **Claims**: `claim_node`, `report_node`, `release_node`, leased: a claim is held while its holder renews
+  its lease, and names who holds it as the claimant said.
 - **A lead agent**: one supervising session takes the lead of a plan, answers its workers' questions
   (`answer_question`, by `questionId`), hands a person theirs (`escalate_question`), and relays the
-  decisions a person makes in conversation. See
+  decisions a person makes in conversation. A lead is alive while it keeps calling. See
   [Working a plan with a supervising agent](/guide/lead-work-queue).
 - **A person's controls**: the go-ahead, the merge policy, partial
   work, a gate's re-verify and asserted results, review and gate findings, CI off, and one list of what
@@ -30,13 +30,13 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **The machine**: a `heavy` node, or one using a resource declared with `scope: machine`, runs one at a
   time across every plan, enforced on every claim and every `stoat gate exec`. An `exclusive` node waits
   for the machine to drain, and reserves it while it holds its claim.
-- **Memory, the session journal, the Agents page and the Event Model page**, as before.
+- **Memory and the Event Model page**, as before.
 
 ### The surface
 
 - **Commands**: `stoat` (the server), `stoat setup`, `stoat gate exec`, `stoat gate run`,
   `stoat warnings push` and `stoat db-compact`.
-- **84 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
+- **79 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. Stoat
   merges nothing: a person does, or a session they told to.
@@ -50,6 +50,10 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **The plan page shows a plan and does not edit its nodes**: plans are authored over MCP or REST. It has no
   keyboard shortcuts; **⌕ find** searches the plan. Nothing notifies outside the page: the desktop, Discord and
   webhook notifications (`Stoat:Notifications`) are gone, and so is the top bar's count of claims being worked.
+- **Stoat watches no agent session.** The session poller, the agent roster and claim health, the Agents
+  pages, agent declarations, session journals and what a starting session was told are gone, with
+  `declare_agent`, `report_activity`, `depart_agent`, `agent_roster`, `session_journal` and the
+  `/api/agents` routes. `stoat setup` installs no hooks, and takes out the ones an earlier setup wrote.
 - **No control steers what is taken next or where**: expediting a node, a person's cloud mark, the card's
   heavy and exclusive toggles and letting agents create a plan's issues are gone (`expedite_node`,
   `mark_for_cloud`, `set_machine_use`, `set_realize_issues` and their routes). A plan still says

@@ -446,7 +446,7 @@ reading `plan_status` (`stance` and `stanceWhy` on each node) agree:
 | | Class | Means |
 |---|---|---|
 | ✋ | `you` | A person owes it something: a go-ahead, an answer, a merge, a review, a partial to accept, a bump, a node of yours. Exactly the cards the needs panel lists. |
-| ⨯ | `broken` | A failed gate, red CI, a conflict, a stalled or orphaned claim, or a node GitHub cannot be read for. |
+| ⨯ | `broken` | A failed gate, red CI, a conflict, or a node GitHub cannot be read for. |
 | ⏸ | `held` | Held by a control: kept for a cloud agent, waiting on a machine resource, or the machine reserved for an exclusive node. |
 | ⟳ | `moving` | Being worked: a live claim, a running gate, CI running. An agent still on a red PR reads moving. |
 | | `waiting` | Waiting on its dependencies, or ready for an agent to claim. |
@@ -485,11 +485,11 @@ kept for a cloud agent, and 👤 a person's step.
 ### The table
 
 The **Table** view lists the same cards as the board, as rows, with the same cues: the class icon, status
-colour, what a person owes, the agent and its claim health, the PR line with its checks, a gate's steps,
+colour, what a person owes, who holds it, the PR line with its checks, a gate's steps,
 and the go-ahead. Rows come in three groups, each in the board's reading order, and the lens filters them
 the same way it mutes the board:
 
-1. **Needs you or stuck**: a go-ahead, a merge, a partial, a question, a failed gate, a stalled claim or a hold.
+1. **Needs you or stuck**: a go-ahead, a merge, a partial, a question, a failed gate or a hold.
 2. **Being worked**: claimed, running, or with a PR open.
 3. **Everything else**, in band order, repository by repository, upstream first.
 
@@ -514,7 +514,7 @@ card; `/plans/{plan}?focus={id}` focuses it without opening it.
 
 A repository that has an icon of its own is shown with it, beside its name, wherever Stoat names it:
 band headers, cards, the needs panel's chips, the plans list's pills, the Table's repository column, the
-Repositories page, the Agents page and the ready board's rows. Nothing is configured per repository.
+Repositories page and the ready board's rows. Nothing is configured per repository.
 
 The icon is the repository's favicon: a `favicon.ico`, `favicon.svg` or `favicon.png` anywhere in its
 tree, its docs site's preferred when there are several. Icons under sample, scratch, test or old folders,
@@ -537,7 +537,7 @@ in: a modal with everything Stoat knows about the node, and the GitHub text it i
   mergeability, diff stat and every check. **A failing check shows its summary, its first annotations and, for a
   GitHub Actions job, the tail of its log.** The text is fetched when the modal opens, through the GitHub sweep's
   token, and kept a minute; it is never stored in the plan. Raw HTML in an issue body shows as the text it is.
-- **What is happening now:** the claim (who, since when, the session, whether the agent is alive), the agent's last
+- **What is happening now:** the claim (who, since when, the session it named, whether its lease is live), the agent's last
   report and its open question, answerable in place. A ready node nobody holds shows a line to copy that starts a
   session on it.
 - **Test runs** (a gate): its steps as a list, each with its state, its latest run, its progress bar while the run is
@@ -592,10 +592,9 @@ release_node(…)
 - **Releasing changes no status.** Finishing the work is proven by the issue closing, the version
   appearing, the suite passing — not by saying so.
 
-`agent_roster` shows every Claude Code session on the box, what it holds, and whether anyone is
-actually working — running, idle, or stopped with the cause it stopped for. An agent the box
-cannot see (on another machine, or not a Claude Code session) joins it with
-[`declare_agent`](/reference/mcp-tools#agents) and keeps itself there with `report_activity`.
+A claim names who holds it, as the claimant said, and the session it passed, if any. Stoat watches no
+agent session: a claim is held while its lease is live, and an agent that stops renewing it lets the
+node go when the lease runs out.
 
 An agent holding a node can also say the steps it means to take with
 [`declare_node_steps`](/reference/mcp-tools#plans), and report each one as it goes. The agent view
@@ -716,8 +715,7 @@ nodes:
 ```
 
 `claim_node`, `next_ready_nodes` and `get_node` all carry the answer as `skills`, the zoom's line that
-starts a session on a node names them, and a session starting in the repository
-[hears them](/guide/first-agent) with its ready nodes. It is a request, not a force: the session decides.
+starts a session on a node names them. It is a request, not a force: the session decides.
 `stoat setup` says which skills your plans use that are not installed.
 
 ## A merge that turned main red
@@ -801,4 +799,4 @@ file.
 - [Gates](/guide/gates) — running a gate, and what it records
 - [A person's controls](/guide/people) — the go-ahead, notes, reviews, and answering an agent
 - [MCP tool reference](/reference/mcp-tools#plans) — all 29 plan tools
-- [REST API](/reference/rest-api) — the same surface over HTTP, including the agent roster
+- [REST API](/reference/rest-api) — the same surface over HTTP
