@@ -1,3 +1,4 @@
+using Stoat.Hosting;
 using System.Text.Json;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Plans;
@@ -8,7 +9,7 @@ namespace Stoat.Coordination.Repositories;
 public record RepositoryIconEntry(string? Path, string? Sha, DateTimeOffset CheckedAt);
 
 /// <summary>
-/// Repository icons on disk (<c>Stoat:IconsPath</c>, else <c>~/.stoat/icons</c>): one file per repository and an index
+/// Repository icons on disk (<c>Stoat:IconsPath</c>, else <c>~/.critterstack/icons</c>): one file per repository and an index
 /// of what each look found, so a restart asks GitHub nothing until an entry is a day old. Never the store: an icon is a
 /// cue, not an observation anything derives from.
 /// </summary>
@@ -19,14 +20,13 @@ public sealed class RepositoryIconStore
     private Dictionary<string, RepositoryIconEntry>? _entries;
 
     public RepositoryIconStore(IConfiguration configuration)
-        : this(configuration["Stoat:IconsPath"] ?? DefaultFolder)
+        : this(configuration[IconsPathKey] ?? CritterStackHome.PathTo(configuration, "icons"))
     {
     }
 
     public RepositoryIconStore(string folder) => _folder = folder;
 
-    public static string DefaultFolder
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".stoat", "icons");
+    public const string IconsPathKey = "Stoat:IconsPath";
 
     private string indexPath => Path.Combine(_folder, "icons.json");
 

@@ -1,3 +1,4 @@
+using Stoat.Hosting;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Observations;
 
@@ -72,7 +73,7 @@ public sealed class PlanPurger
         _streams = streams;
         _plans = plans;
         _purgedPath = configuration[PurgedPathKey]
-                      ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".stoat", "purged");
+                      ?? CritterStackHome.PathTo(configuration, "purged");
     }
 
     /// <param name="confirm">Must be the slug, typed again. The page asks a person for it; the API asks a caller.</param>

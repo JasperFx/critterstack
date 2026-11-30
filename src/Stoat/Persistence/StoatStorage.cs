@@ -11,6 +11,7 @@ using JasperFx.Events.Vectors;
 using Stoat.Coordination.Memories;
 using Stoat.Coordination.Repositories;
 using Stoat.Coordination.Sessions;
+using Stoat.Hosting;
 using Weasel.Core;
 using Wolverine;
 using Wolverine.Fisher;
@@ -56,10 +57,11 @@ public static class StoatStorage
     public const string SchemaName = "stoat";
 
     /// <summary>
-    /// The coordination database lives beside the rest of Stoat's per-user state:
+    /// The coordination database lives beside the rest of critterstack's per-user state:
     /// <c>Stoat:ConnectionString</c> wins outright; otherwise a <c>stoat.db</c> file under
-    /// <c>Stoat:DataPath</c> or <c>~/.stoat/coordination</c>. A file, because the whole point of
-    /// the SQLite default is zero configuration.
+    /// <c>Stoat:DataPath</c> or <c>~/.critterstack/coordination</c> (<see cref="CritterStackHome"/>). A file,
+    /// because the whole point of the SQLite default is zero configuration. The file keeps the name an earlier
+    /// Stoat gave it, so a store moved over from <c>~/.stoat</c> is found where it was.
     /// </summary>
     public static string ResolveConnectionString(IConfiguration configuration)
     {
@@ -68,10 +70,7 @@ public static class StoatStorage
             return explicitConnection;
         }
 
-        var directory = configuration[DataPathKey]
-                        ?? Path.Combine(
-                            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                            ".stoat", "coordination");
+        var directory = configuration[DataPathKey] ?? CritterStackHome.PathTo(configuration, "coordination");
 
         Directory.CreateDirectory(directory);
         return $"Data Source={Path.Combine(directory, "stoat.db")}";

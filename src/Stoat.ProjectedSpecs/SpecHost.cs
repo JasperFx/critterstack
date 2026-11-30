@@ -22,13 +22,16 @@ public sealed class SpecHost : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        // A throwaway coordination store per run. The specs must NEVER touch
-        // ~/.stoat/coordination/stoat.db — that file is this box's real coordination record.
+        // A throwaway coordination store per run. The specs must NEVER touch the box's real coordination record
+        // (~/.critterstack/coordination/stoat.db, or ~/.stoat's on a box still running an earlier Stoat).
         var dataPath = Path.Combine(Path.GetTempPath(), "stoat-projected-specs", Guid.NewGuid().ToString("N"));
         Environment.SetEnvironmentVariable("Stoat__DataPath", dataPath);
 
+        // ...and never the box's home folder at all: with it set, the start-up never looks for ~/.stoat to move.
+        Environment.SetEnvironmentVariable("CritterStack__Home", Path.Combine(dataPath, "home"));
+
         // ...and never the box's real plans directory either. Unset, it falls back to
-        // ~/.stoat/plans, and the startup import seeds every real plan into the throwaway store —
+        // ~/.critterstack/plans, and the startup import seeds every real plan into the throwaway store —
         // RACING the first reset, so whichever test runs first sees a ready board of real work.
         var plansPath = Path.Combine(dataPath, "plans");
         Directory.CreateDirectory(plansPath);
@@ -40,7 +43,7 @@ public sealed class SpecHost : IAsyncLifetime
         Environment.SetEnvironmentVariable("BOBCAT_MONITOR_DATA", Path.Combine(dataPath, "runs"));
 
         // ...and never the box's real purged folder (stoat#96). Unset, a spec that purges a plan
-        // writes its YAML into ~/.stoat/purged, beside the exports of plans a person actually purged.
+        // writes its YAML into ~/.critterstack/purged, beside the exports of plans a person actually purged.
         Environment.SetEnvironmentVariable("Stoat__PurgedPath", Path.Combine(dataPath, "purged"));
 
         // ...and never the box's real repository icons: the manifest would list them on every spec that reads it.

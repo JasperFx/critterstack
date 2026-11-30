@@ -24,7 +24,7 @@ public class PlanPurgeTests : IAsyncLifetime
     {
         _host = await StoatHost.StartAsync("purge");
 
-        // Never the default (~/.stoat/purged): a test must not write into the box's own state.
+        // Never the default (~/.critterstack/purged): a test must not write into the box's own state.
         _purged = Path.Combine(Path.GetTempPath(), "stoat-tests", $"purged_{Guid.NewGuid():N}");
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [PlanPurger.PurgedPathKey] = _purged })

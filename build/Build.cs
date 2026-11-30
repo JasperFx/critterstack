@@ -82,7 +82,7 @@ partial class Build : NukeBuild
         .DependsOn(CodegenCheck, Test, FrontEnd);
 
     // Deleted first: stale code can stop the project compiling, and `codegen write` runs on that build. A temp data path
-    // because the command builds the real host, whose store is otherwise this box's own.
+    // and a temp home folder because the command builds the real host, whose store and folder are otherwise this box's own.
     void writeGeneratedCode()
     {
         GeneratedCode.DeleteDirectory();
@@ -90,7 +90,11 @@ partial class Build : NukeBuild
         var data = TemporaryDirectory / "codegen";
         data.CreateOrCleanDirectory();
         run("dotnet", $"run --project src/Stoat --no-launch-profile --configuration {Configuration} -- codegen write",
-            RootDirectory, new Dictionary<string, string> { ["Stoat__DataPath"] = data });
+            RootDirectory, new Dictionary<string, string>
+            {
+                ["Stoat__DataPath"] = data,
+                ["CritterStack__Home"] = data / "home",
+            });
     }
 
     static string fingerprint(AbsolutePath directory)

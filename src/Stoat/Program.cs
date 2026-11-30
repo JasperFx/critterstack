@@ -38,6 +38,22 @@ if (args is ["setup", ..]) return await JasperFx.CommandLine.CommandExecutor.Exe
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The per-user folder is ~/.critterstack (CritterStackHome). An earlier Stoat kept the same data in ~/.stoat: the first
+// server start (or db-compact) that finds it and no ~/.critterstack moves it, and says so. Only those starts, and only
+// when some path defaults into the folder, so `codegen`, `describe` and every spec host (all paths set) never touch the
+// user's home. A failed move leaves ~/.stoat as it was and stops here rather than begin an empty store beside it.
+if (CritterStackHome.StartUsesData(args))
+{
+    var homeMove = CritterStackHome.MoveEarlierFolder(builder.Configuration, CritterStackHome.UserHome,
+        Environment.GetEnvironmentVariable, CritterStackHome.EarlierServerAnswers);
+    if (homeMove.Message is { } said)
+    {
+        (homeMove.Outcome == HomeMoveOutcome.Failed ? Console.Error : Console.Out).WriteLine(said);
+    }
+
+    if (homeMove.Outcome == HomeMoveOutcome.Failed) return 1;
+}
+
 // ONE host, TWO ports, and both are server-side defaults rather than launchSettings.json entries.
 //
 // 5526 is coordination's address and 5527 is Stoat's run receiver (stoat#128). 5525 is NOT Stoat's:

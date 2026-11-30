@@ -61,7 +61,8 @@ public class PlanPurgeHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var purged = (await result.ReadAsJsonAsync<Purged>())!;
         purged.Yaml.ShouldStartWith("schema: 1\nplan: old-epic\n");
         File.Exists(purged.ExportPath).ShouldBeTrue();
-        purged.ExportPath.ShouldNotStartWith(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".stoat"));
+        purged.ExportPath.ShouldNotStartWith(Stoat.Hosting.CritterStackHome.Folder(userHome: Stoat.Hosting.CritterStackHome.UserHome));
+        purged.ExportPath.ShouldNotStartWith(Stoat.Hosting.CritterStackHome.EarlierFolder(Stoat.Hosting.CritterStackHome.UserHome));
         (await Host.GetAsJson<List<Archived>>("/api/plans/archived"))!.ShouldBeEmpty();
 
         // And purging it again finds nothing
