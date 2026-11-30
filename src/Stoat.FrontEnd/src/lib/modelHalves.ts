@@ -2,13 +2,15 @@
  * The producers' halves of the Event Model: the host's `event-model` export and each spec assembly's
  * half, merged by model name. A half an old build left behind keeps merging into today's canvas, so the page lists
  * them and flags one that has not been pushed for a week while a sibling has. Stale is a flag, never a drop: the host's
- * export may simply be pushed less often. The store is Bobcat.Ui's now, and it has no way to remove a half.
+ * export may simply be pushed less often. A person may remove one; its producer's next push brings it back.
  */
 
 export interface EventModelHalf {
   source: string
   model: string
   publishedAt: string
+  /** How many slices this half carries on its own. */
+  slices: number
   /** It names the current model, so the canvas folds it in. */
   merged: boolean
   /** Why it looks stale, or null: old beside a sibling half, or pushed from another repository or checkout. */
@@ -31,6 +33,25 @@ export async function fetchHalves(fetchImpl: typeof fetch = fetch): Promise<Even
     return response.ok ? ((await response.json()) as EventModelHalf[]) : null
   } catch {
     return null
+  }
+}
+
+/**
+ * A person takes one half out of its model: the run console's own route (Bobcat.Ui's), named by model too, since one
+ * source may push halves of several models.
+ */
+export async function removeHalf(
+  half: Pick<EventModelHalf, 'source' | 'model'>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  try {
+    const response = await fetchImpl(
+      `/api/event-model/${encodeURIComponent(half.source)}?name=${encodeURIComponent(half.model)}`,
+      { method: 'DELETE' },
+    )
+    return response.ok ? { ok: true } : { ok: false, reason: response.status === 404 ? 'it is already gone' : `HTTP ${response.status}` }
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }
 }
 

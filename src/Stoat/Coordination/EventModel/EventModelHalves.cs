@@ -4,17 +4,15 @@ using Wolverine.Http;
 
 namespace Stoat.Coordination.EventModel;
 
-/// <summary>
-/// One producer's half of the Event Model, as the page lists it. It no longer says how many slices it carried: Bobcat.Ui's
-/// store counts a model's slices merged, never one source's.
-/// </summary>
+/// <summary>One producer's half of the Event Model, as the page lists it.</summary>
+/// <param name="Slices">How many slices this half carries on its own (Bobcat.Ui's per-source count, bobcat#878).</param>
 /// <param name="Merged">It names the model the canvas serves, so the bare <c>GET /api/event-model</c> folds it in.</param>
 /// <param name="Stale">Why it looks stale, or null: not pushed for a week while another half of the same model was, or
 /// pushed from another repository or checkout than the newest half.</param>
 /// <param name="Root">The checkout the producer pushed from, when it said.</param>
 /// <param name="Repository">That checkout's <c>owner/name</c>, as the producer said or as resolved from its root.</param>
 /// <param name="Branch">The branch it pushed from, when it said.</param>
-public record EventModelHalf(string Source, string Model, DateTimeOffset PublishedAt, bool Merged, string? Stale,
+public record EventModelHalf(string Source, string Model, DateTimeOffset PublishedAt, int Slices, bool Merged, string? Stale,
     string? Root = null, string? Repository = null, string? Branch = null);
 
 /// <summary>
@@ -26,8 +24,8 @@ public record EventModelHalf(string Source, string Model, DateTimeOffset Publish
 /// <remarks>
 /// ⚠️ Stale is a FLAG, never a drop (<c>a_stale_half_is_flagged_and_still_merged</c>). Halves keep different rhythms: a
 /// spec half is pushed on every run, the host's export when someone runs it, perhaps weekly, and is still the most
-/// authoritative half there is. Taking a half out of the model is not offered: Bobcat.Ui's store has no public way to
-/// remove one (reported for a Bobcat issue).
+/// authoritative half there is. Taking a half out is a person's call, through Bobcat.Ui's own
+/// <c>DELETE /api/event-model/{source}?name={model}</c>; its producer's next push brings it back.
 /// </remarks>
 public static class EventModelHalves
 {
@@ -71,7 +69,7 @@ public static class EventModelHalves
                 if (merged && behind > staleAfter) reasons.Add($"last pushed {wholeDays(behind)} before the newest half of {model.Name}");
                 if (merged && !ReferenceEquals(source, newest) && elsewhere(from, newestFrom) is { } where) reasons.Add(where);
 
-                halves.Add(new EventModelHalf(source.Source, model.Name, source.PushedAt, merged,
+                halves.Add(new EventModelHalf(source.Source, model.Name, source.PushedAt, source.Slices, merged,
                     reasons.Count == 0 ? null : string.Join(", and ", reasons),
                     from?.Root, from?.Repository, from?.Branch));
             }

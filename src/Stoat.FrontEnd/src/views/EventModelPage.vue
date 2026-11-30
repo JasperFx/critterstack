@@ -32,7 +32,8 @@ import { useRunsStore, type RunState, type ScenarioState } from '@/stores/runs-s
 import SpecificationView from '@/components/SpecificationView.vue'
 import ModelWarningItem from '@/components/ModelWarningItem.vue'
 import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
-import { halfLabel, halfOrigin, staleBanner, staleHalves } from '@/lib/modelHalves'
+import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { specHref } from '@/lib/specLinks'
 
 const model = useEventModelStore()
@@ -57,6 +58,21 @@ onMounted(() => {
 
 const showHalves = ref(false)
 const banner = computed(() => staleBanner(staleHalves(model.halves)))
+
+async function dropHalf(half: EventModelHalf) {
+  try {
+    await ElMessageBox.confirm(
+      `${halfLabel(half)} (${half.slices} slice${half.slices === 1 ? '' : 's'}, pushed ${new Date(half.publishedAt).toLocaleString()}) leaves the model. Its next push brings it back.`,
+      'Remove this half?',
+      { confirmButtonText: 'Remove', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
+    )
+  } catch {
+    return
+  }
+  const sent = await removeHalf(half)
+  if (!sent.ok) ElMessage.error(`Not removed: ${sent.reason}`)
+  await Promise.all([model.refresh(), model.loadHalves()])
+}
 
 // ---------------------------------------------------------------- the tools' warnings
 
@@ -429,16 +445,18 @@ onBeforeUnmount(() => {
         Each producer pushes its own half (the host's <code>event-model</code> export, each spec assembly's run), and the
         halves naming the same model are merged. A half not pushed for a week while another half was is flagged, and so is
         one pushed from another repository or checkout than the newest half, when the producers say where they pushed
-        from. A flag, never a drop: a half leaves the model only when its producer pushes again without it.
+        from. It is never dropped on its own: removing one is your call, and its producer's next push brings it back.
       </p>
       <div v-for="half in model.halves" :key="`${half.model}/${half.source}`" class="bm-em-half" :class="{ 'is-stale': half.stale, 'is-unmerged': !half.merged }" data-testid="model-half">
         <div class="bm-em-half-head">
           <strong>{{ halfLabel(half) }}</strong>
           <el-tag v-if="!half.merged" size="small" type="info">model {{ half.model }}, not shown</el-tag>
           <el-tag v-else-if="half.stale" size="small" type="warning">stale?</el-tag>
+          <span class="bm-mw-spacer" />
+          <el-button size="small" text data-testid="remove-half" @click="dropHalf(half)">remove</el-button>
         </div>
         <div class="bm-em-half-facts">
-          pushed {{ new Date(half.publishedAt).toLocaleString() }}
+          {{ half.slices }} slice{{ half.slices === 1 ? '' : 's' }} · pushed {{ new Date(half.publishedAt).toLocaleString() }}
           <template v-if="halfOrigin(half)"> · from <span data-testid="half-origin">{{ halfOrigin(half) }}</span></template>
         </div>
         <div v-if="half.stale" class="bm-em-half-stale">{{ half.stale }}</div>

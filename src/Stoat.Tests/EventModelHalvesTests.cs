@@ -21,7 +21,7 @@ public class EventModelHalvesTests : IDisposable
     }
 
     private static EventModelSourceSummary half(string source, DateTimeOffset at, string? root = null, string? repository = null, string? branch = null)
-        => new(source, at, false, root, repository, branch);
+        => new(source, at, false, root, repository, branch) { Slices = 1 };
 
     private static EventModelSummary model(string name, params EventModelSourceSummary[] sources)
         => new(name, sources.Max(x => x.PushedAt), 2, sources);
@@ -130,5 +130,31 @@ public class EventModelHalvesTests : IDisposable
         half.Repository.ShouldBe("JasperFx/wallets");
         half.Branch.ShouldBe("main");
         half.Root.ShouldBe("/code/wallets");
+        half.Slices.ShouldBe(0);
+    }
+
+    [Fact]
+    public void each_half_says_how_many_slices_it_carries_on_its_own()
+    {
+        var store = new EventModelStore(_dataPath);
+        store.TryStore("""{ "name": "Wallets", "slices": [{ "name": "CreditWallet" }, { "name": "DebitWallet" }] }""", "host").ShouldBeNull();
+        store.TryStore("""{ "name": "Wallets", "slices": [{ "name": "CreditWallet" }] }""", "Wallets-Specs").ShouldBeNull();
+
+        var halves = EventModelHalves.For(store.Models(), store.Name, Week);
+
+        halves.Single(x => x.Source == "host").Slices.ShouldBe(2);
+        halves.Single(x => x.Source == "Wallets-Specs").Slices.ShouldBe(1);
+    }
+
+    [Fact]
+    public void a_half_a_person_removes_leaves_the_list_and_the_rest_stay()
+    {
+        var store = new EventModelStore(_dataPath);
+        store.TryStore("""{ "name": "Wallets", "slices": [] }""", "host").ShouldBeNull();
+        store.TryStore("""{ "name": "Wallets", "slices": [] }""", "Wallets-Specs").ShouldBeNull();
+
+        store.Remove("host", "Wallets").ShouldBeTrue();
+
+        EventModelHalves.For(store.Models(), store.Name, Week).ShouldHaveSingleItem().Source.ShouldBe("Wallets-Specs");
     }
 }

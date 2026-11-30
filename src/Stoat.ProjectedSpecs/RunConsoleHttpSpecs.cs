@@ -76,6 +76,13 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
         half["model"]!.GetValue<string>().ShouldBe("HalvesSpec");
         half["repository"]!.GetValue<string>().ShouldBe("JasperFx/wallets");
         half["branch"]!.GetValue<string>().ShouldBe("main");
+        half["slices"]!.GetValue<int>().ShouldBe(0);
+
+        // And a person taking it out of its model, through the console's own route, leaves it off the list
+        var removed = await client().DeleteAsync($"/api/event-model/{source}?name=HalvesSpec");
+        removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        JsonNode.Parse(await client().GetStringAsync("/api/event-model/halves"))!.AsArray()
+            .ShouldNotContain(x => x!["source"]!.GetValue<string>() == source);
     }
 
     [Theory]
