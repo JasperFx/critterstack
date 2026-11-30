@@ -163,7 +163,7 @@
          pins that it hands out no session and that the per-request call filter still runs on every call. -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <!-- Plan documents (docs/agent-coordination-design.md) are hand-authored YAML. -->
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
 
     <!--
       Test stack: xUnit v3 on Microsoft.Testing.Platform, no VSTest. xunit.v3 4.x runs on the
