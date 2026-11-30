@@ -534,7 +534,7 @@ describe('PlanView', () => {
       expect(card(page, 'Title of fix-codegen').find('.bm-node-detail').text()).toBe('Codegen fix')
       const gate = card(page, 'Title of gate')
       expect(gate.find('.bm-node-detail').text()).toBe('Marten.Specs running')
-      expect(gate.findAll('a').map((a) => a.attributes('href'))).toContain('http://localhost:5525/runs/run-77')
+      expect(gate.findAll('a').map((a) => a.attributes('href'))).toContain('/runs/run-77')
     })
 
     it('shows the plan’s activity newest first, naming the node, the agent and what happened', async () => {

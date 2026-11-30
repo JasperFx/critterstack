@@ -327,14 +327,12 @@ app.UseBobcatUiActivity();
 // Reads each POST /api/ingest batch for the facts Bobcat.Ui's projection drops (RunRows), then hands the same body on.
 app.UseRunRowsIngestTap();
 
-// No-op in a dev build (Vite serves the SPA); in an EmbedFrontend build this serves the
-// embedded SPA at the root with an index.html fallback for the Vue Router's routes.
-//
-// ONE SPA, and that is why this is a single mount. The console's separate SPA was merged into
-// src/Stoat.FrontEnd on 2026-09-18 — the run board and the Event Model canvas are routes in this
-// application now (/runs, /runs/:runId, /event-model). Two SPAs could not have coexisted: both
-// claimed the root with a 404-to-index.html fallback, and a sub-path was no shortcut either,
-// since each was built with base `/` and its asset URLs would 404.
+// Two pages, one origin (critterstack#5). The run console's pages (/runs, a run, a specification, /runners) are Bobcat.Ui's
+// own embedded page, reshaped under critterstack's bar and colours (ConsoleShell); everything else at the root is
+// critterstack's SPA, with an index.html fallback for its routes (a no-op in a dev build, where Vite serves it). Both
+// pages are built for the root, so the console's pages are routed by path and its asset files served where
+// critterstack's build has none; Bobcat.Ui's own UseBobcatUiSpa claims the whole root and is only ever used in a branch.
+app.UseConsolePages();
 app.UseStoatSpa();
 
 // An unparseable query value is a 400, as MVC and minimal APIs answer it and Wolverine 7 will by default. Left false, a

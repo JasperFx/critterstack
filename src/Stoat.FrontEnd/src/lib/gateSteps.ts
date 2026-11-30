@@ -1,6 +1,6 @@
 import type { FailingTest, GateStepView, GateUnitView, NodeStatus } from '@/stores/plans-store'
 import type { RunState } from '@/stores/runs-store'
-import { bobcatUiHref } from '@/lib/bobcatUi'
+import { consoleHref } from '@/lib/runConsole'
 import { specHref } from '@/lib/specLinks'
 import { shortDuration } from '@/lib/gateProgress'
 import { formatDuration } from '@/composables/time'
@@ -101,7 +101,7 @@ export function unitCard(unit: GateUnitView, run: RunState | undefined): RunCard
     outcome,
     words: outcome === 'failed' ? `${label} failed${unit.exitCode !== null ? ` (exit ${unit.exitCode})` : ''}` : `${label} ${outcome}`,
     duration: null,
-    href: bobcatUiHref(`/runs/${unit.runId}`),
+    href: consoleHref(`/runs/${unit.runId}`),
     droppedEvents: null,
   }
 }
@@ -176,7 +176,7 @@ export function runCard(run: RunState): RunCard {
     outcome,
     words,
     duration: formatDuration(run.startedAt, run.finishedAt),
-    href: bobcatUiHref(`/runs/${run.runId}`),
+    href: consoleHref(`/runs/${run.runId}`),
     droppedEvents: run.droppedEvents ?? null,
   }
 }
@@ -231,7 +231,7 @@ export function failingLine(test: FailingTest): string {
 
 /** The `failing_spec` read of a failing test: its specification page on `bobcat ui`, in the run it failed in. */
 export function failingHref(test: FailingTest): string {
-  return bobcatUiHref(specHref(test.runId, test.uid))
+  return consoleHref(specHref(test.runId, test.uid))
 }
 
 type FailingFacts = Pick<GateStepView, 'failure' | 'failing'>

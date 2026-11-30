@@ -259,7 +259,7 @@ describe('NodeDetailDialog', () => {
       const finished = steps[0]!
       expect(finished.find('[data-testid="gate-progress"]').exists()).toBe(false)
       expect(finished.find('[data-test="step-run"] a').text()).toBe('CoreTests passed (118 clean, 2 on retry)')
-      expect(finished.find('[data-test="step-run"] a').attributes('href')).toBe('http://localhost:5525/runs/' + FINISHED)
+      expect(finished.find('[data-test="step-run"] a').attributes('href')).toBe('/runs/' + FINISHED)
       expect(finished.find('[data-test="step-run"]').text()).toContain('1m30s')
       expect(finished.find('[data-test="step-incomplete"]').text()).toBe('per-test detail incomplete — 37 events dropped on the way here')
 

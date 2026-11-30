@@ -1,14 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ReadyBoardView from '@/views/ReadyBoardView.vue'
+import { leaveForConsole } from '@/lib/runConsole'
 
 /**
- * Coordination's SPA: the ready board, plans, agents, repositories and memories, plus the Event
- * Model page that carries Stoat's own warnings and the producers' halves.
+ * critterstack's SPA: the ready board, plans, repositories and memories, plus the Event Model page with the canvas,
+ * critterstack's tool warnings and the producers' halves.
  *
- * The run board, a run's detail and a specification's page moved to `bobcat ui`, on
- * 5525: they are link pages here. The cross-plan ready board keeps home, because "what is ready
- * across every plan, by leverage" is the question this tool exists to answer.
+ * The run board, a run, a specification and a runner are the composed run console's own pages (Bobcat.Ui's), on this
+ * same origin under critterstack's bar (critterstack#5). Their routes stay here by name, so a router-link into a run still
+ * resolves, and leave for the console's page with a full load. The cross-plan ready board keeps home, because "what is
+ * ready across every plan, by leverage" is the question this tool exists to answer.
  */
+// Never rendered: every console route leaves before it would be.
+const ConsolePage = { render: () => null }
 // One component for the plan page and its node modal's deep link, so moving between them keeps the page.
 const PlanView = () => import('@/views/PlanView.vue')
 
@@ -40,23 +44,31 @@ const router = createRouter({
       component: PlanView,
       props: true,
     },
-    // The run board, a run and a run's specification are `bobcat ui`'s now. The routes
-    // stay, as one page linking to the same path there, so every link into them still lands.
+    // The run console's pages: Bobcat.Ui's own SPA on this origin. Named, so a link into a run still resolves.
     {
       path: '/runs',
       name: 'runs',
-      component: () => import('@/views/BobcatUiView.vue'),
+      component: ConsolePage,
+      beforeEnter: (to) => leaveForConsole(to),
     },
     {
       path: '/runs/:runId',
       name: 'run',
-      component: () => import('@/views/BobcatUiView.vue'),
+      component: ConsolePage,
+      beforeEnter: (to) => leaveForConsole(to),
     },
     {
       // The spec identity `{Feature}/{Scenario}` carries a slash, so the param takes the rest whole.
       path: '/runs/:runId/specs/:uid(.*)',
       name: 'spec',
-      component: () => import('@/views/BobcatUiView.vue'),
+      component: ConsolePage,
+      beforeEnter: (to) => leaveForConsole(to),
+    },
+    {
+      path: '/runners/:runnerId',
+      name: 'runner',
+      component: ConsolePage,
+      beforeEnter: (to) => leaveForConsole(to),
     },
     {
       path: '/repositories',

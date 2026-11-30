@@ -22,6 +22,11 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // The run console's pages and their files are the composed Bobcat.Ui's (src/Stoat/Hosting/ConsoleShell.cs): the
+      // host serves them under critterstack's bar, so a dev server hands them over whole. /assets is safe to send on: Vite
+      // serves this app's modules from /src and /@vite in development, never from /assets.
+      "^/(runs|runners)(/.*)?$": { target: stoatUrl, changeOrigin: true },
+      "/assets": { target: stoatUrl, changeOrigin: true },
       "/api": {
         target: stoatUrl,
         ws: true,

@@ -19,7 +19,7 @@ describe('FailingTests', () => {
     expect(list.find('[data-test="failure-kind"]').text()).toBe('2 tests failed')
     const items = list.findAll('[data-test="failing-test"]')
     expect(items.map((x) => x.text())).toEqual(['Orders/a refund: Expected 6, got 8', 'CoreTests.OrderTests.ships'])
-    expect(items[0]!.find('a').attributes('href')).toBe('http://localhost:5525/runs/run-1/specs/Orders%2Fa%20refund')
+    expect(items[0]!.find('a').attributes('href')).toBe('/runs/run-1/specs/Orders%2Fa%20refund')
     expect(list.text()).not.toContain('no message')
     expect(list.find('[data-test="failing-more"]').exists()).toBe(false)
   })

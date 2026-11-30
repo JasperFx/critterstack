@@ -34,7 +34,6 @@ import ModelWarningItem from '@/components/ModelWarningItem.vue'
 import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
 import { halfLabel, halfOrigin, staleBanner, staleHalves } from '@/lib/modelHalves'
 import { specHref } from '@/lib/specLinks'
-import { bobcatUiHref } from '@/lib/bobcatUi'
 
 const model = useEventModelStore()
 const runs = useRunsStore()
@@ -302,10 +301,6 @@ onBeforeUnmount(() => {
       >
         ⚠ {{ openCount }} warning{{ openCount === 1 ? '' : 's' }}
       </el-button>
-      <!-- the canvas is bobcat ui's; this page stays for Stoat's warnings and halves. -->
-      <a :href="bobcatUiHref('/event-model')" target="_blank" rel="noopener" class="bm-em-bobcat-ui" data-testid="bobcat-ui-canvas">
-        canvas in bobcat ui ↗
-      </a>
     </div>
 
     <el-alert v-if="banner" type="warning" :closable="false" class="bm-em-stale" data-testid="stale-halves">
@@ -319,11 +314,10 @@ onBeforeUnmount(() => {
       description="No Event Model has been published yet."
     >
       <p class="bm-em-hint">
-        The canvas lives in <code>bobcat ui</code> on 5525. To give critterstack a model too, push one to its
-        run receiver with
-        <code>curl -X PUT --data @event-model.json http://localhost:5527/api/event-model</code>
-        — the file Wolverine's <code>event-model</code> export writes — or let a Bobcat spec run whose
-        <code>BOBCAT_MONITOR_URL</code> lists 5527 report its half.
+        Push one with
+        <code>curl -X PUT --data @event-model.json http://localhost:5525/api/event-model</code>
+        — the file Wolverine's <code>event-model</code> export writes — or run a Bobcat spec suite: it reports its
+        half to 5525, critterstack's address, by default.
       </p>
     </el-empty>
 
@@ -537,11 +531,6 @@ onBeforeUnmount(() => {
 
 .bm-em-violation {
   margin-bottom: 12px;
-}
-
-.bm-em-bobcat-ui {
-  margin-left: auto;
-  font-size: 13px;
 }
 
 .bm-em-header {

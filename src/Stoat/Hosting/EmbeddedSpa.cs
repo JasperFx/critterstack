@@ -6,7 +6,7 @@ namespace Stoat.Hosting;
 /// Serves the Vue SPA from resources embedded by the csproj's EmbedFrontend path — the
 /// CritterWatch EmbeddedSpaMiddleware pattern, minus its sub-path mounting (this host is a
 /// standalone tool; the SPA owns the root). When nothing is embedded (a plain dev build,
-/// where Vite serves the frontend), the whole thing no-ops.
+/// where Vite serves the frontend), only the run console's files are served (<see cref="ConsoleShell"/>).
 /// </summary>
 public static class EmbeddedSpa
 {
@@ -16,12 +16,20 @@ public static class EmbeddedSpa
         var prefix = resolveResourcePrefix(assembly);
 
         var indexHtml = loadIndexHtml(assembly, prefix);
-        if (indexHtml == null) return app;
 
-        app.UseStaticFiles(new StaticFileOptions
+        if (indexHtml != null)
         {
-            FileProvider = new EmbeddedFileProvider(assembly, prefix)
-        });
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new EmbeddedFileProvider(assembly, prefix)
+            });
+        }
+
+        // The run console's page files (Bobcat.Ui's), for its pages ConsoleShell serves: after critterstack's own files and
+        // before the fallback below. Always, since the console's page is in the package even when critterstack's is not.
+        app.UseConsoleAssets();
+
+        if (indexHtml == null) return app;
 
         // SPA fallback: any unmatched GET that isn't an API route gets index.html, so the Vue
         // Router's history-mode routes (/runs/{id}) survive a hard refresh.

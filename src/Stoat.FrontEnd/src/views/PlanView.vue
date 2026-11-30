@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { consoleHref } from '@/lib/runConsole'
 import { useRoute, useRouter } from 'vue-router'
 import { layoutDag, rowGeometry } from '@/lib/dagLayout'
 import { externalLink } from '@/lib/nodeLinks'
@@ -286,12 +287,6 @@ function edgeDone(from: string): boolean {
   return nodeById.value.get(from)?.status === 'done'
 }
 
-/**
- * Where Bobcat's viewer lives, for test-run-gate drill-in. Baked at build time via
- * VITE_BOBCAT_URL, defaulting to the same localhost port Bobcat's own publishers use — so a
- * box running both needs no configuration.
- */
-const bobcatUrl = import.meta.env.VITE_BOBCAT_URL ?? 'http://localhost:5525'
 
 /** An agent is ON this node right now — a held claim (session running) or observed running. */
 function isActive(node: NodeStatus): boolean {
@@ -1433,13 +1428,12 @@ watch([view, status], () => {
                     {{ nodeById.get(placed.id)!.ref }}
                   </a>
                   <!--
-                    Drill-in leaves for Bobcat's own viewer. Bobcat is a separate MIT tool that
-                    critterstack observes over HTTP, so the run card lives there — linking out to the
-                    real one beats rendering a second, staler copy of it here.
+                    Drill-in opens the run console's own page for the run (Bobcat.Ui's, composed into this host)
+                    rather than a second, staler copy of it here.
                   -->
                   <a
                     v-if="nodeById.get(placed.id)!.runId"
-                    :href="`${bobcatUrl}/runs/${nodeById.get(placed.id)!.runId}`"
+                    :href="consoleHref(`/runs/${nodeById.get(placed.id)!.runId}`)"
                     target="_blank"
                     rel="noopener"
                   >

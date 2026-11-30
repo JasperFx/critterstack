@@ -97,7 +97,7 @@ describe('runCard', () => {
       counts: { passed: 118, failed: 0, passedOnRetry: 2, indeterminate: 0, acceptanceFailing: null },
     }))
     expect(card).toMatchObject({ outcome: 'passed', words: 'CoreTests passed (118 clean, 2 on retry)', duration: '1m30s', droppedEvents: null })
-    expect(card.href).toBe('http://localhost:5525/runs/run-1')
+    expect(card.href).toBe('/runs/run-1')
   })
 
   it('reads a failed run, and the events its publisher dropped on the way (bobcat#767)', () => {

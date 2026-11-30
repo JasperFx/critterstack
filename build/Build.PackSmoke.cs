@@ -155,6 +155,14 @@ partial class Build
             var deepLink = http.GetAsync(coordination + "/plans/some-plan").GetAwaiter().GetResult();
             Assert.True(deepLink.IsSuccessStatusCode, "a deep link did not fall back to the SPA");
 
+            // The run console's own page, under critterstack's bar and stylesheet, and that stylesheet from critterstack's build.
+            var runs = http.GetStringAsync(coordination + "/runs").GetAwaiter().GetResult();
+            Assert.True(runs.Contains("data-critterstack-shell") && runs.Contains("/console-shell.css"),
+                "GET /runs did not serve the run console's page under critterstack's shell");
+            var shell = http.GetAsync(coordination + "/console-shell.css").GetAwaiter().GetResult();
+            Assert.True(shell.IsSuccessStatusCode && shell.Content.Headers.ContentType?.MediaType == "text/css",
+                "the console pages' stylesheet is not in the embedded SPA");
+
             var about = http.GetStringAsync(coordination + "/api/about").GetAwaiter().GetResult();
             Assert.True(about.Contains($"\"version\":\"{version}"), $"GET /api/about answered {about}");
 

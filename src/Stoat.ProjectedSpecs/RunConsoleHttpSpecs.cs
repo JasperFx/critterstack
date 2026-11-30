@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Bobcat;
 using Bobcat.Ui.Runs;
@@ -76,5 +77,53 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
         half["model"]!.GetValue<string>().ShouldBe("HalvesSpec");
         half["repository"]!.GetValue<string>().ShouldBe("JasperFx/wallets");
         half["branch"]!.GetValue<string>().ShouldBe("main");
+    }
+
+    [Theory]
+    [InlineData("/runs")]
+    [InlineData("/runs/7f3a0000-0000-0000-0000-000000000001")]
+    [InlineData("/runs/7f3a0000-0000-0000-0000-000000000001/specs/Orders%2Fa%20refund")]
+    [InlineData("/runners/box-1")]
+    public async Task A_console_page_is_bobcats_own_page_under_critterstacks_bar_and_colours(string route)
+    {
+        // When a browser opens one of the run console's pages on critterstack's address
+        var response = await client().GetAsync(route);
+
+        // Then it is Bobcat.Ui's page, light, with critterstack's stylesheet and bar
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var html = await response.Content.ReadAsStringAsync();
+        html.ShouldContain("<div id=\"app\">");
+        html.ShouldContain("data-critterstack-shell");
+        html.ShouldContain($"href=\"{Stoat.Hosting.ConsoleShell.ThemeStylesheet}\"");
+        html.ShouldContain("<a class=\"cs-shell-tab is-active\" href=\"/runs\">Runs</a>");
+        html.ShouldNotContain("class=\"dark\"");
+        html.ShouldContain("<title>critterstack · runs</title>");
+    }
+
+    [Fact]
+    public async Task The_console_pages_own_scripts_and_styles_are_served_beside_it()
+    {
+        var html = await client().GetStringAsync("/runs");
+
+        // Every script and stylesheet the page names answers, as what it is
+        var assets = Regex.Matches(html, "(?:src|href)=\"(/assets/[^\"]+)\"").Select(x => x.Groups[1].Value).ToList();
+        assets.ShouldNotBeEmpty();
+        foreach (var asset in assets)
+        {
+            var response = await client().GetAsync(asset);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, asset);
+            response.Content.Headers.ContentType!.MediaType.ShouldNotBe("text/html", asset);
+        }
+    }
+
+    [Fact]
+    public async Task A_route_of_critterstacks_own_is_never_given_the_console_page()
+    {
+        foreach (var route in new[] { "/", "/plans/epic", "/event-model", "/runsheet" })
+        {
+            var response = await client().GetAsync(route);
+            if (response.StatusCode == HttpStatusCode.OK)
+                (await response.Content.ReadAsStringAsync()).ShouldNotContain("data-critterstack-shell", customMessage: route);
+        }
     }
 }

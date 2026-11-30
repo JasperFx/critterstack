@@ -34,7 +34,7 @@ describe('failing tests', () => {
   })
 
   it('links the failing_spec read: the specification page in the run it failed in, on bobcat ui', () => {
-    expect(failingHref(test('Orders/a refund'))).toBe('http://localhost:5525/runs/run-1/specs/Orders%2Fa%20refund')
+    expect(failingHref(test('Orders/a refund'))).toBe('/runs/run-1/specs/Orders%2Fa%20refund')
   })
 
   it('the tooltip says the kind, the tests the card carries and how many more there are', () => {

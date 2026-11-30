@@ -6,7 +6,6 @@ import { useConnectionStore } from '@/stores/connection-store'
 import { pageDocs } from '@/lib/docs'
 import AboutDialog from '@/components/AboutDialog.vue'
 import ActorName from '@/components/ActorName.vue'
-import { bobcatUiHref } from '@/lib/bobcatUi'
 import NeedsHumanAlert from '@/components/NeedsHumanAlert.vue'
 import AgentChat from '@/components/AgentChat.vue'
 import { useChatStore } from '@/stores/chat-store'
@@ -30,13 +29,12 @@ onMounted(() => {
 })
 
 const onPlans = computed(() => route.path.startsWith('/plans'))
-const onRuns = computed(() => route.path.startsWith('/runs'))
 const onEventModel = computed(() => route.path.startsWith('/event-model'))
 const onMemories = computed(() => route.path.startsWith('/memories'))
 const onRepositories = computed(() => route.path.startsWith('/repositories'))
 const onBoard = computed(
   () =>
-    !onPlans.value && !onRuns.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
+    !onPlans.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
 )
 </script>
 
@@ -51,8 +49,8 @@ const onBoard = computed(
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
         <router-link to="/plans" class="bm-tab" :class="{ 'is-active': onPlans }">Plans</router-link>
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
-        <!-- The run board is `bobcat ui`'s. -->
-        <a :href="bobcatUiHref('/runs')" target="_blank" rel="noopener" class="bm-tab" :class="{ 'is-active': onRuns }">Runs ↗</a>
+        <!-- The run console's pages are Bobcat.Ui's own SPA on this origin: a page load, not a route. -->
+        <a href="/runs" class="bm-tab" data-testid="runs-tab">Runs</a>
         <router-link to="/memories" class="bm-tab" :class="{ 'is-active': onMemories }">Memories</router-link>
         <router-link to="/event-model" class="bm-tab" :class="{ 'is-active': onEventModel }">Event Model</router-link>
       </nav>
