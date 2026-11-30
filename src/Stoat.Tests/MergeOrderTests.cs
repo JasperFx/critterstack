@@ -165,7 +165,7 @@ public class MergeOrderTests
         var deps = views.ToDictionary(x => x.Key, x => x.Value.DependsOn.Select(d => $"p/{d}").ToArray());
 
         var stamped = MergeOrder.Stamp(views, deps, [("p", ["p/c", "p/a", "p/b", "p/d"], ["JasperFx/jasperfx", "JasperFx/weasel"])]);
-        var needs = PlanNeeds.For("p", new[] { "p/c", "p/a", "p/b", "p/d" }.Select(x => stamped[x]).ToList(), [])!;
+        var needs = PlanNeeds.For(new[] { "p/c", "p/a", "p/b", "p/d" }.Select(x => stamped[x]).ToList())!;
 
         // jasperfx before weasel; within weasel, d holds more than a; c, under a's open PR, last.
         needs.Actions.Single(x => x.Kind == NodeNeeds.Merge).Items.Select(x => x.Node).ShouldBe(["b", "d", "a", "c"]);

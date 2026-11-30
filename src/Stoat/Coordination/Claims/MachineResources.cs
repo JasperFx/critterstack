@@ -1,5 +1,4 @@
 using Stoat.Coordination.Gates;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Claims;
@@ -98,10 +97,10 @@ public static class MachineResources
             $"{x.Name}, held by {string.Join(", ", x.Holders.Select(h => h.Sentence(now)))}"
             + (x.Capacity > 1 ? $" (capacity {x.Capacity})" : "")));
 
-    /// <summary>The launch a ready node says while a machine resource it uses is full: it waits, and the runner skips it with this sentence.</summary>
+    /// <summary>The launch a ready node says while a machine resource it uses is full: it waits, and says who holds it.</summary>
     public static NodeStatusView Stamp(NodeStatusView view, IReadOnlyList<MachineResourceView> blocking, DateTimeOffset now)
     {
-        if (blocking.Count == 0 || view.Launch is not { Reason: LaunchReasons.Next or LaunchReasons.Slot or LaunchReasons.Resource }) return view;
+        if (blocking.Count == 0 || view.Launch is not { Reason: LaunchReasons.Next }) return view;
 
         return view with
         {

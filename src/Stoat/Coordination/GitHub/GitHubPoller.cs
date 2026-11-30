@@ -30,7 +30,6 @@ public class GitHubPoller
     private readonly IGitHubQueryClient _client;
     private readonly ILogger<GitHubPoller> _logger;
     private readonly CheckCountsCache? _checkCounts;
-    private readonly PlanRunners.PlanRunnerRegistry? _runners;
     private readonly GitHubSweepHealth? _health;
     private readonly TimeProvider _time;
 
@@ -55,9 +54,6 @@ public class GitHubPoller
 
     /// <param name="checkCounts">Where each sweep leaves every open PR's CI counts, in memory only.
     /// Absent, the counts are simply not kept.</param>
-    /// <param name="runners">The resident plan runners (stoat#156): one on this machine owning an integration worktree
-    /// for the branch a consume node reads is where that pin is read, instead of GitHub. Absent, every pin comes from
-    /// GitHub.</param>
     /// <param name="health">Where a spent rate limit is kept (stoat#168): the sweep asks nothing until it resets, and a
     /// never-observed node says why. Absent, a rate-limited sweep is only logged.</param>
     public GitHubPoller(
@@ -66,7 +62,6 @@ public class GitHubPoller
         IGitHubQueryClient client,
         ILogger<GitHubPoller> logger,
         CheckCountsCache? checkCounts = null,
-        PlanRunners.PlanRunnerRegistry? runners = null,
         GitHubSweepHealth? health = null,
         TimeProvider? time = null)
     {
@@ -77,7 +72,6 @@ public class GitHubPoller
         _client = client;
         _logger = logger;
         _checkCounts = checkCounts;
-        _runners = runners;
     }
 
     /// <summary>Every "org/repo" → bound numbers pair the current plans reference.</summary>
@@ -181,26 +175,6 @@ public class GitHubPoller
         }
 
         return byRepo.ToDictionary(x => x.Key, x => ((IReadOnlyList<(string, string?)>)x.Value.References, x.Value.Implied));
-    }
-
-    /// <summary>
-    /// The integration worktree a pin for <paramref name="repo"/> on <paramref name="branch"/> can be read from
-    /// (stoat#156): a connected plan runner on this machine, checked out from that repository, whose integration
-    /// branch is the one the node reads. Null otherwise, and the pin comes from GitHub. The runner's word on the
-    /// branch is taken as it is for stale gates (stoat#124): it owns the worktree, so it is the one that can see it.
-    /// </summary>
-    public static string? IntegrationWorktreeFor(PlanRunners.PlanRunnerRegistry? runners, string repo, string? branch)
-    {
-        if (runners is null || branch is null) return null;
-
-        return runners.All()
-            .Where(x => x.Connected && x.Integration is { } integration && integration.Branch == branch
-                        && string.Equals(x.Repository, repo, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(x.Host, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
-                        && Directory.Exists(integration.Worktree))
-            .OrderByDescending(x => x.RegisteredAt)
-            .Select(x => x.Integration!.Worktree)
-            .FirstOrDefault();
     }
 
     /// <summary>
@@ -345,30 +319,20 @@ public class GitHubPoller
 
             try
             {
-                // A branch a run-plan on this machine owns the integration worktree for is read there (stoat#156):
-                // that is where the branch IS until somebody pushes it. Anything else comes from GitHub, at the
-                // named branch's head or the default branch's.
-                var worktree = IntegrationWorktreeFor(_runners, repo, branch);
+                // Read from GitHub, at the named branch's head or the default branch's.
                 string? fellBackTo = null;
-                IReadOnlyList<(string Path, string Xml)> files;
-                if (worktree is not null)
-                {
-                    files = PackagePins.ReadFiles(worktree, manifests);
-                }
-                else
-                {
-                    var response = await _client.PostQueryAsync(PackagePins.BuildQuery(owner, name, manifests, branch), ct);
-                    files = PackagePins.ParseResponse(response, manifests);
+                var response = await _client.PostQueryAsync(PackagePins.BuildQuery(owner, name, manifests, branch), ct);
+                var files = PackagePins.ParseResponse(response, manifests);
 
-                    // A plan's integration branch that this repository does not have yet (run-plan cuts it lazily) is read
-                    // from the default branch instead, and the pin says so (decided 2026-10-22). Asked only for a group a
-                    // node reads by implication: a branch somebody named reads as not there, as it always did.
-                    if (branch is not null && implied && PackagePins.ParseBranch(response) is { Exists: false } facts)
-                    {
-                        fellBackTo = facts.DefaultBranch ?? "the default branch";
-                        files = PackagePins.ParseResponse(await _client.PostQueryAsync(PackagePins.BuildQuery(owner, name, manifests), ct), manifests);
-                    }
+                // A plan's integration branch that this repository does not have yet is read from the default branch instead,
+                // and the pin says so (decided 2026-10-22). Asked only for a group a node reads by implication: a branch
+                // somebody named reads as not there, as it always did.
+                if (branch is not null && implied && PackagePins.ParseBranch(response) is { Exists: false } facts)
+                {
+                    fellBackTo = facts.DefaultBranch ?? "the default branch";
+                    files = PackagePins.ParseResponse(await _client.PostQueryAsync(PackagePins.BuildQuery(owner, name, manifests), ct), manifests);
                 }
+
                 // The conventional lookup reads only the conventional files: a manifest some other
                 // node named must not quietly start answering for a node that named none.
                 var conventional = files.Where(f => PackagePins.ConfigPaths.Contains(f.Path)).ToList();
@@ -379,7 +343,7 @@ public class GitHubPoller
                     var (version, source) = manifest is null
                         ? PackagePins.FindPin(conventional, package)
                         : PackagePins.FindPinIn(files, manifest, package);
-                    if (await _recorder.RecordAsync(new PackagePin(repo, package, version, source, observedAt, branch, worktree, fellBackTo), ct)) changed++;
+                    if (await _recorder.RecordAsync(new PackagePin(repo, package, version, source, observedAt, branch, null, fellBackTo), ct)) changed++;
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

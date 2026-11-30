@@ -90,7 +90,7 @@ export function nodeActions(context: NodeActionContext): NodeAction[] {
   else actions.push(off('partial', 'Accept partial work', 'no worker reported leaving anything out', 'partial'))
   if (!borrowed && node.partialAccepted) actions.push(on('send-back', 'Send the partial work back'))
 
-  // A gate's pass on a dirty tree, or behind its release branch (stoat#256): the card's own button, no key.
+  // A gate's pass on a dirty tree (stoat#256): the card's own button, no key.
   if (node.kind === 'test-run-gate' && (node.stalePass || node.stalePassAccepted)) {
     if (borrowed) actions.push(off('accept-stale', 'Accept the stale pass as it stands', `it is ${node.plan}'s card`))
     else if (node.stalePassAccepted) actions.push(on('take-back-stale', 'Take back accepting the stale pass'))

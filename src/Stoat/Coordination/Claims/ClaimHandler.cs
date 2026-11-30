@@ -189,8 +189,8 @@ public static class ClaimHandler
             if (status?.AgentCap is { Full: true } cap) return new ClaimResult(null, null, new ClaimCapRefusal(cap.Cap, cap.Holders));
             var node = document?.FindNode(command.NodeId);
 
-            // An exclusive node keeps the machine (stoat#221): every other claim waits for it, and it waits for the machine to drain. Its own claim
-            // drains first even when no runner would launch it, since an agent claiming it by hand means to run it now.
+            // An exclusive node keeps the machine (stoat#221): every other claim waits for the one that holds it, and its own claim waits for
+            // the machine to drain.
             if (exclusive)
             {
                 if ((status ?? statuses.Values.FirstOrDefault())?.Reservation is { } reserved && (reserved.Plan != command.Plan || reserved.Node != command.NodeId))

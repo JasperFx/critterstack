@@ -1,7 +1,6 @@
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Memories;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using Wolverine.Http;
 
@@ -21,8 +20,8 @@ public static class NodeDetailEndpoints
     [WolverineGet("/api/plans/{slug}/nodes/{id}")]
     public static Task<NodeDetailView?> Detail(
         string slug, string id, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store,
-        PlanRunnerRegistry runners, IMemoryReader memories, CancellationToken ct)
-        => NodeDetails.LoadAsync(slug, id, plans, observations, store, runners, memories, ct);
+        IMemoryReader memories, CancellationToken ct)
+        => NodeDetails.LoadAsync(slug, id, plans, observations, store, memories, ct);
 
     /// <summary>The GitHub text the node is about: the issue's body, labels and recent comments, and each PR's
     /// description, diff stat and checks, a failing one with its log tail. Cached for a minute; <c>?refresh=true</c>

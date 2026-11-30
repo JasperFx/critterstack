@@ -22,8 +22,8 @@ export interface PlanSummary {
   loadedAt: string
 }
 
-/** One declared step of a test-run gate (stoat#99): pending | running | passed | failed | mismatch, or stale (stoat#256: it passed, on a
- * dirty tree or behind its release branch, and proves nothing until it runs again or a person accepts the pass). */
+/** One declared step of a test-run gate (stoat#99): pending | running | passed | failed | mismatch, or stale (stoat#256: it passed on a
+ * dirty tree, and proves nothing until it runs again or a person accepts the pass). */
 export interface GateStepView {
   id: string
   title: string | null
@@ -333,7 +333,7 @@ export interface NodeStatus {
   partialAccepted?: { by: string; at: string } | null
   /** A done issue whose closing PR is still open (stoat#261): done on its card, not for what depends on it until the PR merges or is closed. */
   landing?: { pr: number } | null
-  /** Why a passed gate reads stale (stoat#256): `dirty`, `behind`, or both comma-joined. A person may accept it as it stands. */
+  /** Why a passed gate reads stale (stoat#256): `dirty`. A person may accept it as it stands. */
   stalePass?: string | null
   /** Who accepted the gate's stale pass as it stands (stoat#256), while that pass is still its newest. */
   stalePassAccepted?: { by: string; at: string; relayedBy?: string | null } | null

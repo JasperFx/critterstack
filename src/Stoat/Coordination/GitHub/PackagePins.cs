@@ -131,24 +131,6 @@ public static class PackagePins
         return (exists, defaultBranch);
     }
 
-    /// <summary>
-    /// The same files read from a checkout on disk (stoat#156): a run-plan's integration worktree, where a
-    /// plan's branch lives before anything is pushed. Same paths, same order, same shape as
-    /// <see cref="ParseResponse"/>, so what follows cannot tell the two apart. A file that is not there is
-    /// simply absent, as a null blob is.
-    /// </summary>
-    public static IReadOnlyList<(string Path, string Xml)> ReadFiles(string checkout, IReadOnlyList<string>? manifests = null)
-    {
-        var files = new List<(string, string)>();
-        foreach (var (_, path) in pathsAndAliases(manifests))
-        {
-            var file = Path.Combine(checkout, path.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(file)) files.Add((path, File.ReadAllText(file)));
-        }
-
-        return files;
-    }
-
     private static IEnumerable<(string Alias, string Path)> pathsAndAliases(IReadOnlyList<string>? manifests)
     {
         for (var i = 0; i < ConfigPaths.Length; i++) yield return (aliases[i], ConfigPaths[i]);

@@ -292,15 +292,15 @@ describe('PlanView', () => {
           ...trainStatus().nodes,
           node('jfx-gate', {
             kind: 'test-run-gate', status: 'done', ready: false,
-            detail: 'all 1 steps passed under stoat gate exec at 96b9202, with uncommitted changes in the tree — main has moved 22 commits past it',
-            proof: { commit: '96b9202abcdef', dirty: true, branch: 'main', behind: 22 },
+            detail: 'all 1 steps passed under stoat gate exec at 96b9202, with uncommitted changes in the tree',
+            proof: { commit: '96b9202abcdef', dirty: true },
           }),
         ],
       })
       const page = await render()
 
       const detail = card(page, 'Title of jfx-gate').find('.bm-node-detail')
-      expect(detail.text().startsWith('proven at 96b9202 · dirty · 22 behind main — ')).toBe(true)
+      expect(detail.text().startsWith('proven at 96b9202 · dirty — ')).toBe(true)
       expect(detail.classes()).toContain('is-proof-warn')
     })
 

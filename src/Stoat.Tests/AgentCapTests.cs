@@ -5,7 +5,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Observations;
 using Wolverine;
 
@@ -110,23 +109,11 @@ public class AgentCapTests : IAsyncLifetime
     {
         await seed(2, cap: 1);
         (await claim("gate-1", "first")).Succeeded.ShouldBeTrue();
-        var runners = new PlanRunnerRegistry(TimeProvider.System, gone: _ => false);
-        runners.Register(new PlanRunnerRegistration("capped-1", "capped", "/code/bobcat", "JasperFx/bobcat", "box", 4242, false));
 
-        var stores = await _host.Reader.LoadAsync(ct) with { PlanRunners = new PlanRunnerStateCache(runners.ByPlan()) };
-        var launch = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), stores)["capped"].Nodes.Single(x => x.Id == "gate-2").Launch;
+        var launch = (await status()).Nodes.Single(x => x.Id == "gate-2").Launch;
 
         launch!.Reason.ShouldBe(LaunchReasons.AgentCap);
         launch.Detail.ShouldContain("first on 'gate-1' holds it");
-    }
-
-    [Fact]
-    public async Task a_full_cap_never_hides_that_no_runner_is_attached()
-    {
-        await seed(2, cap: 1);
-        (await claim("gate-1", "first")).Succeeded.ShouldBeTrue();
-
-        (await status()).Nodes.Single(x => x.Id == "gate-2").Launch!.Reason.ShouldBe(LaunchReasons.NoRunner);
     }
 
     [Fact]

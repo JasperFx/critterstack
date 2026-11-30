@@ -455,7 +455,7 @@ a.bm-node-agent:hover {
   -webkit-line-clamp: 1;
 }
 
-/* A done gate whose proof is dirty or behind its release branch (stoat#228): not a bare ✓. */
+/* A done gate whose proof is dirty (stoat#228): not a bare ✓. */
 .bm-node-detail.is-proof-warn {
   color: var(--bm-state-retrying);
 }
@@ -525,7 +525,7 @@ a.bm-node-agent:hover {
   border-style: dashed;
 }
 
-/* stoat#256: it passed, on a dirty tree or behind its branch, so it proves nothing until it runs again or a person accepts it. */
+/* stoat#256: it passed on a dirty tree, so it proves nothing until it runs again or a person accepts it. */
 .bm-node-step.is-stale {
   color: var(--bm-state-running);
   border-color: var(--bm-state-running);

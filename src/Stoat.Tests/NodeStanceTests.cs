@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Leads;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Sessions;
 
@@ -25,8 +24,8 @@ public class NodeStanceTests
         => new(1, "https://github.com/JasperFx/stoat/pull/1", state, checks, null, failing ?? [], null, mergeable, null, null, null, "main",
             BaseRed: baseRed);
 
-    private static (string Stance, string Why)? stanceOf(NodeStatusView view, IReadOnlyCollection<string>? callouts = null, bool gitHubUnreadable = false)
-        => NodeStances.Of(view with { Needs = PlanNeeds.Of(view) }, callouts ?? [], gitHubUnreadable);
+    private static (string Stance, string Why)? stanceOf(NodeStatusView view, bool gitHubUnreadable = false)
+        => NodeStances.Of(view with { Needs = PlanNeeds.Of(view) }, gitHubUnreadable);
 
     private static RegisteredPlan plan(string yaml)
     {
@@ -71,7 +70,6 @@ public class NodeStanceTests
                 Prs = [pr(checks: "failure", failing: ["build"], baseRed: new BaseRedView("main", ["build"], [], null, null, Now))]
             })!.Value
             .ShouldBe((Stances.Broken, "the base branch is red"));
-        stanceOf(node("gave-up"), [ "give-up" ])!.Value.ShouldBe((Stances.Broken, "the runner gave up"));
         stanceOf(node("gone", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Orphaned })!.Value.ShouldBe((Stances.Broken, "its agent is gone"));
         stanceOf(node("idle", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Stalled })!.Value.ShouldBe((Stances.Broken, "its agent stalled"));
         stanceOf(node("blind", "unknown"), gitHubUnreadable: true)!.Value.ShouldBe((Stances.Broken, "GitHub cannot be read"));
@@ -99,16 +97,15 @@ public class NodeStanceTests
     {
         foreach (var (reason, why) in new[]
                  {
-                     (LaunchReasons.Paused, "runner paused"), (LaunchReasons.NoRunner, "no runner"), (LaunchReasons.SessionLimit, "session limit"),
-                     (LaunchReasons.Exclusive, "machine reserved"), (LaunchReasons.AgentCap, "agent cap"), (LaunchReasons.Limited, "usage limit"),
-                     (LaunchReasons.Slot, "no free slot"), (LaunchReasons.MachineResource, "heavy work elsewhere on the machine")
+                     (LaunchReasons.SessionLimit, "session limit"), (LaunchReasons.Exclusive, "machine reserved"),
+                     (LaunchReasons.AgentCap, "agent cap"),
+                     (LaunchReasons.MachineResource, "heavy work elsewhere on the machine")
                  })
         {
             stanceOf(node(reason, kind: "test-run-gate", merge: null) with { Launch = new NodeLaunch(reason, "") })!.Value.ShouldBe((Stances.Held, why));
         }
 
-        stanceOf(node("pg", kind: "test-run-gate", merge: null) with { WaitingOn = ["postgres"] })!.Value.ShouldBe((Stances.Held, "waiting on postgres"));
-        stanceOf(node("cloud"), ["cloud"])!.Value.ShouldBe((Stances.Held, "kept for a cloud agent"));
+        stanceOf(node("cloud") with { Cloud = new CloudMark("jeremy", Now, false) })!.Value.ShouldBe((Stances.Held, "kept for a cloud agent"));
     }
 
     [Fact]
@@ -116,7 +113,6 @@ public class NodeStanceTests
     {
         stanceOf(node("claimed", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Held })!.Value.Stance.ShouldBe(Stances.Moving);
         stanceOf(node("gate", "running", kind: "test-run-gate", merge: null))!.Value.ShouldBe((Stances.Moving, "running"));
-        stanceOf(node("next", kind: "test-run-gate", merge: null) with { Launch = new NodeLaunch(LaunchReasons.Next, "") })!.Value.ShouldBe((Stances.Moving, "launching next"));
         stanceOf(node("ci", merge: "merge-on-green") with { Prs = [pr(checks: "pending")] })!.Value.ShouldBe((Stances.Moving, "CI running"));
     }
 
@@ -132,6 +128,8 @@ public class NodeStanceTests
     {
         stanceOf(node("later", "waiting", ready: false))!.Value.ShouldBe((Stances.Waiting, "waiting on its dependencies"));
         stanceOf(node("feed", "waiting", kind: "publish", merge: null))!.Value.Stance.ShouldBe(Stances.Waiting);
+        stanceOf(node("free", kind: "test-run-gate", merge: null) with { Launch = new NodeLaunch(LaunchReasons.Next, "") })!.Value
+            .ShouldBe((Stances.Waiting, "ready for an agent to claim"));
     }
 
     // ------------------------------------------------------------------- the refused answers
@@ -234,7 +232,7 @@ public class NodeStanceTests
         var views = new Dictionary<string, NodeStatusView>
         {
             ["p/root"] = view("root", "done", false),
-            ["p/paused"] = view("paused", "waiting", true, "root") with { Launch = new NodeLaunch(LaunchReasons.Paused, "") },
+            ["p/paused"] = view("paused", "waiting", true, "root") with { Launch = new NodeLaunch(LaunchReasons.Exclusive, "") },
             ["p/behind-paused"] = view("behind-paused", "waiting", false, "paused"),
             ["p/running"] = view("running", "running", true, "root"),
             ["p/end"] = view("end", "waiting", false, "behind-paused", "running"),
@@ -242,7 +240,7 @@ public class NodeStanceTests
         var deps = views.ToDictionary(x => x.Key, x => x.Value.DependsOn.Select(d => $"p/{d}").ToArray());
         var dependents = views.Keys.ToDictionary(x => x, x => deps.Where(d => d.Value.Contains(x)).Select(d => d.Key).ToList());
 
-        var stamped = NodeStances.Stamp(views, deps, dependents, new Dictionary<string, IReadOnlyCollection<string>>(), false);
+        var stamped = NodeStances.Stamp(views, deps, dependents, false);
 
         stamped["p/end"].BlockedBy!.Select(x => (x.Id, x.Stance)).ShouldBe([("paused", Stances.Held), ("running", Stances.Moving)]);
         stamped["p/paused"].Holds.ShouldBe(2);
@@ -264,7 +262,7 @@ public class NodeStanceTests
         deps["p/down"] = Enumerable.Range(1, 7).Select(i => $"p/up-{i}").ToArray();
         var dependents = views.Keys.ToDictionary(x => x, x => deps.Where(d => d.Value.Contains(x)).Select(d => d.Key).ToList());
 
-        var down = NodeStances.Stamp(views, deps, dependents, new Dictionary<string, IReadOnlyCollection<string>>(), false)["p/down"];
+        var down = NodeStances.Stamp(views, deps, dependents, false)["p/down"];
 
         down.BlockedBy!.Count.ShouldBe(NodeStances.MaxBlockers);
         down.BlockedByTotal.ShouldBe(7);
@@ -276,8 +274,7 @@ public class NodeStanceTests
         var views = new Dictionary<string, NodeStatusView> { ["p/down"] = node("down", "waiting", ready: false) with { Plan = "p" } };
         var deps = new Dictionary<string, string[]> { ["p/down"] = ["gone/node"] };
 
-        var down = NodeStances.Stamp(views, deps, new Dictionary<string, List<string>> { ["p/down"] = [] },
-            new Dictionary<string, IReadOnlyCollection<string>>(), false)["p/down"];
+        var down = NodeStances.Stamp(views, deps, new Dictionary<string, List<string>> { ["p/down"] = [] }, false)["p/down"];
 
         down.BlockedBy!.Single().ShouldBe(new NodeBlocker("gone/node", "gone", Stances.Broken, "not in any loaded plan", 0));
     }

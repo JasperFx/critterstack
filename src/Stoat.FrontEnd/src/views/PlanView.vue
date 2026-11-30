@@ -546,7 +546,7 @@ async function sendBackPartial(node: NodeStatus): Promise<void> {
 }
 
 /**
- * A gate's pass on a dirty tree, or behind the branch it releases from, reads stale (stoat#256): a person may accept that pass as it
+ * A gate's pass on a dirty tree reads stale (stoat#256): a person may accept that pass as it
  * stands, and what depends on the gate goes on. A newer run replaces the acceptance.
  */
 async function acceptStalePass(node: NodeStatus): Promise<void> {

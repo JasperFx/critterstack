@@ -70,7 +70,7 @@ export function detailTitle(node: NodeStatus): string {
   return [brokeBaseTitle(node), withMergeAfter(node, withSkew(node, withProof(node, withBlockers(node, shownDetail(node)))))].filter(Boolean).join('\n')
 }
 
-/** Whether the detail line reads amber: a dirty or behind proof, a skewed pin, a red base this merged, or a merge that should wait. */
+/** Whether the detail line reads amber: a dirty proof, a skewed pin, a red base this merged, or a merge that should wait. */
 export function detailWarns(node: NodeStatus): boolean {
   return proofWarns(node) || skewLine(node) !== null || brokeBaseLine(node) !== null || mergeAfterLine(node) !== null
 }

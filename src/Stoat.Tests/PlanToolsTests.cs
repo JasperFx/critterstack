@@ -18,8 +18,6 @@ public class PlanToolsTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
 
-    /// <summary>No plan runner registered: step checks (stoat#122) have no checkout unless a test names one.</summary>
-    private static readonly Stoat.Coordination.PlanRunners.PlanRunnerRegistry Runners = new();
 
     public async ValueTask InitializeAsync() => _host = await StoatHost.StartAsync("plan-tools");
 
@@ -50,7 +48,7 @@ public class PlanToolsTests : IAsyncLifetime
         """;
 
     private async Task seed()
-        => parse(await PlanTools.ImportPlan(_host.Bus, Runners, Document, "seed", cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
+        => parse(await PlanTools.ImportPlan(_host.Bus, Document, "seed", cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
 
     private static JsonElement node(JsonElement relayed, string id)
         => relayed.GetProperty("plan").GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("id").GetString() == id);
@@ -200,11 +198,11 @@ public class PlanToolsTests : IAsyncLifetime
     [Fact]
     public async Task importing_the_same_document_twice_records_nothing_the_second_time()
     {
-        var first = parse(await PlanTools.ImportPlan(_host.Bus, Runners, Document, "agent-a", cancellationToken: ct));
+        var first = parse(await PlanTools.ImportPlan(_host.Bus, Document, "agent-a", cancellationToken: ct));
         first.GetProperty("eventsRecorded").GetInt32().ShouldBe(4);
         first.GetProperty("plan").GetProperty("title").GetString().ShouldBe("Built by tools");
 
-        var second = parse(await PlanTools.ImportPlan(_host.Bus, Runners, Document, "agent-a", cancellationToken: ct));
+        var second = parse(await PlanTools.ImportPlan(_host.Bus, Document, "agent-a", cancellationToken: ct));
         second.GetProperty("changed").GetBoolean().ShouldBeFalse();
         second.GetProperty("eventsRecorded").GetInt32().ShouldBe(0);
     }
@@ -214,7 +212,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var changed = parse(await PlanTools.ImportPlan(_host.Bus, Runners, Document.Replace("title: Built by tools", "title: Retitled"), "agent-a", cancellationToken: ct));
+        var changed = parse(await PlanTools.ImportPlan(_host.Bus, Document.Replace("title: Built by tools", "title: Retitled"), "agent-a", cancellationToken: ct));
 
         changed.GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
         (await historyTypes("tooled")).Last().ShouldBe("plan_header_changed");
@@ -233,18 +231,18 @@ public class PlanToolsTests : IAsyncLifetime
         await seed();
 
         // Not by changing a node...
-        var changed = parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "fix", "issue", "agent-a",
+        var changed = parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "fix", "issue", "agent-a",
             repo: "bobcat", merge: "merge-on-green", cancellationToken: ct));
         changed.GetProperty("error").GetString().ShouldBe("refused");
         firstError(changed).ShouldContain("only a person can set merge-on-green ('fix')");
 
         // ...nor by adding one...
-        var added = parse(await PlanTools.AddPlanNode(_host.Bus, Runners, "tooled", "fix-2", "issue", "agent-a",
+        var added = parse(await PlanTools.AddPlanNode(_host.Bus, "tooled", "fix-2", "issue", "agent-a",
             repo: "bobcat", merge: "merge-on-green", cancellationToken: ct));
         firstError(added).ShouldContain("only a person can set merge-on-green ('fix-2')");
 
         // ...nor by importing a document that says so, which is refused whole.
-        var imported = parse(await PlanTools.ImportPlan(_host.Bus, Runners,
+        var imported = parse(await PlanTools.ImportPlan(_host.Bus,
             Document.Replace("    repo: bobcat", "    repo: bobcat\n    merge: merge-on-green").Replace("title: Built by tools", "title: Retitled"),
             "agent-a", cancellationToken: ct));
         firstError(imported).ShouldContain("only a person can set merge-on-green");
@@ -266,13 +264,13 @@ public class PlanToolsTests : IAsyncLifetime
             .EventsAppended.ShouldBe(1);
 
         // Passing the policy back while retitling is no escalation: a person set it.
-        var retitled = parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "fix", "issue", "agent-a",
+        var retitled = parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "fix", "issue", "agent-a",
             title: "Fix it", repo: "bobcat", merge: "merge-on-green", cancellationToken: ct));
         retitled.GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
         (await mergeOf("fix")).ShouldBe("merge-on-green");
 
         // Back to manual review is the safe direction, and always allowed.
-        parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "fix", "issue", "agent-a",
+        parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "fix", "issue", "agent-a",
             title: "Fix it", repo: "bobcat", merge: "manual-review", cancellationToken: ct)).GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
         (await mergeOf("fix")).ShouldBe("manual-review");
     }
@@ -293,7 +291,7 @@ public class PlanToolsTests : IAsyncLifetime
     [Fact]
     public async Task a_document_that_does_not_parse_is_refused_with_its_errors_and_creates_nothing()
     {
-        var refused = parse(await PlanTools.ImportPlan(_host.Bus, Runners, "schema: 1\nplan: broken\nnodes:\n  - id: x\n    kind: nonsense\n", "agent-a", cancellationToken: ct));
+        var refused = parse(await PlanTools.ImportPlan(_host.Bus, "schema: 1\nplan: broken\nnodes:\n  - id: x\n    kind: nonsense\n", "agent-a", cancellationToken: ct));
 
         refused.GetProperty("error").GetString().ShouldBe("the document does not parse");
         refused.GetProperty("errors").GetArrayLength().ShouldBeGreaterThan(0);
@@ -310,7 +308,7 @@ public class PlanToolsTests : IAsyncLifetime
         yaml.ShouldStartWith("schema: 1\nplan: tooled\n");
         yaml.ShouldContain("issue: 12");
 
-        parse(await PlanTools.ImportPlan(_host.Bus, Runners, yaml, "agent-a", cancellationToken: ct)).GetProperty("eventsRecorded").GetInt32().ShouldBe(0);
+        parse(await PlanTools.ImportPlan(_host.Bus, yaml, "agent-a", cancellationToken: ct)).GetProperty("eventsRecorded").GetInt32().ShouldBe(0);
     }
 
     [Fact]
@@ -358,7 +356,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var changed = parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "downstream", "test-run-gate", "agent-a",
+        var changed = parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "downstream", "test-run-gate", "agent-a",
             title: "Downstream gate", cancellationToken: ct));
 
         changed.GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
@@ -375,7 +373,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var refused = parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "ghost", "test-run-gate", "agent-a", cancellationToken: ct));
+        var refused = parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "ghost", "test-run-gate", "agent-a", cancellationToken: ct));
 
         refused.GetProperty("error").GetString().ShouldBe("refused");
         firstError(refused).ShouldContain("add_plan_node to create it");
@@ -386,7 +384,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var refused = parse(await PlanTools.ChangePlanNode(_host.Bus, Runners, "tooled", "fix", "issue", "agent-a",
+        var refused = parse(await PlanTools.ChangePlanNode(_host.Bus, "tooled", "fix", "issue", "agent-a",
             repo: "bobcat", pr: 3, cancellationToken: ct));
 
         refused.GetProperty("error").GetString().ShouldBe("refused");
@@ -465,7 +463,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
         await PlanTools.CreatePlan(_host.Bus, "lender", "agent-a", cancellationToken: ct);
-        await PlanTools.AddPlanNode(_host.Bus, Runners, "lender", "base", "test-run-gate", "agent-a", cancellationToken: ct);
+        await PlanTools.AddPlanNode(_host.Bus, "lender", "base", "test-run-gate", "agent-a", cancellationToken: ct);
 
         var linked = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "lender/base", "agent-a", ct));
 
@@ -631,12 +629,12 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var added = parse(await PlanTools.AddPlanNode(_host.Bus, Runners, "tooled", "stepped", "test-run-gate", "agent-a",
+        var added = parse(await PlanTools.AddPlanNode(_host.Bus, "tooled", "stepped", "test-run-gate", "agent-a",
             steps: [new GateStepSpec { Id = "core", Run = "dotnet test" }, new GateStepSpec { Id = "docs" }], cancellationToken: ct));
         var steps = node(added, "stepped").GetProperty("steps").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ToArray();
         steps.ShouldBe(["core", "docs"]);
 
-        firstError(parse(await PlanTools.AddPlanNode(_host.Bus, Runners, "tooled", "fix-two", "issue", "agent-a", repo: "bobcat",
+        firstError(parse(await PlanTools.AddPlanNode(_host.Bus, "tooled", "fix-two", "issue", "agent-a", repo: "bobcat",
                 steps: [new GateStepSpec { Id = "core" }], cancellationToken: ct)))
             .ShouldContain("'steps' does not apply to this node kind");
     }

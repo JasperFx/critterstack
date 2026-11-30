@@ -2,7 +2,6 @@ using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
@@ -143,12 +142,12 @@ public class NodeQuestionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task the_resume_line_survives_in_the_conversation_without_a_runner()
+    public async Task the_resume_line_survives_in_the_conversation()
     {
         await raise();
         var registered = (await _host.Plans.LoadAsync(ct)).Find("train")!;
 
-        var view = NodeConversation.Build("train", registered.Document!.FindNode("fisher-519")!, await node(), [], [], runner: null);
+        var view = NodeConversation.Build("train", registered.Document!.FindNode("fisher-519")!, await node(), [], []);
 
         view.Waiting.ShouldNotBeNull().Source.ShouldBe("runner");
         view.Waiting.Asked.ShouldBeTrue();

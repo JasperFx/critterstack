@@ -71,8 +71,8 @@ const NODES: NodeStatus[] = [
     stance: 'broken', stanceWhy: 'merged a red main',
   }),
   node('stale-gate', {
-    kind: 'test-run-gate', status: 'stale', detail: 'its pass is stale: 3 behind main', stalePass: 'passed on a dirty tree',
-    proof: { commit: '96b9202aa', dirty: true, branch: 'main', behind: 3 },
+    kind: 'test-run-gate', status: 'stale', detail: 'its pass is stale: it passed with uncommitted changes in the tree', stalePass: 'dirty',
+    proof: { commit: '96b9202aa', dirty: true },
     steps: [{ id: 'core', title: null, run: 'dotnet test core', state: 'stale', exitCode: 0, at: '2026-11-12T06:00:00Z', evidence: 'exec' }],
   }),
   node('person-step', {

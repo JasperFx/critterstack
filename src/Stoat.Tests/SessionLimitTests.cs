@@ -4,7 +4,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Hosting;
 using Wolverine;
 
@@ -129,11 +128,8 @@ public class SessionLimitTests : IAsyncLifetime
                 title: Suite green
             """, "seed"), ct)).Succeeded.ShouldBeTrue();
         await limit("JasperFx/marten", 0, "docker");
-        var runners = new PlanRunnerRegistry(TimeProvider.System, gone: _ => false);
-        runners.Register(new PlanRunnerRegistration("gates-1", "gates", "/code/marten", "JasperFx/marten", "box", 4242, false));
 
-        var stores = await _host.Reader.LoadAsync(ct) with { PlanRunners = new PlanRunnerStateCache(runners.ByPlan()) };
-        var launch = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), stores)["gates"].Nodes.Single().Launch;
+        var launch = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["gates"].Nodes.Single().Launch;
 
         launch!.Reason.ShouldBe(LaunchReasons.SessionLimit);
         launch.Detail.ShouldBe("Held: JasperFx/marten is on hold, set by jeremy: docker");

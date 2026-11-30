@@ -107,9 +107,9 @@ public class StepChecksTests : IDisposable
     public void no_checkout_never_blocks_authoring()
     {
         StepChecks.For(gate(("http", "dotnet test --project src/Http.Tests -f net9.0")), null).ShouldBeEmpty();
-        PlanCheckouts.For("outbox", null, null).ShouldBeNull();
-        PlanCheckouts.For("outbox", null, "/no/such/checkout").ShouldBeNull();
-        PlanCheckouts.For("outbox", null, _checkout).ShouldBe(_checkout);
+        PlanCheckouts.For(null).ShouldBeNull();
+        PlanCheckouts.For("/no/such/checkout").ShouldBeNull();
+        PlanCheckouts.For(_checkout).ShouldBe(_checkout);
     }
 
     [Fact]

@@ -4,17 +4,16 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Stoat.Coordination.PlanRunners;
 
 namespace Stoat.Coordination.Notifications;
 
-/// <summary>The kinds of notification a person can choose in <c>Stoat:Notifications:Kinds</c> (stoat#222), and which runner callout each covers.</summary>
+/// <summary>The kinds of notification a person can choose in <c>Stoat:Notifications:Kinds</c> (stoat#222).</summary>
 public static class NotificationKinds
 {
+    /// <summary>An agent's question waiting on a person.</summary>
     public const string Question = "question";
-    public const string GiveUp = "give-up";
 
-    /// <summary>A manual-review PR waiting for its review, or a PR the runner's agent could not fix or merge (a <c>fix</c> or <c>merge</c> callout).</summary>
+    /// <summary>A manual-review PR waiting for its review.</summary>
     public const string Review = "review";
 
     /// <summary>A node a person does came ready: turn CI back on, publish, judge a stress run.</summary>
@@ -23,47 +22,22 @@ public static class NotificationKinds
     /// <summary>A plan with work waiting and nothing running (<see cref="Plans.PlanNeedsView.Stalled"/>).</summary>
     public const string Stalled = "stalled";
 
-    /// <summary>A runner held by a usage limit or one of its own limits.</summary>
-    public const string Limit = "limit";
+    /// <summary>What notifies unless <c>Kinds</c> says otherwise: everything that waits on a person.</summary>
+    public static readonly IReadOnlySet<string> Default = new HashSet<string> { Question, Review, Person, Stalled };
 
-    public const string MainRed = "main-red";
-    public const string Drift = "drift";
-    public const string GoAhead = "go-ahead";
-    public const string Cloud = "cloud";
-
-    /// <summary>What notifies unless <c>Kinds</c> says otherwise: everything that waits on a person, never the go-aheads a plan of fifty issues would flood.</summary>
-    public static readonly IReadOnlySet<string> Default = new HashSet<string> { Question, GiveUp, Review, Person, Stalled, Limit, MainRed, Drift };
-
-    /// <summary>The kind a runner callout notifies as; null for one with no kind of its own, which notifies under its own name.</summary>
-    public static string? OfCallout(string callout) => callout switch
-    {
-        "question" => Question,
-        "give-up" => GiveUp,
-        "fix" or "merge" => Review,
-        "main-red" => MainRed,
-        "drift" => Drift,
-        "usage-limit" or "limit" => Limit,
-        "go-ahead" => GoAhead,
-        "cloud" => Cloud,
-        _ => null,
-    };
-
-
-    /// <summary>Which comes first when there are too many at once: what an agent is stopped on, then what holds a run, then the rest.</summary>
+    /// <summary>Which comes first when there are too many at once: what an agent is stopped on, then what holds a plan, then the rest.</summary>
     public static int Urgency(string kind) => kind switch
     {
         Question => 0,
-        GiveUp => 1,
-        Stalled => 2,
-        MainRed => 3,
-        Person => 4,
-        Review => 5,
-        _ => 6,
+        Stalled => 1,
+        Person => 2,
+        Review => 3,
+        _ => 4,
     };
 }
 
 /// <summary>
-/// Where callout notifications go (stoat#116, #222), from <c>Stoat:Notifications</c>. Nothing leaves the box unless configured:
+/// Where notifications go (stoat#116, #222), from <c>Stoat:Notifications</c>. Nothing leaves the box unless configured:
 /// a webhook and Discord are always opt-in. On macOS the desktop is ON when nothing is configured (stoat#141), since an agent
 /// waiting on a person nobody told is the failure this exists for; it stays on the machine, and <c>Desktop: false</c> turns it off.
 /// </summary>
@@ -113,28 +87,25 @@ public record NotificationSettings(bool Desktop, string? Webhook, string Webhook
 /// <summary>One thing worth a person's attention, as it is sent.</summary>
 /// <param name="Key">What makes it "the same one" across passes, and the desktop's group, so a repeat replaces rather than stacks.</param>
 /// <param name="Heading">The node's title, when there is one.</param>
-public record CalloutNotification(string Plan, string? Node, string Kind, string Detail, string Link, string? Resume,
+public record CalloutNotification(string Plan, string? Node, string Kind, string Detail, string Link,
     string? Key = null, string? Heading = null, string? Repository = null, string? Color = null)
 {
     /// <summary>"Stoat: outbox/pass-safety — question".</summary>
     public string Title => $"Stoat: {Plan}{(Node is null ? "" : $"/{Node}")} — {Kind}";
 
-    public string Sentence => $"{Title}: {Detail}{(Resume is null ? "" : $"\nResume it: {Resume}")}\n{Link}";
+    public string Sentence => $"{Title}: {Detail}\n{Link}";
 }
 
 /// <summary>
-/// Which notifications are due (stoat#116, #222), as a pure function of what was already notified, what the connected runners
-/// say now, the questions waiting on a person and the plans' statuses.
+/// Which notifications are due (stoat#116, #222), as a pure function of what was already notified, the questions waiting on a
+/// person and the plans' statuses.
 /// </summary>
 /// <remarks>
-/// A runner recomputes its callouts every poll and stamps each with the poll's time, so "the same callout" is its plan,
-/// node and kind: it notifies when it first appears, and again only after it has gone away (the cause was fixed) and come
-/// back. ⚠️ A runner that is not connected never notifies (<c>a_disconnected_runners_callouts_never_notify</c>): its
-/// callouts are history, the same rule the plan page and the strip keep (stoat#112).
+/// "The same one" is a key: it notifies when it first appears, and again only after it has gone away (the cause was dealt with) and
+/// come back.
 /// <para>
-/// A worker's <c>ask_person</c> question notifies too, once it waits on a person (stoat#120): marked for a person, handed on
-/// by the lead, or marked for an agent on a plan whose lead is gone. It needs no runner, and rides the <c>question</c> kind;
-/// "the same question" is its id.
+/// An agent's <c>ask_person</c> question notifies once it waits on a person (stoat#120): marked for a person, handed on by the
+/// lead, or marked for an agent on a plan whose lead is gone. "The same question" is its id.
 /// </para>
 /// <para>
 /// What a plan's status says waits on a person notifies by the same rule (stoat#222): a manual-review PR (per PR), a person's node
@@ -145,7 +116,7 @@ public record CalloutNotification(string Plan, string? Node, string Kind, string
 public static class CalloutNotifier
 {
     public static (IReadOnlyList<CalloutNotification> Send, IReadOnlySet<string> Notified) Due(
-        IReadOnlySet<string> notified, IEnumerable<PlanRunnerView> runners, NotificationSettings settings,
+        IReadOnlySet<string> notified, NotificationSettings settings,
         IEnumerable<Leads.RoutedQuestion>? questions = null, IReadOnlyDictionary<string, PlanStatusView>? statuses = null)
     {
         var now = new HashSet<string>(StringComparer.Ordinal);
@@ -155,24 +126,12 @@ public static class CalloutNotifier
         NodeStatusView? nodeOf(string plan, string? node)
             => node is null ? null : statuses.GetValueOrDefault(plan)?.Nodes.FirstOrDefault(x => x.Id == node);
 
-        // A callout's own name still selects it (`fix`, `usage-limit`), as Kinds read before stoat#222.
-        void add(string key, string plan, string? node, string kind, string detail, string? resume, string? named = null)
+        void add(string key, string plan, string? node, string kind, string detail)
         {
-            if (!(settings.Kinds.Contains(kind) || named is not null && settings.Kinds.Contains(named)) || !now.Add(key) || notified.Contains(key)) return;
+            if (!settings.Kinds.Contains(kind) || !now.Add(key) || notified.Contains(key)) return;
             var view = nodeOf(plan, node);
-            send.Add(new CalloutNotification(plan, node, kind, detail, settings.LinkFor(plan, node), resume, key,
+            send.Add(new CalloutNotification(plan, node, kind, detail, settings.LinkFor(plan, node), key,
                 view?.Title, view?.Repository, statuses.GetValueOrDefault(plan)?.Color));
-        }
-
-        foreach (var runner in runners.Where(x => x.Connected))
-        {
-            foreach (var callout in runner.Callouts)
-            {
-                // A runner's review callout is the statuses' to say, per PR, below: saying it twice is one notification too many.
-                if (callout.Kind == "review") continue;
-                var kind = NotificationKinds.OfCallout(callout.Kind) ?? callout.Kind;
-                add($"{runner.Plan}/{callout.Node}/{callout.Kind}", runner.Plan, callout.Node, kind, callout.Detail, callout.Resume?.Command, callout.Kind);
-            }
         }
 
         foreach (var asked in (questions ?? []).Where(x => x.Route == Leads.QuestionRoutes.Person))
@@ -181,24 +140,24 @@ public static class CalloutNotifier
                 ? $" (handed on by {lead}{(asked.Question.EscalationReason is { } why ? $": {why}" : "")})"
                 : "";
             add($"{asked.Plan}/{asked.Node}/ask/{asked.Question.Id}", asked.Plan, asked.Node, NotificationKinds.Question,
-                $"{asked.Question.Agent} asks: {asked.Question.Text}{handedOn}", null);
+                $"{asked.Question.Agent} asks: {asked.Question.Text}{handedOn}");
         }
 
         foreach (var (slug, status) in statuses)
         {
-            if (status.Needs is { Stalled: true } needs) add($"{slug}//stalled", slug, null, NotificationKinds.Stalled, needs.Headline, null);
+            if (status.Needs is { Stalled: true } needs) add($"{slug}//stalled", slug, null, NotificationKinds.Stalled, needs.Headline);
 
             foreach (var node in status.Nodes.Where(x => x.Status != "done"))
             {
                 if (node.Needs.Contains(Plans.NodeNeeds.Person))
-                    add($"{slug}/{node.Id}/person", slug, node.Id, NotificationKinds.Person, $"{node.Title} is ready for you", null);
+                    add($"{slug}/{node.Id}/person", slug, node.Id, NotificationKinds.Person, $"{node.Title} is ready for you");
 
                 if (!node.Needs.Contains(Plans.NodeNeeds.Merge)) continue;
                 foreach (var pr in (node.Prs ?? []).Where(x => x.IsOpen))
                 {
                     var ci = node.CiOff is not null && pr.Checks is null ? ", CI off" : "";
                     add($"{slug}/{node.Id}/review/{pr.Number}", slug, node.Id, NotificationKinds.Review,
-                        $"PR #{pr.Number} waits for your review{ci}: {node.Title}", null);
+                        $"PR #{pr.Number} waits for your review{ci}: {node.Title}");
                 }
             }
         }
@@ -218,7 +177,7 @@ public static class CalloutNotifier
         var shown = ordered.Take(max - 1).ToList();
         var rest = ordered.Skip(max - 1).ToList();
         var counts = string.Join(", ", rest.GroupBy(x => x.Kind).OrderBy(g => NotificationKinds.Urgency(g.Key)).Select(g => $"{g.Count()} {g.Key}"));
-        shown.Add(new CalloutNotification("stoat", null, "summary", $"{rest.Count} more wait on you: {counts}", settings.BaseUrl, null, "summary"));
+        shown.Add(new CalloutNotification("stoat", null, "summary", $"{rest.Count} more wait on you: {counts}", settings.BaseUrl, "summary"));
         return shown;
     }
 }
@@ -245,8 +204,7 @@ public static class DiscordNotification
                     description = clip(notification.Detail, 4000),
                     url = notification.Link,
                     color = Color(notification.Color),
-                    fields,
-                    footer = notification.Resume is { } resume ? new { text = clip($"Resume it: {resume}", 2000) } : null
+                    fields
                 }
             }
         };
@@ -306,12 +264,12 @@ public static class TerminalNotifier
 }
 
 /// <summary>
-/// Sends what <see cref="CalloutNotifier"/> says is due (stoat#116), checking the in-memory runner registry every few
-/// seconds. Registered always, and idle unless <c>Stoat:Notifications</c> names a channel. A channel that fails is logged
-/// and never retried for that callout: a notification is a nudge, not a delivery guarantee.
+/// Sends what <see cref="CalloutNotifier"/> says is due (stoat#116), checking every few seconds. Registered always, and idle
+/// unless <c>Stoat:Notifications</c> names a channel. A channel that fails is logged and never retried for that notification:
+/// a notification is a nudge, not a delivery guarantee.
 /// </summary>
 public sealed class CalloutNotificationService(
-    PlanRunnerRegistry runners, Plans.IPlanReader plans, Observations.IObservationReader observations, Live.CoordinationChangeSignal signal,
+    Plans.IPlanReader plans, Observations.IObservationReader observations, Live.CoordinationChangeSignal signal,
     IConfiguration configuration, IHttpClientFactory http, ILogger<CalloutNotificationService> logger)
     : BackgroundService
 {
@@ -323,7 +281,7 @@ public sealed class CalloutNotificationService(
         if (!settings.Enabled) return;
 
         _notifier = OperatingSystem.IsMacOS() ? TerminalNotifier.Find() : null;
-        logger.LogInformation("Callout notifications on: {Channels} for {Kinds}",
+        logger.LogInformation("Notifications on: {Channels} for {Kinds}",
             string.Join(" + ", new[]
             {
                 settings.Desktop ? (_notifier is null ? "desktop" : "desktop (terminal-notifier)") : null,
@@ -347,7 +305,7 @@ public sealed class CalloutNotificationService(
                 (questions, statuses) = await readAsync(stoppingToken);
             }
 
-            var (send, now) = CalloutNotifier.Due(notified, runners.All(), settings, questions, statuses);
+            var (send, now) = CalloutNotifier.Due(notified, settings, questions, statuses);
             notified = now;
             foreach (var notification in CalloutNotifier.Batch(send, settings)) await deliverAsync(settings, notification, stoppingToken);
         }
@@ -389,8 +347,7 @@ public sealed class CalloutNotificationService(
                     node = notification.Node,
                     kind = notification.Kind,
                     detail = notification.Detail,
-                    link = notification.Link,
-                    resume = notification.Resume
+                    link = notification.Link
                 }, ct);
             if (!response.IsSuccessStatusCode)
                 logger.LogWarning("Notification webhook answered {Status} for {Title}", (int)response.StatusCode, notification.Title);

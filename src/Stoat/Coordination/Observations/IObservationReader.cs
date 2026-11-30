@@ -30,7 +30,6 @@ public sealed class StoatObservationReader : IObservationReader
     private readonly IDocumentSessionFactory _store;
     private readonly Stoat.Console.Runs.MonitorRunRegistry? _runs;
     private readonly CheckCountsCache? _checkCounts;
-    private readonly PlanRunners.PlanRunnerRegistry? _planRunners;
     private readonly GitHubSweepHealth? _gitHubHealth;
     private readonly NuGet.NuGetFeeds? _feeds;
     private readonly SessionActivityCache? _sessionActivity;
@@ -39,14 +38,11 @@ public sealed class StoatObservationReader : IObservationReader
     /// a running gate's live progress (stoat#99). Absent, gates simply carry none.</param>
     /// <param name="checkCounts">Open PRs' CI counts from the GitHub sweep, in memory. Absent, a PR
     /// carries its verdict and no counts.</param>
-    /// <param name="planRunners">The resident plan runners (stoat#124): which re-verifying gates the integration branch
-    /// has moved past. Absent, no gate is ever stale by branch.</param>
     /// <param name="gitHubHealth">Why the GitHub sweep cannot see GitHub (stoat#168). Absent, a never-observed node says nothing.</param>
     /// <param name="sessionActivity">Each session's latest activity from the session sweep (stoat#272), in memory. Absent, a
     /// session's activity is its last stored transition.</param>
     public StoatObservationReader(IDocumentSessionFactory store, Stoat.Console.Runs.MonitorRunRegistry? runs = null,
-        CheckCountsCache? checkCounts = null, PlanRunners.PlanRunnerRegistry? planRunners = null,
-        GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, SessionActivityCache? sessionActivity = null)
+        CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, SessionActivityCache? sessionActivity = null)
     {
         _sessionActivity = sessionActivity;
         _feeds = feeds;
@@ -54,7 +50,6 @@ public sealed class StoatObservationReader : IObservationReader
         _store = store;
         _runs = runs;
         _checkCounts = checkCounts;
-        _planRunners = planRunners;
     }
 
     public async Task<ObservationStores> LoadAsync(CancellationToken ct)
@@ -71,13 +66,6 @@ public sealed class StoatObservationReader : IObservationReader
         foreach (var state in await session.Query<PackagePinState>().ToListAsync(ct))
         {
             pins.Upsert(state.Latest);
-        }
-
-        // A pin a runner on this machine read from its committed branch (stoat#219) is the newer word on that branch: a local pack's
-        // pin is never pushed, so GitHub's read of the branch is of what it was before.
-        foreach (var local in _planRunners?.LocalPins(Environment.MachineName) ?? [])
-        {
-            pins.Upsert(new PackagePin(local.Repo, local.Package, local.Version, local.Source, DateTimeOffset.UtcNow, local.Branch, local.Checkout));
         }
 
         var nuGet = new NuGetStatusCache();
@@ -143,10 +131,6 @@ public sealed class StoatObservationReader : IObservationReader
                 : new Gates.FailingTestCache(),
             CheckCounts = _checkCounts ?? new CheckCountsCache(),
             SessionActivity = _sessionActivity ?? new SessionActivityCache(),
-            StaleGates = new Gates.StaleGateCache(_planRunners?.StaleGates()),
-            GateProofs = new Gates.GateProofCache(_planRunners?.GateProofs()),
-            ResourceWaits = new Gates.ResourceWaitCache(_planRunners?.ResourceWaits()),
-            PlanRunners = new PlanRunners.PlanRunnerStateCache(_planRunners?.ByPlan(), _planRunners?.AllByPlan()),
             Reviews = new Reviews.ReviewCache(await session.Query<Reviews.ReviewRecord>().ToListAsync(ct)),
             GitHubProblem = _gitHubHealth?.Problem(DateTimeOffset.UtcNow),
             FolderFeeds = _feeds?.FolderFeeds() ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

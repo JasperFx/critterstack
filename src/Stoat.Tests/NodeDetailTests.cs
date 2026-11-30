@@ -6,7 +6,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Memories;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
@@ -65,7 +64,7 @@ public class NodeDetailTests : IAsyncLifetime
 
     private Task<NodeDetailView?> detail(string slug, string id)
         => NodeDetailEndpoints.Detail(slug, id, _host.Plans, _host.Reader, _host.Services.GetRequiredService<IDocumentSessionFactory>(),
-            _host.Services.GetRequiredService<PlanRunnerRegistry>(), _host.Memories, ct);
+            _host.Memories, ct);
 
     [Fact]
     public async Task the_detail_is_the_cards_own_view_with_its_neighbours_across_plans()
@@ -146,31 +145,6 @@ public class NodeDetailTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_runners_callouts_about_the_node_ride_along_with_the_resume_line()
-    {
-        await seed();
-        var runners = _host.Services.GetRequiredService<PlanRunnerRegistry>();
-        runners.Register(new PlanRunnerRegistration("r1", "outbox", "/src/wolverine", "JasperFx/wolverine", Environment.MachineName, Environment.ProcessId, false));
-        var resume = new AgentResume("sess-9", "/src/wolverine-outbox-fix", "cd /src/wolverine-outbox-fix && claude --resume sess-9");
-        runners.Report("r1", new PlanRunnerStatus("running", ["fix"], [
-            new PlanRunnerCallout("fix", "fix", "CI is red on #5044 and two fix attempts did not clear it", DateTimeOffset.UtcNow, resume),
-            new PlanRunnerCallout("go-ahead", "docs", "awaiting a go-ahead", DateTimeOffset.UtcNow),
-        ]));
-
-        // A runner reports only while its command stream is open: open it, and take the command waiting on it.
-        runners.Enqueue("r1", "pause", null, "jeremy");
-        await using var stream = runners.Stream("r1", null, TimeSpan.FromSeconds(5), CancellationToken.None).GetAsyncEnumerator();
-        (await stream.MoveNextAsync()).ShouldBeTrue();
-
-        var fix = (await detail("outbox", "fix")).ShouldNotBeNull();
-        var runner = fix.Runner.ShouldNotBeNull();
-        runner.Connected.ShouldBeTrue();
-        runner.Running.ShouldBeTrue();
-        runner.Callouts.Select(x => x.Kind).ShouldBe(["fix"]);
-        runner.Resume.ShouldBe(resume);
-    }
-
-    [Fact]
     public async Task get_node_returns_the_same_view_and_names_what_is_missing()
     {
         await seed();
@@ -178,7 +152,7 @@ public class NodeDetailTests : IAsyncLifetime
 
         async Task<JsonElement> call(string slug, string id, bool includeGitHub = false)
             => JsonDocument.Parse(await PlanTools.GetNode(_host.Plans, _host.Reader, services.GetRequiredService<IDocumentSessionFactory>(),
-                services.GetRequiredService<PlanRunnerRegistry>(), _host.Memories, services.GetRequiredService<NodeGitHubReader>(),
+                _host.Memories, services.GetRequiredService<NodeGitHubReader>(),
                 slug, id, includeGitHub, ct)).RootElement;
 
         var green = await call("outbox", "green");
@@ -223,9 +197,9 @@ public class NodeDetailTests : IAsyncLifetime
     {
         var gate = new NodeStatusView("green", "test-run-gate", "Green", "waiting", true, null, null, null, null, null, null, [])
         {
-            Plan = "outbox", WaitingOn = ["postgres"],
+            Plan = "outbox", WaitingOn = ["heavy"],
         };
-        NodeDetails.Readiness(gate, []).ShouldBe("ready, held back until postgres has room");
+        NodeDetails.Readiness(gate, []).ShouldBe("ready, held back until heavy has room");
 
         var borrowing = gate with { Ready = false, DependsOn = ["fix", "elsewhere/publish"] };
         NodeDetails.Readiness(borrowing, [new NodeNeighbour("outbox", "fix", "Fix", "issue", "open", true)])

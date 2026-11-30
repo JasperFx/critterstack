@@ -1,29 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { proofLine, proofWarns, withProof } from '@/lib/gateProof'
 
-/**
- * stoat#228: a done gate says which commit it proved. jfx-gate on nov-5-releases passed at 96b9202 with uncommitted
- * changes, 22 commits behind main, and its card showed a bare ✓.
- */
+/** stoat#228: a done gate says which commit it proved, and whether the tree was dirty when it did. */
 describe('proofLine', () => {
-  const gate = { kind: 'test-run-gate', status: 'done', proof: { commit: '96b9202abcdef', dirty: true, branch: 'main', behind: 22 } }
+  const gate = { kind: 'test-run-gate', status: 'done', proof: { commit: '96b9202abcdef', dirty: true } }
 
-  it('a gate whose proof is behind its release branch never shows a bare check', () => {
-    expect(proofLine(gate)).toBe('proven at 96b9202 · dirty · 22 behind main')
+  it('a gate whose proof is dirty never shows a bare check', () => {
+    expect(proofLine(gate)).toBe('proven at 96b9202 · dirty')
     expect(proofWarns(gate)).toBe(true)
     expect(withProof(gate, 'all 1 steps passed under stoat gate exec')).toBe(
-      'proven at 96b9202 · dirty · 22 behind main — all 1 steps passed under stoat gate exec',
+      'proven at 96b9202 · dirty — all 1 steps passed under stoat gate exec',
     )
   })
 
-  it('says the commit before its branch was measured, and warns only for what it knows', () => {
-    const unmeasured = { ...gate, proof: { commit: '96b9202abcdef', dirty: false } }
-    expect(proofLine(unmeasured)).toBe('proven at 96b9202')
-    expect(proofWarns(unmeasured)).toBe(false)
-
-    const atTip = { ...gate, proof: { commit: '96b9202abcdef', dirty: false, branch: 'main', behind: 0 } }
-    expect(proofLine(atTip)).toBe('proven at 96b9202')
-    expect(proofWarns(atTip)).toBe(false)
+  it('says the commit of a clean pass, and warns of nothing', () => {
+    const clean = { ...gate, proof: { commit: '96b9202abcdef', dirty: false } }
+    expect(proofLine(clean)).toBe('proven at 96b9202')
+    expect(proofWarns(clean)).toBe(false)
   })
 
   it('is only a done gate with a proof', () => {

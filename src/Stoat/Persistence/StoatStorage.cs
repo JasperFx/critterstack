@@ -208,9 +208,6 @@ public static class StoatStorage
         opts.Services.AddSingleton<IStreamPurger, FisherStreamPurger>();
         opts.Services.AddSingleton<PlanPurger>();
 
-        // The resident plan runners (stoat#102): in memory, like the Bobcat runner registry.
-        opts.Services.AddSingleton<Stoat.Coordination.PlanRunners.PlanRunnerRegistry>();
-
         // A node's GitHub text, read on demand and kept a minute (stoat#139). The client is resolved per read: it is
         // registered only with a token, and without one the reader says so instead of failing.
         opts.Services.AddSingleton(sp => new Stoat.Coordination.GitHub.NodeGitHubReader(

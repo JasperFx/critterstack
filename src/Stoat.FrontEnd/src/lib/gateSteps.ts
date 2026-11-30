@@ -109,7 +109,7 @@ export function unitCard(unit: GateUnitView, run: RunState | undefined): RunCard
 /** What a step's state is called in the zoom view: a failure killed at its declared timeout (stoat#154) says so. */
 export function stepStateWord(step: Pick<GateStepView, 'state' | 'timedOut'>): string {
   if (step.state === 'failed' && step.timedOut) return 'timed out'
-  if (step.state === 'stale') return 'stale: passed on a tree that does not count (dirty, or behind its branch)'
+  if (step.state === 'stale') return 'stale: passed on a tree with uncommitted changes, which does not count'
   return step.state === 'mismatch' ? 'ran another command' : step.state
 }
 

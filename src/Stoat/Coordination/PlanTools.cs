@@ -81,9 +81,8 @@ public class PlanTools
         "The live view of one plan's DAG: every node's derived status (unrealized, unknown, " +
         "missing, open, claimed, pr-open, abandoned, done, waiting, running, failed, mismatch, partial) " +
         "from observation, plus the ready list — nodes whose dependencies are all done. Ready " +
-        "unrealized work means 'materialize the issue, bind_plan_node, and start'. runners has one row per repository the plan touches, runner or not, and says why nothing is happening there. The plan's runner rides it (none, " +
-        "running, paused by whom and when, slots in use), and each ready node a runner would launch says why it is not " +
-        "launching (its launch: paused, waiting-for-slot, no-runner, ...) or that it is next.")]
+        "unrealized work means 'materialize the issue, bind_plan_node, and start'. Each ready node nobody is on says whether " +
+        "it is free to take (its launch: next) or what holds it (go-ahead, machine-resource, exclusive).")]
     public static async Task<string> PlanStatusFor(
         IPlanReader plans,
         IObservationReader observations,
@@ -141,7 +140,6 @@ public class PlanTools
         IPlanReader plans,
         IObservationReader observations,
         IDocumentSessionFactory store,
-        Stoat.Coordination.PlanRunners.PlanRunnerRegistry runners,
         Stoat.Coordination.Memories.IMemoryReader memories,
         Stoat.Coordination.GitHub.NodeGitHubReader gitHub,
         [Description("Plan slug from list_plans.")] string slug,
@@ -150,7 +148,7 @@ public class PlanTools
         bool includeGitHub = false,
         CancellationToken cancellationToken = default)
     {
-        var detail = await NodeDetails.LoadAsync(slug, id, plans, observations, store, runners, memories, cancellationToken);
+        var detail = await NodeDetails.LoadAsync(slug, id, plans, observations, store, memories, cancellationToken);
         if (detail is null)
         {
             return (await plans.LoadAsync(cancellationToken)).Find(slug) is null
@@ -184,9 +182,8 @@ public class PlanTools
         "live — are all done and which are not themselves done, missing, or running. Sorted by " +
         "leverage (unblocks = how many nodes across plans transitively wait on it), then plan. " +
         "Each entry carries claimedBy when another agent already holds it — pick unclaimed " +
-        "work, then claim_node. Each also carries its plan's runner (state: none, running, paused with who and when, " +
-        "its parallel slots in use) and the node's launch: why a ready node the runner would launch is not being launched " +
-        "(paused, waiting-for-slot, no-runner, ...) or 'next' — read it before waiting on a launch.")]
+        "work, then claim_node. Each also carries the node's launch: 'next' when nothing holds it, or what does " +
+        "(go-ahead, machine-resource, exclusive) — read it before you claim.")]
     public static async Task<string> NextReadyNodes(
         IPlanReader plans,
         IObservationReader observations,
@@ -205,7 +202,7 @@ public class PlanTools
             .Where(status => plan is null || status.Slug == plan)
             .SelectMany(status => status.Nodes
                 .Where(n => n.Ready && !n.ForPerson)
-                .Select(n => new { plan = status.Slug, node = n, runner = status.Runner }))
+                .Select(n => new { plan = status.Slug, node = n }))
             .OrderByDescending(x => x.node.Unblocks)
             .ThenBy(x => x.plan, StringComparer.Ordinal)
             .ToArray();
@@ -296,7 +293,6 @@ public class PlanTools
         "it would break the plan (unknown dependency, cycle, wrong field for the kind).")]
     public static async Task<string> AddPlanNode(
         IMessageBus bus,
-        Stoat.Coordination.PlanRunners.PlanRunnerRegistry runners,
         [Description("Plan slug.")] string slug,
         [Description("Node id (lower-case kebab), unique within the plan.")] string id,
         [Description("issue | pr | publish | consume | test-run-gate | slice | review | person")] string kind,
@@ -334,7 +330,7 @@ public class PlanTools
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
             slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, placement, branch, model, skills, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new AddPlanNode(slug, node, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(slug, runners, checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
     }
 
     [McpServerTool(Name = "change_plan_node")]
@@ -344,7 +340,6 @@ public class PlanTools
         "just the GitHub binding use bind_plan_node.")]
     public static async Task<string> ChangePlanNode(
         IMessageBus bus,
-        Stoat.Coordination.PlanRunners.PlanRunnerRegistry runners,
         [Description("Plan slug.")] string slug,
         [Description("Node id.")] string id,
         [Description("issue | pr | publish | consume | test-run-gate | slice | review")] string kind,
@@ -382,7 +377,7 @@ public class PlanTools
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
             slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, placement, branch, model, skills, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, node, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(slug, runners, checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
     }
 
     [McpServerTool(Name = "remove_plan_node")]
@@ -460,7 +455,6 @@ public class PlanTools
         "any node to merge: merge-on-green is refused whole: only a person sets that.")]
     public static async Task<string> ImportPlan(
         IMessageBus bus,
-        Stoat.Coordination.PlanRunners.PlanRunnerRegistry runners,
         [Description("The YAML document.")] string yaml,
         [Description("Your agent identity.")] string agent,
         [Description(CheckoutDescription)] string? checkout = null,
@@ -470,7 +464,7 @@ public class PlanTools
         if (!parsed.Succeeded) return toJson(new { error = "the document does not parse", errors = parsed.Errors });
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new Plans.ImportPlan(parsed.Document!.Plan, yaml, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(parsed.Document.Plan, runners, checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)));
     }
 
     [McpServerTool(Name = "agent_roster")]

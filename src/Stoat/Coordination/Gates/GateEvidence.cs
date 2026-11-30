@@ -116,20 +116,14 @@ public record GateVerdict(string Status, string Detail, DateTimeOffset? Observed
     IReadOnlyList<GateUnitView>? Units = null, GateProofView? Proof = null, GateFailure? Failure = null);
 
 /// <summary>
-/// What a done gate proved (stoat#228): the commit its runs passed on and whether the tree was dirty, from the evidence; and,
-/// from a connected runner, how many commits the branch it releases from has moved past that commit. Memory for the last two,
-/// like <see cref="PlanRunners.StaleGate"/>. A gate whose proof is behind or dirty is never a bare ✓.
+/// What a done gate proved (stoat#228): the commit its runs passed on and whether the tree was dirty, from the evidence. A gate
+/// whose proof is dirty is never a bare ✓.
 /// </summary>
-/// <param name="Branch">The release branch the runner measured against: the integration branch, the repository's branch in the
-/// plan, else the remote default branch. Null until a connected runner has measured.</param>
-/// <param name="Behind">Commits on <paramref name="Branch"/> the proof does not contain; null until measured.</param>
-public record GateProofView(string Commit, bool Dirty, string? Branch = null, int? Behind = null)
+public record GateProofView(string Commit, bool Dirty)
 {
-    /// <summary>The card's sentence: <c>proven at 96b9202 · dirty · 22 behind main</c>.</summary>
+    /// <summary>The card's sentence: <c>proven at 96b9202 · dirty</c>.</summary>
     public string Describe()
-        => $"proven at {Commit[..Math.Min(7, Commit.Length)]}"
-           + (Dirty ? " · dirty" : "")
-           + (Behind is > 0 && Branch is not null ? $" · {Behind} behind {Branch}" : "");
+        => $"proven at {Commit[..Math.Min(7, Commit.Length)]}" + (Dirty ? " · dirty" : "");
 }
 
 /// <summary>The inline snapshot of a gate's evidence stream.</summary>

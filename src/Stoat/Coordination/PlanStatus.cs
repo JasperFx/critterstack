@@ -58,22 +58,8 @@ public record ObservationStores(
     /// sweep, and then the roster's <c>ActiveAt</c> is the stored last transition.</summary>
     public Sessions.SessionActivityCache SessionActivity { get; init; } = new();
 
-    /// <summary>Re-verifying gates the branch has moved past, from the connected plan runners (stoat#124). Never
-    /// stored; empty with no runner.</summary>
-    public Gates.StaleGateCache StaleGates { get; init; } = new();
-
-    /// <summary>How far done gates' proofs are behind their release branches (stoat#228), from connected runners: memory only.</summary>
-    public Gates.GateProofCache GateProofs { get; init; } = new();
-
-    /// <summary>Ready nodes the connected runners hold back for a full resource (stoat#101). Never stored.</summary>
-    public Gates.ResourceWaitCache ResourceWaits { get; init; } = new();
-
     /// <summary>Review nodes' findings and the decisions on them (stoat#125).</summary>
     public Reviews.ReviewCache Reviews { get; init; } = new();
-
-    /// <summary>Each plan's runner (stoat#176): attached or not, paused by whom, its slots. Never stored; every plan reads as
-    /// having none without a registry.</summary>
-    public PlanRunners.PlanRunnerStateCache PlanRunners { get; init; } = new();
 
     /// <summary>The session limits in force (stoat#197).</summary>
     public Claims.SessionLimitCache SessionLimits { get; init; } = new();
@@ -232,8 +218,8 @@ public record NodeStatusView(
     /// warnings (stoat#91) and the canvas join on. Null for every other kind.</summary>
     public string? Slice { get; init; }
 
-    /// <summary>The resources a runner is holding this ready node back for (stoat#101): "waiting on postgres". Presentation
-    /// over the runner's report; the derived status and readiness are unchanged.</summary>
+    /// <summary>The machine resources this ready node waits on (stoat#191): "waiting on heavy". Presentation; the derived status and
+    /// readiness are unchanged.</summary>
     public IReadOnlyList<string>? WaitingOn { get; init; }
 
     /// <summary>This node's own merge turned its repository's default branch red (stoat#259): the merged PR whose merge commit is exactly
@@ -249,10 +235,9 @@ public record NodeStatusView(
     /// PR waits on: a node can have its PR open before an edge is added under it, and readiness says nothing about a node already past it.</summary>
     public IReadOnlyList<string>? Unmet { get; init; }
 
-    /// <summary>Why a ready node the plan runner would launch is not being launched, or that it will be on the next poll
-    /// (stoat#176): the runner is paused (by whom, when), every slot is in use, no runner is attached. Null for a node that
-    /// is not ready, is claimed, or is of a kind the runner never launches. Presentation over the runner's state; the derived
-    /// status and readiness are unchanged.</summary>
+    /// <summary>Whether a ready node nobody is on is free for an agent to take, and what holds it when it is not (stoat#176): a
+    /// person's go-ahead, a machine resource, an exclusive node. Null for a node that is not ready, is claimed, or is of a kind no
+    /// agent works. Presentation; the derived status and readiness are unchanged.</summary>
     public Plans.NodeLaunch? Launch { get; init; }
 
     /// <summary>What every reported agent attempt on this node has cost (stoat#178), across claims and runs; null when none
@@ -378,13 +363,12 @@ public record NodeStatusView(
     /// Bobcat run decided. The runner compares it with the node branch's tip.</summary>
     public string? ProvenAt { get; init; }
 
-    /// <summary>What a done test-run gate proved (stoat#228): the commit its runs passed on, whether the tree was dirty, and how far
-    /// its release branch has moved past it, as a connected runner measured. Null for a gate whose runs name no single commit.</summary>
+    /// <summary>What a done test-run gate proved (stoat#228): the commit its runs passed on, and whether the tree was dirty. Null for a
+    /// gate whose runs name no single commit.</summary>
     public Gates.GateProofView? Proof { get; init; }
 
-    /// <summary>Why a test-run gate's pass is <c>stale</c> though it passed (stoat#256): <c>dirty</c> (the tree had uncommitted changes),
-    /// <c>behind</c> (its release branch has moved past the commit while a dependent still waits on it), or both, comma-joined. A person
-    /// may accept it as it stands (<see cref="StalePassAccepted"/>); null for every other gate.</summary>
+    /// <summary>Why a test-run gate's pass is <c>stale</c> though it passed (stoat#256): <c>dirty</c>, the tree had uncommitted changes. A
+    /// person may accept it as it stands (<see cref="StalePassAccepted"/>); null for every other gate.</summary>
     public string? StalePass { get; init; }
 
     /// <summary>Who accepted the gate's stale pass as it stands (stoat#256), while that pass is still its newest; null otherwise.</summary>
@@ -452,14 +436,11 @@ public record PlanStatusView(
     /// <summary>The agent session leading the plan's run, and whether the probe sees it alive (stoat#120), or null.</summary>
     public Leads.PlanLeadView? Lead { get; init; }
 
-    /// <summary>The plan's runner (stoat#176): <c>none</c> registered, or its state, who paused it and when, its parallelism
-    /// and the slots in use. What a supervising agent reads before it waits on a launch.</summary>
-    public PlanRunners.PlanRunnerSummary Runner { get; init; } = PlanRunners.PlanRunnerSummary.None;
-
     /// <summary>The session limits that apply to this plan (stoat#197): the machine's, and each of its repositories'.</summary>
     public IReadOnlyList<Claims.SessionLimitView> Limits { get; init; } = [];
 
-    /// <summary>The machine kept for an exclusive node (stoat#221), in whichever plan it is: the same on every plan, since it holds them all.</summary>
+    /// <summary>The machine kept for the exclusive node that holds a claim (stoat#221), in whichever plan it is: the same on every plan,
+    /// since it holds them all.</summary>
     public Claims.MachineReservationView? Reservation { get; init; }
 
     /// <summary>The resources the whole machine shares (stoat#191), each with its capacity and who holds it: the same on every plan, since they hold
@@ -472,11 +453,7 @@ public record PlanStatusView(
     /// <summary>What the plan needs from a person, grouped by action (stoat#196), or null when it needs nothing.</summary>
     public Plans.PlanNeedsView? Needs { get; init; }
 
-    /// <summary>One row per repository the plan touches, with or without a runner (stoat#198): what <see cref="Runner"/> cannot say on a plan
-    /// that has several.</summary>
-    public IReadOnlyList<PlanRunners.PlanRunnerRow> Runners { get; init; } = [];
-
-    /// <summary>Every repository the plan's cards name, upstream first (stoat#240): the order of <see cref="Runners"/> and of the plan page's bands.</summary>
+    /// <summary>Every repository the plan's cards name, upstream first (stoat#240): the order of the plan page's bands.</summary>
     public IReadOnlyList<string> RepositoryOrder { get; init; } = [];
 
     /// <summary>Why Stoat cannot read GitHub right now (stoat#151, #168): no token, a spent rate limit and when it resets,
@@ -589,10 +566,6 @@ public static class PlanStatus
             }
         }
 
-        // Gates their release branch has moved past that nothing waits on any more (stoat#256): read before the walk, since a gate is
-        // derived before its dependents.
-        var settled = settledGates(ordered, dependents, stores);
-
         var views = new Dictionary<string, NodeStatusView>();
         var repositoryOf = plans.ToDictionary(x => x.Slug, x => RepositoryAttribution.ForPlan(x.Document!, stores.Repositories));
         var doneKeys = new HashSet<string>();
@@ -623,7 +596,7 @@ public static class PlanStatus
                 : [];
             var view = statusOf(plan.Slug, node, entry.Deps, stores, published, key => byKey.GetValueOrDefault(key)?.Node,
                 plan.Document!.AssertionsAllowed.ContainsKey(node.Id), plan.Document.ReverifyRequested.GetValueOrDefault(node.Id),
-                plan.Document.PinBranchFor(node), plan.Document, newest, settled);
+                plan.Document.PinBranchFor(node), plan.Document, newest);
             view = withBumpPr(node, view, plan.Document, stores);
             view = withLinkedPrs(node, view, plan.Document, stores);
             if (node.Repo is { } brokeRepo && view.Prs is { Count: > 0 } && GitHub.BaseBreaks.Of(view, brokeRepo, fixBriefs) is { } broke)
@@ -777,7 +750,6 @@ public static class PlanStatus
                 CloudMarkable = Plans.CloudAgent.Takes(node.Kind) && view.Status != "done",
                 AssertionsAllowed = plan.Document!.AssertionsAllowed.GetValueOrDefault(node.Id),
                 PersonNote = plan.Document!.Notes.LastOrDefault(x => x.NodeId == node.Id),
-                WaitingOn = ready ? stores.ResourceWaits.For(plan.Slug, node.Id) : null,
                 Unmet = node.DependsOn.Where(d => !doneKeys.Contains(PlanRefs.Resolve(plan.Slug, d))).ToArray() is { Length: > 0 } unmet ? unmet : null,
                 // The effective policy: an issue or pr node with none set is reviewed by a person, and
                 // saying null left the default out of everything that asks "is this manual-review?".
@@ -796,12 +768,12 @@ public static class PlanStatus
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
-            // Read last, over everything stamped above: the claim, the go-ahead, the cloud mark and the resource waits (stoat#176).
+            // Read last, over everything stamped above: the claim, the go-ahead and the cloud mark (stoat#176).
             var attempts = stores.Claims.Latest(plan.Slug, node.Id);
             var spent = attempts is { CostedAttempts: > 0 } costed ? costed.SpentUsd : (double?)null;
             var launched = stamped with
             {
-                Launch = Plans.RunnerLaunch.For(plan.Slug, node, stamped, stores.PlanRunners.For(plan.Slug, node.Repo)),
+                Launch = Plans.NodeLaunches.For(node, stamped),
                 SpentUsd = spent,
                 Usage = attempts?.Usage is { Count: > 0 } usage ? usage : null,
                 FirstCallTokens = attempts?.FirstCallTokens
@@ -827,12 +799,12 @@ public static class PlanStatus
             // document's order is the author's narrative.
             var own = document.Nodes.Select(n => views[PlanRefs.Qualify(plan.Slug, n.Id)]).ToArray();
 
-            // Stamped here because it needs every node's claim. It outranks a free runner slot, and says who is in the way (stoat#181).
+            // Stamped here because it needs every node's claim, and says who is in the way (stoat#181).
             var agentCap = Plans.AgentCap.Of(document.AgentCap, own);
             if (agentCap is { Full: true })
             {
                 var refusal = new Claims.ClaimCapRefusal(agentCap.Cap, agentCap.Holders);
-                own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.Slot }
+                own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next }
                     ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.AgentCap, $"ready, and {refusal.Reason}") }
                     : x).ToArray();
             }
@@ -847,8 +819,8 @@ public static class PlanStatus
                 }
                 : x).ToArray();
 
-            // Stamped like the cap, needing every plan's claims. It outranks a free runner slot, and says who set it (stoat#197).
-            own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.Slot or Plans.LaunchReasons.AgentCap }
+            // Stamped like the cap, needing every plan's claims, and says who set it (stoat#197).
+            own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.AgentCap }
                     && limits.FirstOrDefault(l => l.Full && LimitApplies(l, ownerOf(document.FindNode(x.Id), stores.Repositories))) is { } full
                 ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.SessionLimit, full.Sentence) }
                 : x).ToArray();
@@ -859,7 +831,7 @@ public static class PlanStatus
                     ? Claims.MachineResources.Stamp(x, Claims.MachineResources.Blocking(machineResources, used, plan.Slug, node.Id), stores.Gates.AsOf)
                     : x).ToArray();
 
-            // Last: an exclusive node holds every plan's launches, whatever else had room for them (stoat#221).
+            // Last: an exclusive node holds every plan's ready nodes, whatever else had room for them (stoat#221).
             if (reservation is not null) own = own.Select(x => Claims.MachineReservation.Stamp(x, plan.Slug, reservation)).ToArray();
 
             stampedPlans.Add((plan, own, agentCap));
@@ -872,14 +844,8 @@ public static class PlanStatus
             foreach (var node in own) finals[PlanRefs.Qualify(plan.Slug, node.Id)] = node;
         }
 
-        var calloutsByKey = plans
-            .SelectMany(plan => stores.PlanRunners.All(plan.Slug).Where(r => r.Connected).SelectMany(r => r.Callouts)
-                .Where(c => c.Node is not null)
-                .Select(c => (Key: PlanRefs.Qualify(plan.Slug, c.Node!), c.Kind)))
-            .GroupBy(x => x.Key, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => (IReadOnlyCollection<string>)g.Select(x => x.Kind).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
         var depsByKey = entries.ToDictionary(x => x.Key, x => x.Deps);
-        finals = Plans.NodeStances.Stamp(finals, depsByKey, dependents, calloutsByKey, stores.GitHubProblem is not null);
+        finals = Plans.NodeStances.Stamp(finals, depsByKey, dependents, stores.GitHubProblem is not null);
 
         NodeStatusView[] borrowedOf(PlanDocument document) => document.Nodes
             .SelectMany(n => n.DependsOn)
@@ -905,7 +871,6 @@ public static class PlanStatus
             var borrowed = borrowedOf(document);
 
             var repositoryOrder = repositoryOrders[plan.Slug];
-            var runnerRows = PlanRunners.PlanRunnerRows.For(document, own, stores.PlanRunners.All(plan.Slug), stores.Repositories, repositoryOrder);
 
             result[plan.Slug] = new PlanStatusView(
                 plan.Slug,
@@ -919,12 +884,10 @@ public static class PlanStatus
                 Repositories = pills(own),
                 Live = own.Any(x => x.ClaimHealth == Sessions.ClaimHealth.Held),
                 Lead = Leads.QuestionRouting.View(document.Lead, stores.Sessions),
-                Runner = stores.PlanRunners.For(plan.Slug),
-                Runners = runnerRows,
                 RepositoryOrder = repositoryOrder,
-                Needs = Plans.PlanNeeds.For(plan.Slug, own, runnerRows, document.RealizeIssues),
+                Needs = Plans.PlanNeeds.For(own, document.RealizeIssues),
                 RealizeIssues = document.RealizeIssues,
-                Limits = limits.Where(x => x.Scope == Claims.SessionLimit.Machine || runnerRows.Any(r => string.Equals(r.Repository, x.Scope, StringComparison.OrdinalIgnoreCase))).ToList(),
+                Limits = limits.Where(x => x.Scope == Claims.SessionLimit.Machine || document.Repos.Values.Concat(repositoryOrder).Contains(x.Scope, StringComparer.OrdinalIgnoreCase)).ToList(),
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
                     ? stores.GitHubProblem
                     : null,
@@ -993,44 +956,6 @@ public static class PlanStatus
         static DateTimeOffset later(DateTimeOffset? a, DateTimeOffset b) => a is { } x && x > b ? x : b;
     }
 
-    /// <summary>
-    /// The gates whose pass a runner measured behind its release branch and that nothing waits on (stoat#256): no dependent, or every
-    /// direct dependent done. Such a pass is said ("22 behind main") and never re-arms the gate, or every merge to main would verify every
-    /// finished gate again for good. Only those gates' dependents are derived, ahead of the walk and on their own observations, which is
-    /// all a done status needs; one that cannot be told done here (a consume reading a release the walk has not reached) keeps the
-    /// gate stale, the refusing side. Empty, and nothing derived, while no gate is measured behind.
-    /// </summary>
-    private static HashSet<string> settledGates(IReadOnlyList<Entry> ordered, Dictionary<string, List<string>> dependents, ObservationStores stores)
-    {
-        var settled = new HashSet<string>(StringComparer.Ordinal);
-        var behind = ordered
-            .Where(x => x.Node.Kind == PlanNodeKind.TestRunGate && stores.GateProofs.For(x.Plan.Slug, x.Node.Id) is { Behind: > 0 })
-            .ToList();
-        if (behind.Count == 0) return settled;
-
-        var byKey = ordered.ToDictionary(x => x.Key);
-        var scratch = new Dictionary<string, (string Package, PackageVersion Version)>();
-        foreach (var gate in behind)
-        {
-            if (dependents[gate.Key].All(key => byKey.TryGetValue(key, out var dependent) && doneWithout(dependent)))
-                settled.Add(gate.Key);
-        }
-
-        return settled;
-
-        bool doneWithout(Entry entry)
-        {
-            var document = entry.Plan.Document!;
-            if (document.MarkedDone.ContainsKey(entry.Node.Id) && Plans.PersonNode.Is(entry.Node)) return true;
-            if (entry.Node.Kind == PlanNodeKind.Issue && stores.Claims.Latest(entry.Plan.Slug, entry.Node.Id)?.Scope is { } scope)
-                return document.PartialAccepted.GetValueOrDefault(entry.Node.Id) is { } accepted && accepted.At >= scope.At;
-
-            return statusOf(entry.Plan.Slug, entry.Node, entry.Deps, stores, scratch, key => byKey.GetValueOrDefault(key)?.Node,
-                document.AssertionsAllowed.ContainsKey(entry.Node.Id), document.ReverifyRequested.GetValueOrDefault(entry.Node.Id),
-                document.PinBranchFor(entry.Node), document).Status == "done";
-        }
-    }
-
     private static HashSet<string> transitiveDependents(string key, Dictionary<string, List<string>> dependents)
     {
         var reach = new HashSet<string>();
@@ -1084,8 +1009,7 @@ public static class PlanStatus
         Plans.AgentApproval? reverifyAsked = null,
         PinBranch branch = default,
         PlanDocument? document = null,
-        IReadOnlyList<PackageVersion>? shipped = null,
-        IReadOnlySet<string>? settledGates = null)
+        IReadOnlyList<PackageVersion>? shipped = null)
     {
         return node.Kind switch
         {
@@ -1093,8 +1017,7 @@ public static class PlanStatus
             PlanNodeKind.Publish => publishNode(plan, node, stores, published, document),
             PlanNodeKind.Consume => consumeNode(node, resolvedDeps, stores.Pins, published, resolveNode, branch, stores.GitHubProblem, shipped)
                 is var consumed && document is not null ? withPin(plan, node, consumed, resolvedDeps, resolveNode, stores, branch, document) : consumed,
-            PlanNodeKind.TestRunGate => rearmed(plan, node, stores, reverifyAsked, document?.StalePassAccepted.GetValueOrDefault(node.Id),
-                settledGates?.Contains(PlanRefs.Qualify(plan, node.Id)) == true,
+            PlanNodeKind.TestRunGate => rearmed(reverifyAsked, document?.StalePassAccepted.GetValueOrDefault(node.Id),
                 gateNode(plan, node, stores, assertionsAllowed, reverifyAsked)),
             PlanNodeKind.Slice => sliceNode(plan, node, stores.Specs),
             PlanNodeKind.Person => bare(node, "open", null, "a person does this"),
@@ -1533,43 +1456,21 @@ public static class PlanStatus
     /// stronger one has spoken — a green exec run never outvotes a red Bobcat run.
     /// </summary>
     /// <summary>
-    /// A done gate made <c>stale</c>, and so ready again, when what it verified is no longer what there is (stoat#124):
-    /// a person asked for it to be verified again after its last pass, or it re-verifies on branch change and its
-    /// runner sees the integration branch's tree is not the one it passed on. The evidence stands; only its reach ends.
+    /// A done gate made <c>stale</c>, and so ready again, when its pass no longer stands for what a done gate says: a person asked for it
+    /// to be verified again after its last pass (stoat#124), or it passed on a tree with uncommitted changes (stoat#256). The evidence
+    /// stands; only its reach ends.
     /// </summary>
     /// <param name="accepted">A person's acceptance of a stale pass as it stands (stoat#256): it counts for a pass from before it.</param>
-    /// <param name="settled">Nothing waits on the gate any more (every dependent is done, or it has none), so its release branch moving
-    /// past it is said and never re-arms it: a pass behind main would otherwise go stale, and be verified again, on every merge for good.</param>
-    private static NodeStatusView rearmed(string plan, PlanNode node, ObservationStores stores, Plans.AgentApproval? asked,
-        Plans.AgentApproval? accepted, bool settled, NodeStatusView gate)
+    private static NodeStatusView rearmed(Plans.AgentApproval? asked, Plans.AgentApproval? accepted, NodeStatusView gate)
     {
         if (gate.Status != "done") return gate;
-
-        // How far the release branch has moved past what it proved (stoat#228): said, so a stale proof is never a bare ✓.
-        if (gate.Proof is { } proof && stores.GateProofs.For(plan, node.Id) is { } measured
-            && string.Equals(measured.Commit, proof.Commit, StringComparison.OrdinalIgnoreCase))
-        {
-            gate = gate with
-            {
-                Proof = proof with { Branch = measured.Branch, Behind = measured.Behind },
-                Detail = measured.Behind > 0
-                    ? $"{gate.Detail} — {measured.Branch} has moved {measured.Behind} commit{(measured.Behind == 1 ? "" : "s")} past it"
-                    : gate.Detail
-            };
-        }
 
         if (asked is not null && (gate.ObservedAt is not { } passed || passed <= asked.At))
             return gate with { Status = "stale", Detail = $"stale — {asked.By} asked for it to be verified again; its last pass is from before that" };
 
-        if (node.Reverify == ReverifyPolicy.OnBranchChange && gate.ProvenAt is { } proven
-            && stores.StaleGates.For(plan, node.Id) is { } stale && string.Equals(stale.ProvenAt, proven, StringComparison.OrdinalIgnoreCase))
-        {
-            return gate with { Status = "stale", Detail = $"stale — verified at {shortSha(proven)}, the branch is now at {shortSha(stale.Head)}" };
-        }
-
-        // A pass on a dirty tree, or behind the branch it releases from while something still waits on it, proves less than a ✓ says
-        // (stoat#256, net11 gotcha 16): stale, and ready again, unless a person accepted that very pass as it stands.
-        if (gate.Proof is { } proved && staleReasons(proved, settled) is { } why)
+        // A pass on a dirty tree proves less than a ✓ says (stoat#256): stale, and ready again, unless a person accepted that very pass
+        // as it stands.
+        if (gate.Proof is { Dirty: true } proved)
         {
             if (accepted is not null && gate.ObservedAt is { } passedAt && passedAt <= accepted.At)
             {
@@ -1583,32 +1484,15 @@ public static class PlanStatus
             return gate with
             {
                 Status = "stale",
-                StalePass = why,
-                Detail = $"stale — {proved.Describe()}: {staleSentence(proved, settled)}; a person may accept it as it stands",
-                // The steps it passed prove what the gate does not, so none of them reads passed to the worker the runner relaunches.
+                StalePass = "dirty",
+                Detail = $"stale — {proved.Describe()}: it passed with uncommitted changes in the tree, which no commit carries; a person may accept it as it stands",
+                // The steps it passed prove what the gate does not, so none of them reads passed to whoever runs it next.
                 Steps = gate.Steps?.Select(x => x.State == "passed" ? x with { State = "stale" } : x).ToList()
             };
         }
 
         return gate;
     }
-
-    private static string? staleReasons(Gates.GateProofView proof, bool settled)
-    {
-        var reasons = new List<string>();
-        if (proof.Dirty) reasons.Add("dirty");
-        if (proof.Behind > 0 && !settled) reasons.Add("behind");
-        return reasons.Count > 0 ? string.Join(",", reasons) : null;
-    }
-
-    private static string staleSentence(Gates.GateProofView proof, bool settled)
-        => string.Join(", and ", new[]
-        {
-            proof.Dirty ? "it passed with uncommitted changes in the tree, which no commit carries" : null,
-            proof.Behind > 0 && !settled ? $"{proof.Branch} has moved {proof.Behind} commit{(proof.Behind == 1 ? "" : "s")} past it" : null
-        }.OfType<string>());
-
-    private static string shortSha(string sha) => sha[..Math.Min(7, sha.Length)];
 
     /// <summary>
     /// A review node (stoat#125): waiting until its agent submits findings, then waiting on a PERSON for each one, then on

@@ -2,7 +2,6 @@
 #pragma warning disable
 using Microsoft.AspNetCore.Routing;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using System;
 using System.Linq;
@@ -17,15 +16,13 @@ namespace Internal.Generated.WolverineHandlers
     {
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
         private readonly Stoat.Coordination.Observations.IObservationReader _observationReader;
-        private readonly Stoat.Coordination.PlanRunners.PlanRunnerRegistry _planRunnerRegistry;
         private readonly Stoat.Coordination.Plans.IPlanReader _planReader;
         private readonly Wolverine.Runtime.IWolverineRuntime _wolverineRuntime;
 
-        public POST_api_plans_slug_nodes_id_conversation(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, Stoat.Coordination.Observations.IObservationReader observationReader, Stoat.Coordination.PlanRunners.PlanRunnerRegistry planRunnerRegistry, Stoat.Coordination.Plans.IPlanReader planReader, Wolverine.Runtime.IWolverineRuntime wolverineRuntime) : base(wolverineHttpOptions)
+        public POST_api_plans_slug_nodes_id_conversation(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, Stoat.Coordination.Observations.IObservationReader observationReader, Stoat.Coordination.Plans.IPlanReader planReader, Wolverine.Runtime.IWolverineRuntime wolverineRuntime) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
             _observationReader = observationReader;
-            _planRunnerRegistry = planRunnerRegistry;
             _planReader = planReader;
             _wolverineRuntime = wolverineRuntime;
         }
@@ -54,7 +51,7 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await Stoat.Coordination.Plans.ConversationEndpoints.Reply(slug, id, request, _planReader, _observationReader, messageContext, _planRunnerRegistry, httpContext.RequestAborted).ConfigureAwait(false);
+            var result = await Stoat.Coordination.Plans.ConversationEndpoints.Reply(slug, id, request, _planReader, _observationReader, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
             await result.ExecuteAsync(httpContext).ConfigureAwait(false);
             

@@ -3,7 +3,6 @@ using Stoat.Coordination.Gates;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Memories;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Repositories;
 
 namespace Stoat.Coordination.Plans;
@@ -20,14 +19,6 @@ public record NodeNeighbour(string Plan, string Id, string Title, string Kind, s
 public record NodeClaimDetail(
     string Agent, DateTimeOffset ClaimedAt, DateTimeOffset ExpiresAt, DateTimeOffset LastActivityAt, bool Live, bool Released,
     string? Session, string? Note, IReadOnlyList<ClaimStep> Steps);
-
-/// <summary>
-/// What the plan's resident runner says about this node (stoat#139), from its last report: whether an agent of it is
-/// running the node now, the callouts about the node (each with what to do), and the way back into the agent's own
-/// context when a callout carries one. A runner that is not connected reports nothing current, as on the plan page.
-/// </summary>
-public record NodeRunnerDetail(
-    string RunnerId, string State, bool Connected, bool Running, IReadOnlyList<PlanRunnerCallout> Callouts, AgentResume? Resume);
 
 /// <summary>A memory an agent starting this node would want, by title (stoat#139): <c>get_memory</c> reads it whole.</summary>
 public record NodeMemory(string MemoryId, string Title, string Scope, string Kind, DateTimeOffset UpdatedAt);
@@ -63,7 +54,6 @@ public record NodeDetailView(
     IReadOnlyList<ClaimQuestion> Questions,
     IReadOnlyList<PlanNote> Notes,
     IReadOnlyList<GateRun> GateRuns,
-    NodeRunnerDetail? Runner,
     IReadOnlyList<TimelineEntry> Timeline,
     NodeRecall Recall);
 
@@ -86,7 +76,7 @@ public static class NodeDetails
     /// </summary>
     public static async Task<NodeDetailView?> LoadAsync(
         string slug, string id, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store,
-        PlanRunnerRegistry? runners, IMemoryReader? memories, CancellationToken ct)
+        IMemoryReader? memories, CancellationToken ct)
     {
         var registry = await plans.LoadAsync(ct);
         var plan = registry.Find(slug);
@@ -111,10 +101,7 @@ public static class NodeDetails
             }
         }
 
-        var runner = runners?.All().Where(x => x.Plan == slug)
-            .OrderByDescending(x => x.Connected).ThenByDescending(x => x.RegisteredAt).FirstOrDefault();
-
-        return Build(registry, statuses, stores, slug, id, timeline, runner, recalled);
+        return Build(registry, statuses, stores, slug, id, timeline, recalled);
     }
 
     /// <summary>
@@ -156,7 +143,6 @@ public static class NodeDetails
         string slug,
         string id,
         IReadOnlyList<TimelineEntry> timeline,
-        PlanRunnerView? runner,
         IReadOnlyList<MemoryRecord> memories)
     {
         if (!statuses.TryGetValue(slug, out var status)) return null;
@@ -192,14 +178,6 @@ public static class NodeDetails
 
         var gateRuns = stores.Gates.For(slug, id)?.Runs.Values.OrderByDescending(x => x.StartedAt).ToList() ?? [];
 
-        NodeRunnerDetail? runnerDetail = null;
-        if (runner is not null)
-        {
-            var callouts = runner.Connected ? runner.Callouts.Where(x => x.Node == id).ToList() : [];
-            runnerDetail = new NodeRunnerDetail(runner.RunnerId, runner.State, runner.Connected,
-                runner.Connected && runner.Running.Contains(id), callouts, callouts.Select(x => x.Resume).FirstOrDefault(x => x is not null));
-        }
-
         var repository = RepositoryAttribution.For(node, stores.Repositories) ?? node.Repo;
         var recall = new NodeRecall(
             repository,
@@ -222,15 +200,13 @@ public static class NodeDetails
             latest?.Questions ?? [],
             plan!.Document!.Notes.Where(x => x.NodeId == id).ToList(),
             gateRuns,
-            runnerDetail,
             timeline.Where(x => x.Node == id).Take(TimelineLimit).ToList(),
             recall);
     }
 
     /// <summary>
     /// Why the node is or is not ready, in words (stoat#139): the card's "ready" badge with its reason. Presentation over
-    /// the derived status, in the derivation's own order: what the node is, then what it waits on, then what a person or a
-    /// runner holds it for.
+    /// the derived status, in the derivation's own order: what the node is, then what it waits on, then what holds it.
     /// </summary>
     public static string Readiness(NodeStatusView view, IReadOnlyList<NodeNeighbour> dependsOn)
     {
@@ -261,7 +237,7 @@ public static class NodeDetails
         if (view.WaitingOn is { Count: > 0 } resources) return $"ready, held back until {string.Join(", ", resources)} has room";
         if (view.ClaimedBy is { } agent) return $"ready, and {agent} holds it";
         if (view.Kind == "issue" && view.ApprovedForAgents is null && view.Approvable) return "ready, awaiting a go-ahead";
-        // Why the plan's runner is or is not launching it (stoat#176): paused, a full slot, no runner attached.
+        // Whether it is free to take, or what holds it (stoat#176): a machine resource, an exclusive node.
         if (view.Launch is { } launch) return launch.Detail;
         return "ready";
     }

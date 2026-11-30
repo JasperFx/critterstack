@@ -262,7 +262,7 @@ public class PersonControlsTests : IAsyncLifetime
         // The document has no word for either: a node that says so is refused, not quietly dropped.
         foreach (var key in new[] { "expedited: true", "expedite: true", "approved_for_agents: true" })
         {
-            var json = JsonDocument.Parse(await PlanTools.ImportPlan(_host.Bus, new Stoat.Coordination.PlanRunners.PlanRunnerRegistry(),
+            var json = JsonDocument.Parse(await PlanTools.ImportPlan(_host.Bus,
                 Document.Replace("    issue: 571", $"    issue: 571\n    {key}"), "agent-a", cancellationToken: ct)).RootElement;
             json.TryGetProperty("error", out _).ShouldBeTrue(key);
         }

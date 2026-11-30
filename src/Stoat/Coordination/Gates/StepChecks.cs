@@ -182,24 +182,13 @@ public static class StepChecks
 }
 
 /// <summary>
-/// Where a plan's steps can be checked (stoat#122): the checkout the author named, else a plan runner of
-/// this plan on this machine, whose project directory is a checkout of the work. Null when neither, and then
-/// nothing is checked.
+/// Where a plan's steps can be checked (stoat#122): the checkout the author named, when it is on this machine. Null otherwise,
+/// and then nothing is checked.
 /// </summary>
 public static class PlanCheckouts
 {
-    public static string? For(string plan, PlanRunners.PlanRunnerRegistry? runners, string? named)
-    {
-        if (!string.IsNullOrWhiteSpace(named)) return Directory.Exists(named) ? named : null;
-
-        return runners?.All()
-            .Where(x => x.Plan == plan && string.Equals(x.Host, Environment.MachineName, StringComparison.OrdinalIgnoreCase)
-                        && Directory.Exists(x.ProjectDir))
-            .OrderByDescending(x => x.Connected)
-            .ThenByDescending(x => x.RegisteredAt)
-            .Select(x => x.ProjectDir)
-            .FirstOrDefault();
-    }
+    public static string? For(string? named)
+        => !string.IsNullOrWhiteSpace(named) && Directory.Exists(named) ? named : null;
 
     /// <summary>The step warnings for what a planning command left in place: one node's, or every gate's.</summary>
     public static IReadOnlyList<string> Warnings(Plans.PlanCommandResult result, string? node, string? checkout)

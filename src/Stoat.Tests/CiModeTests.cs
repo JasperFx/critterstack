@@ -43,7 +43,6 @@ public class CiModeTests : IAsyncLifetime
         off.Reason.ShouldBe("Actions queue");
         off.GateCommand.ShouldBe("./build.sh CommitGate");
         off.Scope.ShouldBe("src/Http → dotnet test src/Http/Wolverine.Http.Tests");
-        status.Runners!.Single(x => x.Repository == "JasperFx/wolverine").CiOff.ShouldNotBeNull();
 
         (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new SetRepositoryCiMode("JasperFx/wolverine", true, "Actions queue", "jeremy"), ct)).EventsAppended.ShouldBe(0);
         (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new SetRepositoryCiMode("JasperFx/wolverine", false, null, "jeremy"), ct)).EventsAppended.ShouldBe(1);

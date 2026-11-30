@@ -56,22 +56,4 @@ public class PlanResourcesTests : IAsyncLifetime
         (await send(new DeclarePlanResources("outbox", new Dictionary<string, int> { ["postgres"] = 2, ["sqlserver"] = 1 }, "jeremy"))).EventsAppended.ShouldBe(1);
         (await _host.Plans.LoadAsync(ct)).Find("outbox")!.Document!.Resources["postgres"].ShouldBe(2);
     }
-
-    [Fact]
-    public void a_ready_node_a_runner_holds_back_says_what_it_waits_on_and_stays_ready()
-    {
-        var plan = new RegisteredPlan("outbox", PlanSource.Store, PlanParser.Parse(Document).Document, null, DateTimeOffset.UtcNow, []);
-        var runs = new BobcatStatusCache();
-        runs.Upsert(new BobcatObservation([], null, DateTimeOffset.UtcNow));
-        var stores = ObservationStores.Empty() with
-        {
-            Runs = runs,
-            ResourceWaits = new ResourceWaitCache([("outbox", "marten", ["postgres"])])
-        };
-
-        var marten = PlanStatus.For(plan, stores).Nodes.Single(x => x.Id == "marten");
-        marten.WaitingOn.ShouldBe(["postgres"]);
-        marten.Ready.ShouldBeTrue();
-        marten.Status.ShouldBe("waiting");
-    }
 }

@@ -1,4 +1,3 @@
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Gates;
 using Microsoft.AspNetCore.Mvc;
 using Stoat.Coordination.Observations;
@@ -199,14 +198,14 @@ public static class PlanEndpoints
     /// there to hear them. <c>?by=</c> names who is importing.
     /// </summary>
     [WolverinePut("/api/plans/{slug}")]
-    public static async Task<IResult> Import(string slug, HttpRequest request, [NotBody] IMessageBus bus, [NotBody] PlanRunnerRegistry runners)
+    public static async Task<IResult> Import(string slug, HttpRequest request, [NotBody] IMessageBus bus)
     {
         using var reader = new StreamReader(request.Body);
         var yaml = await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
         var by = request.Query["by"].FirstOrDefault() ?? DefaultBy;
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(slug, yaml, by), request.HttpContext.RequestAborted);
-        return respond(result, warnings: PlanCheckouts.Warnings(result, null, PlanCheckouts.For(slug, runners, request.Query["checkout"].FirstOrDefault())));
+        return respond(result, warnings: PlanCheckouts.Warnings(result, null, PlanCheckouts.For(request.Query["checkout"].FirstOrDefault())));
     }
 
     /// <summary>Archive — out of the active set; the history stays. <c>?by=</c> names who.</summary>
@@ -216,20 +215,20 @@ public static class PlanEndpoints
             new ArchivePlan(slug, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
 
     [WolverinePost("/api/plans/{slug}/nodes")]
-    public static async Task<IResult> AddNode(string slug, PlanNodeRequest request, IMessageBus bus, PlanRunnerRegistry runners, CancellationToken ct)
+    public static async Task<IResult> AddNode(string slug, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         var result = await bus.InvokeAsync<PlanCommandResult>(new AddPlanNode(slug, request.Node, request.By ?? DefaultBy), ct);
-        return respond(result, created: true, PlanCheckouts.Warnings(result, request.Node.Id, PlanCheckouts.For(slug, runners, request.Checkout)));
+        return respond(result, created: true, PlanCheckouts.Warnings(result, request.Node.Id, PlanCheckouts.For(request.Checkout)));
     }
 
     [WolverinePut("/api/plans/{slug}/nodes/{id}")]
-    public static async Task<IResult> ChangeNode(string slug, string id, PlanNodeRequest request, IMessageBus bus, PlanRunnerRegistry runners, CancellationToken ct)
+    public static async Task<IResult> ChangeNode(string slug, string id, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         request.Node.Id ??= id;
         if (request.Node.Id != id) return Results.BadRequest(new { errors = new[] { $"the body names node '{request.Node.Id}' but the route names '{id}'" } });
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, request.Node, request.By ?? DefaultBy), ct);
-        return respond(result, warnings: PlanCheckouts.Warnings(result, id, PlanCheckouts.For(slug, runners, request.Checkout)));
+        return respond(result, warnings: PlanCheckouts.Warnings(result, id, PlanCheckouts.For(request.Checkout)));
     }
 
     /// <summary>The plan's shared resources and their capacities, replaced whole (stoat#101).</summary>

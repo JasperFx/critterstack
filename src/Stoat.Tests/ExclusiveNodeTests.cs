@@ -6,7 +6,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Wolverine;
 
 namespace Stoat.Tests;
@@ -60,19 +59,6 @@ public class ExclusiveNodeTests : IAsyncLifetime
     private Task release(string plan, string node, string agent = "worker")
         => _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor(plan, node), agent), ct);
 
-    /// <summary>The statuses with a runner in each plan, so a ready node's launch reads as a runner would act on it.</summary>
-    private async Task<IReadOnlyDictionary<string, PlanStatusView>> withRunners(params string[] plans)
-    {
-        var runners = new PlanRunnerRegistry(TimeProvider.System, gone: _ => false);
-        foreach (var plan in plans)
-            runners.Register(new PlanRunnerRegistration($"{plan}-1", plan, "/code/marten", "JasperFx/marten", "box", 4242, false));
-        var stores = await _host.Reader.LoadAsync(ct) with
-        {
-            PlanRunners = new PlanRunnerStateCache(runners.ByPlan(), plans.ToDictionary(x => x, x => runners.All().Where(r => r.Plan == x).ToList() as IReadOnlyList<PlanRunnerView>))
-        };
-        return PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), stores);
-    }
-
     [Fact]
     public async Task another_agent_never_claims_while_an_exclusive_node_holds_the_machine()
     {
@@ -115,40 +101,29 @@ public class ExclusiveNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task an_exclusive_node_the_runner_would_not_launch_reserves_nothing()
+    public async Task a_ready_exclusive_node_nobody_holds_reserves_nothing()
     {
         await seed();
 
-        // No runner: nothing would launch it, so it holds nobody back.
+        // Ready, and nobody has claimed it: it holds nobody back.
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("stress", Stress, "seed"), ct)).Succeeded.ShouldBeTrue();
         PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["work"].Reservation.ShouldBeNull();
         (await claim("work", "build")).Succeeded.ShouldBeTrue();
     }
 
     [Fact]
-    public async Task a_ready_exclusive_node_a_runner_would_launch_holds_every_other_launch()
+    public async Task an_exclusive_node_holding_a_claim_holds_every_other_ready_node()
     {
         await seed();
+        PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["stress"].Nodes.Single().Launch!.Reason.ShouldBe(LaunchReasons.Next);
+        (await claim("stress", "stress", "stresser")).Succeeded.ShouldBeTrue();
 
-        var statuses = await withRunners("work", "stress");
+        var statuses = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct));
 
         statuses["work"].Reservation!.Node.ShouldBe("stress");
-        statuses["work"].Nodes.Single(x => x.Id == "build").Launch!.Reason.ShouldBe(LaunchReasons.Exclusive);
-        statuses["stress"].Nodes.Single().Launch!.Reason.ShouldBe(LaunchReasons.Next);
-    }
-
-    [Fact]
-    public async Task a_held_exclusive_node_says_what_it_is_waiting_for()
-    {
-        await seed();
-        (await claim("work", "build")).Succeeded.ShouldBeTrue();
-
-        var statuses = await withRunners("work", "stress");
-
-        var launch = statuses["stress"].Nodes.Single().Launch!;
-        launch.Reason.ShouldBe(LaunchReasons.Draining);
-        launch.Detail.ShouldContain("1 other piece of work is still running (worker on work/build)");
-        statuses["work"].Nodes.Single(x => x.Id == "suite").Launch!.Detail.ShouldContain("which runs alone once 1 other piece of work finishes");
+        var build = statuses["work"].Nodes.Single(x => x.Id == "build").Launch!;
+        build.Reason.ShouldBe(LaunchReasons.Exclusive);
+        build.Detail.ShouldBe("ready, but the machine is reserved for stress/stress, which is running alone");
     }
 
     [Fact]

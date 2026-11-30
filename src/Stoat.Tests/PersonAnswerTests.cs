@@ -6,7 +6,6 @@ using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Sessions;
 using Stoat.Coordination.Notifications;
@@ -102,7 +101,7 @@ public class PersonAnswerTests : IAsyncLifetime
         await _host.Bus.InvokeAsync<ClaimQuestionResult>(new AskPerson(Key, "worker", "Which?", Needs: QuestionNeeds.Person), ct);
 
         var answered = await ConversationEndpoints.Reply("bobcat", "dogfood", new ConversationReplyRequest("v2", "jeremy"), _host.Plans, _host.Reader,
-            _host.Bus, new PlanRunnerRegistry(), ct);
+            _host.Bus, ct);
 
         answered.ShouldBeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()!.StatusCode.ShouldBe(200);
         (await node()).Question.ShouldBeNull();
@@ -110,54 +109,24 @@ public class PersonAnswerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_reply_to_an_exited_agent_goes_to_the_runner_holding_its_question_and_is_kept_on_the_plan()
-    {
-        var registry = new PlanRunnerRegistry(gone: _ => false);
-        registry.Register(new PlanRunnerRegistration("bobcat-1", "bobcat", "/code/bobcat", "JasperFx/bobcat", "box", 1, false));
-        registry.Report("bobcat-1", new PlanRunnerStatus("running", [],
-            [new PlanRunnerCallout("question", "dogfood", "Question for a person: keep v1 or move to v2?", DateTimeOffset.UtcNow, Asked: true)]));
-        await using var listening = registry.Stream("bobcat-1", null, TimeSpan.FromMinutes(1), ct).GetAsyncEnumerator(ct);
-        var next = listening.MoveNextAsync();
-
-        var (commandId, error) = await NodeConversation.AnswerExitedAgentAsync(_host.Plans, registry, _host.Bus, "bobcat", "dogfood", "move to v2", "jeremy", ct);
-
-        error.ShouldBeNull();
-        (await next).ShouldBeTrue();
-        var command = listening.Current.ShouldNotBeNull();
-        command.CommandId.ShouldBe(commandId!.Value);
-        command.Kind.ShouldBe(PlanRunnerCommands.AnswerQuestion);
-        command.Node.ShouldBe("dogfood");
-        command.Text.ShouldBe("move to v2");
-
-        var relayed = (await stream(PlanRecord.KeyFor("bobcat"))).Select(x => x.Data).OfType<AgentAnswerRelayed>().Single();
-        relayed.Question.ShouldContain("keep v1 or move to v2");
-        relayed.By.ShouldBe("jeremy");
-    }
-
-    [Fact]
     public async Task a_reply_with_nothing_waiting_is_refused_and_records_nothing()
     {
-        var (commandId, error) = await NodeConversation.AnswerExitedAgentAsync(_host.Plans, new PlanRunnerRegistry(), _host.Bus, "bobcat", "dogfood", "v2", "jeremy", ct);
+        var error = await NodeConversation.AnswerKeptQuestionAsync(_host.Plans, _host.Bus, "bobcat", "dogfood", "v2", "jeremy", ct);
 
-        commandId.ShouldBeNull();
         error.ShouldNotBeNull().ShouldContain("nothing on 'bobcat/dogfood' is waiting");
         (await stream(PlanRecord.KeyFor("bobcat"))).ShouldNotContain(x => x.Data is AgentAnswerRelayed);
     }
-
-    // ------------------------------------------------------------------- the runner
 
     // ------------------------------------------------------------------- the lead relays
 
     [Fact]
     public async Task a_lead_relays_only_with_a_persons_name_and_only_as_the_plans_live_lead()
     {
-        var registry = new PlanRunnerRegistry();
-
-        var unnamed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader, registry,
+        var unnamed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
             "bobcat", "dogfood", "v2", "lead", "lead-session", cancellationToken: ct)).RootElement;
         unnamed.GetProperty("errors")[0].GetString()!.ShouldContain("relayFor");
 
-        var leaderless = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader, registry,
+        var leaderless = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
             "bobcat", "dogfood", "v2", "lead", "lead-session", relayFor: "jeremy", cancellationToken: ct)).RootElement;
         leaderless.GetProperty("errors")[0].GetString()!.ShouldContain("has no lead");
     }
@@ -171,25 +140,20 @@ public class PersonAnswerTests : IAsyncLifetime
         await claim();
         await _host.Bus.InvokeAsync<ClaimQuestionResult>(new AskPerson(Key, "worker", "Ship it?", Needs: QuestionNeeds.Person), ct);
 
-        var relayed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader, new PlanRunnerRegistry(),
+        var relayed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
             "bobcat", "dogfood", "yes", "lead", "lead-session", relayFor: "jeremy", cancellationToken: ct)).RootElement;
 
         relayed.TryGetProperty("error", out _).ShouldBeTrue();
         (await node()).Question.ShouldNotBeNull().Open.ShouldBeTrue();
     }
 
-    // ------------------------------------------------------------------- notifications
-
 }
 
 /// <summary>stoat#141's rules that need no host. Apart from <see cref="PersonAnswerTests"/> so they boot no host each.</summary>
 public class PersonAnswerRuleTests
 {
-    private static PlanRunnerCommand answer(string? node = "dogfood", string? text = "v2")
-        => new(Guid.NewGuid(), PlanRunnerCommands.AnswerQuestion, node, "jeremy", DateTimeOffset.UtcNow, text);
-
     [Fact]
-    public void one_conversation_holds_every_question_and_answer_and_the_agents_reply_in_order()
+    public void one_conversation_holds_every_question_and_answer_in_order()
     {
         var node = new PlanNode { Id = "dogfood", Kind = PlanNodeKind.TestRunGate, Title = "Dogfood", DependsOn = [] };
         var t = DateTimeOffset.Parse("2026-10-16T18:00:00Z");
@@ -202,17 +166,12 @@ public class PersonAnswerRuleTests
         {
             new(new AgentAnswerRelayed("dogfood", "Question for a person: which shape?", "v2", "jeremy", t.AddHours(2)), t.AddHours(2)),
         };
-        var runner = new PlanRunnerView("bobcat-1", "bobcat", "/code", null, "box", 1, "running", true, t, t, [], [], null, [],
-            Conversations: [new AgentConversation("dogfood", "which shape?", "v2", "jeremy", t.AddHours(2), false, "log tail", "Moved to v2.", t.AddHours(3))]);
-
-        var view = NodeConversation.Build("bobcat", node, null, claims, plan, runner);
+        var view = NodeConversation.Build("bobcat", node, null, claims, plan);
 
         view.Entries.Select(x => (x.Role, x.Kind)).ShouldBe([
-            ("agent", "asked"), ("agent", "stopped-waiting"), ("agent", "asked"), ("person", "answered"), ("agent", "reply")]);
+            ("agent", "asked"), ("agent", "stopped-waiting"), ("agent", "asked"), ("person", "answered")]);
         view.Entries[0].Text.ShouldContain("If nobody answers: v2");
-        view.Entries[^1].Text.ShouldBe("Moved to v2.");
         view.Waiting.ShouldBeNull();
-        view.Context.Tail.ShouldBe("log tail");
     }
 
     [Fact]

@@ -161,7 +161,6 @@ public class LeadTools
         IMessageBus bus,
         IPlanReader plans,
         IObservationReader observations,
-        Stoat.Coordination.PlanRunners.PlanRunnerRegistry runners,
         [Description("Plan slug.")] string plan,
         [Description("The node the question was asked on.")] string node,
         [Description("Your answer, with what the worker needs to act on it.")] string answer,
@@ -183,10 +182,10 @@ public class LeadTools
             if (!QuestionRouting.IsLive(lead, (await observations.LoadAsync(cancellationToken)).Sessions))
                 return toJson(new { error = "refused", errors = new[] { $"Stoat does not see session {session} alive, so it cannot act as the plan's lead" } });
 
-            var (commandId, error) = await NodeConversation.AnswerExitedAgentAsync(plans, runners, bus, plan, node, answer,
+            var error = await NodeConversation.AnswerKeptQuestionAsync(plans, bus, plan, node, answer,
                 $"{relayFor.Trim()} (relayed by {agent})", cancellationToken);
             return error is null
-                ? toJson(new { relayed = true, commandId, next = "the plan runner resumes the worker's session with it" })
+                ? toJson(new { relayed = true })
                 : toJson(new { error = "refused", errors = new[] { error } });
         }
 

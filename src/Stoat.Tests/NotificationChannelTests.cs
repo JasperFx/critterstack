@@ -4,7 +4,6 @@ using Shouldly;
 using Stoat.Coordination;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Notifications;
 
 namespace Stoat.Tests;
@@ -51,7 +50,7 @@ public class NotificationChannelTests
     [Fact]
     public void a_pr_waiting_for_review_and_a_node_of_yours_come_ready_each_notify_once_with_the_nodes_link()
     {
-        var (send, notified) = CalloutNotifier.Due(new HashSet<string>(), [], Settings, statuses: statuses());
+        var (send, notified) = CalloutNotifier.Due(new HashSet<string>(), Settings, statuses: statuses());
 
         var review = send.Single(x => x.Kind == "review");
         review.Detail.ShouldBe("PR #5370 waits for your review: Map 409 conflicts");
@@ -62,27 +61,27 @@ public class NotificationChannelTests
         // Only the person node that is READY: one still waiting on its dependency says nothing yet.
         send.Where(x => x.Kind == "person").Select(x => x.Node).ShouldBe(["ci-on"]);
 
-        CalloutNotifier.Due(notified, [], Settings, statuses: statuses()).Send.ShouldBeEmpty();
+        CalloutNotifier.Due(notified, Settings, statuses: statuses()).Send.ShouldBeEmpty();
     }
 
     [Fact]
     public void a_merged_pr_is_no_review_to_notify()
     {
-        CalloutNotifier.Due(new HashSet<string>(), [], Settings, statuses: statuses(merged: true)).Send.ShouldNotContain(x => x.Kind == "review");
+        CalloutNotifier.Due(new HashSet<string>(), Settings, statuses: statuses(merged: true)).Send.ShouldNotContain(x => x.Kind == "review");
     }
 
     [Fact]
     public void only_the_configured_kinds_are_read_from_the_statuses()
     {
         var questionsOnly = Settings with { Kinds = new HashSet<string> { "question" } };
-        CalloutNotifier.Due(new HashSet<string>(), [], questionsOnly, statuses: statuses()).Send.ShouldBeEmpty();
+        CalloutNotifier.Due(new HashSet<string>(), questionsOnly, statuses: statuses()).Send.ShouldBeEmpty();
     }
 
     [Fact]
     public void a_flood_is_the_most_urgent_few_and_one_summary_never_forty_notifications()
     {
-        var due = Enumerable.Range(1, 8).Select(x => new CalloutNotification("rel", $"n{x}", "review", "waits", "l", null, $"k{x}"))
-            .Append(new CalloutNotification("rel", "asks", "question", "an agent asks", "l", null, "q"))
+        var due = Enumerable.Range(1, 8).Select(x => new CalloutNotification("rel", $"n{x}", "review", "waits", "l", $"k{x}"))
+            .Append(new CalloutNotification("rel", "asks", "question", "an agent asks", "l", "q"))
             .ToList();
 
         var sent = CalloutNotifier.Batch(due, Settings);
@@ -98,7 +97,7 @@ public class NotificationChannelTests
     public void discord_gets_an_embed_with_the_plan_node_and_link_and_nothing_in_an_agents_words_pings_anyone()
     {
         var notification = new CalloutNotification("rel", "fix", "question", "@everyone should I merge?", "http://localhost:5526/plans/rel/nodes/fix",
-            "cd /w && claude --resume s1", "k", "Map 409 conflicts", "JasperFx/wolverine", "#7c3aed");
+            "k", "Map 409 conflicts", "JasperFx/wolverine", "#7c3aed");
 
         var json = JsonSerializer.SerializeToElement(DiscordNotification.Payload(notification));
 
@@ -108,7 +107,6 @@ public class NotificationChannelTests
         embed.GetProperty("url").GetString().ShouldBe("http://localhost:5526/plans/rel/nodes/fix");
         embed.GetProperty("color").GetInt32().ShouldBe(0x7c3aed);
         embed.GetProperty("fields").EnumerateArray().Select(x => x.GetProperty("value").GetString()).ShouldBe(["rel", "fix", "JasperFx/wolverine"]);
-        embed.GetProperty("footer").GetProperty("text").GetString().ShouldBe("Resume it: cd /w && claude --resume s1");
     }
 
     [Fact]
@@ -136,22 +134,8 @@ public class NotificationChannelTests
         TerminalNotifier.Find("/usr/bin:/bin", x => x == "/opt/homebrew/bin/terminal-notifier").ShouldBe("/opt/homebrew/bin/terminal-notifier");
         TerminalNotifier.Find("/usr/bin:/bin", _ => false).ShouldBeNull();
 
-        var arguments = TerminalNotifier.Arguments(new CalloutNotification("rel", "fix", "review", "d", "http://localhost:5526/plans/rel/nodes/fix", null, "rel/fix/review/5370"), "PR waits");
+        var arguments = TerminalNotifier.Arguments(new CalloutNotification("rel", "fix", "review", "d", "http://localhost:5526/plans/rel/nodes/fix", "rel/fix/review/5370"), "PR waits");
         arguments.ShouldBe(["-title", "Stoat", "-subtitle", "review · rel/fix", "-message", "PR waits",
             "-open", "http://localhost:5526/plans/rel/nodes/fix", "-group", "rel/fix/review/5370"]);
-    }
-
-    [Fact]
-    public void a_kinds_list_from_before_still_selects_a_callout_by_its_own_name()
-    {
-        var registry = new PlanRunnerView("rel-1", "rel", "/code/wolverine", null, "box", 4242, "running", true, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [],
-            [new PlanRunnerCallout("fix", "fix", "CI red on #5370", DateTimeOffset.UtcNow, null), new PlanRunnerCallout("review", "fix", "PR waits", DateTimeOffset.UtcNow, null)],
-            null, []);
-        var fixOnly = Settings with { Kinds = new HashSet<string> { "fix" } };
-
-        var sent = CalloutNotifier.Due(new HashSet<string>(), [registry], fixOnly).Send.ShouldHaveSingleItem();
-
-        sent.Kind.ShouldBe("review");
-        sent.Detail.ShouldBe("CI red on #5370");
     }
 }

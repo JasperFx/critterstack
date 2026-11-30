@@ -5,7 +5,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 using Wolverine;
 
@@ -75,18 +74,6 @@ public class MachineResourceTests : IAsyncLifetime
         return (runId, result);
     }
 
-    private async Task<IReadOnlyDictionary<string, PlanStatusView>> withRunners(params string[] plans)
-    {
-        var runners = new PlanRunnerRegistry(TimeProvider.System, gone: _ => false);
-        foreach (var plan in plans)
-            runners.Register(new PlanRunnerRegistration($"{plan}-1", plan, $"/code/{plan}", $"JasperFx/{plan}", "box", 4242, false));
-        var stores = await _host.Reader.LoadAsync(ct) with
-        {
-            PlanRunners = new PlanRunnerStateCache(runners.ByPlan(), plans.ToDictionary(x => x, x => runners.All().Where(r => r.Plan == x).ToList() as IReadOnlyList<PlanRunnerView>))
-        };
-        return PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), stores);
-    }
-
     [Fact]
     public async Task a_second_heavy_node_waits_while_light_work_carries_on()
     {
@@ -149,13 +136,12 @@ public class MachineResourceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_ready_heavy_node_says_who_holds_the_resource_and_the_runner_skips_it()
+    public async Task a_ready_heavy_node_says_who_holds_the_resource()
     {
         await seed();
         (await claim("polecat", "pc-gate", "polecat-worker")).Succeeded.ShouldBeTrue();
 
-        var statuses = await withRunners("polecat", "wolverine");
-        var wolverine = statuses["wolverine"];
+        var wolverine = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["wolverine"];
         var gate = wolverine.Nodes.Single(x => x.Id == "wv-gate");
         gate.Launch!.Reason.ShouldBe(LaunchReasons.MachineResource);
         gate.Launch.Detail.ShouldBe("ready, and waiting on heavy, held by polecat/pc-gate for under a minute");

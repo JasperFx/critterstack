@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Leads;
-using Stoat.Coordination.PlanRunners;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
@@ -97,7 +96,7 @@ public class NodeNeedsTests
             node("nothing", "done", ready: false),
         ];
 
-        var panel = PlanNeeds.For("cw", own, [])!.Actions.ToDictionary(x => x.Kind, x => x.Items.Select(i => i.Node).ToArray());
+        var panel = PlanNeeds.For(own)!.Actions.ToDictionary(x => x.Kind, x => x.Items.Select(i => i.Node).ToArray());
         var cards = own.SelectMany(x => PlanNeeds.Of(x).Select(need => (Need: need, x.Id)))
             .GroupBy(x => x.Need).ToDictionary(g => g.Key, g => g.Select(x => (string?)x.Id).ToArray());
 
@@ -112,7 +111,7 @@ public class NodeNeedsTests
         var both = node("both") with { Prs = [pr(1, "open"), pr(2, "open")] };
 
         PlanNeeds.Of(both).ShouldBe([NodeNeeds.Merge]);
-        PlanNeeds.For("cw", [both], [])!.Actions.Single().Count.ShouldBe(2);
+        PlanNeeds.For([both])!.Actions.Single().Count.ShouldBe(2);
     }
 
     [Fact]
@@ -150,19 +149,6 @@ public class NodeNeedsTests
 
         stamped(false).Needs.ShouldContain(NodeNeeds.Bind);
         stamped(true).Needs.ShouldNotContain(NodeNeeds.Bind);
-    }
-
-    [Fact]
-    public void starting_a_runner_stays_on_the_repository_and_never_reaches_a_node()
-    {
-        var status = PlanStatus.ForAll(new PlanRegistry([plan(issues("idle", 1))]), ObservationStores.Empty())["idle"];
-
-        var panel = PlanNeeds.For("idle", [node("a")], [new PlanRunnerRow("JasperFx/stoat", PlanRunnerRows.NoRunner, "", 1, 0, [], null, null)])!;
-        panel.Actions.Single().Kind.ShouldBe("start-runner");
-
-        NodeNeeds.All.ShouldNotContain("start-runner");
-        NodeNeeds.All.ShouldNotContain("start-paused");
-        status.Nodes.SelectMany(x => x.Needs).ShouldAllBe(x => NodeNeeds.All.Contains(x));
     }
 
     [Fact]

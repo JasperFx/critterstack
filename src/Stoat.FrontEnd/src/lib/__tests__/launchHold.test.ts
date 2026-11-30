@@ -9,12 +9,9 @@ describe('launchHold', () => {
     expect(launchHold({ ready: true, launch: null })).toBeNull()
   })
 
-  it('badges a node an exclusive node holds back, and the exclusive node waiting for the machine to drain (stoat#221)', () => {
+  it('badges a node an exclusive node holds back (stoat#221)', () => {
     const held = launchHold({ ready: true, launch: { reason: 'exclusive', detail: 'ready, but the machine is reserved for stress/stress, which is running alone' } })
     expect(held).toEqual({ kind: 'paused', label: 'machine reserved', title: 'ready, but the machine is reserved for stress/stress, which is running alone' })
-
-    const draining = launchHold({ ready: true, launch: { reason: 'draining', detail: 'ready, and waiting for the machine to drain' } })
-    expect(draining?.label).toBe('waiting to run alone')
   })
 
   it('badges a heavy node waiting for another plan\'s heavy work, and says who holds it (stoat#191)', () => {

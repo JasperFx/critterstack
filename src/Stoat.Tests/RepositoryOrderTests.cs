@@ -51,7 +51,6 @@ public class RepositoryOrderTests
         var plan = status(yaml);
 
         plan.RepositoryOrder.ShouldBe(["JasperFx/jasperfx", "JasperFx/marten", "JasperFx/fisher", "JasperFx/wolverine"]);
-        plan.Runners.Select(x => x.Repository).ShouldBe(plan.RepositoryOrder);
     }
 
     [Fact]

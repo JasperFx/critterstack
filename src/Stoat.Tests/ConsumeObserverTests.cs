@@ -115,30 +115,6 @@ public class PackagePinsTests
     }
 
     [Fact]
-    public void files_read_from_a_checkout_are_the_same_shape_as_the_wires()
-    {
-        var checkout = Path.Combine(Path.GetTempPath(), "stoat-pin-checkout", Guid.NewGuid().ToString("N"));
-        try
-        {
-            Directory.CreateDirectory(Path.Combine(checkout, "src"));
-            File.WriteAllText(Path.Combine(checkout, "src", "Directory.Packages.props"), CentralProps);
-            File.WriteAllText(Path.Combine(checkout, "src", "package.json"), """{ "dependencies": { "@jasperfx/x": "^1.0.0" } }""");
-
-            var files = PackagePins.ReadFiles(checkout, ["src/package.json", "src/missing.csproj"]);
-
-            // The conventional root file is absent, the src one present, the manifests by their repo-relative path.
-            files.Select(x => x.Path).ShouldBe(["src/Directory.Packages.props", "src/package.json"]);
-            PackagePins.FindPin(files, "JasperFx").ShouldBe(("2.37.0", "src/Directory.Packages.props"));
-            PackagePins.FindPinIn(files, "src/package.json", "@jasperfx/x").ShouldBe(("1.0.0", "src/package.json"));
-            PackagePins.FindPinIn(files, "src/missing.csproj", "JasperFx").ShouldBe((null, null));
-        }
-        finally
-        {
-            Directory.Delete(checkout, recursive: true);
-        }
-    }
-
-    [Fact]
     public void a_pin_on_a_branch_is_its_own_fact()
     {
         var cache = new PackagePinCache();
@@ -536,54 +512,6 @@ public class PinSweepTests : IDisposable
         pins.Find("JasperFx/bobcat", "JasperFx.Events.Sqlite").ShouldBeNull();
     }
 
-    [Fact]
-    public async Task a_run_plan_on_this_machine_owning_the_branchs_worktree_is_where_the_pin_is_read()
-    {
-        Directory.CreateDirectory(_plansPath);
-        File.WriteAllText(Path.Combine(_plansPath, "plan.yaml"), BranchPlan);
-
-        // The integration worktree run-plan prepared for 'net11', with the pin already moved there and pushed nowhere.
-        var worktree = Path.Combine(_plansPath, "bobcat-pins-integration");
-        Directory.CreateDirectory(worktree);
-        File.WriteAllText(Path.Combine(worktree, "Directory.Packages.props"),
-            """<Project><ItemGroup><PackageVersion Include="JasperFx.Events.Sqlite" Version="2.38.0" /></ItemGroup></Project>""");
-
-        var runners = new Stoat.Coordination.PlanRunners.PlanRunnerRegistry(gone: _ => false);
-        runners.Register(new Stoat.Coordination.PlanRunners.PlanRunnerRegistration(
-            "pins-1", "pins", Path.Combine(_plansPath, "bobcat"), "JasperFx/bobcat", Environment.MachineName, Environment.ProcessId, false));
-        runners.Report("pins-1", new Stoat.Coordination.PlanRunners.PlanRunnerStatus("waiting", [], [],
-            Integration: new Stoat.Coordination.PlanRunners.IntegrationCheckout("net11", worktree)));
-        using var cancel = new CancellationTokenSource();
-        var stream = runners.Stream("pins-1", null, TimeSpan.FromSeconds(5), cancel.Token).GetAsyncEnumerator();
-        var connected = stream.MoveNextAsync();
-
-        var pins = new PackagePinCache();
-        var client = new FakeClient();
-        var poller = new GitHubPoller(
-            new FixedPlanReader(new PlanRegistry(_plansPath)), new InMemoryObservationRecorder(ObservationStores.Empty() with { Pins = pins }),
-            client, NullLogger<GitHubPoller>.Instance, runners: runners);
-
-        (await poller.SweepAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
-
-        // Read from disk: GitHub was never asked, and the pin says where it came from.
-        client.Queries.ShouldBeEmpty();
-        var pin = pins.Find("JasperFx/bobcat", "JasperFx.Events.Sqlite", "net11")!;
-        pin.Version.ShouldBe("2.38.0");
-        pin.Source.ShouldBe("Directory.Packages.props");
-        pin.Worktree.ShouldBe(worktree);
-
-        // The runner goes away: the next sweep is GitHub's branch again, and the move is news because the place changed.
-        await cancel.CancelAsync();
-        (await connected).ShouldBeFalse();
-        await stream.DisposeAsync();
-
-        (await poller.SweepAsync(TestContext.Current.CancellationToken)).ShouldBe(1);
-        client.Queries.Single().ShouldContain("net11:Directory.Packages.props");
-        var fromGitHub = pins.Find("JasperFx/bobcat", "JasperFx.Events.Sqlite", "net11")!;
-        fromGitHub.Version.ShouldBe("2.37.0");
-        fromGitHub.Worktree.ShouldBeNull();
-    }
-
     /// <summary>GitHub for a repository whose default branch pins 2.37.0 and whose net11, when it exists, pins 2.38.0.</summary>
     private sealed class BranchAwareClient(bool branchExists) : Stoat.Coordination.GitHub.IGitHubQueryClient
     {
@@ -670,36 +598,5 @@ public class PinSweepTests : IDisposable
         pin.Version.ShouldBeNull();
         pin.Source.ShouldBeNull();
         pin.FellBackTo.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task a_runner_in_another_repository_or_on_another_branch_is_not_where_the_pin_is_read()
-    {
-        Directory.CreateDirectory(_plansPath);
-        File.WriteAllText(Path.Combine(_plansPath, "plan.yaml"), BranchPlan);
-        var worktree = Path.Combine(_plansPath, "elsewhere-integration");
-        Directory.CreateDirectory(worktree);
-
-        var runners = new Stoat.Coordination.PlanRunners.PlanRunnerRegistry(gone: _ => false);
-        runners.Register(new Stoat.Coordination.PlanRunners.PlanRunnerRegistration(
-            "other-1", "pins", Path.Combine(_plansPath, "wolverine"), "JasperFx/wolverine", Environment.MachineName, Environment.ProcessId, false));
-        runners.Report("other-1", new Stoat.Coordination.PlanRunners.PlanRunnerStatus("waiting", [], [],
-            Integration: new Stoat.Coordination.PlanRunners.IntegrationCheckout("net11", worktree)));
-        runners.Register(new Stoat.Coordination.PlanRunners.PlanRunnerRegistration(
-            "other-2", "pins", Path.Combine(_plansPath, "bobcat"), "JasperFx/bobcat", Environment.MachineName, Environment.ProcessId, false));
-        runners.Report("other-2", new Stoat.Coordination.PlanRunners.PlanRunnerStatus("waiting", [], [],
-            Integration: new Stoat.Coordination.PlanRunners.IntegrationCheckout("net12", worktree)));
-        using var cancel = new CancellationTokenSource();
-        var streams = new[] { "other-1", "other-2" }.Select(x => runners.Stream(x, null, TimeSpan.FromSeconds(5), cancel.Token).GetAsyncEnumerator()).ToList();
-        var waiting = streams.Select(x => x.MoveNextAsync()).ToList();
-
-        GitHubPoller.IntegrationWorktreeFor(runners, "JasperFx/bobcat", "net11").ShouldBeNull();
-
-        await cancel.CancelAsync();
-        foreach (var (stream, moved) in streams.Zip(waiting))
-        {
-            (await moved).ShouldBeFalse();
-            await stream.DisposeAsync();
-        }
     }
 }
