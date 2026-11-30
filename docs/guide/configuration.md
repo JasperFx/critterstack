@@ -24,17 +24,19 @@ The store is one SQLite file, created on first run. There is no database server 
 
 | Key | Default |
 |---|---|
-| `CritterStack:RunReceiverUrl` (or `CRITTERSTACK_RUN_RECEIVER_URL`) | `http://localhost:5527`: where critterstack receives Bobcat runs. Never 5525, which is `bobcat ui`'s |
-| `ASPNETCORE_URLS` | unset: critterstack binds `http://localhost:5526` and the run receiver |
+| `ASPNETCORE_URLS` | unset: critterstack binds `http://localhost:5525`, for its pages, API and MCP and the run console alike |
 
-To move only the receiver, set `CritterStack:RunReceiverUrl` or `CRITTERSTACK_RUN_RECEIVER_URL`. To move
-coordination off 5526, set `ASPNETCORE_URLS`. It replaces **both** addresses, so list the receiver
-in it too (`http://localhost:6526;http://localhost:6527`). Use the environment variable: a
-`--urls` argument on the command line has no effect. Every route is served on every bound port.
+5525 is the address every Bobcat publisher sends to, so runs arrive with no configuration. If something already holds it
+(a `bobcat ui`, another critterstack), critterstack says what and does not start; it never stops it. See
+[critterstack and `bobcat ui`](/reference/ports#critterstack-and-bobcat-ui).
+
+To move critterstack, set `ASPNETCORE_URLS` (`http://localhost:6525`). Use the environment variable: a `--urls`
+argument on the command line has no effect. Runs then reach it only where `BOBCAT_MONITOR_URL` names it. Earlier
+versions bound 5526 and a run receiver on 5527 (`CritterStack:RunReceiverUrl`); both are retired.
 
 ### Who can reach the server
 
-Neither port has authentication, so by default critterstack serves **this machine only**:
+The port has no authentication, so by default critterstack serves **this machine only**:
 
 - It listens on `localhost`, so no other machine can connect.
 - It refuses, with **403**, any request that is not local: one from an address that is not loopback, or
@@ -45,7 +47,7 @@ To serve other machines, do **both**:
 
 | Step | How |
 |---|---|
-| Listen where they can reach it | `ASPNETCORE_URLS` with a wider address (`http://0.0.0.0:5526;http://0.0.0.0:5527`), or a reverse proxy on this machine |
+| Listen where they can reach it | `ASPNETCORE_URLS` with a wider address (`http://0.0.0.0:5525`), or a reverse proxy on this machine |
 | Accept their requests | `CritterStack:AllowRemoteRequests` set to `true` (`CritterStack__AllowRemoteRequests=true`) |
 
 A wider address alone changes nothing for another machine: its requests are still refused, and the
@@ -66,7 +68,7 @@ what it sees differs from what it last saw.
 | `CritterStack:NuGetPollSeconds` | `60` | How often the package feeds — nuget.org, npmjs.org and any configured feed — are polled. |
 | `CritterStack:Feeds:{name}:Url` / `:Path` / `:Registry` | | A named feed a publish node can reference: a NuGet V3 service index, a local folder of `.nupkg` files, or an npm registry. `Username`/`Password` authenticate it; for npm, `Password` is the auth token. `nuget.org` and `npmjs.org` need no configuration. |
 | `CritterStack:RunObservationBackstopSeconds` | `300` | Runs are observed as they arrive, so this is only a safety net. It catches a run whose publisher went silent (an *orphaned* run), which no arriving event can announce. |
-| `CritterStack:BobcatUrl` | — | Read runs from a run console on another server instead of this process's own receiver. Leave it unset unless runs are received somewhere else. |
+| `CritterStack:BobcatUrl` | — | Read runs from a run console on another server instead of this process's own. Leave it unset unless runs are received somewhere else. |
 | `CritterStack:BobcatPollSeconds` | `15` | How often that remote console is polled. |
 | `CritterStack:RepositoryIconRefreshHours` | `24` | How often each repository critterstack knows is looked at for an [icon of its own](/guide/plans#repository-icons): one REST tree read per repository through the GitHub token, and the file only when it changed. No GitHub token, no icons. |
 | `CritterStack:IconsPath` | `~/.critterstack/icons` | Where the repository icons are kept, with an index of what each look found, so a restart asks GitHub nothing until an entry is due. |
@@ -85,13 +87,15 @@ what it sees differs from what it last saw.
 
 ## Runs and the Event Model
 
-The run receiver uses the same `Monitor:` / `BOBCAT_MONITOR_*` names as Bobcat's own run console.
+The run console is Bobcat's own (`Bobcat.Ui`), so it reads the same `Monitor:` / `BOBCAT_MONITOR_*` names as
+`bobcat ui`.
 
 | Key | Environment variable | Default | What it does |
 |---|---|---|---|
 | `Monitor:DataPath` | `BOBCAT_MONITOR_DATA` | `~/.bobcat/monitor/runs` | Run archives and the Event Model store. |
 | `Monitor:RetentionDays` | `BOBCAT_MONITOR_RETENTION_DAYS` | `14` | Ages out run archives that have not changed for this many days. **The only setting that ever deletes an archive file.** `0` turns aging off. |
-| `Monitor:RetentionRuns` | `BOBCAT_MONITOR_RETENTION_RUNS` | `10` | How many runs the receiver lists **per job** (a repository plus a suite), so a busy repository cannot push a quiet one's runs out. Older runs are *ejected*: their archive moves to `ejected/` and is not deleted. |
+| `Monitor:RetentionRuns` | `BOBCAT_MONITOR_RETENTION_RUNS` | `5` | How many runs the board lists **per job** (a repository plus a suite), so a busy repository cannot push a quiet one's runs out. Older runs are *ejected*: their archive moves to `ejected/` and is not deleted. |
+| `Monitor:OrphanSeconds` | `BOBCAT_MONITOR_ORPHAN_SECONDS` | `30` | How long a live run may go silent before the board calls it orphaned. `0` turns live detection off. |
 | `CritterStack:EventModelStaleAfterDays` | | `7` | How far a producer's Event Model half may trail the newest half of its model before it is flagged stale. Flagged, never dropped. |
 
 ## The command-line tools
@@ -101,8 +105,7 @@ from the environment:
 
 | Variable | Default | Read by |
 |---|---|---|
-| `CRITTERSTACK_URL` | `http://localhost:5526` | `critterstack gate exec`, `critterstack gate run` and `critterstack warnings push`, unless `--url` is given |
-| `CRITTERSTACK_RUN_RECEIVER_URL` | `http://localhost:5527` | `critterstack gate exec` and `critterstack gate run`, which add critterstack's receiver to the command's `BOBCAT_MONITOR_URL` |
+| `CRITTERSTACK_URL` | `http://localhost:5525` | `critterstack gate exec`, `critterstack gate run` and `critterstack warnings push`, unless `--url` is given |
 | `BOBCAT_RUN_TAG` | — | `critterstack gate exec` and `critterstack gate run`: the gate to report for, `{plan}/{node}`, when none is named |
 
 ## Memory recall

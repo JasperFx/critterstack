@@ -22,7 +22,7 @@ Three things share this space, and the line between them is worth stating once:
 
 Bobcat is MIT and free, and its `bobcat ui` shows the run board and the Event Model canvas. critterstack
 is where coordination lives: plans, claims, memories and the MCP surface agents
-use. It is MIT and free too.
+use, and it serves Bobcat's run console too, so it is everything `bobcat ui` is and more. It is MIT and free too.
 
 ## What it actually holds
 
@@ -32,18 +32,18 @@ use. It is MIT and free too.
 | **Agents** | Claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; a claim is a lease, and expiry is derived at read time rather than written down. |
 | **People** | What only a person decides — the go-ahead on an issue, the merge policy, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
-| **Runs** | The Bobcat runs sent to critterstack's receiver: the evidence a gate or a slice closes on, what the run MCP tools read, and CTRF/JUnit/NDJSON exports. Watching runs live is `bobcat ui`'s job. |
-| **The Event Model** | The halves each producer pushes (a running Wolverine application, a Bobcat spec assembly), merged by model name, with a flag on one that looks stale, and the warnings the scaffolding tools leave. A plan's slice card points at it. critterstack's Event Model page draws it; `bobcat ui` draws it live while you work. |
+| **Runs** | Every Bobcat run on the machine, live: the run board, a page per run and per specification, and CTRF/JUnit/Cucumber/NDJSON exports (Bobcat's own console, composed in). The evidence a gate or a slice closes on, and what the run MCP tools read. |
+| **The Event Model** | The halves each producer pushes (a running Wolverine application, a Bobcat spec assembly), merged by model name, with a flag on one that looks stale, and the warnings the scaffolding tools leave. A plan's slice card points at it. critterstack's Event Model page draws it. |
 
-## One process, two ports
+## One process, one port
 
 *Which work is ready* and *what evidence closed it* are the same question, so coordination and the
 runs that close the work live in one process.
 
-That process binds **two ports**: 5526 for coordination (the web UI, the API and MCP) and 5527 for
-its run receiver. It does **not** bind 5525: that is the address every Bobcat publisher sends to by
-default, and it belongs to `bobcat ui`, Bobcat's free run board and Event Model canvas. A run can
-reach both because `BOBCAT_MONITOR_URL` is a list. See [Ports and wire contracts](/reference/ports).
+That process binds **one port, 5525**: the web UI, the API, MCP and the run console. 5525 is the address every Bobcat
+publisher sends to by default, so runs arrive with no configuration. It is also `bobcat ui`'s, and the two never run at
+once: critterstack serves everything `bobcat ui` does, a later `bobcat ui` stands aside, and critterstack will not start
+over one already there. See [Ports and wire contracts](/reference/ports).
 
 ## What it is not
 

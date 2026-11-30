@@ -4,9 +4,9 @@ The system drawn as an [Event Model](https://eventmodeling.org) — slices on a 
 into chapters, with the specifications bound to each one and the run evidence that says whether
 they pass.
 
-Two pages draw it, with the same renderer. **`bobcat ui`** (<http://localhost:5525/event-model>, in
-the free `bobcat` tool) is where to watch a model while you work on it. **critterstack's own page**
-(<http://localhost:5526/event-model>) draws the model that reached **critterstack's** receiver on 5527, and
+critterstack's **Event Model** page (<http://localhost:5525/event-model>) draws it, with the same renderer as
+`bobcat ui` and CritterWatch, from the model pushed to critterstack's address, 5525, which is where every Bobcat producer
+pushes by default. critterstack composes Bobcat's run console, so there is no second canvas to keep in step, and the page
 adds what only critterstack has: the tools' [warnings](#what-the-tools-could-not-decide), the producers'
 [halves](#the-halves-and-a-stale-one), and the slice a plan card's ⚠ badge opens.
 
@@ -32,15 +32,14 @@ exactly.
 
 ## Getting a model in
 
-**From a running application**, whose host exports its own descriptor — to `bobcat ui` on 5525,
-and to critterstack on 5527 when you want its page to carry the host's half too:
+**From a running application**, whose host exports its own descriptor to critterstack on 5525:
 
 ```bash
 dotnet run --project src/MyApp -- event-model --url http://localhost:5525/api/event-model
-dotnet run --project src/MyApp -- event-model --url http://localhost:5527/api/event-model
 ```
 
-**Live, as you edit**: Bobcat's watch command redraws `bobcat ui`'s canvas on each rebuild:
+**Live, as you edit**: Bobcat's watch command pushes the model on each rebuild to the console on 5525, critterstack's
+when it is running:
 
 ```bash
 bobcat watch-event-model src/MyApp
@@ -65,7 +64,7 @@ model rather than a re-import. Pipe its `--json` report to critterstack to keep 
 
 **From a spec run**: a Bobcat run publishes its spec assembly's half of the model to every address
 in `BOBCAT_MONITOR_URL`, under a source named for the assembly. Like the run itself, this never
-slows or fails the suite. A suite run through `critterstack gate exec` or `critterstack gate run` lists critterstack's receiver, so its half reaches both.
+slows or fails the suite. With the variable unset that is 5525, so the half reaches critterstack.
 
 ### The halves, and a stale one
 
@@ -73,8 +72,7 @@ Each producer pushes its own **half** of the model, and every half naming the sa
 canvas. A half stays until its producer pushes it again, so an old build's half (a renamed spec assembly, a host
 export from last month) can keep merging into today's model.
 
-**N halves** on the canvas lists them: the source, the model it names, when it was last pushed and how many
-slices it carries. A half not pushed for a week while another half of the same model was is flagged, and a
+**N halves** on the canvas lists them: the source, the model it names, when it was last pushed and from where. A half not pushed for a week while another half of the same model was is flagged, and a
 banner names it. The threshold is `CritterStack:EventModelStaleAfterDays` (default 7).
 
 A half is also flagged when it was pushed from **another repository or checkout** than the newest half: an old
@@ -84,8 +82,8 @@ optional `root`, `repository` and `branch` query parameters on the push
 checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way.
 
 A flagged half is **still merged**. A host export is often pushed far less often than the spec halves and is
-still the most authoritative half there is, so dropping a half is never automatic. **Remove** takes one out
-(`DELETE /api/event-model/{source}`), and its producer's next push brings it back.
+still the most authoritative half there is, so dropping a half is never automatic. A half leaves the model when its
+producer pushes again without it; the run console's store (Bobcat's) has no way to remove one by hand.
 
 ## What the canvas draws
 
@@ -121,7 +119,7 @@ bobcat import-event-model board.json --json | critterstack warnings push
 
 `critterstack warnings push` prints each warning as text (the `--json` flag took the tool's own report off the terminal) and
 sends the report to critterstack. `--source <name>` keeps two applications' reports apart, and `--url` names another critterstack;
-`curl -X PUT --data-binary @- http://localhost:5526/api/event-model-warnings` does the same without the text.
+`curl -X PUT --data-binary @- http://localhost:5525/api/event-model-warnings` does the same without the text.
 
 On the canvas, **⚠ n warnings** opens them grouped by slice, each with its code, the flag or line that settles it (a
 `--starts-stream` override, `public partial class Program;`), the file, and the evidence it was drawn from. A slice's

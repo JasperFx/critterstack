@@ -1,11 +1,12 @@
 # REST API
 
-Coordination's HTTP surface, on **5526**. It is the twin of the [MCP tools](/reference/mcp-tools) —
+Coordination's HTTP surface, on **5525**. It is the twin of the [MCP tools](/reference/mcp-tools) —
 same commands and the same rules. One naming difference: where an MCP tool takes `agent` (who is
 asserting), a route takes **`by`**, in the body or as `?by=`, because the person behind a button and
 an agent both write through it.
 
-For the run receiver's routes on 5527 — ingestion, runs, exports, the Event Model wire — see
+For the run console's routes on the same port (Bobcat's: ingestion, runs, exports, runners, the Event Model wire) and
+what critterstack adds beside them (the Event Model's halves and the tools' warnings), see
 [Ports and wire contracts](/reference/ports).
 
 ## Who is served
@@ -351,4 +352,4 @@ summary's `droppedEvents` (events the publisher dropped under load; null when no
 
 - [MCP tool reference](/reference/mcp-tools) — the same surface for agents that speak MCP
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop these routes serve
-- [Ports and wire contracts](/reference/ports) — the run receiver on 5527, and why 5525 is `bobcat ui`'s
+- [Ports and wire contracts](/reference/ports) — the one port, the run console's routes, and `bobcat ui`

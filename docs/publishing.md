@@ -69,9 +69,9 @@ The tool as a stranger gets it. It packs with the SPA embedded into
 `artifacts/smoke-feed`, checks `Stoat.dll` in the package carries `wwwroot/index.html`, evicts
 that version from `~/.nuget/packages`, installs the package from the folder feed alone into a
 clean `DOTNET_CLI_HOME` and a throwaway `NUGET_PACKAGES`, runs `critterstack setup --dry-run` (which
-must write nothing), boots the server on two free ports with every data path in a temp folder,
-and asks the SPA, a deep link, `GET /api/about`, the receiver's `/api/ping` and the MCP
-endpoint (`initialize`, `tools/list`) whether they answer. Then it runs `critterstack setup` for real
+must write nothing), boots the server on a free port with every data path in a temp folder,
+and asks the SPA, a deep link, the run console's page (`/runs`, under critterstack's shell) and its stylesheet,
+`GET /api/about`, the console's `/api/ping` and the MCP endpoint (`initialize`, `tools/list`) whether they answer. Then it runs `critterstack setup` for real
 into the temp folders against the running server. ~30s on a warm `node_modules`.
 
 ⚠️ **The cache eviction is the point, not tidiness.** Once a version is extracted into

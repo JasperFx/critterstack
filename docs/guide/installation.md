@@ -44,23 +44,21 @@ MCP server when it asks.
 **Commit `.mcp.json`.** It gives everyone who clones the repository the critterstack server, and until it is committed,
 a gate run in that checkout reads "with uncommitted changes in the tree" and proves no commit.
 
-The tool is a web application. Starting it binds two ports and serves the web UI, the API and the MCP endpoint from one
-process:
+The tool is a web application. Starting it binds one port and serves the web UI, the API, the MCP endpoint and the run
+console from one process:
 
 ```
-Coordination  http://localhost:5526
-Run receiver  http://localhost:5527
-MCP           http://localhost:5526/api/mcp
+critterstack  http://localhost:5525
+MCP           http://localhost:5525/api/mcp
 ```
 
-Open <http://localhost:5526> for the ready board, the plans, repositories and memories. The run board and the Event
-Model canvas are Bobcat's: `bobcat ui`, on <http://localhost:5525>, from the free `bobcat` tool
-(`dotnet tool install -g Bobcat.Console`).
+Open <http://localhost:5525> for the ready board, the plans, repositories, memories, runs and the Event Model canvas.
 
-::: tip Why not 5525
-5525 is the address every Bobcat publisher probes by default, and it belongs to `bobcat ui`, the run board and Event
-Model canvas in Bobcat's free tool. critterstack receives runs on its own port, and a run reaches both because
-`BOBCAT_MONITOR_URL` is a list. See [Ports and wire contracts](/reference/ports).
+::: tip 5525, and `bobcat ui`
+5525 is the address every Bobcat publisher sends to by default, so runs arrive with no configuration. It is `bobcat ui`'s
+too: critterstack composes Bobcat's run console and serves everything `bobcat ui` does, so you need only one. A
+`bobcat ui` started after critterstack stands aside; one already running holds the port, and critterstack says so and
+does not start (it never stops it). See [Ports and wire contracts](/reference/ports#critterstack-and-bobcat-ui).
 :::
 
 ## What `critterstack setup` writes
@@ -70,11 +68,10 @@ $ critterstack setup
 critterstack setup 0.5.0 (preview)
 
 Changed /Users/you/code/my-repo/.mcp.json
-  + mcpServers.critterstack -> http://localhost:5526/api/mcp
+  + mcpServers.critterstack -> http://localhost:5525/api/mcp
 Recorded what was written in /Users/you/.claude/critterstack/setup.json, so setup can upgrade it and --uninstall can take it back.
 
-Server    http://localhost:5526  answering
-Receiver  http://localhost:5527  answering
+Server    http://localhost:5525  answering
 ```
 
 | | |
@@ -106,8 +103,7 @@ It is built to be re-run:
 | `--repo <folder>` | The repository to wire, when not the git root above the current folder |
 | `--no-repo` | Leave every `.mcp.json` alone |
 | `--claude-dir <folder>` | Claude Code's config folder, when not `CLAUDE_CONFIG_DIR` or `~/.claude` |
-| `--url <url>` | critterstack's address, when it is not `http://localhost:5526`. The MCP entry points at it |
-| `--receiver-url <url>` | critterstack's run receiver, for the server check, when it is not `CRITTERSTACK_RUN_RECEIVER_URL` or `http://localhost:5527` |
+| `--url <url>` | critterstack's address, when it is not `http://localhost:5525`. The MCP entry points at it |
 
 Setup never starts a server.
 
@@ -162,12 +158,16 @@ plans there now. This is said once; the earlier folder no longer exists.
 `~/.claude/critterstack` and, by that record, replaces the `stoat` server it wrote in `.mcp.json` with a `critterstack`
 one. A `stoat` entry you wrote, or edited since, is left alone and said.
 
-**Settings keep working.** Every `Stoat:*` setting (`Stoat__X` in the environment) and the `STOAT_URL`,
-`STOAT_RUN_RECEIVER_URL` and `STOAT_PLANS` variables are still read. Their new names are `CritterStack:*`
-(`CritterStack__X`) and `CRITTERSTACK_URL`, `CRITTERSTACK_RUN_RECEIVER_URL`, `CRITTERSTACK_PLANS`; where both are set,
-the new name wins.
+**Settings keep working.** Every `Stoat:*` setting (`Stoat__X` in the environment) and the `STOAT_URL` and
+`STOAT_PLANS` variables are still read. Their new names are `CritterStack:*` (`CritterStack__X`) and `CRITTERSTACK_URL`,
+`CRITTERSTACK_PLANS`; where both are set, the new name wins. The run receiver's settings (`RunReceiverUrl`,
+`*_RUN_RECEIVER_URL`) are retired with the receiver.
 
-**What stays the same:** the ports (5526 and 5527), the MCP tool names, the REST routes, and every plan, claim, memory
+**The ports change.** Stoat bound 5526 and a run receiver on 5527; critterstack binds 5525 alone, `bobcat ui`'s
+address, and serves the run console itself. Point `.mcp.json` at 5525 (`critterstack setup` does), and stop any
+`bobcat ui` before starting critterstack.
+
+**What stays the same:** the MCP tool names, the REST routes, and every plan, claim, memory
 and observation in the store. A page an earlier Stoat served sent `X-Stoat-Person`; it is still accepted beside
 `X-CritterStack-Person`.
 
@@ -183,7 +183,7 @@ critterstack db-compact
 That compacts every observed stream (GitHub, feeds, pins, runs, spec evidence) to its latest state, checks that each one
 still produces the state the plans read, and runs `VACUUM` to give the space back. Plans, claims, memories and
 repositories are never compacted: their history is the record. It refuses to run while a critterstack server answers at
-`--url` (default `http://localhost:5526`).
+`--url` (default `http://localhost:5525`).
 
 | Flag | |
 |---|---|

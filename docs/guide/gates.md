@@ -9,7 +9,7 @@ how a session or a person **runs** one, and what critterstack records while it r
 A gate is done when a run under its tag, `{plan}/{node}`, finishes green and critterstack observes it. Three kinds
 of evidence count, in this order:
 
-1. **A Bobcat run** under the tag. The suite's own Bobcat publisher sends it to critterstack's run receiver.
+1. **A Bobcat run** under the tag. The suite's own Bobcat publisher sends it to critterstack, on 5525.
 2. **A command run through `critterstack gate exec`**, which records the start, the exit code and the commit.
 3. **An asserted result** (`report_gate_result`), only where a person pressed **allow asserted** on the
    gate's card.
@@ -32,7 +32,7 @@ dirty), and exits with the command's own code.
   step passed.
 - **`--cwd`**, **`--env NAME=VALUE`** and **`--timeout`** are a step's declared `cwd`, `env` and `timeout`
   ([Gate steps](/guide/plans#gate-steps)). A run killed at its timeout exits 124.
-- **`--url`** names the critterstack server, then `CRITTERSTACK_URL`, then `http://localhost:5526`.
+- **`--url`** names the critterstack server, then `CRITTERSTACK_URL`, then `http://localhost:5525`.
 
 **The tag is critterstack's to stamp.** Exec sets `BOBCAT_RUN_TAG` on the command, `{plan}/{node}` or
 `{plan}/{node}/{step}`, so a suite that publishes to Bobcat is matched to the gate with no configuration. A
@@ -40,11 +40,9 @@ command that sets its own, as `--env BOBCAT_RUN_TAG=…` or as `BOBCAT_RUN_TAG=�
 writes it (a Nuke target that sets one, say), still runs, under critterstack's tag, and exec says so in one line:
 `critterstack gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with my-plan/providers/core, the tag critterstack stamps`.
 
-**The run reaches critterstack's receiver.** Exec adds the run receiver (`CRITTERSTACK_RUN_RECEIVER_URL`, default
-`http://localhost:5527`) to the command's `BOBCAT_MONITOR_URL`: whatever it inherited, or `bobcat ui`'s 5525
-when nothing. A Bobcat publisher sends to every URL in the list, so the run reaches the gate and `bobcat ui`
-alike, and nobody has to start the UI for a gate to resolve. A checkout that pins Bobcat 0.60.4 or earlier,
-which reads one URL, gets the receiver alone.
+**The run reaches critterstack with nothing added.** A Bobcat publisher sends to 5525 by default, which is critterstack's
+own address, so exec leaves `BOBCAT_MONITOR_URL` as the command inherited it. (Earlier versions added a run receiver on
+5527 to it; that is retired.)
 
 **critterstack never fails the command.** An unreachable critterstack, or one that refuses the evidence, is said on
 standard error and the exit code stands.
@@ -131,7 +129,7 @@ A red step says what kind of red it is, on its chip: `build ✕` (hatched) when 
 `tests ✕ 12` when tests failed, `timeout ✕` when it was killed at its timeout and `gone ✕` when its process
 vanished; a pass under another command keeps its dashed outline. The chip's tooltip names up to five failing
 tests with the first line of each message, and the node's zoom lists every one, each linked to its
-specification page. The names come from the runs critterstack's receiver holds in memory, so a run it no longer
+specification page. The names come from the runs critterstack's run console holds in memory, so a run it no longer
 holds still says the kind and the count, without the names. A gate with no steps says the same on its card.
 None of it decides anything: the step is red because of its exit code and its runs.
 

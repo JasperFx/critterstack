@@ -19,7 +19,7 @@ and test runs to say what is done. It starts no agent session and merges nothing
 ## Status
 
 **Preview.** Plans, GitHub, NuGet and npm observation, agent claims, memories, a plan's lead agent, test-run gates
-(`critterstack gate exec`, `critterstack gate run`), the run receiver and the MCP surface all work. critterstack is being
+(`critterstack gate exec`, `critterstack gate run`), the run console and the MCP surface all work. critterstack is being
 built as part of the .NET 11 release train, and its surface can still change before 1.0. What changed is in the
 [release notes](docs/guide/release-notes.md).
 
@@ -28,7 +28,7 @@ built as part of the .NET 11 release train, and its surface can still change bef
 ```bash
 dotnet tool install -g critterstack
 critterstack setup      # from your repository: the MCP server in .mcp.json
-critterstack            # the server: UI, API and MCP on http://localhost:5526, the run receiver on 5527
+critterstack            # the server: UI, API, MCP and the run console on http://localhost:5525
 ```
 
 `critterstack setup --dry-run` prints what it would change; `critterstack setup --uninstall` takes back exactly what it
@@ -45,12 +45,12 @@ explicit opt-in: see [Who can reach the server](docs/guide/configuration.md#who-
 
 [Bobcat](https://github.com/JasperFx/bobcat) is the MIT integration testing framework: specs written as ordinary xUnit
 or TUnit tests that render as specifications, plus the supervisor. Its free `bobcat ui` (port 5525) is the run board and
-the Event Model canvas. critterstack is the AI coordination layer.
+the Event Model canvas. critterstack is the AI coordination layer, and a superset of `bobcat ui`.
 
-**critterstack has no reference to Bobcat, not even a one-way one.** A Bobcat run publishes to every URL in
-`BOBCAT_MONITOR_URL`, and critterstack receives runs on its own port, 5527, over the same public wire `bobcat ui`
-serves. A `test-run-gate` node's evidence is the run carrying its [`BOBCAT_RUN_TAG`](https://github.com/JasperFx/bobcat),
-an opaque string Bobcat stamps on a run and never interprets.
+**critterstack composes Bobcat's run console** (the `Bobcat.Ui` package) on 5525, the address every Bobcat publisher
+sends to, so it serves every `bobcat ui` route and page, runs arrive with no configuration, and a `bobcat ui` started
+after it stands aside. Bobcat references nothing of critterstack's. A `test-run-gate` node's evidence is the run carrying
+its [`BOBCAT_RUN_TAG`](https://github.com/JasperFx/bobcat), an opaque string Bobcat stamps on a run and never interprets.
 
 ## Running it from source
 
@@ -64,9 +64,9 @@ dotnet run --project src/Stoat
 cd src/Stoat.FrontEnd && npm install && npm run dev
 ```
 
-The host listens on 5526 and the Vite dev server proxies `/api` (websockets included) to it. critterstack also receives
-Bobcat runs on 5527. 5525 is `bobcat ui`'s (the run board and the Event Model canvas), and the two run side by side on a
-dev box: see [Ports and wire contracts](docs/reference/ports.md).
+The host listens on 5525 and the Vite dev server proxies `/api` (websockets included), and the run console's pages
+(`/runs`, `/runners`, `/assets`), to it. Stop any `bobcat ui` first: it holds the same port. See
+[Ports and wire contracts](docs/reference/ports.md).
 
 A directory of plan YAML (`CritterStack:PlansPath` or `CRITTERSTACK_PLANS`, default `~/.critterstack/plans`) seeds any
 plan the store has never had. After that the store is the master copy.

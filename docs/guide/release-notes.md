@@ -10,7 +10,16 @@ and this package provides no `stoat` command. The data folder is `~/.critterstac
 existing `~/.stoat` there, saying so. `CritterStack:*` settings and `CRITTERSTACK_*` variables join the `Stoat:*` and
 `STOAT_*` names, which keep working (the new name wins where both are set). `critterstack setup` writes its MCP server
 as `critterstack` and replaces the `stoat` entry an earlier setup wrote. The MCP tool names, the REST routes and the
-ports are unchanged. See [Coming from Stoat](/guide/installation#coming-from-stoat).
+ports are unchanged from Stoat's until the next paragraph. See [Coming from Stoat](/guide/installation#coming-from-stoat).
+
+**One port, 5525, and Bobcat's run console in it.** critterstack composes Bobcat's run console (the `Bobcat.Ui`
+package) instead of carrying its own copy, and binds `http://localhost:5525`, the address every Bobcat publisher sends
+to: runs arrive with no configuration, every `bobcat ui` route and page is served, and the run board, a run, a
+specification and a runner are in critterstack's top bar, in its colours. 5526 and the run receiver on 5527 are retired,
+with `CritterStack:RunReceiverUrl`, `CRITTERSTACK_RUN_RECEIVER_URL`, setup's `--receiver-url` and the monitor list
+`critterstack gate exec` used to build. A `bobcat ui` started after critterstack stands aside; one already on 5525 makes
+critterstack say so and not start. The Event Model page no longer removes a half by hand, and a half no longer shows its
+own slice count. See [Ports and wire contracts](/reference/ports).
 
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the

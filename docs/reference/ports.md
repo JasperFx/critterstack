@@ -1,120 +1,103 @@
 # Ports and wire contracts
 
-One process, two ports — and neither is 5525.
+One process, one port: **5525**.
 
-| Port | What it carries |
+| Address | What it carries |
 |---|---|
-| **5526** | Coordination — the web UI, the plan/agent/memory API, the SignalR hub, the MCP endpoint |
-| **5527** | critterstack's run receiver — ingestion, the run list and detail, exports, the Event Model wire |
-| 5525 | **Not critterstack's.** `bobcat ui`, Bobcat's free run board and Event Model canvas |
+| **`http://localhost:5525`** | Everything: critterstack's web UI, the plan, repository and memory API, the SignalR hub, the MCP endpoint, **and the run console** (`bobcat ui`'s routes and pages), composed from Bobcat's `Bobcat.Ui` package |
 
-Both are defaults. `ASPNETCORE_URLS` replaces them, so list both addresses in it if you set it; a
-`--urls` argument on the command line has no effect. `CritterStack:RunReceiverUrl` moves the receiver
-alone. Every route is served on both ports. See [Configuration](/guide/configuration#ports).
+5525 is the address every Bobcat publisher sends to by default, so a run reaches critterstack with no configuration.
+critterstack bound 5526 and 5527 before; both are retired.
 
-## Why not 5525
+The address is a default. `ASPNETCORE_URLS` replaces it; a `--urls` argument on the command line has no effect. See
+[Configuration](/guide/configuration#ports).
 
-5525 is the address every Bobcat publisher sends to by default, and it belongs to `bobcat ui`: the
-run board and the Event Model canvas, free, in Bobcat's own tool. critterstack does not bind it, so one
-machine can run both.
+## critterstack and `bobcat ui`
 
-critterstack still needs the runs: a `test-run-gate` resolves from them, and the run MCP tools
-(`list_runs`, `failing_tests`, `await_run_completion`) read them. So it has **its own receiver on
-5527**, and a run reaches both because `BOBCAT_MONITOR_URL` is a **list**: a Bobcat publisher sends
-to every URL in it. Because critterstack receives runs itself, gates and the run tools work whether or not
-anyone started `bobcat ui`.
+`bobcat ui` (Bobcat's free tool) serves the same run console on the same port. critterstack **is** that console plus
+everything critterstack adds, so the two never run side by side:
 
-### Who puts 5527 in the list
+- **critterstack started first**: a later `bobcat ui` finds a console already answering on 5525, says so in one line,
+  and stands aside (exit 0). The runs it would have shown are already on critterstack's pages.
+- **`bobcat ui` started first**: critterstack says what holds 5525 and stops, leaving it running:
 
-`critterstack gate exec` and `critterstack gate run`, for the commands they wrap.
+  ```text
+  http://localhost:5525 is taken: `bobcat ui` 1.2.3 is listening there. critterstack serves its pages, its API and
+  the run console on http://localhost:5525, the address every Bobcat publisher sends to, so it did not start.
+  Nothing was stopped. ...
+  ```
 
-Each keeps whatever `BOBCAT_MONITOR_URL` it inherited and appends the receiver; an unset variable
-becomes `http://localhost:5525,http://localhost:5527`, because setting the variable replaces a
-publisher's 5525 default.
+  Stop `bobcat ui` and start critterstack again. The same goes for another critterstack, or anything else, on 5525.
 
-A suite you start yourself, outside those, publishes only to 5525 unless you list critterstack as well:
+A Bobcat publisher sends to every URL in `BOBCAT_MONITOR_URL` and to 5525 when it is unset. `critterstack gate exec`
+and `critterstack gate run` leave the variable as the command inherited it. If you move critterstack off 5525, name its
+address there for runs to reach it:
 
 ```bash
-export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"
+export BOBCAT_MONITOR_URL="http://localhost:6525"
 ```
 
-::: warning Bobcat 0.60.4 and earlier read one URL
-Those versions read the whole variable as one URL, and a list is not one: the publisher fails to
-start. So a checkout that pins a Bobcat package at 0.60.4 or earlier (in
-`Directory.Packages.props` or a project file) is handed **critterstack's receiver alone** — its gates keep
-working, and its runs miss `bobcat ui` until it upgrades. Don't export a list by hand in such a
-checkout either.
-:::
+## The run console's surface
 
-### Moving the receiver
-
-`CritterStack:RunReceiverUrl` in configuration (`CritterStack__RunReceiverUrl` in the environment), or
-`CRITTERSTACK_RUN_RECEIVER_URL`. `critterstack gate exec` and `critterstack gate run` read `CRITTERSTACK_RUN_RECEIVER_URL` too, so
-setting that one variable moves both ends.
-
-## The receiver's HTTP surface
-
-The run routes are the ones `bobcat ui` serves on 5525, which is what lets one publisher feed both.
-
-These are **public wire contracts**: Bobcat's publisher, `bobcat ui` and other tools rely on their
-shapes.
+Bobcat's `Bobcat.Ui` serves these, exactly as `bobcat ui` does; see [The Bobcat UI](https://bobcat.jasperfx.net/bobcat-ui)
+and [What a run publishes](https://bobcat.jasperfx.net/monitor-design) for each one. They are **public wire contracts**:
+Bobcat's publisher, its runners and the `bobcat` CLI rely on their shapes.
 
 | Route | |
 |---|---|
-| `GET /api/ping` | The probe. A publisher calls it once at startup with a tight timeout and goes no-op for the whole run if nothing answers. |
+| `GET /api/ping` | The probe. A publisher calls it once at startup with a tight timeout and goes no-op for the whole run if nothing answers. It answers `{"tool":"bobcat",…}`, which is how a later `bobcat ui` knows a console is here. |
 | `POST /api/ingest` | Batches of monitor events. The only ingestion path. |
-| `GET /api/runs` | The run list. Carries the tag, outcome counts and scenario progress, and `repositorySlug`, the run's `owner/name` read from its checkout's git remote (null for a path this box can't resolve); takes `?tag=`. |
-| `GET /api/runs/{runId}` | Per-scenario detail, including lanes, recycles, worker faults, stalls, progress and touched-type evidence. Each scenario carries its declared and planned steps; each step its plan position, input-value spans, cells, columns, logs, diagnostics and — when it threw — the exception with filtered frames. |
-| `GET /api/runs/{runId}/export` | `?format=ctrf` (default), `junit`, or `ndjson` — the raw archive. |
-| `DELETE /api/runs/{runId}` | Eject one run. |
-| `DELETE /api/runs` | Eject a set, narrowed by `?olderThan=` / `?exceptRunId=` and by `?repository={owner/name}` or `?unattributed=true` (the board's repository filter), returning the ids it actually took. |
-| `GET /api/event-model` | The merged Event Model descriptor. |
-| `PUT /api/event-model/{source}` | A push. **Names its source and replaces only that source** — see below. `PUT /api/event-model` is the default source. Optional `root`, `repository` and `branch` query parameters say where the producer pushed from; a half from another repository or checkout than the newest is flagged. A source name is letters, digits, `-` and `_`. |
-| `GET /api/event-model/halves` | Each producer's half: when it was last pushed, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model). A flag, never a drop. |
-| `DELETE /api/event-model/{source}` | A person removes one half. Its producer's next push brings it back. |
+| `GET /api/runs`, `GET /api/runs/{runId}`, `GET /api/runs/{runId}/whereabouts` | The run list (`?tag=`), one run's detail, and where a run is (on the board, ejected, unknown). |
+| `GET /api/runs/{runId}/export` | `?format=ctrf` (default), `junit`, `cucumber` or `ndjson` (the raw archive). |
+| `DELETE /api/runs/{runId}`, `DELETE /api/runs` | Eject one run, or a set (`?olderThan=`, `?exceptRunId=`, `?repository=`, `?unattributed=true`). |
+| `GET /api/retention` | The retention settings in force. |
+| `GET /api/event-model`, `GET /api/event-models` | The merged Event Model (`?name=` for one model), and every model held with its sources. |
+| `PUT /api/event-model[/{source}]` | A push. **Names its source and replaces only that source.** Optional `root`, `repository` and `branch` say where it came from. |
+| `GET\|POST /api/runners…` | The resident runners and their commands. |
+| `GET\|POST /api/build-status` | A build's status, for the console's status line. |
+| `GET /api/agent/…` | The queries the `bobcat` CLI reads. |
+| `/api/messages` | The SignalR hub, shared with critterstack's own live updates. |
+
+## What critterstack adds
+
+| Route | |
+|---|---|
+| `GET /api/event-model/halves` | Each producer's half of each model: when it was pushed, from where, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model, or pushed from another repository or checkout). A flag, never a drop. |
 | `PUT /api/event-model-warnings[/{source}]` | What `wolverine scaffold --json` or `bobcat import-event-model --json` could not decide; `critterstack warnings push` sends it. A push replaces its source's warnings. `GET` reads them all. |
 | `POST /api/event-model-warnings/dismissals` · `DELETE …/dismissals/{key}` | A person's dismissal of one warning, and taking it back. A push that no longer reports the warning drops its dismissal. |
+| `GET /api/about` | The version, and where the docs and release notes are. See [Version](/reference/rest-api#version). |
+| `/api/mcp` | The MCP endpoint, the run tools included. |
 
-Plus, on the coordination side: the SignalR hub at `/api/messages`, MCP at `/api/mcp`, and
-`GET /api/about` (the version, and where the docs and release notes are), which the web UI's About
-dialog reads. See [Version](/reference/rest-api#version).
+…and the coordination API in the [REST reference](/reference/rest-api).
 
 ### Ejection is not deletion
 
-An ejected run (by `DELETE`, or by `Monitor:RetentionRuns`) still has its NDJSON archive on disk;
-it moves to `ejected/`. **Only the age policy (`Monitor:RetentionDays`) ever deletes a file.**
-
-A **live run is never ejected automatically**: its publisher's next event would bring it straight
-back. An **orphaned run**, whose publisher has gone, can be.
+An ejected run (by `DELETE`, or by `Monitor:RetentionRuns`) still has its NDJSON archive on disk; it moves to `ejected/`.
+**Only the age policy (`Monitor:RetentionDays`) ever deletes a file.** A **live run is never ejected automatically**: its
+publisher's next event would bring it straight back. An **orphaned run**, whose publisher has gone silent for
+`Monitor:OrphanSeconds` (default 30), can be.
 
 ### One model, several producers
 
-A model has producers compiled into different assemblies: the running application knows its
-Wolverine chains and its store's projections, and a Bobcat spec assembly knows the slices its
-scenarios declare. Neither can see the other.
+A model has producers compiled into different assemblies: the running application knows its Wolverine chains and its
+store's projections, and a Bobcat spec assembly knows the slices its scenarios declare. Neither can see the other.
 
-So a push **names its source and replaces only that source**, and `GET` serves the merge. The merge
-is keyed on the **model name**, which is why `[assembly: EventModelName("…")]` in a spec assembly
-matters: the sources must agree on the name, or they show as separate models instead of one.
-
-A push naming a **different model** is accepted and becomes the current model: `GET` then merges
-only the halves naming it, and the halves naming the old model stay on disk, unmerged, until a push
-names that model again. That is why a Bobcat spec run withholds a half whose model name differs from
-the one the receiver is serving: pushing it would hide the application's half rather than join it.
+So a push **names its source and replaces only that source**, and `GET` serves the merge. The merge is keyed on the
+**model name**, which is why `[assembly: EventModelName("…")]` in a spec assembly matters: the sources must agree on the
+name, or they show as separate models instead of one. Every model stays reachable by name.
 
 ## The publisher's side
 
-Everything a Bobcat run emits (the events, the transport, the environment variables) is documented
-in Bobcat's own repository, because that is where it ships:
+Everything a Bobcat run emits (the events, the transport, the environment variables) is documented in Bobcat's own
+repository, because that is where it ships:
 
 - [What a run publishes](https://bobcat.jasperfx.net/monitor-design)
 
-Bobcat references nothing in critterstack, and critterstack references nothing in Bobcat. The wire shape is the
-contract, so a Bobcat upgrade needs no critterstack upgrade to keep publishing, and the reverse.
+critterstack composes Bobcat's console as a package and Bobcat references nothing of critterstack's. The wire shape is
+Bobcat's contract.
 
 ## Runs received on another server
 
-By default, test-run gates read the runs critterstack's own receiver holds. To have gates read runs from a
-run console on another server instead, set `CritterStack:BobcatUrl` to its address; critterstack then polls its
-`GET /api/runs` every `CritterStack:BobcatPollSeconds` (default 15). The run MCP tools still read critterstack's
-own receiver.
+By default, test-run gates read the runs this host's console holds. To have gates read runs from a run console on
+another server instead, set `CritterStack:BobcatUrl` to its address; critterstack then polls its `GET /api/runs` every
+`CritterStack:BobcatPollSeconds` (default 15). The run MCP tools still read this host's console.

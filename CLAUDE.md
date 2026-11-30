@@ -34,7 +34,7 @@ goes through a few places:
   and both spec hosts set `CritterStack__Home` to a temp folder. `CritterStackHomeTests` run against temporary home
   folders only; **nothing here may ever exercise the move against a real home folder** (a live Stoat on this box uses
   `~/.stoat`).
-- **Settings**, `Stoat.Console/Hosting/ProductSettings.cs`: the code reads every key under its `Stoat:` name, and
+- **Settings**, `Stoat/Hosting/ProductSettings.cs`: the code reads every key under its `Stoat:` name, and
   `AddCritterStackSettings` (added last in `Program.cs`) answers a `Stoat:` key with the `CritterStack:` value when one is
   set, children included, so the new name wins. `ProductSettings.Variable` reads `CRITTERSTACK_URL`,
   `CRITTERSTACK_RUN_RECEIVER_URL` and `CRITTERSTACK_PLANS` before their `STOAT_` names. A test host built without
@@ -74,7 +74,8 @@ naming its 64 events, and checks every event reads back as its type, every snaps
 plan, recall and repository reads come out as written. ⚠️ Never regenerate the fixture to make it pass: its writer is an
 explicit test, run only on the stack the fixture stands for; to cover a newer release, add a second fixture.
 
-**Ports stay 5526 and 5527 in this phase.** Binding 5525 is phase 2b (#5).
+**One port, 5525, since phase 2b (#5)**: critterstack's pages, API, MCP and the composed run console. 5526 and 5527 are
+retired; see "One port, 5525, and the run console is Bobcat's" below.
 
 ## Build & Test Commands
 
@@ -109,7 +110,8 @@ for you to commit. Both run `codegen write` on `net10.0` and then on `net11.0`, 
 compiles into both builds. Wolverine 7 makes Static (with `AssertAllPreGeneratedTypesExist`) the Production default; this
 repository set it explicitly long before, so nothing changed but the regenerated code. It stops stale code and it is what refuses an invalid chain, because `codegen write` assembles every chain
 where Dynamic only assembled the ones a test reached. The output is the same with pollers, a token, Development or
-`CritterStack:LiveUpdates` off. `stoat-console` is not packed, boots one host a process and stays Dynamic.
+`CritterStack:LiveUpdates` off. ⚠️ The composed run console's endpoints and handlers (Bobcat.Ui's, pulled in by
+`IncludeBobcatUi`) are generated into the same folder: a Bobcat.Ui bump can change generated code, so run `Codegen`.
 
 ⚠️ Why it is not Dynamic, for anyone tempted back: every compile builds a new `AssemblyGenerator`, which reads the whole
 reference closure (277 DLLs, 117 MB) through `MetadataReference.CreateFromFile` into native memory (`AllocHGlobal`) and never
@@ -125,20 +127,15 @@ RSS FALLS as it grows: one run read 18 GB of RSS at 100 GB of footprint, with sw
 **Every spec is an xUnit test now** (Bobcat 0.41.0, bobcat#471). Bobcat 0.50.0 deletes the Gherkin
 lane, so Stoat went first: the nine `.feature` files are projected specs, `Stoat.Specs` (the Bobcat
 Gherkin runner with its own `Main`, which `dotnet test` silently skipped and CI had to run as its
-own step) is gone, and `dotnet test --solution stoat.slnx` runs everything. Two spec projects, one per host:
-
-- `Stoat.ProjectedSpecs` -- the coordination host. Node Claims and the composed Event Model
-  assertions (both Gherkin until 0.41.0), plus the specs that were always C#: nested payloads,
-  HTTP wire shapes, pure merges.
-- `Stoat.Console.Specs` -- the run console, end to end over `POST /api/ingest` and the read
-  routes. Live Runs, Retries, Ejection, Exports, Foreign Runs and Event Model; Gherkin on
-  `Bobcat.Mtp` until 0.41.0.
-
-Both state the MTP properties themselves (the names do not end in `.Tests`), so `dotnet test` runs them:
+own step) is gone, and `dotnet test --solution stoat.slnx` runs everything. One spec project, `Stoat.ProjectedSpecs`:
+the host, Node Claims and the composed Event Model assertions (both Gherkin until 0.41.0), the specs that were always
+C# (nested payloads, HTTP wire shapes, pure merges), and `RunConsoleHttpSpecs` (the composed run console's routes and
+pages). The console fork's own spec project (`Stoat.Console.Specs`) went with the fork in #5: the console's behaviour is
+Bobcat's, specified in Bobcat. It states the MTP properties itself (the name does not end in `.Tests`), so `dotnet test`
+runs it:
 
 ```bash
 dotnet test --project src/Stoat.ProjectedSpecs/
-dotnet test --project src/Stoat.Console.Specs/
 ```
 
 How a projected spec reads: a method name IS the scenario title, `[BobcatFeature]` names the
@@ -156,34 +153,24 @@ fails the build when two specs end up with one identity.
   emitted events and read model on the Event Model, where the Gherkin type captures used to, and
   `CritterStackScenario` records the touched types for each run's evidence. `NodeClaimSpecs` rides
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
-  wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does, and the critterstack app
-  still references no Bobcat. Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1 with Bobcat 1.2.2,
-  JasperFx 3.19.1, Fisher 2.0.0-rc.3).
+  wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does. The critterstack app
+  references Bobcat.Ui alone (the composed console). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
+  with Bobcat 1.2.3, JasperFx 3.19.1, Fisher 2.0.0-rc.3).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
   before Bobcat shipped a projected store vocabulary. It diffs one named stream where `StoatSpec`
   reads the store's high-water mark, and its helpers stamp no roles. Prefer `StoatSpec` for new
   specs. Keep `StoreSpec`'s helpers non-generic: an interceptor cannot be generated for a generic
   helper, so the aggregate is a `Type` argument.
-- **`ViewerSpec`** is the console suite's vocabulary, the old `ViewerSteps` grammar module with the
-  same `[Given]` / `[When]` / `[Then]` sentences. Every Then that used to RETURN a value for the
-  Gherkin runner to compare takes the expected value as an argument and reports through
-  `SpecAssert`, throwing when no recording is open so a check can never pass by having nowhere to
-  report. Tables are `StepTable` literals built with `TableRunner.BuildRows<T>`. Helpers are
-  `internal`, never `protected`: the interceptor that renders a call is an extension method.
-- One booted host per assembly (`SpecHost`, `MonitorHost`), an xUnit assembly fixture booted with
-  Alba directly (Bobcat.Alba is deleted in 0.50.0), reset before every test, so both assemblies run
-  **serially**. xUnit promises no order, so a test that needs "nothing published yet" says so:
-  the console's Event Model specs call `MonitorHost.ForgetEventModelAsync()` first.
+- One booted host for the assembly (`SpecHost`), an xUnit assembly fixture booted with Alba directly (Bobcat.Alba is
+  deleted in 0.50.0), its event store reset before every test, so the assembly runs **serially**. The run registry and
+  the Event Model store are NOT reset: a spec that ingests a run or pushes a half uses a fresh run id or source.
 - `EventModelSpecs` assembles the "Stoat" model (the Event Model keeps that name: see "The name" above) from the host's sources plus this assembly's own
   generated `BobcatEventModelSource`. A projected run attached to a console PUTs its spec half to
   `/api/event-model/{source}` once per run bracket (Bobcat 0.50.0, bobcat#488/#491; the producer
-  was the Gherkin runner's before that). `SpecEventModelPublishingTests` in Stoat.Console.Tests
-  watches it end to end: the bracket resolves its console once per process, so the run under test
-  is a CHILD process, the same assembly filtered down to `WalletSpecs` with `BOBCAT_MONITOR_URL`
-  aimed at a fake console. That includes the rule that a half naming a different model is withheld
-  rather than allowed to hide the host's half.
-- ⚠️ Both spec hosts point `CritterStack:PlansPath` at an empty temp folder. Unset, it falls back to
+  was the Gherkin runner's before that). That publishing is Bobcat's behaviour now, tested there (the console fork's
+  `SpecEventModelPublishingTests` went with it in #5).
+- ⚠️ The spec host points `CritterStack:PlansPath` at an empty temp folder. Unset, it falls back to
   `~/.critterstack/plans`, and the startup import seeds this box's real plans into the throwaway store,
   racing the first reset. Likewise `BOBCAT_MONITOR_DATA`: unset, every run a spec ingests lands in
   `~/.bobcat/monitor/runs` and the box's own critterstack replays it on its next start.
@@ -245,11 +232,11 @@ helper project that references the platform or xunit core without being a test h
 ## Security — no authentication, so this machine only
 
 critterstack is MIT and free: there is no licence gate, and nothing checks a key. What it does have is a server with
-**no authentication** on either port, and any web page open in a browser on the box can send requests to
+**no authentication** on its port, and any web page open in a browser on the box can send requests to
 `localhost`. Three controls, all in `src/Stoat/Security/`, are what stand in for a sign-in:
 
-- **Loopback by default** (`ListenAddresses`). With nothing configured the host binds `http://localhost:5526` and
-  the run receiver on `localhost`, so no other machine can reach it. `ListenAddressesTests` pins that no default
+- **Loopback by default** (`ListenAddresses`). With nothing configured the host binds `http://localhost:5525`, so no
+  other machine can reach it. `ListenAddressesTests` pins that no default
   address is reachable from another machine, and `LocalRequestGuardHttpSpecs` that the booted host asked for loopback.
 - **Local requests only** (`LocalRequestGuard`, first in the pipeline in `Program.cs`). A request is local when it
   comes from a loopback address (or none, in process) and carries no `X-Forwarded-For` / `Forwarded` header: a
@@ -369,37 +356,66 @@ subscriptions"). The retention pass compacts events far older than the newest 10
 logged and tried again at the next interval; a test that compacts what it has just recorded calls
 `StoatHost.WaitForProjectionsAsync()` first.
 
-`BobcatPoller` is the newest and the reason **critterstack has no reference to Bobcat at all**. A
-`test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its verdict from
-`GET /api/runs` — the documented public wire shape, mirrored in `BobcatRun`. Bobcat is MIT and
-must never depend on critterstack; holding the dependency at *zero* rather than one-way makes that
-impossible to get wrong.
+`BobcatPoller` is the newest. A `test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its
+verdict through `IBobcatRunsClient`: `LocalRunsClient` over the composed console's registry by default, or the
+documented `GET /api/runs` wire shape (`BobcatRun`) from a remote console with `CritterStack:BobcatUrl`. Since #5 the app
+references ONE Bobcat package, `Bobcat.Ui` (the run console it composes), and nothing else of Bobcat's. The direction is
+one-way and must stay so: Bobcat is MIT and never depends on critterstack.
 
 Consequence worth knowing: a gate whose evidence source is unreachable renders **unknown**,
 never "waiting". "No run yet" and "we cannot see whether there was a run" are different facts,
 and only the first means the gate is genuinely outstanding.
 
-### Ports: 5526 and 5527, never 5525
+### One port, 5525, and the run console is Bobcat's (critterstack#5)
 
-⚠️ **5525 is `bobcat ui`'s**, the run board and Event Model canvas in Bobcat's free tool, and the
-address every Bobcat publisher probes by default. critterstack binds **5526** (coordination) and **5527**
-(its run receiver: `/api/ingest`, `/api/runs`, the Event Model wire), set in `Program.cs` from
-`Hosting/RunReceiver` (`CritterStack:RunReceiverUrl`, else `CRITTERSTACK_RUN_RECEIVER_URL`, else 5527). Every
-route is served on both ports. Runs reach critterstack because `BOBCAT_MONITOR_URL` is a list (bobcat#530):
-`MonitorTargets` keeps what a process inherited (or 5525 when unset) and appends the receiver, and
-it is applied by `gate exec` (and so `gate run`) to the command it wraps.
-Gates and the run MCP tools therefore never depend on `bobcat ui` running.
+critterstack binds **`http://localhost:5525`** alone (`StoatHostUrls.Coordination`, `ListenAddresses.Defaults`): its
+pages, API and MCP and the **composed run console**, `Bobcat.Ui` (bobcat#871), on the address every Bobcat publisher
+sends to by default. Runs arrive with no configuration; `gate exec` leaves `BOBCAT_MONITOR_URL` as the command inherited
+it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `CRITTERSTACK_RUN_RECEIVER_URL`),
+`MonitorTargets` (the list `gate exec` composed) and its single-URL fallback for Bobcat 0.60.4 and earlier are gone.
+`CritterStackHome.EarlierServerUrl` stays 5526 on purpose: it is where an earlier STOAT server answers.
 
-- **A checkout pinning Bobcat 0.60.4 or earlier gets the receiver alone.** Those read the variable
-  as one URL and throw building a `Uri` from a list, outside the probe's try, so a list would break
-  the suite. `MonitorTargets.PinnedBobcat` reads `Directory.Packages.props` and project files.
-- **critterstack's `/runs`, `/runs/:id` and spec pages are link pages** (`BobcatUiView.vue`) to the same
-  path on `bobcat ui`; the run board views are gone. `runs-store` stays: the plan page's gate
-  progress reads it. The **Event Model page stays**, because it carries critterstack's own tool warnings
-  (#91) and halves (#92), which `bobcat ui` does not, and a plan card's ⚠ badge opens it.
-  `stoat watch-event-model` is retired for `bobcat watch-event-model`.
-- **Tests never bind 5525, 5526 or 5527**: a live Stoat or critterstack may own them. Use in-process hosts or a
-  throwaway port.
+- **Composition** (`Program.cs`): `opts.IncludeBobcatUi()` inside `UseWolverine` (discovery of Bobcat.Ui's endpoints and
+  handlers, SignalR, and the ONE `WebSocketMessage` publish rule critterstack's own pushes ride: never repeat it),
+  `AddBobcatUi(configuration, idleShutdown: false)` (the idle ceiling would stop the coordinator),
+  `UseBobcatUiActivity()`, and the hub at `BobcatUiHost.HubRoute`. critterstack's own `Stoat.SignalRBatchAccumulator`
+  stays beside Bobcat.Ui's (same simple name, so Program.cs qualifies it): Bobcat.Ui's keeps only the latest notice per
+  type, critterstack's keeps its `StoatEvent`s in order. Never call `UseBobcatUiSpa()` at the root (below).
+- **Its stores are public, and critterstack layers on them**: `MonitorRunRegistry` (gates, `LocalRunsClient`, the run MCP
+  tools, live progress, failing tests), `EventModelStore` (`EventModelHalves`: `GET /api/event-model/halves`, judged
+  over `Models()`), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
+  (`Coordination/EventModel/ModelWarnings.cs`), the halves. Do not reach into Bobcat.Ui's internals: a missing member
+  is a Bobcat issue.
+- ⚠️ **`RunRows` is a stopgap** (`Coordination/Runs/RunRows.cs`, `RunRowsFeed.cs`): Bobcat.Ui 1.2.3's projections keep no
+  `ScenarioProjection.ParentSpecId` / `Lifecycle` and no `RunProjection.AcceptanceFailing` / `DroppedEvents`, which
+  theory-row folding (slice evidence, `slice_coverage`, `failing_spec`, gate failures) and the acceptance count need.
+  `RunRowsIngestTap` reads each `POST /api/ingest` body with Bobcat.Ui's public wire records and rewinds it;
+  `RunRowsReplay` rebuilds from `ReadArchive` at start and forgets a run the console let go. Delete both once Bobcat.Ui
+  keeps the fields. `SpecOutcomes.Group` takes the parent lookup for that reason.
+- **Not served any more**: `DELETE /api/event-model/{source}` (Bobcat.Ui's store has no public removal), a half's own
+  slice count, `GET /api/ingest/skipped` and the tolerant ingest receipt (Bobcat.Ui's ingest is strict: an unknown
+  event kind is a 400 for the batch), and on `/api/runs[/{id}]` the fork's `acceptanceFailing`, `droppedEvents`,
+  `parents` and a scenario's `parentSpecId` / `lifecycle` (`list_runs` and the other MCP tools still say them).
+- **The SPA's wire types** (`src/messages/monitor-events.ts`) are generated from Bobcat.Ui's records by
+  `Stoat.Tests/Contracts/TypeScriptContracts.cs`; `TypeScriptContractTests` fails on drift and
+  `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/Stoat.Tests/ -f net10.0 --filter-class "*TypeScriptContractTests"`
+  writes them. Run it after moving the Bobcat.Ui pin. There is no C# mirror of Bobcat's wire any more.
+- **Two pages, one origin** (`Hosting/ConsoleShell.cs`). critterstack's SPA owns the root, the Event Model page included
+  (it draws the canvas). The console's pages (`/runs`, a run, a spec, `/runners/:id`) are Bobcat.Ui's embedded page,
+  through its public `UseBobcatUiSpa` in a `MapWhen` branch, reshaped on the way out: Bobcat's dark class removed,
+  `public/console-shell.css` (Bobcat's `--bc-*`/`--bm-*` tokens mapped onto CritterWatch's palette, Bobcat's `.bm-topbar`
+  hidden) linked last, and critterstack's bar (`ConsoleShell.Bar`, plain links) first in the body. Its asset files are
+  served by `UseConsoleAssets` after critterstack's own static files (Vite hashes every name). The SPA keeps the run
+  routes by name and leaves for the console's page with a full load (`lib/runConsole.ts`); the dev server proxies
+  `/runs`, `/runners` and `/assets` to the host. ⚠️ Bobcat.Ui offers no path base, route subset, shell or theme hook, so
+  the reshape leans on its markup and token names; if they move the pages fall back to Bobcat's own look, never break.
+- **`bobcat ui` and critterstack never share 5525.** A later `bobcat ui` finds a console on 5525 (critterstack answers
+  Bobcat.Ui's `/api/ping`) and stands aside. A server start that finds 5525 taken says what holds it (another
+  critterstack by `/api/about`, `bobcat ui` by `/api/ping`, else "neither") and exits 1, stopping nothing
+  (`DefaultAddress`). It asks only when Kestrel will bind the default (`DefaultAddress.BindsSockets`): an Alba test host
+  binds nothing and must never probe this box's 5525; nor do `codegen`, `describe` or `db-compact`.
+- **Tests never bind 5525, 5526 or 5527**, and never probe them: a live Stoat, critterstack or `bobcat ui` may own them.
+  Use in-process hosts or a throwaway port; assert the default as a value (`ListenAddressesTests`).
 
 ### No agent session is watched
 
@@ -828,7 +844,7 @@ a gate with no steps carries the same on `NodeStatusView`. Failed scenarios firs
 code in the exec tail (`GateOutput.BuildError`; MSB4181/MSB3073 wrap test tasks, so not those), then a test summary in the tail (`GateOutput.TestsFailed`),
 then an exec run red with no Bobcat run started in its window is `build`. ⚠️ Description only (`a_steps_failure_kind_never_decides_the_gate`,
 `a_build_that_died_before_any_test_ran_never_reads_as_failing_tests`). Which tests is MEMORY: `ObservationStores.FailingTests` (`FailingTestCache`) reads the
-run receiver's registry lazily per load, only for the runs a red gate names, never stored (`the_failing_tests_on_a_card_are_never_stored`); `NodeDetails`
+run console's registry lazily per load, only for the runs a red gate names, never stored (`the_failing_tests_on_a_card_are_never_stored`); `NodeDetails`
 derives with `Unbounded()`, so the zoom lists every one, each linked to its spec page (the `failing_spec` read). A supervised suite's tests have no message
 until JasperFx/bobcat#825: the name alone. The card's chip reads `core build ✕` (hatched) or `core tests ✕ 12`. A red gate's worker
 diagnoses it into findings a person accepts as fix work (beside the review node above).
@@ -913,7 +929,8 @@ launching one IS the action), but worth revisiting if it ever surprises someone.
 ### One canonical repository identity
 
 Plans name a repository `JasperFx/bobcat`, and runs by local path (`/Users/…/code/bobcat`). `owner/name` is now the key everything joins on, and
-`Stoat.Console/Repositories/RepositoryIdentity.cs` is the one place a path becomes it: it reads the
+Bobcat.Ui's `Repositories/RepositoryIdentity.cs` (`IRepositoryIdentity`, `GitRemotes`, composed with the console) is the one
+place a path becomes it: it reads the
 checkout's `origin` remote straight from the git files (a worktree's `.git` FILE → `gitdir` →
 `commondir` → the main `.git/config`), with no `git` process per sweep, cached per root for five
 minutes. The run registry uses it (`RunProjection.RepositorySlug`, resolved on `run_started` and on archive replay).
@@ -938,30 +955,20 @@ repositories for publish attribution, so `ObservationStores.Repositories` carrie
 `StoatObservationReader`. A pill is `Live` only while one of its nodes has a live claim, and the
 spinner lives on the pill rather than the plan.
 
-**Runs.** The run board shows the repository slug as a pill (learned from `/api/runs`, since
-events carry only the local path) and filters by it. Bobcat 0.29.0 carries `session` and
-`command`, and `ContractRoundTripTests` round-trips both through Bobcat's own client.
-⚠️ `Contracts/MonitorEvents.cs` is a hand-kept MIRROR of Bobcat's wire (critterstack references no Bobcat
-assembly), so a field Bobcat ADDS is silently dropped at ingest — `StepCell.Value` (bobcat#396) was,
-for a whole release, and every table literal's inputs rendered empty.
-`ContractRoundTripTests.the_mirror_has_every_field_bobcats_wire_records_carry` now fails on a bump
-that adds one; add the field and run `dotnet run --project src/Stoat.Console -- generate`.
+**Runs.** The run board is Bobcat.Ui's (the composed console). Its wire records are Bobcat.Ui's own types, so a field
+Bobcat adds arrives with the pin; the hand-kept C# mirror (`Contracts/MonitorEvents.cs`, `ContractRoundTripTests`) went in
+#5, and the SPA's `monitor-events.ts` is generated from the package (`TypeScriptContractTests`).
 
-**Acceptance and theory rows** (Bobcat #586/#585). `SpecOutcomes` (Stoat.Console/Runs) is the one
+**Acceptance and theory rows** (Bobcat #586/#585). `SpecOutcomes` (`Coordination/Runs`) is the one
 reading of the outcome words. `AcceptanceFailing` is an Acceptance spec not yet passing: neither green nor a failure.
 A run gate reads the EXIT CODE, so a run whose only non-passing specs are these is done, and its detail says
 `acceptance: failing N`; a SLICE bound to one stays `waiting` (not built yet), never `failed`. Exports call it skipped.
-A theory / `[TestCase]` / `[DataRow]` row is its own spec naming its method in `ParentSpecId`; everything that joins on an
+A theory / `[TestCase]` / `[DataRow]` row is its own spec naming its method in `ParentSpecId` (kept by `RunRows`, since
+Bobcat.Ui's projection drops it); everything that joins on an
 identity (slice gates through `SpecEvidenceCache.VerdictFor`, `slice_coverage`, the Event Model page) folds the rows:
 failed when any row failed, green only when every row passed, each row picked by the #29 tag rules first. A verdict
 recorded under the method before it had rows counts until the rows are newer. ⚠️ Rows group by `ParentSpecId` ONLY,
-never by parsing an identity (`a_row_looking_identity_without_a_parent_is_never_parsed_into_the_method`). Since Bobcat
-1.0.0-rc.1 these are typed round trips in `ContractRoundTripTests`, and the reflection check
-(`the_mirror_has_every_field_bobcats_wire_records_carry`) covers every field. The mirror also carries rc.1's
-`run_finished.skipped` (bobcat#655), `scenario_finished` `logs` / `attachments` / `suppressedAttachments`
-(bobcat#547/#571) and `test_started` / `test_finished` `specId` (bobcat#515); nothing renders or folds on them yet.
-Since rc.3 the check also covers `run_progress`'s verdict split and busy workers and `run_finished.droppedEvents`
-(bobcat#767/#771), which `IngestionToleranceTests` had pinned from raw JSON while the package predated them.
+never by parsing an identity (`a_row_looking_identity_without_a_parent_is_never_parsed_into_the_method`).
 
 **The repository lanes** (`GET /api/repositories/lanes`, the Repositories tab) are
 `RepositoryLanes.For`, a pure join built FROM `PlanStatus.ForAll` and `RepositoryAttribution` rather than
@@ -976,8 +983,8 @@ worked / ready / waiting, with done only counted, each with its holder and the s
 (the git root above the cwd, a worktree's own root included), replacing by record the `stoat` entry an earlier Stoat
 setup wrote. It installs no Claude Code hooks; the hooks an earlier
 version wrote into `{claude config}/settings.json` are taken out on the next run, exactly as its record lists them
-(`uninstallSettings`, also run by `--uninstall`). `SetupCommand` adds the server check (`GET /api/about`, the receiver's
-`/api/ping`), the folder feeds (`NuGetSetup`) and the skills plans use that this machine lacks. Answered in `Program.cs`
+(`uninstallSettings`, also run by `--uninstall`). `SetupCommand` adds the server check (`GET /api/about`, and when that does not answer, `/api/ping` to name a
+`bobcat ui` holding the address), the folder feeds (`NuGetSetup`) and the skills plans use that this machine lacks. Answered in `Program.cs`
 BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines; it is still a JasperFx command,
 so `critterstack help` lists it.
 
@@ -989,8 +996,8 @@ setup did not write are all left exactly as they were. Each file it changes is c
 first; `--dry-run` writes nothing at all, backups and record included.
 
 `./build.sh PackSmoke` packs, evicts the version from `~/.nuget/packages`, installs from the folder feed alone into a
-clean `DOTNET_CLI_HOME` + throwaway `NUGET_PACKAGES`, runs `setup --dry-run`, boots on free ports with every data path
-in a temp folder, and asks the SPA, API, receiver and MCP endpoint (`docs/publishing.md`). `publish.yml` pushes the
+clean `DOTNET_CLI_HOME` + throwaway `NUGET_PACKAGES`, runs `setup --dry-run`, boots on a free port with every data path
+in a temp folder, and asks the SPA, the console's `/runs` page and stylesheet, the API, `/api/ping` and the MCP endpoint (`docs/publishing.md`). `publish.yml` pushes the
 package that smoke tested, then runs `PublishedSmoke` against nuget.org.
 
 ### Repositories are first-class, and are the first formal memory (2026-09-04)
@@ -1015,7 +1022,7 @@ reads each known repository's tree (`RepositoryIcons.Known`: registered plus eve
 / `.svg` / `.png` up to 512 KB, `docs/` first, then shallowest; ⚠️ samples, scratch, test, `*_Old` and node_modules folders and the ASP.NET / Vue CLI template
 icons (`TemplateIcons`, by blob sha) are never a repository's (`a_template_icon_is_never_the_repositorys_icon`): JasperFx/jasperfx and wolverine carry
 ASP.NET's byte for byte. On disk under `CritterStack:IconsPath` (`~/.critterstack/icons`), never the store. `GET /api/repositories/icons` lists only repositories with one
-(so the SPA makes no request for the rest); `GET .../{owner}/{name}/icon` serves an SVG sandboxed (`Content-Security-Policy: sandbox`), since 5526 is
+(so the SPA makes no request for the rest); `GET .../{owner}/{name}/icon` serves an SVG sandboxed (`Content-Security-Policy: sandbox`), since 5525 is
 unauthenticated and an SVG opened on its own would otherwise run in critterstack's origin.
 
 ### Memories (2026-09-11)
@@ -1251,26 +1258,24 @@ keeps a 60s backstop poll only because a claim lease expiring is time, not an ev
 
 ### The Event Model's halves
 
-`EventModelStore` keeps one half per producer (`event-model.{source}.json`) and merges those naming the current model.
-Since #92 it stamps each push (`model-halves.json` beside them; the file's mtime for a half from before) and lists the
-halves (`GET /api/event-model/halves`, the canvas's "N halves" drawer). A half last pushed more than
-`CritterStack:EventModelStaleAfterDays` (default 7) before the newest half of its model is flagged, with a banner. ⚠️ A FLAG,
-never a drop (`a_stale_half_is_flagged_and_still_merged`): a host export is pushed far less often than the spec
-halves. A person removes one (`DELETE /api/event-model/{source}`, open like the wire); its next push brings it back.
-Step 2: the optional `root`, `repository` and `branch` query parameters on the push are kept per half
-(`model-provenance.json`, `HalfProvenance`; `repository` resolved from `root` through `GitRepositoryIdentity` when only the
-root came), and a merged half from another repository than the newest half, or another root of the same one, is flagged in
-the same `Stale` reason as the age rule. ⚠️ Judged only on what BOTH pushes said: a half naming no provenance, or a newest
-half naming none, is never flagged by it, and a push naming none clears the source's last provenance. The producers stamp
-it once bobcat#532 and wolverine#5067 ship. A source name is letters, digits, `-` and `_` only (it was any character but
-`.`, `/` and `\`, which let a query-looking string through as a file name).
+The store is Bobcat.Ui's `EventModelStore` (bobcat#799): one contribution per model and source, each push stamped with
+its time and the optional `root`, `repository` and `branch` the producer sent; on its first start it migrates the fork's
+`event-model.{source}.json` files (renamed `.migrated`). critterstack's layer is `Coordination/EventModel/EventModelHalves.cs`:
+`GET /api/event-model/halves` (the canvas's "N halves" drawer) judges `store.Models()`. A merged half (one naming the model
+the bare `GET` serves) last pushed more than `CritterStack:EventModelStaleAfterDays` (default 7) before the newest half of
+its model is flagged, with a banner. ⚠️ A FLAG, never a drop (`a_stale_half_is_flagged_and_still_merged`): a host export is
+pushed far less often than the spec halves. A merged half from another repository than the newest half, or another root
+of the same one (`repository` resolved from `root` through `IRepositoryIdentity` when only the root came), is flagged in
+the same `Stale` reason. ⚠️ Judged only on what BOTH pushes said: a half naming no provenance, or a newest half naming
+none, is never flagged by it. ⚠️ Since #5 a person cannot remove a half (`DELETE /api/event-model/{source}` is gone: the
+store has no public removal) and a half carries no slice count of its own (the store counts a model's slices merged).
 
 ### The Event Model tools' warnings
 
 `wolverine scaffold --json` (wolverine#4928) and `bobcat import-event-model --json` (bobcat#454) each write what they
 could not decide, with stable codes. A person pipes either into `critterstack warnings push` (`Hosting/WarningsPush`, answered
 before any host is built, like `gate exec`; it also prints the warnings as text) or curls it to the OPEN
-`PUT /api/event-model-warnings[/{source}]`, beside the Event Model wire. `Stoat.Console/EventModel/ModelWarnings.cs`:
+`PUT /api/event-model-warnings[/{source}]`, beside the Event Model wire. `Coordination/EventModel/ModelWarnings.cs`:
 `ModelWarningParser` reads both shapes into one `ModelWarning` (told apart by `notices` vs `callouts`), keeping scaffold
 kinds `Edit` / `UnknownTrigger` / `Skipped` / `Warning` and every import code except `spec-project-file-kept` and
 `merged-*`; `ModelWarningStore` keeps the latest report per source as `model-warnings.{source}.json` in the console data

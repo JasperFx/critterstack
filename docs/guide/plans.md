@@ -206,7 +206,7 @@ would be: a turning ring and "3 of 12 steps, 1 failed", counting the steps with 
 runs the pill is back with a compact tally beside it, `4✓ 1✗ 7○`. While a step's Bobcat run is in
 flight the card's small bar follows that run live, without a reload. The zoom view lists the steps: each one's state (pending, running,
 passed, failed, timed out at its declared `timeout`, or that it ran another command), what decided it,
-its latest run with its duration and a link to it on `bobcat ui`, the exact
+its latest run with its duration and a link to its page in the run console, the exact
 `critterstack gate exec {plan}/{node} --step <id> [--cwd …] [--env …] [--timeout …] -- <command>` that runs it
 again with the step's declared flags, and, while its run is going, a progress bar coloured by the verdict split Bobcat's
 supervisor sends (passed, failed, retried, workers busy) with the elapsed time. A finished step keeps

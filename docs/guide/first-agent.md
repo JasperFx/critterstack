@@ -26,7 +26,7 @@ would rather write it by hand.
 critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 79 tools:
 
 ```
-http://localhost:5526/api/mcp
+http://localhost:5525/api/mcp
 ```
 
 Stateless means every tool call is a self-contained request, so a dropped connection costs
@@ -71,7 +71,7 @@ add_plan_node(slug: "critter-parity", id: "fisher-1-10", kind: "test-run-gate", 
 
 Or write the plan as a YAML document and import it, with `import_plan` or
 `PUT /api/plans/{slug}`. [Plans and nodes](/guide/plans) has the schema and every node kind. The
-plan appears on the ready board at <http://localhost:5526> as soon as it exists.
+plan appears on the ready board at <http://localhost:5525> as soon as it exists.
 
 ::: tip Two ways to name a plan
 The authoring tools name a plan `slug` and a node `id`; the work-loop tools below name them `plan`
@@ -151,9 +151,8 @@ or `<plan>/<node>` for a gate that declares no steps.
 BOBCAT_RUN_TAG=critter-parity/fisher-1-10/unit dotnet test --project src/Fisher.Tests
 ```
 
-The run publishes to critterstack's receiver on 5527 (list it in `BOBCAT_MONITOR_URL` beside 5525, or run
-it through `critterstack gate exec`, which does). `bobcat ui` is where you watch it; see
-[Runs and evidence](/guide/run-board).
+The run publishes to 5525, critterstack's address and every Bobcat publisher's default, and you watch it on
+critterstack's **Runs** pages; see [Runs and evidence](/guide/run-board).
 
 Only committed work proves anything: a run on a checkout with uncommitted changes passes its step
 and says so, and proves no commit. Commit before the run that should count.
@@ -215,7 +214,7 @@ The MCP server, in `.mcp.json` at the repository root:
   "mcpServers": {
     "critterstack": {
       "type": "http",
-      "url": "http://localhost:5526/api/mcp"
+      "url": "http://localhost:5525/api/mcp"
     }
   }
 }

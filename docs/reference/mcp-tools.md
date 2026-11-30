@@ -3,7 +3,7 @@
 critterstack serves **79 tools** over one streamable-HTTP MCP endpoint:
 
 ```
-http://localhost:5526/api/mcp
+http://localhost:5525/api/mcp
 ```
 
 Stateless, so every call is a self-contained request — a dropped connection costs nothing, and
@@ -190,8 +190,8 @@ the start of a longer one, and the best match comes first.
 
 ## Runs and evidence — 9 tools {#runs}
 
-These read the runs critterstack's receiver on 5527 has been sent. A suite that publishes only to
-`bobcat ui` is invisible to them; see [Runs and evidence](/guide/run-board).
+These read the runs critterstack's run console holds: every run published to 5525, where Bobcat publishers send by
+default. A suite publishing to another address is invisible to them; see [Runs and evidence](/guide/run-board).
 
 | Tool | What it does |
 |---|---|
