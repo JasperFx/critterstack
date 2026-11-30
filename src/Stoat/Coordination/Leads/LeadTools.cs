@@ -152,55 +152,17 @@ public class LeadTools
     [Description(
         "As a plan's live lead, answer a worker's question that is marked for an agent. The worker parked in ask_person " +
         "wakes with your answer, recorded as the lead's. A question marked for a person is refused here: only a person " +
-        "answers it, from the plan page. " +
-        "Leave questionId out to RELAY a person's answer to an exited worker (stoat#141): the question it left in its final " +
-        "message, which the plan runner holds the node for. Name the person in relayFor; the runner resumes that worker's " +
-        "session with the answer, so nobody resumes it by hand. The same relay answers a runner's fix callout (stoat#263): the person's words " +
-        "resume the agent with one more fix attempt, recorded as theirs with you named as the relay; an agent can never grant one itself.")]
+        "answers it, from the plan page.")]
     public static async Task<string> AnswerQuestion(
         IMessageBus bus,
-        IPlanReader plans,
-        IObservationReader observations,
         [Description("Plan slug.")] string plan,
         [Description("The node the question was asked on.")] string node,
         [Description("Your answer, with what the worker needs to act on it.")] string answer,
         [Description("Your agent identity.")] string agent,
         [Description("Your Claude Code session id — must be the plan's lead.")] string session,
-        [Description("The question's id, from await_questions. Leave it out to relay a person's answer to an exited worker.")] string? questionId = null,
-        [Description("When relaying: the person whose answer this is. Required without a questionId.")] string? relayFor = null,
+        [Description("The question's id, from await_questions.")] string questionId,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(questionId))
-        {
-            if (string.IsNullOrWhiteSpace(relayFor))
-                return toJson(new { error = "refused", errors = new[] { "without a questionId this relays a person's answer: name them in relayFor" } });
-
-            // The lead relays; it holds no checkpoint of its own, so it must be the plan's live lead, like every lead tool.
-            var lead = (await plans.LoadAsync(cancellationToken)).Find(plan)?.Document?.Lead;
-            if (lead is null || lead.Session != session)
-                return toJson(new { error = "refused", errors = new[] { lead is null ? $"plan '{plan}' has no lead — lead_plan first" : $"plan '{plan}' is led by {lead.Agent}, not you" } });
-            if (!QuestionRouting.IsLive(lead, (await observations.LoadAsync(cancellationToken)).Sessions))
-                return toJson(new { error = "refused", errors = new[] { $"Stoat does not see session {session} alive, so it cannot act as the plan's lead" } });
-
-            var error = await NodeConversation.AnswerKeptQuestionAsync(plans, bus, plan, node, answer,
-                $"{relayFor.Trim()} (relayed by {agent})", cancellationToken);
-            return error is null
-                ? toJson(new { relayed = true })
-                : toJson(new { error = "refused", errors = new[] { error } });
-        }
-
-        // An exited worker's question kept on the plan (stoat#230): the lead answers it there, under the same rules as a claim's.
-        if ((await plans.LoadAsync(cancellationToken)).Find(plan)?.Document is { } document
-            && document.Questions.GetValueOrDefault(node) is { } kept && kept.Id == questionId)
-        {
-            if (await leadRefusal(document.Lead, observations, plan, session, cancellationToken) is { } refused) return refused;
-
-            var answered = await bus.InvokeAsync<PlanCommandResult>(new AnswerNodeQuestion(plan, node, questionId, answer, agent, ByLead: true), cancellationToken);
-            return answered.Succeeded
-                ? toJson(new { answered = true, recorded = answered.EventsAppended > 0, next = "the plan runner resumes the worker's session with it" })
-                : toJson(new { error = "refused", errors = answered.Errors });
-        }
-
         var result = await bus.InvokeAsync<ClaimQuestionResult>(
             new Claims.AnswerQuestion(NodeClaim.KeyFor(plan, node), questionId, answer, agent, session), cancellationToken);
         return result.Succeeded
@@ -214,8 +176,6 @@ public class LeadTools
         "and the 'needs a human' strip, and notifies them where notifications are on. Say why in a sentence.")]
     public static async Task<string> EscalateQuestion(
         IMessageBus bus,
-        IPlanReader plans,
-        IObservationReader observations,
         [Description("Plan slug.")] string plan,
         [Description("The node the question was asked on.")] string node,
         [Description("The question's id, from await_questions.")] string questionId,
@@ -224,31 +184,10 @@ public class LeadTools
         [Description("Why a person must decide it.")] string? reason = null,
         CancellationToken cancellationToken = default)
     {
-        if ((await plans.LoadAsync(cancellationToken)).Find(plan)?.Document is { } document
-            && document.Questions.GetValueOrDefault(node) is { } kept && kept.Id == questionId)
-        {
-            if (await leadRefusal(document.Lead, observations, plan, session, cancellationToken) is { } refused) return refused;
-
-            var handed = await bus.InvokeAsync<PlanCommandResult>(new EscalateNodeQuestion(plan, node, questionId, agent, reason), cancellationToken);
-            return handed.Succeeded
-                ? toJson(new { escalated = true, recorded = handed.EventsAppended > 0 })
-                : toJson(new { error = "refused", errors = handed.Errors });
-        }
-
         var result = await bus.InvokeAsync<ClaimQuestionResult>(
             new Claims.EscalateQuestion(NodeClaim.KeyFor(plan, node), questionId, agent, session, reason), cancellationToken);
         return result.Succeeded
             ? toJson(new { escalated = true, recorded = result.Appended })
             : toJson(new { error = "refused", errors = result.Errors });
-    }
-
-    /// <summary>Why <paramref name="session"/> may not act as the plan's lead now, as the tool's answer, or null when it may.</summary>
-    private static async Task<string?> leadRefusal(PlanLead? lead, IObservationReader observations, string plan, string session, CancellationToken ct)
-    {
-        if (lead is null || lead.Session != session)
-            return toJson(new { error = "refused", errors = new[] { lead is null ? $"plan '{plan}' has no lead — lead_plan first" : $"plan '{plan}' is led by {lead.Agent}, not you" } });
-        if (!QuestionRouting.IsLive(lead, (await observations.LoadAsync(ct)).Sessions))
-            return toJson(new { error = "refused", errors = new[] { $"Stoat does not see session {session} alive, so it cannot act as the plan's lead" } });
-        return null;
     }
 }

@@ -97,36 +97,6 @@ public class PlanTools
         return toJson(PlanStatus.ForAll(registry, await observations.LoadAsync(cancellationToken))[slug]);
     }
 
-    [McpServerTool(Name = "plan_usage")]
-    [Description(
-        "What a plan's agents have spent (stoat#183): its cost and tokens per model, then per node, biggest first. Cache reads and " +
-        "writes are their own figures, since they are most of a worker's bill. For a session supervising a run. A floor, not an " +
-        "invoice: a killed attempt reports nothing.")]
-    public static async Task<string> PlanUsage(
-        IPlanReader plans,
-        IObservationReader observations,
-        [Description("Plan slug from list_plans.")] string slug,
-        CancellationToken cancellationToken = default)
-    {
-        var registry = await plans.LoadAsync(cancellationToken);
-        var plan = registry.Find(slug);
-        if (plan is null) return error($"no plan '{slug}' — list_plans shows what exists");
-        if (!plan.IsValid) return toJson(new { error = $"plan '{slug}' has document errors", errors = plan.Errors });
-
-        var status = PlanStatus.ForAll(registry, await observations.LoadAsync(cancellationToken))[slug];
-        return toJson(new
-        {
-            status.Slug,
-            status.SpentUsd,
-            status.CostedAttempts,
-            ByModel = status.Usage ?? [],
-            ByNode = status.Nodes.Where(x => x.SpentUsd is not null || x.Usage is not null)
-                .OrderByDescending(x => x.SpentUsd ?? 0)
-                .Select(x => new { x.Id, x.Title, x.SpentUsd, x.FirstCallTokens, Usage = x.Usage ?? [] })
-                .ToArray()
-        });
-    }
-
     [McpServerTool(Name = "get_node")]
     [Description(
         "One node, zoomed in: everything Stoat knows about it in one read, the same view a person gets by clicking its " +

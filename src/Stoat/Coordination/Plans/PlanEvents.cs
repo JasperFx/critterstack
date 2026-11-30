@@ -179,34 +179,21 @@ public record NodeExpediteWithdrawn(string NodeId, string By, DateTimeOffset At,
 /// <remarks>⚠️ People only, like the expedite: a REST endpoint and the card's ☁, and the live lead's relay (stoat#244).</remarks>
 public record NodeMarkedForCloud(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>
-/// A person answered the question an exited agent left in its final message (stoat#141), from Stoat's chat, and the plan
-/// runner was asked to resume that agent's session with it. ASSERTED, a person's word (or a lead relaying one, which
-/// <paramref name="By"/> says); the conversation and the Activity read it. It never moves derived status.
-/// </summary>
+// Events earlier versions appended to a plan's stream about a question an agent's attempt ended on. Nothing appends them now and
+// they fold to nothing: they stay so a stream that carries them still loads.
+
 public record AgentAnswerRelayed(string NodeId, string Question, string Answer, string By, DateTimeOffset At);
 
-/// <summary>
-/// An agent's attempt ended on words for a person (stoat#230): a question in the agreed form (<paramref name="Asked"/>), or its
-/// closing words on a node that did not go done. Recorded by the plan runner on the agent's behalf, ASSERTED, with what resumes
-/// the agent: its session, worktree, host and the resume command. Kept on the plan, not in the runner, so a runner that
-/// restarts loses nothing. Never exported.
-/// </summary>
 public record NodeQuestionRaised(
     string NodeId, string QuestionId, string Text, bool Asked, string Agent, string? Session, string? Worktree, string? Host, string? Resume,
     string Needs, DateTimeOffset At);
 
-/// <summary>A person, or the plan's live lead for a question marked for an agent, answered a node's question (stoat#230).</summary>
 public record NodeQuestionAnswered(string NodeId, string QuestionId, string Answer, string By, bool ByLead, DateTimeOffset At);
 
-/// <summary>The plan's lead handed a node's question to a person (stoat#230), as <c>escalate_question</c> does a claim's.</summary>
 public record NodeQuestionEscalated(string NodeId, string QuestionId, string By, string? Reason, DateTimeOffset At);
 
-/// <summary>A person let a node's question go unanswered (stoat#230): the node is free to run again.</summary>
 public record NodeQuestionDismissed(string NodeId, string QuestionId, string By, DateTimeOffset At);
 
-/// <summary>A runner handed a node's answer to the agent (stoat#230): <c>resumed</c>, its own session took it, or <c>prompt</c>, a
-/// new attempt's prompt carries the question and answer.</summary>
 public record NodeAnswerDelivered(string NodeId, string QuestionId, string How, string By, DateTimeOffset At);
 
 /// <summary>A person took a cloud mark back (stoat#140): the node is the local runner's again.</summary>
@@ -337,10 +324,6 @@ public class PlanRecord
     /// <summary>People's notes, oldest first (stoat#119). The plan's own have no node.</summary>
     public List<PlanNote> Notes { get; set; } = new();
 
-    /// <summary>Each node's latest question from an agent's final message (stoat#230), by node id, answered and closed ones
-    /// included until a newer one replaces it. Never exported; removed with the node and when it is rebound.</summary>
-    public Dictionary<string, NodeQuestion> Questions { get; set; } = new();
-
     /// <summary>The agent session leading the plan's run, or null (stoat#120). Whether it is alive is the session
     /// probe's answer, read with the status, never stored.</summary>
     public PlanLead? Lead { get; set; }
@@ -409,7 +392,6 @@ public class PlanRecord
         CloudMarks.Remove(e.NodeId);
         AssertionsAllowed.Remove(e.NodeId);
         StalePassAccepted.Remove(e.NodeId);
-        Questions.Remove(e.NodeId);
         BaseFixes.Remove(e.NodeId);
         touch(e.By, e.At);
     }
@@ -446,40 +428,28 @@ public class PlanRecord
         touch(e.By, e.At);
     }
 
-    public void Apply(AgentAnswerRelayed e) => touch(e.By, e.At);
+    public void Apply(AgentAnswerRelayed e)
+    {
+    }
 
     public void Apply(NodeQuestionRaised e)
     {
-        Questions[e.NodeId] = new NodeQuestion(e.QuestionId, e.NodeId, e.Text, e.Asked, e.Agent, e.Session, e.Worktree, e.Host, e.Resume, e.Needs, e.At);
-        touch(e.Agent, e.At);
     }
 
     public void Apply(NodeQuestionAnswered e)
     {
-        if (Questions.GetValueOrDefault(e.NodeId) is { } question && question.Id == e.QuestionId)
-            Questions[e.NodeId] = question with { Answer = e.Answer, AnsweredBy = e.By, AnsweredAt = e.At, AnsweredByLead = e.ByLead };
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeQuestionEscalated e)
     {
-        if (Questions.GetValueOrDefault(e.NodeId) is { } question && question.Id == e.QuestionId)
-            Questions[e.NodeId] = question with { Needs = Claims.QuestionNeeds.Person, EscalatedBy = e.By, EscalationReason = e.Reason };
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeQuestionDismissed e)
     {
-        if (Questions.GetValueOrDefault(e.NodeId) is { } question && question.Id == e.QuestionId)
-            Questions[e.NodeId] = question with { DismissedBy = e.By, DismissedAt = e.At };
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeAnswerDelivered e)
     {
-        if (Questions.GetValueOrDefault(e.NodeId) is { } question && question.Id == e.QuestionId)
-            Questions[e.NodeId] = question with { DeliveredHow = e.How, DeliveredAt = e.At };
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeMarkedForCloud e)
@@ -666,7 +636,6 @@ public class PlanRecord
         Approvals.Remove(e.NodeId);
         LinkedPrs.Remove(e.NodeId);
         PartialAccepted.Remove(e.NodeId);
-        Questions.Remove(e.NodeId);
         Expedited.Remove(e.NodeId);
         CloudMarks.Remove(e.NodeId);
         touch(e.By, e.At);
@@ -711,7 +680,6 @@ public class PlanRecord
         ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
         StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),
         Notes = new List<PlanNote>(Notes),
-        Questions = new Dictionary<string, NodeQuestion>(Questions),
         Resources = new Dictionary<string, int>(Resources),
         MachineResources = new List<string>(MachineResources),
         Model = Model,
@@ -775,8 +743,7 @@ public class PlanRecord
             ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
             StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),
             Notes = Notes.ToList(),
-            Questions = new Dictionary<string, NodeQuestion>(Questions),
-            Lead = Lead
+                Lead = Lead
         };
     }
 

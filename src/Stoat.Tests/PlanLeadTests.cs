@@ -60,7 +60,7 @@ public class PlanLeadTests : IAsyncLifetime
     }
 
     private async Task<JsonElement> leadAnswers(string questionId, string session = Lead, string answer = "yes, net10.0")
-        => JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
+        => JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus,
             "outbox", "pass-safety", answer, "lead", session, questionId, cancellationToken: ct)).RootElement;
 
     private async Task<NodeStatusView> node()

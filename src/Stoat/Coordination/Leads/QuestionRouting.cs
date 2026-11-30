@@ -62,16 +62,6 @@ public static class QuestionRouting
                     routed.Add(new RoutedQuestion(plan.Slug, claim.NodeId, question, RouteFor(question, plan.Document!.Lead, stores.Sessions)));
                 }
             }
-
-            // An exited agent's question kept on the plan (stoat#230), on a node with nothing parked on its claim.
-            foreach (var (nodeId, kept) in plan.Document!.Questions.OrderBy(x => x.Key, StringComparer.Ordinal))
-            {
-                if (routed.Any(x => x.Plan == plan.Slug && x.Node == nodeId)) continue;
-                if (NodeQuestions.Showing(kept, stores.Claims.Latest(plan.Slug, nodeId)) is not { } showing) continue;
-
-                var question = showing.ToClaimQuestion();
-                routed.Add(new RoutedQuestion(plan.Slug, nodeId, question, RouteFor(question, plan.Document.Lead, stores.Sessions)));
-            }
         }
 
         return routed;

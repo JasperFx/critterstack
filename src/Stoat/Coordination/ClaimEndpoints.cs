@@ -24,13 +24,6 @@ public record LinkPrRequest(int Number, string? Repo = null, string? Url = null,
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>stoat#178: what one attempt cost, from the launcher's own result.</summary>
-public record AttemptCostRequest(string Agent, double CostUsd, string? Session = null, int? Turns = null, string? Model = null,
-    IReadOnlyList<ModelTokens>? Usage = null, int? FirstCallTokens = null);
-
-/// <summary>stoat#262: a resume the runner spent a fix budget on.</summary>
-public record FixAttemptRequest(string Cause, int Attempt, int Max, string Head, string PullRequest, string? By = null, string? BaseTip = null);
-
 /// <summary>stoat#197: a session limit. No repository means the machine.</summary>
 public record SessionLimitRequest(string? Repository = null, int? Limit = null, bool Release = false, string? Reason = null, string? By = null);
 
@@ -226,17 +219,8 @@ public static class ClaimEndpoints
     /// (<c>answer_question</c>, stoat#120) answers only a question marked for an agent; this one is a person's.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/questions/{questionId}/answer")]
     public static async Task<IResult> Answer(
-        string slug, string id, string questionId, AnswerQuestionRequest request, IMessageBus bus, IPlanReader plans, CancellationToken ct)
+        string slug, string id, string questionId, AnswerQuestionRequest request, IMessageBus bus, CancellationToken ct)
     {
-        // An exited agent's question kept on the plan (stoat#230): answered there, and a runner delivers it.
-        if ((await plans.LoadAsync(ct)).Find(slug)?.Document?.Questions.GetValueOrDefault(id) is { } kept && kept.Id == questionId)
-        {
-            var answered = await bus.InvokeAsync<PlanCommandResult>(new AnswerNodeQuestion(slug, id, questionId, request.Answer, request.By ?? "stoat-ui"), ct);
-            return answered.Succeeded
-                ? Results.Ok(new { recorded = answered.EventsAppended > 0, question = answered.Plan?.Questions.GetValueOrDefault(id)?.ToClaimQuestion() })
-                : Results.Conflict(new { errors = answered.Errors });
-        }
-
         return questionRelay(await bus.InvokeAsync<ClaimQuestionResult>(
             new AnswerQuestion(NodeClaim.KeyFor(slug, id), questionId, request.Answer, request.By ?? "stoat-ui"), ct));
     }
@@ -538,38 +522,6 @@ public static class ClaimEndpoints
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new LinkNodePr(slug, id, request.Number, request.By ?? "agent", request.Repo, request.Url), ct));
-    }
-
-    /// <summary>What an attempt on the node cost (stoat#178), recorded by the runner after its agent exits. No MCP twin: an agent
-    /// does not report its own spend, the launcher's result does.</summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/cost")]
-    public static async Task<IResult> ReportCost(
-        string slug, string id, AttemptCostRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        var result = await bus.InvokeAsync<AttemptCostResult>(
-            new ReportAttemptCost(NodeClaim.KeyFor(slug, id), request.Agent, request.Session, request.CostUsd, request.Turns, request.Model, request.Usage, request.FirstCallTokens), ct);
-        return result.Recorded ? Results.Ok(new { recorded = true }) : Results.BadRequest(new { errors = new[] { result.Error } });
-    }
-
-    /// <summary>A resume the runner spent on the node's fix budget (stoat#262): <c>own</c> against <c>--max-fix-attempts</c>, <c>base-moved</c>
-    /// against <c>--max-rebases</c>. Kept on the claim stream, so a restarted runner starts from it and the card says <c>rebase 1/5</c>. No MCP twin:
-    /// an agent does not spend its own budget.</summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/fix-attempt")]
-    public static async Task<IResult> ReportFixAttempt(string slug, string id, FixAttemptRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        var result = await bus.InvokeAsync<FixAttemptResult>(new ReportFixAttempt(NodeClaim.KeyFor(slug, id), request.Cause, request.Attempt, request.Max,
-            request.Head, request.PullRequest, request.By ?? "stoat run-plan", request.BaseTip), ct);
-        return result.Recorded ? Results.Ok(new { recorded = true }) : Results.BadRequest(new { errors = new[] { result.Error } });
-    }
-
-    /// <summary>Gives one resume back by its <c>key</c> (a usage limit or a person's question stopped it), or, with no key, clears the node's fix
-    /// budgets (a person's restart of the node). Runner only, like the report (stoat#262).</summary>
-    [WolverineDelete("/api/plans/{slug}/nodes/{id}/fix-attempt")]
-    public static async Task<IResult> GiveBackFixAttempt(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        var result = await bus.InvokeAsync<FixAttemptResult>(new GiveBackFixAttempts(NodeClaim.KeyFor(slug, id),
-            request.Query["by"].FirstOrDefault() ?? "stoat run-plan", request.Query["key"].FirstOrDefault()), request.HttpContext.RequestAborted);
-        return result.Error is null ? Results.Ok(new { changed = result.Recorded }) : Results.BadRequest(new { errors = new[] { result.Error } });
     }
 
     private static TimeSpan lease(double? minutes)

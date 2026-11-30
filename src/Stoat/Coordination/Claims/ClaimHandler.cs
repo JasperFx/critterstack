@@ -50,21 +50,6 @@ public record ReleaseNode(string NodeClaimId, string Agent)
     public string GateEvidenceId => "gate/" + NodeClaimId;
 }
 
-/// <summary>What an attempt cost (stoat#178), recorded by the runner that launched it.</summary>
-public record ReportAttemptCost(string NodeClaimId, string Agent, string? Session, double CostUsd, int? Turns, string? Model,
-    IReadOnlyList<ModelTokens>? Usage = null, int? FirstCallTokens = null);
-
-public record AttemptCostResult(bool Recorded, string? Error = null);
-
-/// <summary>A resume the runner spent a fix budget on (stoat#262), recorded by the runner that resumed the agent.</summary>
-public record ReportFixAttempt(string NodeClaimId, string Cause, int Attempt, int Max, string Head, string PullRequest, string By, string? BaseTip = null);
-
-/// <summary>Give one resume back (stoat#262: a usage limit or a person's question stopped it), by its key; with no key, the node starts over and
-/// both budgets are cleared (a person's restart).</summary>
-public record GiveBackFixAttempts(string NodeClaimId, string By, string? Key = null);
-
-public record FixAttemptResult(bool Recorded, string? Error = null);
-
 public record ClaimResult(NodeClaim? Claim, NodeClaim? Conflict, ClaimCapRefusal? Capped = null, string? Held = null)
 {
     public bool Succeeded => Claim is not null;
@@ -283,66 +268,6 @@ public static class ClaimHandler
 
         stream.AppendOne(new ClaimReleased(command.Agent, now));
         return new ReleaseResult(true, gate?.StillRunning(now));
-    }
-
-    /// <summary>
-    /// An attempt's cost (stoat#178). Not holder-only and not live-only: the runner reports it after its agent exited, when the
-    /// claim is usually released already. It needs a node that was ever claimed (the runner claims before it launches), so a
-    /// cost cannot land on a node no agent ever held.
-    /// </summary>
-    public static AttemptCostResult Handle(
-        ReportAttemptCost command,
-        [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
-        DateTimeOffset now)
-    {
-        if (stream.Aggregate is null) return new AttemptCostResult(false, $"'{command.NodeClaimId}' was never claimed, so no attempt on it can have cost anything");
-        if (string.IsNullOrWhiteSpace(command.Agent)) return new AttemptCostResult(false, "'agent' is required");
-        if (!double.IsFinite(command.CostUsd) || command.CostUsd < 0) return new AttemptCostResult(false, $"cost {command.CostUsd} is not an amount");
-
-        stream.AppendOne(new AttemptCostReported(command.Agent, command.Session, command.CostUsd, command.Turns, command.Model, now, command.Usage, command.FirstCallTokens));
-        return new AttemptCostResult(true);
-    }
-
-    /// <summary>
-    /// A resume spent on the node's fix budget (stoat#262). Like a cost, not holder-only and not live-only: the runner records it as it resumes
-    /// the agent, and the node must have been claimed (the runner re-claims it first). It moves no status.
-    /// </summary>
-    public static FixAttemptResult Handle(
-        ReportFixAttempt command,
-        [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
-        DateTimeOffset now)
-    {
-        if (stream.Aggregate is null) return new FixAttemptResult(false, $"'{command.NodeClaimId}' was never claimed, so no agent on it can have been resumed");
-        if (!FixCauses.IsKnown(command.Cause)) return new FixAttemptResult(false, $"cause '{command.Cause}' is not one of: {FixCauses.Own}, {FixCauses.BaseMoved}");
-        if (command.Attempt < 1 || command.Max < 1) return new FixAttemptResult(false, $"attempt {command.Attempt} of {command.Max} is not a budget");
-        if (string.IsNullOrWhiteSpace(command.Head) || string.IsNullOrWhiteSpace(command.PullRequest) || !command.PullRequest.Contains('#'))
-            return new FixAttemptResult(false, "'head' and 'pullRequest' (owner/repo#n) are required");
-        if (string.IsNullOrWhiteSpace(command.By)) return new FixAttemptResult(false, "'by' is required");
-
-        stream.AppendOne(new FixAttemptReported(command.Cause, command.Attempt, command.Max, command.Head, command.PullRequest, command.By, now,
-            command.Cause == FixCauses.BaseMoved ? command.BaseTip : null));
-        return new FixAttemptResult(true);
-    }
-
-    /// <summary>One resume given back, or the whole budget cleared (stoat#262). Nothing to give back appends nothing.</summary>
-    public static FixAttemptResult Handle(
-        GiveBackFixAttempts command,
-        [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
-        DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { } claim) return new FixAttemptResult(false, $"'{command.NodeClaimId}' was never claimed");
-        if (string.IsNullOrWhiteSpace(command.By)) return new FixAttemptResult(false, "'by' is required");
-
-        if (command.Key is { } key)
-        {
-            if (!claim.FixAttempts.Any(x => x.Key == key)) return new FixAttemptResult(false);
-            stream.AppendOne(new FixAttemptGivenBack(key, command.By, now));
-            return new FixAttemptResult(true);
-        }
-
-        if (claim.FixAttempts.Count == 0) return new FixAttemptResult(false);
-        stream.AppendOne(new FixAttemptsCleared(command.By, now));
-        return new FixAttemptResult(true);
     }
 
     /// <summary>

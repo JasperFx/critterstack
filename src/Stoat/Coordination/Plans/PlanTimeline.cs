@@ -132,17 +132,6 @@ public static class PlanTimeline
             PlanAgentCapSet x => (null, x.Cap is { } cap ? $"agent cap set to {cap}" : "agent cap cleared"),
             NodeExpediteWithdrawn x => (x.NodeId, "no longer expedited"),
             NodeMarkedForCloud x => (x.NodeId, "marked for a cloud agent"),
-            AgentAnswerRelayed x => (x.NodeId, $"answered its agent, which the runner resumes with it: {x.Answer}"),
-            NodeQuestionRaised x => (x.NodeId, x.Asked ? $"its agent asked a person, then exited: {x.Text}" : $"its agent stopped with: {x.Text}"),
-            NodeQuestionAnswered x => (x.NodeId, $"answered its agent's question{(x.ByLead ? " (the plan's lead)" : "")}: {x.Answer}"),
-            NodeQuestionEscalated x => (x.NodeId, $"handed its agent's question to a person{(x.Reason is { Length: > 0 } why ? $": {why}" : "")}"),
-            NodeQuestionDismissed x => (x.NodeId, "dismissed its agent's question"),
-            NodeAnswerDelivered x => (x.NodeId, x.How switch
-            {
-                "resumed" => "resumed its agent with the answer",
-                NodeQuestions.NodeDone => "closed the answer undelivered: the node was done",
-                _ => "started a new attempt carrying the answer"
-            }),
             NodeCloudMarkWithdrawn x => (x.NodeId, "no longer marked for a cloud agent"),
             GateAssertionsAllowed x => (x.NodeId, "asserted results allowed"),
             GateReverifyRequested x => (x.NodeId, "asked to be verified again"),
@@ -202,29 +191,6 @@ public static class PlanTimeline
                     yield return new TimelineEntry(e.At, "claim", "asserted", node, x.LeftOut.Count == 0
                         ? "reported nothing left out"
                         : $"reported leaving out: {string.Join("; ", x.LeftOut)}", x.Agent, Sequence: e.Sequence);
-                    break;
-
-                // stoat#262: a resume on the node's own PR, and which budget it spent.
-                case FixAttemptReported x:
-                    yield return new TimelineEntry(e.At, "claim", "asserted", node,
-                        $"resumed its agent on {x.PullRequest}: {(x.Cause == FixCauses.BaseMoved ? "rebase" : "fix")} {x.Attempt}/{x.Max}{(x.Cause == FixCauses.BaseMoved ? ", after another PR's merge moved the base" : "")}",
-                        x.By, Sequence: e.Sequence);
-                    break;
-
-                // stoat#178: what the attempt cost, as its launcher reported it.
-                case AttemptCostReported x:
-                    yield return new TimelineEntry(e.At, "claim", "asserted", node,
-                        $"an attempt cost ${x.CostUsd:0.00}{(x.Turns is { } turns ? $" over {turns} turn{(turns == 1 ? "" : "s")}" : "")}{(x.Model is { } m ? $" on {m}" : "")}{(x.FirstCallTokens is { } first ? $", first call {first:N0} tokens" : "")}",
-                        x.Agent, x.Session, Sequence: e.Sequence);
-
-                    // A model the launch did not ask for (stoat#183): a subagent on a bigger one, say. Only a known ask can be checked.
-                    if (x.Model is { } asked && x.Usage?.Where(u => !u.Is(asked)).ToList() is { Count: > 0 } others)
-                    {
-                        yield return new TimelineEntry(e.At, "claim", "asserted", node,
-                            $"the attempt was launched on {asked} and also used {string.Join(", ", others.Select(u => $"{u.Model} ({u.Total:N0} tokens)"))}",
-                            x.Agent, x.Session, Sequence: e.Sequence);
-                    }
-
                     break;
 
                 // Questions and who answered them (stoat#114, #120): a lead's answer reads apart from a person's.

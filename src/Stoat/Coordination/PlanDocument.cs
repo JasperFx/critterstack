@@ -103,9 +103,6 @@ public record PlanDocument
     /// export and never read by the status derivation except to show it.</summary>
     public IReadOnlyList<Plans.PlanNote> Notes { get; init; } = [];
 
-    /// <summary>Each node's latest question from an agent's final message (stoat#230). Never part of an export.</summary>
-    public IReadOnlyDictionary<string, Plans.NodeQuestion> Questions { get; init; } = new Dictionary<string, Plans.NodeQuestion>();
-
     /// <summary>The agent session leading the plan's run (stoat#120), or null. Never part of an export.</summary>
     public Plans.PlanLead? Lead { get; init; }
 

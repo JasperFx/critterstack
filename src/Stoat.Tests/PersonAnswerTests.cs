@@ -111,42 +111,12 @@ public class PersonAnswerTests : IAsyncLifetime
     [Fact]
     public async Task a_reply_with_nothing_waiting_is_refused_and_records_nothing()
     {
-        var error = await NodeConversation.AnswerKeptQuestionAsync(_host.Plans, _host.Bus, "bobcat", "dogfood", "v2", "jeremy", ct);
+        var refused = await ConversationEndpoints.Reply("bobcat", "dogfood", new ConversationReplyRequest("v2", "jeremy"), _host.Plans, _host.Reader,
+            _host.Bus, ct);
 
-        error.ShouldNotBeNull().ShouldContain("nothing on 'bobcat/dogfood' is waiting");
-        (await stream(PlanRecord.KeyFor("bobcat"))).ShouldNotContain(x => x.Data is AgentAnswerRelayed);
+        refused.ShouldBeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()!.StatusCode.ShouldBe(409);
+        (await stream(Key)).ShouldBeEmpty();
     }
-
-    // ------------------------------------------------------------------- the lead relays
-
-    [Fact]
-    public async Task a_lead_relays_only_with_a_persons_name_and_only_as_the_plans_live_lead()
-    {
-        var unnamed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
-            "bobcat", "dogfood", "v2", "lead", "lead-session", cancellationToken: ct)).RootElement;
-        unnamed.GetProperty("errors")[0].GetString()!.ShouldContain("relayFor");
-
-        var leaderless = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
-            "bobcat", "dogfood", "v2", "lead", "lead-session", relayFor: "jeremy", cancellationToken: ct)).RootElement;
-        leaderless.GetProperty("errors")[0].GetString()!.ShouldContain("has no lead");
-    }
-
-    [Fact]
-    public async Task a_relay_never_answers_a_parked_question_marked_for_a_person()
-    {
-        await _host.Recorder.RecordAsync(new AgentSessionObservation("lead-session", "lead", "/code/bobcat", "/code/bobcat", "bobcat", true,
-            "main", 100, "2.1.238", "cli", SessionStates.Running, null, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow), ct);
-        (await _host.Bus.InvokeAsync<PlanCommandResult>(new TakePlanLead("bobcat", "lead-session", "lead"), ct)).Succeeded.ShouldBeTrue();
-        await claim();
-        await _host.Bus.InvokeAsync<ClaimQuestionResult>(new AskPerson(Key, "worker", "Ship it?", Needs: QuestionNeeds.Person), ct);
-
-        var relayed = JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Plans, _host.Reader,
-            "bobcat", "dogfood", "yes", "lead", "lead-session", relayFor: "jeremy", cancellationToken: ct)).RootElement;
-
-        relayed.TryGetProperty("error", out _).ShouldBeTrue();
-        (await node()).Question.ShouldNotBeNull().Open.ShouldBeTrue();
-    }
-
 }
 
 /// <summary>stoat#141's rules that need no host. Apart from <see cref="PersonAnswerTests"/> so they boot no host each.</summary>
@@ -161,15 +131,13 @@ public class PersonAnswerRuleTests
         {
             new(new QuestionAsked("q1", "Which shape?", ["v1", "v2"], "worker", null, t, QuestionNeeds.Person, "v2"), t),
             new(new QuestionWaitTimedOut("q1", "worker", t.AddHours(1)), t.AddHours(1)),
+            new(new QuestionAnswered("q1", "v2", "jeremy", t.AddHours(2)), t.AddHours(2)),
         };
-        var plan = new List<TimelineEvent>
-        {
-            new(new AgentAnswerRelayed("dogfood", "Question for a person: which shape?", "v2", "jeremy", t.AddHours(2)), t.AddHours(2)),
-        };
-        var view = NodeConversation.Build("bobcat", node, null, claims, plan);
+
+        var view = NodeConversation.Build("bobcat", node, null, claims);
 
         view.Entries.Select(x => (x.Role, x.Kind)).ShouldBe([
-            ("agent", "asked"), ("agent", "stopped-waiting"), ("agent", "asked"), ("person", "answered")]);
+            ("agent", "asked"), ("agent", "stopped-waiting"), ("person", "answered")]);
         view.Entries[0].Text.ShouldContain("If nobody answers: v2");
         view.Waiting.ShouldBeNull();
     }

@@ -153,37 +153,13 @@ public record ScopeReport(IReadOnlyList<string> LeftOut, int? Done, int? Total, 
     public string Label => Done is { } done && Total is { } total ? $"partial: {done} of {total}" : "partial";
 }
 
-/// <summary>
-/// What one agent attempt on the node cost, as its launcher reported it (stoat#178): <c>run-plan</c> reads Claude Code's
-/// <c>total_cost_usd</c> from the attempt's JSON result and records it here. ASSERTED, by the runner, from the tool's own word;
-/// it moves no status. A killed attempt reports nothing, so a total is a floor, never an invoice.
-/// </summary>
-/// <param name="Usage">Its tokens per model (stoat#183), subagents and background models included. Null on attempts recorded
-/// before that, and from a launcher that reports none.</param>
-/// <param name="FirstCallTokens">What the attempt carried into its first call (stoat#187), or null when no transcript said.</param>
+// Events earlier versions appended to a claim's stream about an attempt's cost. Nothing appends them now and they fold to nothing:
+// they stay so a stream that carries them still loads.
+
 public record AttemptCostReported(string Agent, string? Session, double CostUsd, int? Turns, string? Model, DateTimeOffset At,
     IReadOnlyList<ModelTokens>? Usage = null, int? FirstCallTokens = null);
 
-/// <summary>
-/// One model's tokens (stoat#183), from Claude Code's <c>modelUsage</c>. Cache reads and writes stand apart from fresh input
-/// because for these workers they are most of the bill. <see cref="Thinking"/> is part of <see cref="Output"/>.
-/// </summary>
-public record ModelTokens(string Model, long Input, long Output, long CacheRead, long CacheWrite, long Thinking = 0, double? CostUsd = null)
-{
-    public long Total => Input + Output + CacheRead + CacheWrite;
-
-    /// <summary>Per model, biggest first: an attempt's own, a node's over its attempts, a plan's over its nodes.</summary>
-    public static IReadOnlyList<ModelTokens> Sum(IEnumerable<ModelTokens> usage)
-        => usage.GroupBy(x => x.Model, StringComparer.Ordinal)
-            .Select(g => new ModelTokens(g.Key, g.Sum(x => x.Input), g.Sum(x => x.Output), g.Sum(x => x.CacheRead), g.Sum(x => x.CacheWrite),
-                g.Sum(x => x.Thinking), g.Any(x => x.CostUsd is not null) ? g.Sum(x => x.CostUsd ?? 0) : null))
-            .OrderByDescending(x => x.Total)
-            .ToList();
-
-    /// <summary>The model an attempt was launched on, ignoring a suffix such as <c>[1m]</c> or a date on either side.</summary>
-    public bool Is(string model)
-        => Model.StartsWith(model, StringComparison.Ordinal) || model.StartsWith(Model, StringComparison.Ordinal);
-}
+public record ModelTokens(string Model, long Input, long Output, long CacheRead, long CacheWrite, long Thinking = 0, double? CostUsd = null);
 
 /// <summary>
 /// The leased claim on one plan node — both the write model the claim handlers decide against
@@ -225,28 +201,11 @@ public class NodeClaim
 
     public bool Released { get; set; }
 
-    /// <summary>What every reported attempt on this node has cost, across claims (stoat#178). A fresh claim does NOT reset it:
-    /// the stream is the node's, and the plan page's total is the sum over its nodes.</summary>
-    public double SpentUsd { get; set; }
-
-    /// <summary>How many attempts reported a cost (stoat#178).</summary>
-    public int CostedAttempts { get; set; }
-
     /// <summary>The repository the claim was made from (stoat#197), for a node that names none: a gate or a slice counts against the limit of the checkout it runs in.</summary>
     public string? Repository { get; set; }
 
-    /// <summary>The latest attempt's first-call context, in tokens (stoat#187), or null.</summary>
-    public int? FirstCallTokens { get; set; }
-
-    /// <summary>What the node's worker reported leaving out (stoat#200), or null. Like <see cref="SpentUsd"/>, it outlives the claim.</summary>
+    /// <summary>What the node's worker reported leaving out (stoat#200), or null. It outlives the claim: a fresh claim keeps it.</summary>
     public ScopeReport? Scope { get; set; }
-
-    /// <summary>What every reported attempt on this node has used, per model (stoat#183). Like <see cref="SpentUsd"/>, a fresh claim keeps it.</summary>
-    public IReadOnlyList<ModelTokens> Usage { get; set; } = [];
-
-    /// <summary>Every resume the runner spent a fix budget on (stoat#262), less those given back, since the node last started over. Like
-    /// <see cref="SpentUsd"/>, a fresh claim keeps it: the runner re-claims the node to resume its agent, and the budget is the node's.</summary>
-    public List<FixAttemptReported> FixAttempts { get; set; } = new();
 
     /// <summary><c>cloud</c> when the holder is a cloud agent (stoat#140), else null.</summary>
     public string? Where { get; set; }
@@ -325,21 +284,19 @@ public class NodeClaim
 
     public void Apply(AttemptCostReported e)
     {
-        SpentUsd += e.CostUsd;
-        CostedAttempts++;
-        if (e.Usage is { Count: > 0 } usage) Usage = ModelTokens.Sum(Usage.Concat(usage));
-        if (e.FirstCallTokens is { } firstCall) FirstCallTokens = firstCall;
     }
 
-    public void Apply(FixAttemptReported e) => FixAttempts.Add(e);
+    public void Apply(FixAttemptReported e)
+    {
+    }
 
     public void Apply(FixAttemptGivenBack e)
     {
-        var index = FixAttempts.FindLastIndex(x => x.Key == e.Key);
-        if (index >= 0) FixAttempts.RemoveAt(index);
     }
 
-    public void Apply(FixAttemptsCleared e) => FixAttempts = new();
+    public void Apply(FixAttemptsCleared e)
+    {
+    }
 
     public void Apply(ClaimStepsDeclared e)
     {

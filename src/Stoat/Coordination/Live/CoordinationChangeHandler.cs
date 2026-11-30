@@ -36,11 +36,6 @@ public static class CoordinationEvents
         typeof(PlanLeadCleared),
         typeof(ClaimRenewed),
         typeof(ClaimReleased),
-        typeof(AttemptCostReported),
-        // A fix budget spent, given back or cleared (stoat#262): the card says `rebase 1/5`.
-        typeof(FixAttemptReported),
-        typeof(FixAttemptGivenBack),
-        typeof(FixAttemptsCleared),
         typeof(PlanCreated),
         typeof(PlanHeaderChanged),
         typeof(NodeAdded),
@@ -56,11 +51,6 @@ public static class CoordinationEvents
         typeof(NodeMarkedDone),
         typeof(NodePartialAccepted),
         typeof(NodePartialAcceptWithdrawn),
-        typeof(NodeQuestionRaised),
-        typeof(NodeQuestionAnswered),
-        typeof(NodeQuestionEscalated),
-        typeof(NodeQuestionDismissed),
-        typeof(NodeAnswerDelivered),
         typeof(NodeBumpPrRecorded),
         typeof(NodePrLinked),
         typeof(SessionLimitSet),
@@ -133,10 +123,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<PlanLeadCleared> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<ClaimRenewed> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<ClaimReleased> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<AttemptCostReported> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<FixAttemptReported> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<FixAttemptGivenBack> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<FixAttemptsCleared> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<PlanCreated> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<PlanHeaderChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeAdded> e, CoordinationChangeSignal signal) => signal.Pulse();
@@ -167,11 +153,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<NodeMarkedDone> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAccepted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAcceptWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeQuestionRaised> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeQuestionAnswered> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeQuestionEscalated> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeQuestionDismissed> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeAnswerDelivered> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeBumpPrRecorded> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePrLinked> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<SessionLimitSet> e, CoordinationChangeSignal signal) => signal.Pulse();

@@ -1,6 +1,6 @@
 # MCP tool reference
 
-Stoat serves **91 tools** over one streamable-HTTP MCP endpoint:
+Stoat serves **90 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5526/api/mcp
@@ -41,7 +41,7 @@ so workers, the sessions that hit the gotchas, keep the learning loop.
 The endpoint has no authentication. By default it answers this machine only; see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
-## Plans — 30 tools {#plans}
+## Plans — 29 tools {#plans}
 
 A plan is a cross-repository DAG. Nodes are GitHub issues, PRs, NuGet and npm publishes and consumes,
 test-run gates, Event Modeling slices and reviews; edges are dependencies; status is **derived from
@@ -54,7 +54,6 @@ observation**, never asserted.
 | `list_plans` | Every active plan. Use the slug with `get_plan` / `plan_status`. |
 | `get_plan` | One plan's full DAG — nodes, `depends_on` edges, and `dependencyOrder` (every node listed after everything it depends on). |
 | `plan_status` | The live view: each node's derived status — `unrealized`, `unknown`, `missing`, `open`, `claimed`, `pr-open`, `abandoned`, `done`, `waiting`, `running`, `failed`, `mismatch`, `partial`, and `stale` for a gate that must be verified again, `findings` / `fixing` for a review. An issue or pr node carries `prs`: each pull request's number, URL, state, CI with the failing checks named, review decision and mergeability, what the card's PR line shows. The plan's `runner` rides it (`none`, or its state, who paused it and when, `parallel`, `slotsInUse`), and each ready node the runner would launch carries `launch`: why it is not being launched (`paused`, `waiting-for-slot`, `no-runner`, …) or `next`. |
-| `plan_usage` | What a plan's agents have spent: cost and tokens per model, then per node, biggest first. Cache reads and writes are their own figures. A floor: a killed attempt reports nothing. |
 | `get_node` | One node, zoomed in: the same view a person gets by clicking its card. Its `plan_status` entry under `node`, then `readiness` (why it is or is not ready, in words: `waiting on \`fix\``, `ready, awaiting a go-ahead`), its `brief`, `url`, the latest `claim` (agent, since, session, lease, live or not, steps), the `questions` asked on it, people's `notes`, a gate's `gateRuns`, the plan `runner`'s callouts about it with the `resume` line when one is known, its own `timeline` lines, `dependsOn` and `unblocks` (direct, across plans), and a `recall` of its repository's notes and the memories filed under the plan and that repository. `includeGitHub: true` answers `{ detail, gitHub }`, adding the issue's body, labels and recent comments, and each PR's description, diff stat and checks, a failing GitHub Actions job with the tail of its log; cached for a minute. Same view as [`GET /api/plans/{slug}/nodes/{id}`](/reference/rest-api#one-node). |
 | `plan_history` | Every change ever made to a plan, oldest first: who, when, what. |
 | `next_ready_nodes` | Ready work across every plan or one — dependencies all done, not itself done/missing/running. **Sorted by leverage** (how many nodes it unblocks). Each entry carries its plan's `runner` and the node's `launch`, the same fields `plan_status` has. |
@@ -141,7 +140,7 @@ no runner: see [Stoat as a work queue for a lead agent](/guide/lead-work-queue).
 | `lead_plan` | Take the lead of a plan's run with your session id. Refused while another lead's session is alive; a person can clear a lead from the plan page. |
 | `release_plan_lead` | Step down. The plan's questions go to the person from then on. |
 | `await_questions` | As the lead, **park** until a worker's question you may answer is open, and return them all. Says `not-routed` at once when Stoat does not see your session alive, since nothing would ever reach you. |
-| `answer_question` | As the plan's live lead, answer a question marked `agent`. The parked worker wakes with your answer, recorded as the lead's. Without a `questionId`, and with `relayFor` naming the person, it relays that person's answer to an exited worker's question, which the plan runner resumes it with; on a runner's `fix` callout the relayed reply is one more fix attempt, recorded as the person's with the lead named (stoat#263). |
+| `answer_question` | As the plan's live lead, answer a question marked `agent`, by its `questionId`. The parked worker wakes with your answer, recorded as the lead's. A question marked `person` is refused: only a person answers it. |
 | `escalate_question` | As the lead, hand a question to the person, with why: it is theirs from then on, on the strip and in notifications. |
 
 ::: warning The lead is an agent, and holds none of a person's checkpoints of its own

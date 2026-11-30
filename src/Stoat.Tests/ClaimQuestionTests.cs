@@ -186,8 +186,7 @@ public class ClaimQuestionTests : IAsyncLifetime
 
         // This plan has no lead, so the holder answering itself is refused.
         var said = JsonDocument.Parse(await Coordination.Leads.LeadTools.AnswerQuestion(
-            _host.Bus, _host.Plans, _host.Reader,
-            "outbox", "pass-safety", "yes", "claude", "claude-session", id, cancellationToken: ct)).RootElement;
+            _host.Bus, "outbox", "pass-safety", "yes", "claude", "claude-session", id, cancellationToken: ct)).RootElement;
         said.GetProperty("errors")[0].GetString().ShouldContain("has no lead");
         (await node()).Question.ShouldNotBeNull().Open.ShouldBeTrue();
     }

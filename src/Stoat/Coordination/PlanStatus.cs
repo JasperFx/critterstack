@@ -189,31 +189,6 @@ public record NodeStatusView(
     /// <c>person</c>. A person can answer either.</summary>
     public string? QuestionRoute { get; init; }
 
-    /// <summary>Where <see cref="Question"/> came from (stoat#230): <c>claim</c>, an agent parked in <c>ask_person</c>, or <c>runner</c>,
-    /// the words an exited agent's attempt ended on, kept on the plan.</summary>
-    public string? QuestionSource { get; init; }
-
-    /// <summary>A runner question asked in the agreed form (stoat#115); false for an agent's closing words. Null for a claim's.</summary>
-    public bool? QuestionAsked { get; init; }
-
-    /// <summary>The node's question from an agent's final message while it is open or its answer not yet delivered (stoat#230):
-    /// what a runner reads to resume the agent with the answer, or to carry it into the next attempt's prompt.</summary>
-    public Plans.NodeQuestion? AgentQuestion { get; init; }
-
-    /// <summary>Who made the node's latest claim, released or not, and the session it named (stoat#230): what a restarted runner
-    /// rebuilds an agent's resume line from.</summary>
-    public string? LastClaimAgent { get; init; }
-
-    public string? LastClaimSession { get; init; }
-
-    /// <summary>When the node's latest claim was taken (stoat#262): what a restarted runner dates the work of a PR its agent opened from.</summary>
-    public DateTimeOffset? LastClaimAt { get; init; }
-
-    /// <summary>The node's fix budgets (stoat#262): how many times the runner resumed its agent on its own PR, for its own fixes and for rebases
-    /// another PR's merge caused, against what. The card's PR line says <c>rebase 1/5</c> or <c>fix 2/2</c>, and a restarted runner starts from it.
-    /// Null for a node no agent was resumed on.</summary>
-    public Claims.FixBudgetView? FixBudget { get; init; }
-
     /// <summary>A slice node's Event Modeling slice name (the id unless it says otherwise): what the Event Model tools'
     /// warnings (stoat#91) and the canvas join on. Null for every other kind.</summary>
     public string? Slice { get; init; }
@@ -239,10 +214,6 @@ public record NodeStatusView(
     /// person's go-ahead, a machine resource, an exclusive node. Null for a node that is not ready, is claimed, or is of a kind no
     /// agent works. Presentation; the derived status and readiness are unchanged.</summary>
     public Plans.NodeLaunch? Launch { get; init; }
-
-    /// <summary>What every reported agent attempt on this node has cost (stoat#178), across claims and runs; null when none
-    /// reported one. Asserted by the runner from the launcher's own result, and a floor: a killed attempt reports nothing.</summary>
-    public double? SpentUsd { get; init; }
 
     /// <summary>The version a consume node's upstream has shipped and its pin has not caught up to (stoat#196). Null while it is still waiting on the publish.</summary>
     public string? BumpDue { get; init; }
@@ -286,12 +257,6 @@ public record NodeStatusView(
     /// <summary>The skills this node's work uses (stoat#185), resolved from the node, its plan and its kind: what a session that takes
     /// the node is told to load. Null for none.</summary>
     public IReadOnlyList<string>? Skills { get; init; }
-
-    /// <summary>What the node's latest attempt carried into its first call, in tokens (stoat#187): how <c>--lean</c> and the worker profile are measured.</summary>
-    public int? FirstCallTokens { get; init; }
-
-    /// <summary>What the node's attempts used, per model (stoat#183). Null until one reports it.</summary>
-    public IReadOnlyList<Claims.ModelTokens>? Usage { get; init; }
 
     /// <summary>A review node's findings and the decisions on them (stoat#125): what the plan page shows a person to decide.</summary>
     public Reviews.ReviewRecord? Review { get; init; }
@@ -461,18 +426,8 @@ public record PlanStatusView(
     /// Stoat last saw. Null when the sweep is healthy.</summary>
     public string? GitHubProblem { get; init; }
 
-    /// <summary>What the plan's agents have cost so far (stoat#178): the sum of its nodes' <see cref="NodeStatusView.SpentUsd"/>.
-    /// Null when no attempt reported a cost.</summary>
-    public double? SpentUsd { get; init; }
-
     /// <summary>The plan's agent cap and what is using it (stoat#181), or null for none.</summary>
     public Plans.AgentCapView? AgentCap { get; init; }
-
-    /// <summary>What the plan's attempts used, per model (stoat#183): the sum of its nodes' <see cref="NodeStatusView.Usage"/>.</summary>
-    public IReadOnlyList<Claims.ModelTokens>? Usage { get; init; }
-
-    /// <summary>How many attempts that total is over (stoat#178).</summary>
-    public int CostedAttempts { get; init; }
 }
 
 /// <summary>
@@ -659,30 +614,6 @@ public static class PlanStatus
                 }
             }
 
-            if (view.Question is not null) view = view with { QuestionSource = "claim" };
-
-            // An exited agent's words for a person (stoat#230), kept on the plan so a runner restart loses nothing. A question an
-            // agent is parked on in ask_person is the live one and comes first.
-            var latestClaim = stores.Claims.Latest(plan.Slug, node.Id);
-            var agentQuestion = plan.Document.Questions.GetValueOrDefault(node.Id);
-            if (view.Question is null && Plans.NodeQuestions.Showing(agentQuestion, latestClaim) is { } showing)
-            {
-                var question = showing.ToClaimQuestion();
-                view = view with
-                {
-                    Question = question, QuestionSource = "runner", QuestionAsked = showing.Asked,
-                    QuestionRoute = Leads.QuestionRouting.RouteFor(question, plan.Document.Lead, stores.Sessions)
-                };
-            }
-            view = view with
-            {
-                AgentQuestion = agentQuestion is { Closed: false } ? agentQuestion : null,
-                LastClaimAgent = latestClaim?.Agent,
-                LastClaimSession = latestClaim?.Session,
-                LastClaimAt = latestClaim?.ClaimedAt,
-                FixBudget = Claims.FixBudgetView.Of(latestClaim?.FixAttempts)
-            };
-
             if (node.Kind == PlanNodeKind.Slice) view = view with { Slice = node.Slice ?? node.Id };
 
             // A resolved review whose accepted fix nodes are not all done is still fixing (stoat#125). Only its fixes: like
@@ -724,10 +655,8 @@ public static class PlanStatus
             // fixing the plan is the action) and so is "running" (the suite is already in
             // flight; dispatching another run is not the move).
             // A review with findings waits on a person, and one that is fixing waits on its fix nodes: neither is ready work.
-            // An asked question holds the node until it is answered or dismissed (stoat#230), like partial work: not ready, not done.
             var ready = view.Status is not ("done" or "missing" or "running" or "findings" or "fixing" or "partial")
-                        && entry.Deps.All(doneKeys.Contains)
-                        && !Plans.NodeQuestions.Holds(agentQuestion);
+                        && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);
             // The go-ahead and the expedite are stamped HERE and nowhere else (stoat#127): every read of a node —
@@ -769,15 +698,7 @@ public static class PlanStatus
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
             // Read last, over everything stamped above: the claim, the go-ahead and the cloud mark (stoat#176).
-            var attempts = stores.Claims.Latest(plan.Slug, node.Id);
-            var spent = attempts is { CostedAttempts: > 0 } costed ? costed.SpentUsd : (double?)null;
-            var launched = stamped with
-            {
-                Launch = Plans.NodeLaunches.For(node, stamped),
-                SpentUsd = spent,
-                Usage = attempts?.Usage is { Count: > 0 } usage ? usage : null,
-                FirstCallTokens = attempts?.FirstCallTokens
-            };
+            var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a go-ahead is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
             // rewrites of a launch (the cap, a session limit) only ever touch one that was free to go, so they can never change a need (stoat#210).
             views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched, plan.Document!.RealizeIssues) };
@@ -891,12 +812,9 @@ public static class PlanStatus
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
                     ? stores.GitHubProblem
                     : null,
-                SpentUsd = own.Any(x => x.SpentUsd is not null) ? Math.Round(own.Sum(x => x.SpentUsd ?? 0), 2) : null,
-                Usage = own.Any(x => x.Usage is not null) ? Claims.ModelTokens.Sum(own.SelectMany(x => x.Usage ?? [])) : null,
                 AgentCap = agentCap,
                 Reservation = reservation,
-                MachineResources = machineResources.Count > 0 ? machineResources : null,
-                CostedAttempts = document.Nodes.Sum(n => stores.Claims.Latest(plan.Slug, n.Id)?.CostedAttempts ?? 0)
+                MachineResources = machineResources.Count > 0 ? machineResources : null
             };
         }
 

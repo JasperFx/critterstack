@@ -224,45 +224,6 @@ public record WithdrawExpedite(string Slug, string NodeId, string By, string? Re
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>Record a person's answer to an exited agent's question, handed to the plan runner (stoat#141).</summary>
-public record RecordAgentAnswer(string Slug, string NodeId, string Question, string Answer, string By)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A plan runner records the words an agent's attempt ended on (stoat#230), on the agent's behalf.</summary>
-public record RaiseNodeQuestion(
-    string Slug, string NodeId, string QuestionId, string Text, bool Asked, string Agent, string? Session, string? Worktree, string? Host,
-    string? Resume, string Needs)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person, or the plan's live lead (<paramref name="ByLead"/>), answers a node's question (stoat#230). The caller checks the
-/// lead is the plan's live one; the handler checks the question is still open and, for the lead, marked for an agent.</summary>
-public record AnswerNodeQuestion(string Slug, string NodeId, string QuestionId, string Answer, string By, bool ByLead = false)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>The plan's lead hands a node's question to a person (stoat#230).</summary>
-public record EscalateNodeQuestion(string Slug, string NodeId, string QuestionId, string By, string? Reason)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person lets a node's question go (stoat#230); <paramref name="QuestionId"/> null means the node's current one.</summary>
-public record DismissNodeQuestion(string Slug, string NodeId, string? QuestionId, string By)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A runner says how it handed an answer to the agent (stoat#230): <c>resumed</c> or <c>prompt</c>, or <c>node-done</c> for one closed undelivered (stoat#258).</summary>
-public record DeliverNodeAnswer(string Slug, string NodeId, string QuestionId, string How, string By)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
 /// <summary>A person marks a node for a cloud agent (stoat#140). A person's, or the lead relaying one (stoat#244).</summary>
 public record MarkNodeForCloud(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
@@ -787,79 +748,6 @@ public static class PlanHandler
 
         return commit(stream, [new NodeExpediteWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
     }
-
-    public static PlanCommandResult Handle(
-        RecordAgentAnswer command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (plan.Nodes.All(x => x.Id != command.NodeId)) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (string.IsNullOrWhiteSpace(command.Answer)) return PlanCommandResult.Refused("an answer needs some text");
-
-        return commit(stream, [new AgentAnswerRelayed(command.NodeId, command.Question, command.Answer.Trim(), command.By, now)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        RaiseNodeQuestion command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (plan.Nodes.All(x => x.Id != command.NodeId)) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (string.IsNullOrWhiteSpace(command.Text)) return PlanCommandResult.Refused("a question needs some text");
-        if (!Claims.QuestionNeeds.All.Contains(command.Needs)) return PlanCommandResult.Refused($"needs must be one of {string.Join(", ", Claims.QuestionNeeds.All)}");
-
-        // The node's next question replaces its last: the newest attempt's words are the ones a person needs.
-        return commit(stream, [new NodeQuestionRaised(command.NodeId, command.QuestionId, command.Text.Trim(), command.Asked, command.Agent,
-            command.Session, command.Worktree, command.Host, command.Resume, command.Needs, now)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        AnswerNodeQuestion command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (string.IsNullOrWhiteSpace(command.Answer)) return PlanCommandResult.Refused("an answer needs some text");
-        if (openQuestion(plan, command.NodeId, command.QuestionId) is not { } question)
-            return PlanCommandResult.Refused($"no open question '{command.QuestionId}' on '{plan.Slug}/{command.NodeId}' — it was answered, dismissed or replaced");
-
-        // ⚠️ The lead answers only what is marked for an agent: a person's question is a person's (stoat#120).
-        if (command.ByLead && question.Needs != Claims.QuestionNeeds.Agent)
-            return PlanCommandResult.Refused($"the question on '{plan.Slug}/{command.NodeId}' is marked for a person: only a person answers it, from the plan page");
-
-        return commit(stream, [new NodeQuestionAnswered(command.NodeId, question.Id, command.Answer.Trim(), command.By, command.ByLead, now)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        EscalateNodeQuestion command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (openQuestion(plan, command.NodeId, command.QuestionId) is not { } question)
-            return PlanCommandResult.Refused($"no open question '{command.QuestionId}' on '{plan.Slug}/{command.NodeId}'");
-        if (question.Needs == Claims.QuestionNeeds.Person) return new PlanCommandResult(plan, [], 0);
-
-        return commit(stream, [new NodeQuestionEscalated(command.NodeId, question.Id, command.By, command.Reason, now)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        DismissNodeQuestion command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (plan.Questions.GetValueOrDefault(command.NodeId) is not { Closed: false } question
-            || (command.QuestionId is { } id && question.Id != id))
-            return new PlanCommandResult(plan, [], 0);
-
-        return commit(stream, [new NodeQuestionDismissed(command.NodeId, question.Id, command.By, now)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        DeliverNodeAnswer command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (plan.Questions.GetValueOrDefault(command.NodeId) is not { AwaitingDelivery: true } question || question.Id != command.QuestionId)
-            return new PlanCommandResult(plan, [], 0);
-
-        return commit(stream, [new NodeAnswerDelivered(command.NodeId, question.Id, command.How, command.By, now)], plan);
-    }
-
-    private static NodeQuestion? openQuestion(PlanRecord plan, string nodeId, string questionId)
-        => plan.Questions.GetValueOrDefault(nodeId) is { Open: true } question && question.Id == questionId ? question : null;
 
     public static PlanCommandResult Handle(
         MarkNodeForCloud command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
