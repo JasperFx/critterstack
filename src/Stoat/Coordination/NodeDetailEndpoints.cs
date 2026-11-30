@@ -15,7 +15,7 @@ namespace Stoat.Coordination;
 public static class NodeDetailEndpoints
 {
     /// <summary>Everything Stoat knows about one node: its card's view, why it is or is not ready, its claim, questions,
-    /// notes, findings, gate runs, the runner's callouts, its Activity lines, its neighbours and what to recall.
+    /// notes, findings, gate runs, its Activity lines, its neighbours and what to recall.
     /// 404 for no such plan or node, or a plan with document errors.</summary>
     [WolverineGet("/api/plans/{slug}/nodes/{id}")]
     public static Task<NodeDetailView?> Detail(

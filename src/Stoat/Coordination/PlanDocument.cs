@@ -40,7 +40,7 @@ public record PlanDocument
     /// <see cref="PlanNode.Branch"/>, its repository's branch in <c>repos:</c>, the plan's integration
     /// <see cref="Branch"/>, or null for the remote's default branch. The integration branch applies in every
     /// repository of the plan (decided 2026-10-22): one train uses the same branch name in each. It is
-    /// <see cref="PinBranch.Implied"/>, so a repository where run-plan has not cut it yet reads its default
+    /// <see cref="PinBranch.Implied"/>, so a repository that does not have it yet reads its default
     /// branch and says so, where a branch somebody NAMED and that does not exist reads as not there.
     /// </summary>
     public PinBranch PinBranchFor(PlanNode node)
@@ -59,27 +59,28 @@ public record PlanDocument
     /// a declared colour is the author's choice and is never silently remapped.</summary>
     public string? DeclaredColor { get; init; }
 
-    /// <summary>The integration branch run-plan lands finished nodes on (stoat#100), or null for the
-    /// plain shape: one worktree per agent and a merge command printed for a person.</summary>
+    /// <summary>The plan's integration branch (stoat#100): the branch its finished work is gathered on before one PR to the
+    /// default branch, and the one its consume nodes read their pins from by implication. Null for none.</summary>
     public string? Branch { get; init; }
 
     /// <summary>
     /// The infrastructure the plan's nodes share, by name, with how many nodes may hold each at once (stoat#101): a
-    /// database two parallel agents would both reset. The runner leases a node's <see cref="PlanNode.Uses"/> all or
-    /// nothing before launching it. Empty: nothing contends.
+    /// database two parallel agents would both reset. A node names what it holds with <see cref="PlanNode.Uses"/>. One scoped to
+    /// the machine (<see cref="MachineResources"/>) is held by the server; any other is a declaration the sessions working the plan
+    /// read and honour. Empty: nothing contends.
     /// </summary>
     public IReadOnlyDictionary<string, int> Resources { get; init; } = new Dictionary<string, int>();
 
     /// <summary>The declared <see cref="Resources"/> every plan on the machine shares (stoat#191, <c>scope: machine</c>): the server enforces them
-    /// across plans, runners and repositories, a running gate included.</summary>
+    /// across plans and repositories, a running gate included.</summary>
     public IReadOnlySet<string> MachineResources { get; init; } = new HashSet<string>();
 
-    /// <summary>The model <c>run-plan</c> asks for on this plan's workers (stoat#178), over Stoat's documented default and under
-    /// <c>--model</c> and a node's own <see cref="PlanNode.Model"/>. Null: the run's or the launcher's default.</summary>
+    /// <summary>The model a session working this plan's nodes is asked to use (stoat#178), under a node's own
+    /// <see cref="PlanNode.Model"/>. Null: whatever the session runs on.</summary>
     public string? Model { get; init; }
 
-    /// <summary>The user skills a lean worker gets (stoat#178, <c>run-plan --lean</c>), by name under <c>~/.claude/skills</c>. Empty:
-    /// only the skill the runner's own prompt names. Ignored without <c>--lean</c>, where every skill loads anyway.</summary>
+    /// <summary>The skills this plan's nodes use unless a node names its own (stoat#185), by name. Empty: a node's own, else the
+    /// default for its kind (<see cref="Plans.WorkerSkills"/>).</summary>
     public IReadOnlyList<string> Skills { get; init; } = [];
 
     /// <summary>Nodes in document order. Every Repo value is already alias-resolved.</summary>
@@ -132,7 +133,7 @@ public record PlanDocument
     /// <summary>The fix nodes proposed for a red default branch (stoat#260), by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.BaseFixProposal> BaseFixes { get; init; } = new Dictionary<string, Plans.BaseFixProposal>();
 
-    /// <summary>A person lets the plan's runners create the issue for an approved unbound node (stoat#193). Never part of an export.</summary>
+    /// <summary>A person lets agents create the issue for an approved unbound node (stoat#193). Never part of an export.</summary>
     public bool RealizeIssues { get; init; }
 
     /// <summary>A person's nodes they marked done (stoat#199), by node id. Never part of an export.</summary>
@@ -200,9 +201,8 @@ public enum BumpKind
 }
 
 /// <summary>
-/// Wire values: manual-review, merge-on-green. Merge-on-green is the plan runner's to act on: it
-/// merges the PR once Stoat observes its CI green (<c>MergeOnGreen.Decide</c>). The server itself
-/// never merges anything.
+/// Wire values: manual-review, merge-on-green. Merge-on-green says a PR may be merged without a person's review once
+/// its checks are green; whoever works the plan acts on it. The server itself never merges anything.
 /// </summary>
 public enum MergePolicy
 {
@@ -258,7 +258,7 @@ public record PlanNode
     /// <summary>
     /// For a publish node on a local folder feed: the id of the publish node it rehearses (stoat#220), the same package on a
     /// real feed. That is the opt-in to the replay: the rehearsal packs <c>{base}-local.N</c> of the real publish's version, and
-    /// once that version is on the real feed the runner moves every pin that took a rehearsal to it and pushes. Null: a local
+    /// once that version is on the real feed every pin that took a rehearsal is due to move to it. Null: a local
     /// pack that stays local.
     /// </summary>
     public string? Rehearses { get; init; }
@@ -271,8 +271,8 @@ public record PlanNode
     public string? Branch { get; init; }
 
     /// <summary>
-    /// For consume nodes: the node of this plan that moves this pin (stoat#226), e.g. the release PR that bumps every pin. The runner then
-    /// opens no pin-bump PR for it and the card names that node; nothing else changes, and the pin is still observed.
+    /// For consume nodes: the node of this plan that moves this pin (stoat#226), e.g. the release PR that bumps every pin. The card
+    /// names that node and no person is asked to bump it; nothing else changes, and the pin is still observed.
     /// </summary>
     public string? BumpedBy { get; init; }
 
@@ -315,8 +315,8 @@ public record PlanNode
     public IReadOnlyList<GateStep> Steps { get; init; } = [];
 
     /// <summary>
-    /// The plan author's instructions for this node, markdown, on any kind (stoat#123): carried into the
-    /// runner's prompt under the node's title. A gate or a slice had no place for them, so authors filed
+    /// The plan author's instructions for this node, markdown, on any kind (stoat#123): what a session that takes the
+    /// node reads with <c>get_node</c>. A gate or a slice had no place for them, so authors filed
     /// GitHub issues only to hold a brief. It never changes derived status, and changing it is a
     /// <c>NodeChanged</c> like any other field: it clears the go-ahead, because a new brief is new work.
     /// </summary>
@@ -324,8 +324,9 @@ public record PlanNode
 
     /// <summary>
     /// A test-run gate that verifies the whole branch says so (stoat#124): <see cref="ReverifyPolicy.OnBranchChange"/>
-    /// makes a done gate <c>stale</c>, and ready again, once the integration branch's tree is no longer the one it
-    /// passed on. Null for everything else, and then nothing about the gate changes.
+    /// tells whoever works the plan that its pass stands only for the tree it ran on, so it is due again once the branch
+    /// moves. The server watches no branch: a person's re-verify request is what makes a done gate <c>stale</c>. Null for
+    /// everything else.
     /// </summary>
     public string? Reverify { get; init; }
 
@@ -335,20 +336,20 @@ public record PlanNode
     /// <summary>
     /// Where the node's agent runs, when the author knows up front (stoat#140): <see cref="AgentPlacement.Cloud"/> for work
     /// that suits a cloud agent (long-running, self-contained, in another repository, or heavy enough to hog a local slot).
-    /// Null: wherever the runner runs. A person can mark a node for the cloud too, without editing it
+    /// Null: wherever the session that takes it runs. A person can mark a node for the cloud too, without editing it
     /// (<see cref="PlanDocument.CloudMarks"/>).
     /// </summary>
     public string? Agent { get; init; }
 
-    /// <summary>The model this node's worker asks for (stoat#178), over the run's <c>--model</c>, the plan's <c>model:</c> and
-    /// Stoat's default: a hard node can ask for a bigger one. Only on the kinds the runner launches.</summary>
+    /// <summary>The model a session working this node is asked to use (stoat#178), over the plan's <c>model:</c>: a hard node
+    /// can ask for a bigger one. Only on the kinds an agent works.</summary>
     public string? Model { get; init; }
 
     /// <summary><c>person</c> keeps a node for a person (stoat#199): no agent claims it, and it needs no go-ahead. See <see cref="Plans.PersonNode"/>.</summary>
     public string? Assignee { get; init; }
 
-    /// <summary><see cref="ExclusiveScope.Machine"/> when the node must be the only work on the machine while it runs (stoat#221): once a
-    /// runner would launch it, no other claim is taken anywhere, and it starts when every other claim and gate run has finished.
+    /// <summary><see cref="ExclusiveScope.Machine"/> when the node must be the only work on the machine while it runs (stoat#221): its
+    /// claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken anywhere.
     /// See <see cref="Claims.MachineReservation"/>.</summary>
     public string? Exclusive { get; init; }
 
@@ -367,7 +368,7 @@ public record PlanNode
 public readonly record struct PinBranch(string? Name, bool Implied);
 
 /// <summary>One step of a test-run gate (stoat#99). <see cref="Run"/> is the command that runs it,
-/// which the runner's prompt wraps in <c>stoat gate exec --step {Id}</c>; null when the step is a
+/// under <c>stoat gate exec --step {Id}</c> (what <c>stoat gate run</c> does); null when the step is a
 /// description only. <see cref="Title"/> is null unless the author gave one.</summary>
 /// <param name="Cwd">Where the command runs (stoat#154), relative to the repository root; null for the root.</param>
 /// <param name="Env">Environment the command gets on top of the agent's own (stoat#154), sorted by name; null for none.
@@ -404,7 +405,7 @@ public static class AgentPlacement
 /// <summary>What an exclusive node keeps to itself while it runs (stoat#221).</summary>
 public static class ExclusiveScope
 {
-    /// <summary>The whole machine: every plan, runner and repository.</summary>
+    /// <summary>The whole machine: every plan and repository.</summary>
     public const string Machine = "machine";
 }
 

@@ -5,7 +5,7 @@ namespace Stoat.Coordination.Gates;
 
 /// <summary>
 /// What kind of failure a red gate step is (stoat#269, design #248 case 2.1). ⚠️ <b>Description only</b>: nothing reads a kind to
-/// decide a step, a gate, readiness or the runner. The state still comes from the exit code and the Bobcat verdicts, exactly as
+/// decide a step, a gate or readiness. The state still comes from the exit code and the Bobcat verdicts, exactly as
 /// before; this only says which sort of red it is, so a card can say <c>build ✕</c> or <c>tests ✕ 12</c> without opening a log.
 /// </summary>
 public static class GateFailureKinds

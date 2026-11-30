@@ -76,7 +76,7 @@ public class SpecEvidenceAttributionTests
     [Fact]
     public void the_tag_is_computed_in_one_place()
     {
-        // The writer (run-plan's spawned process) and the reader (the slice gate) must agree
+        // The writer (whatever tags the run) and the reader (the slice gate) must agree
         // exactly, and a mistyped tag does not fail — it silently makes every agent's evidence
         // look like somebody else's, which is the bug this all exists to fix.
         RunTag.For("crittercrush", "confirm-appointment").ShouldBe("crittercrush/confirm-appointment");
@@ -115,7 +115,7 @@ public class RunTagMatchingTests
     private const string Node = "propose-home-check-appointment";
 
     [Fact]
-    public void the_canonical_tag_the_runner_stamps_matches()
+    public void the_canonical_tag_matches()
         => RunTag.Matches(RunTag.For(Plan, Node), Plan, Node).ShouldBeTrue();
 
     [Fact]

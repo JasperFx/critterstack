@@ -58,20 +58,20 @@ public static class LocalPacks
     private static PackageVersion release(int major, int minor, int patch) => PackageVersion.TryParse($"{major}.{minor}.{patch}")!;
 }
 
-/// <summary>A publish node on a folder feed, as the runner packs it (stoat#217).</summary>
+/// <summary>A publish node on a folder feed, and what packing it takes (stoat#217).</summary>
 /// <param name="Release">The release it stands in for, e.g. <c>3.0.0</c>; null when nothing names one yet (<see cref="Why"/> says).</param>
 /// <param name="Next">The version the next pack writes: <c>{Release}-local.N</c>, one past the feed's highest.</param>
 /// <param name="Repository">The checkout that packs it: the node's own <c>repo:</c>, else the one registered repository that publishes the package.</param>
 /// <param name="Recipe">That repository's recorded way of packing, with <c>{version}</c> and <c>{feed}</c>; null when nobody has recorded one,
-/// and then the runner launches an agent to work it out and record it.</param>
+/// and then whoever packs it works it out and records it (<c>declare_repository_pack</c>).</param>
 public record LocalPackView(string Feed, string Folder, string? Release, string? Next, string? Why,
     string? Repository, string? Recipe, string? RecipeCwd, TimeSpan? RecipeTimeout);
 
-/// <summary>A consume node's pin as the runner edits it (stoat#218, #220).</summary>
+/// <summary>A consume node's pin (stoat#218, #220).</summary>
 /// <param name="Rehearsal">The rehearsal publish it takes, when it takes one: the opt-in to the replay.</param>
 /// <param name="Replay"><c>local</c>, <c>due</c> or <c>replayed</c>; null for a pin no rehearsal feeds.</param>
 /// <param name="Real">The version the real publish shipped, once it has.</param>
 /// <param name="Checkout">Where the pin was read on this machine (stoat#219), null for a read from GitHub.</param>
-/// <param name="BumpedBy">The node of the plan that moves this pin (stoat#226): the runner leaves it alone and no person is asked to bump it.</param>
+/// <param name="BumpedBy">The node of the plan that moves this pin (stoat#226): no person is asked to bump it.</param>
 public record ConsumePinView(string Package, string? Manifest, string? Branch, string? Pinned, string? Rehearsal, string? Replay, string? Real,
     string? Checkout, string? BumpedBy = null);

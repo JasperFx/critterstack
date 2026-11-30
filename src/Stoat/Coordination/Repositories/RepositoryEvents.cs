@@ -57,8 +57,8 @@ public record RepositoryGateStandIn(string Name, bool StandsIn, string By, DateT
 
 /// <summary>
 /// A person turned the repository's CI off on purpose, or back on (stoat#224): with it off, nothing waits for checks that will never run.
-/// Workers prove their change with the repository's commit gate and exit at the open PR, and the runner merges every agent's PR there as
-/// soon as it is mergeable. A person's: an agent able to set it could have its own PR merged with nothing run.
+/// Whoever works a node there proves the change with the repository's commit gate instead. A person's: an agent able to set it
+/// could have its own PR merged with nothing run.
 /// </summary>
 public record RepositoryCiModeSet(bool Off, string? Reason, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
 
@@ -66,7 +66,7 @@ public record RepositoryCiModeSet(bool Off, string? Reason, string By, DateTimeO
 public record RepositoryCiOff(string? Reason, string By, DateTimeOffset At, string? RelayedBy = null);
 
 /// <summary>
-/// A repository's CI off, as a node and a runner row carry it (stoat#224): the person's word, and the commit gate a worker proves its change
+/// A repository's CI off, as a node carries it (stoat#224): the person's word, and the commit gate a worker proves its change
 /// with instead, with the declared hint for running only the part of it a change needs.
 /// </summary>
 public record CiOffView(string? Reason, string By, DateTimeOffset At, string? Gate = null, string? GateCommand = null, string? Scope = null, string? RelayedBy = null)
@@ -78,12 +78,12 @@ public record CiOffView(string? Reason, string By, DateTimeOffset At, string? Ga
         return new CiOffView(off.Reason, off.By, off.At, gate?.Name, gate?.Command, gate?.Scope, off.RelayedBy);
     }
 
-    /// <summary>What the card's PR line and the runner row say.</summary>
+    /// <summary>What the card's PR line says.</summary>
     public string Sentence => $"CI is off on purpose, set by {By}{(Reason is { Length: > 0 } why ? $": {why}" : "")}";
 }
 
 /// <summary>
-/// How this repository packs its packages to a local folder feed (stoat#217): what <c>run-plan</c> runs for a publish node on a
+/// How this repository packs its packages to a local folder feed (stoat#217): the command for a publish node on a
 /// folder feed, so a pack is a build and never an agent's judgement. <paramref name="Command"/> carries <c>{version}</c> and
 /// <c>{feed}</c>, filled with the <c>-local.N</c> version and the feed folder. Agents record it (a worker that worked out how,
 /// once); no person's OK is needed (decided 2026-11-05), since an agent can already run anything in its worktree. Re-declaring

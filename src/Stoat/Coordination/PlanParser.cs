@@ -44,7 +44,7 @@ public sealed class NodeSpec
     /// <summary>A consume node's own branch to read the pin from (stoat#156), over the one its repo declares.</summary>
     public string? Branch { get; set; }
 
-    /// <summary>A consume node whose pin another node of the plan moves (stoat#226), e.g. a release PR: the runner leaves it alone.</summary>
+    /// <summary>A consume node whose pin another node of the plan moves (stoat#226), e.g. a release PR.</summary>
     public string? BumpedBy { get; set; }
 
     public string? Slice { get; set; }
@@ -83,7 +83,7 @@ public sealed class NodeSpec
 }
 
 /// <summary>One declared resource on the wire (stoat#101): <c>postgres: { capacity: 1 }</c>, or <c>docker-fleet: { capacity: 1, scope: machine }</c>
-/// for one held across every plan, runner and repository on the machine (stoat#191).</summary>
+/// for one held across every plan and repository on the machine (stoat#191).</summary>
 public sealed class ResourceSpec
 {
     public int? Capacity { get; set; }
@@ -348,8 +348,8 @@ public static partial class PlanParser
 
     /// <summary>The plan-level rules: slug shape, anchor shape, repo alias shapes.</summary>
     /// <summary>
-    /// An integration branch (stoat#100) has to be a name git takes, and never a default branch: the
-    /// runner lands work on it unattended, and landing it on main is the one thing it must not do.
+    /// An integration branch (stoat#100) has to be a name git takes, and never a default branch: finished
+    /// work is gathered on it before a person's PR, and landing it on main is the one thing that must not happen.
     /// </summary>
     public static void ValidateBranch(string? branch, List<string> errors)
     {
@@ -361,7 +361,7 @@ public static partial class PlanParser
         }
         else if (branch is "main" or "master" or "HEAD" or "trunk" or "develop")
         {
-            errors.Add($"branch '{branch}' is a default branch — run-plan integrates finished work unattended, so it never lands on one; name a branch the PR is opened from");
+            errors.Add($"branch '{branch}' is a default branch — a plan's finished work is gathered on its own branch, never on a default one; name a branch the PR is opened from");
         }
     }
 
@@ -369,14 +369,14 @@ public static partial class PlanParser
     /// A name git takes for a branch: what a pin is read from (stoat#156) needs only this, not the
     /// integration branch's refusal of a default branch, because reading <c>main</c> by name is harmless.
     /// </summary>
-    /// <summary>A model name as a launcher takes it (stoat#178): one word, no spaces. Not checked against a list: the names
-    /// move faster than Stoat does, and the launcher is the one that knows (<c>claude-sonnet-5-5</c>, <c>opus</c>,
+    /// <summary>A model name as an agent tool takes it (stoat#178): one word, no spaces. Not checked against a list: the names
+    /// move faster than Stoat does, and the tool is the one that knows (<c>claude-sonnet-5-5</c>, <c>opus</c>,
     /// <c>claude-opus-5-5[1m]</c>, a provider's <c>us.anthropic.…</c> id).</summary>
     public static void ValidateModel(string? model, string where, List<string> errors)
     {
         if (model is null) return;
         if (string.IsNullOrWhiteSpace(model)) { errors.Add($"{where}: 'model' is blank — leave it out for the default"); return; }
-        if (!ModelRegex().IsMatch(model.Trim())) errors.Add($"{where}: model '{model}' is not one word a launcher takes");
+        if (!ModelRegex().IsMatch(model.Trim())) errors.Add($"{where}: model '{model}' is not one word");
     }
 
     /// <summary>A plan's lean-worker skills (stoat#178): names of directories under <c>~/.claude/skills</c>, so no path in them.</summary>
@@ -515,7 +515,7 @@ public static partial class PlanParser
 
             case PlanNodeKind.TestRunGate:
                 // A gate may name its repository (stoat#154): in a plan spanning several, it is which checkout
-                // the steps run in, and which run-plan owns the gate. It needs nothing else an issue carries.
+                // the steps run in. It needs nothing else an issue carries.
                 refuse(where, errors,
                     ("issue", raw.Issue?.ToString()), ("pr", raw.Pr?.ToString()),
                     ("merge", raw.Merge), ("package", raw.Package), ("feed", raw.Feed), ("bump", raw.Bump),
@@ -572,28 +572,28 @@ public static partial class PlanParser
 
         if (raw.Model is not null)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'model' is for the nodes the plan runner launches (issue, slice, test-run-gate, review)");
+            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'model' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else ValidateModel(raw.Model, where, errors);
         }
 
         if (raw.Assignee is { } assignee && kind != PlanNodeKind.Person)
         {
             if (assignee != Plans.PersonNode.Assignee) errors.Add($"{where}: assignee '{assignee}' is not one of: {Plans.PersonNode.Assignee}");
-            else if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'assignee' is for the nodes the plan runner launches (issue, slice, test-run-gate, review)");
+            else if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'assignee' is for the nodes an agent works (issue, slice, test-run-gate, review)");
         }
 
         if (raw.Exclusive is { } exclusive)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'exclusive' is for the nodes the plan runner launches (issue, slice, test-run-gate, review)");
+            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'exclusive' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else if (exclusive != ExclusiveScope.Machine) errors.Add($"{where}: exclusive '{exclusive}' is not one of: {ExclusiveScope.Machine}");
         }
 
         if (raw.Skills is { Count: > 0 } && !Plans.CloudAgent.Takes(kind))
-            errors.Add($"{where}: 'skills' is for the nodes the plan runner launches (issue, slice, test-run-gate, review)");
+            errors.Add($"{where}: 'skills' is for the nodes an agent works (issue, slice, test-run-gate, review)");
 
         if (raw.Agent is { } agent)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'agent' is for the nodes the plan runner launches (issue, slice, test-run-gate, review)");
+            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'agent' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else if (agent != AgentPlacement.Cloud) errors.Add($"{where}: agent '{agent}' is not one of: {AgentPlacement.Cloud}");
         }
 
@@ -813,7 +813,7 @@ public static partial class PlanParser
         validateBumpedBy(nodes, errors);
     }
 
-    /// <summary>A consume's <c>bumped_by</c> names another node of the same plan (stoat#226): the one that moves its pin, so the runner opens no PR for it.</summary>
+    /// <summary>A consume's <c>bumped_by</c> names another node of the same plan (stoat#226): the one that moves its pin.</summary>
     private static void validateBumpedBy(IReadOnlyList<PlanNode> nodes, List<string> errors)
     {
         var ids = nodes.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);

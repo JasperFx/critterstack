@@ -113,7 +113,7 @@ public record NodeStatusView(
     /// (<see cref="Plans.Stances"/>). Null when done, unless still <see cref="Landing"/> (stoat#261). <c>you</c> is exactly <see cref="Needs"/> being non-empty.</summary>
     public string? Stance { get; init; }
 
-    /// <summary>The stance in a few words: "your go-ahead", "CI failing", "runner paused".</summary>
+    /// <summary>The stance in a few words: "your go-ahead", "CI failing", "machine reserved".</summary>
     public string? StanceWhy { get; init; }
 
     /// <summary>For a waiting card that is not ready, what it is ultimately waiting on (stoat#233), most urgent first, at most
@@ -146,7 +146,7 @@ public record NodeStatusView(
     /// <summary>
     /// Every pull request on an issue or pr node, one each (stoat#130): an issue's closing PRs, open, merged and closed,
     /// in GitHub's order, or a pr node's own. Number, state, CI with the failing checks named, review decision and
-    /// mergeability. The card's PR line, the "needs a human" strip and the plan runner's follow-up (stoat#129, #132) all
+    /// mergeability. The card's PR line, the "needs a human" strip and the MCP payloads all
     /// read this one list. Null on every other kind, and when nothing has been observed.
     /// </summary>
     public IReadOnlyList<PullRequestView>? Prs { get; init; }
@@ -174,8 +174,7 @@ public record NodeStatusView(
     /// <summary>Why the claim is not healthy, in words — the tooltip on the badge.</summary>
     public string? ClaimHealthReason { get; init; }
 
-    /// <summary>The Claude Code session behind the claim, when one was correlated. The key a
-    /// launcher deep-links on.</summary>
+    /// <summary>The Claude Code session behind the claim, when one was correlated: the key the agent page links on.</summary>
     public string? ClaimSession { get; init; }
 
     /// <summary>What the holder asked a person and is waiting on (stoat#114), or null. Shown, and read by nothing that
@@ -200,7 +199,7 @@ public record NodeStatusView(
     public GitHub.BrokeBaseView? BrokeBase { get; init; }
 
     /// <summary>This node is a proposed fix for a red default branch (stoat#260, <see cref="Plans.BaseFixes"/>): which red, who proposed it,
-    /// whether anyone else has touched it since, and whether the red is over. What a runner reads to withdraw only its own untouched one.</summary>
+    /// whether anyone else has touched it since, and whether the red is over.</summary>
     public Plans.BaseFixView? BaseFix { get; init; }
 
     /// <summary>The dependencies that are not done, spelled as the plan spells them (stoat#227), or null when every one is. What a merge-on-green
@@ -219,15 +218,15 @@ public record NodeStatusView(
     /// repository pins, so NuGet lifts it under the projects that take that release. A warning a person acts on, never a status change.</summary>
     public IReadOnlyList<string>? VersionSkew { get; init; }
 
-    /// <summary>A publish node on a folder feed (stoat#217): the version the runner packs next, the feed, and the repository's way of
+    /// <summary>A publish node on a folder feed (stoat#217): the version to pack next, the feed, and the repository's way of
     /// packing. Null for a publish to a real feed.</summary>
     public NuGet.LocalPackView? Pack { get; init; }
 
-    /// <summary>A real publish that a local pack rehearses (stoat#220): the rehearsal's id. A person publishes it, and then the replay moves
-    /// the pins.</summary>
+    /// <summary>A real publish that a local pack rehearses (stoat#220): the rehearsal's id. A person publishes it, and then the pins
+    /// that took the rehearsal are due to move to it.</summary>
     public string? RehearsedBy { get; init; }
 
-    /// <summary>A consume node's pin as the runner edits it (stoat#218): the package, the manifest, the branch, and where a rehearsed pin
+    /// <summary>A consume node's pin (stoat#218): the package, the manifest, the branch, and where a rehearsed pin
     /// stands in the replay (stoat#220).</summary>
     public NuGet.ConsumePinView? Pin { get; init; }
 
@@ -266,11 +265,11 @@ public record NodeStatusView(
     /// (<see cref="Plans.GoAhead.WhyNot"/>). What the plan page's "approve all" in a column picks.</summary>
     public bool Approvable { get; init; }
 
-    /// <summary>A person asked for this node to run next (stoat#131): who and when, or null. The plan runner launches
-    /// an expedited node ahead of every other. Null once the node is done.</summary>
+    /// <summary>A person asked for this node to be taken next (stoat#131): who and when, or null. Whoever works the plan takes an
+    /// expedited node ahead of every other. Null once the node is done.</summary>
     public Plans.AgentApproval? Expedited { get; init; }
 
-    /// <summary>A person could expedite this node (stoat#131): a kind the plan runner launches, not done.</summary>
+    /// <summary>A person could expedite this node (stoat#131): a kind an agent works, not done.</summary>
     public bool Expeditable { get; init; }
 
     /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/> (stoat#191): one heavy node at a time on the machine. The card's toggle (stoat#236).</summary>
@@ -280,10 +279,10 @@ public record NodeStatusView(
     public bool Exclusive { get; init; }
 
     /// <summary>The node is kept for a cloud agent (stoat#140): a person's mark, or the plan's own <c>agent: cloud</c>.
-    /// The plan runner never takes a local slot for it. Null once the node is done.</summary>
+    /// No session on this machine should take it. Null once the node is done.</summary>
     public Plans.CloudMark? Cloud { get; init; }
 
-    /// <summary>A person could mark this node for a cloud agent (stoat#140): a kind the plan runner launches, not done.</summary>
+    /// <summary>A person could mark this node for a cloud agent (stoat#140): a kind an agent works, not done.</summary>
     public bool CloudMarkable { get; init; }
 
     /// <summary><c>cloud</c> when the claim's holder is a cloud agent (stoat#140), which no probe here can see: its
@@ -312,8 +311,8 @@ public record NodeStatusView(
     /// <summary>The repository's own gates on this work (stoat#189), for an issue or pr node in a repository that declares any with a role.</summary>
     public IReadOnlyList<Gates.LocalGateView>? LocalGates { get; init; }
 
-    /// <summary>Set on an issue or pr node whose repository has CI off on purpose (stoat#224): nothing waits for checks, and the runner merges
-    /// an agent's PR as soon as it is mergeable.</summary>
+    /// <summary>Set on an issue or pr node whose repository has CI off on purpose (stoat#224): nothing waits for checks, and the work
+    /// is proven with the repository's commit gate instead.</summary>
     public Repositories.CiOffView? CiOff { get; init; }
 
     /// <summary>The Bobcat runs that decided a gate with no steps when its suite was a Bobcat <c>Gate</c> (stoat#182): one per
@@ -322,7 +321,7 @@ public record NodeStatusView(
 
     /// <summary>The one clean commit a done test-run gate's <c>stoat gate exec</c> evidence passed on
     /// (<see cref="Gates.GateVerdict.ProvenAt"/>, stoat#111); null otherwise, and always null for a gate a
-    /// Bobcat run decided. The runner compares it with the node branch's tip.</summary>
+    /// Bobcat run decided.</summary>
     public string? ProvenAt { get; init; }
 
     /// <summary>What a done test-run gate proved (stoat#228): the commit its runs passed on, and whether the tree was dirty. Null for a
@@ -406,7 +405,7 @@ public record PlanStatusView(
     /// across plans. Null when no active plan uses one.</summary>
     public IReadOnlyList<Claims.MachineResourceView>? MachineResources { get; init; }
 
-    /// <summary>A person lets this plan's runners create the issue for an approved unbound node (stoat#193).</summary>
+    /// <summary>A person lets agents create the issue for an approved unbound node of this plan (stoat#193).</summary>
     public bool RealizeIssues { get; init; }
 
     /// <summary>What the plan needs from a person, grouped by action (stoat#196), or null when it needs nothing.</summary>
@@ -616,7 +615,7 @@ public static class PlanStatus
             }
 
             // A red gate's worker diagnosed it into findings (stoat#270): while one waits on a person the gate reads `findings`, not
-            // ready, so no runner relaunches it into the same red. An accepted one is a fix node the gate depends on, so the dependency
+            // ready, so nobody runs it into the same red again. An accepted one is a fix node the gate depends on, so the dependency
             // check holds it after that; once every fix is done it is ready again. A run in flight or a pass outranks the findings.
             if (node.Kind == PlanNodeKind.TestRunGate && stores.Reviews.For(plan.Slug, node.Id) is { Submitted: true } gateFindings)
             {
@@ -651,7 +650,7 @@ public static class PlanStatus
 
             var reach = transitiveDependents(entry.Key, dependents);
             // The go-ahead and the expedite are stamped HERE and nowhere else (stoat#127): every read of a node —
-            // plan_status, next_ready_nodes, /api/plans/ready, the runner, the page — reads these fields.
+            // plan_status, next_ready_nodes, /api/plans/ready, the page — reads these fields.
             view = view with
             {
                 ApprovedForAgents = Plans.GoAhead.Of(plan.Document!, node.Id),
@@ -1084,7 +1083,7 @@ public static class PlanStatus
             : ("waiting", $"waiting for a local pack of {release} (rehearses '{real.Id}')", null);
     }
 
-    /// <summary>What the runner packs for a publish node on a folder feed (stoat#217), or null for a real feed.</summary>
+    /// <summary>What to pack for a publish node on a folder feed (stoat#217), or null for a real feed.</summary>
     private static LocalPackView? packView(string plan, PlanNode node, PlanNode? real, ObservationStores stores, PackageVersion[] versions)
     {
         if (node.Feed is null || !stores.FolderFeeds.TryGetValue(node.Feed, out var folder)) return null;
@@ -1462,7 +1461,7 @@ public static class PlanStatus
             var bySteps = (evidence ?? new Gates.GateEvidence()).ObservedSteps(node.Steps, stores.Gates.AsOf, stepRuns, out var source);
 
             // Re-verified (stoat#257): a gate that passed before the request and has not passed again since is stale, its steps
-            // pending, until each is run again. It keeps what it proved before, which is what the runner re-arms it from.
+            // pending, until each is run again. It keeps what it proved before.
             if (reverifyAsked is { } asked && bySteps is null or { Status: "waiting" }
                 && everythingSteps(plan, node, stores, everything) is { Status: "done" } before)
             {
@@ -1587,7 +1586,7 @@ public static class PlanStatus
         => run.AcceptanceFailing > 0 ? $"; acceptance: failing {run.AcceptanceFailing}" : "";
 
     /// <summary>
-    /// A consume node's pin as the runner edits it (stoat#218), and where a rehearsed pin stands in the replay (stoat#220): <c>local</c>
+    /// A consume node's pin (stoat#218), and where a rehearsed pin stands in the replay (stoat#220): <c>local</c>
     /// while the real release has not shipped, <c>due</c> once it has and the pin is still a local pack, <c>replayed</c> once the pin reaches it.
     /// </summary>
     private static NodeStatusView withPin(string plan, PlanNode node, NodeStatusView view, string[] resolvedDeps, Func<string, PlanNode?> resolveNode,
@@ -1612,9 +1611,9 @@ public static class PlanStatus
                 : "due";
         }
 
-        // The replay is the runner's to do (stoat#220), so a due pin says so rather than asking a person to bump it.
+        // The real release shipped (stoat#220): the pin that took its rehearsal is due to move to it.
         var detail = replay == "due" && view.Status != "done"
-            ? $"{realVersion} is published: the runner moves this pin to it and pushes (pinned {pin?.Version ?? "nothing"}{pin?.Where})"
+            ? $"{realVersion} is published: move this pin to it (pinned {pin?.Version ?? "nothing"}{pin?.Where})"
             // Another node moves it (stoat#226): say which, so the card reads as a wait on that node, not a bump nobody owns.
             : view.BumpDue is { } due && node.BumpedBy is { } by
                 ? $"{due} has shipped: '{by}' moves this pin (pinned {pin?.Version ?? "nothing"}{pin?.Where})"

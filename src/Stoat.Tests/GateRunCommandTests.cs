@@ -319,7 +319,7 @@ public class GateRunCommandTests
     }
 
     [Fact]
-    public async Task a_gate_in_another_repository_is_refused_with_run_plans_own_words()
+    public async Task a_gate_in_another_repository_is_refused()
     {
         using var checkout = new Checkout(remote: "JasperFx/stoat");
         var yaml = steps("- id: core", "  run: /bin/sh -c 'exit 0'").Replace("kind: test-run-gate", "kind: test-run-gate\n    repo: JasperFx/marten");

@@ -127,7 +127,7 @@ public static class PlanTimeline
             NodeBumpPrRecorded x => (x.NodeId, $"pin rides the pin-bump PR {x.Repo}#{x.Number}"),
             NodePrLinked x => (x.NodeId, $"PR {x.Repo}#{x.Number} linked"),
             BaseFixProposed x => (x.NodeId, $"proposed to fix {x.Branch} in {x.Repo}, red since {x.Commit[..Math.Min(7, x.Commit.Length)]} after {x.BrokenBy}'s merge"),
-            PlanRealizeIssuesSet x => (null, x.On ? "runners may create issues for approved nodes" : "runners no longer create issues"),
+            PlanRealizeIssuesSet x => (null, x.On ? "agents may create issues for approved nodes" : "agents no longer create issues"),
             NodeMarkedDoneWithdrawn x => (x.NodeId, "no longer marked done"),
             NodeExpediteWithdrawn x => (x.NodeId, "no longer expedited"),
             NodeMarkedForCloud x => (x.NodeId, "marked for a cloud agent"),

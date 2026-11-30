@@ -29,7 +29,7 @@ public class GateExecTests
     }
 
     [Fact]
-    public void the_gate_comes_from_the_run_tag_run_plan_set()
+    public void the_gate_comes_from_the_run_tag_in_the_environment()
     {
         var options = parse("gate exec -- dotnet test", new() { ["BOBCAT_RUN_TAG"] = "serverless-with-outbox/core-mode" })!;
 
@@ -326,7 +326,7 @@ public class GateExecTests
     [Fact]
     public async Task a_step_that_sets_no_tag_of_its_own_hears_nothing_about_one()
     {
-        // The tag this process inherited (run-plan sets {plan}/{node}) is narrowed to the step's without a word: no news.
+        // The tag this process inherited ({plan}/{node}) is narrowed to the step's without a word: no news.
         var log = new StringWriter();
         using var http = new HttpClient(new Recording()) { BaseAddress = new Uri("http://localhost:5526/") };
 

@@ -19,9 +19,9 @@ namespace Stoat.Console.Hosting;
 /// </para>
 /// <para>
 /// Both sides read the same names, so one setting moves both: the server binds
-/// <see cref="ConfigurationKey"/> (or <see cref="UrlVariable"/>), and <c>run-plan</c>,
-/// <c>gate exec</c> and <c>runner</c> add <see cref="UrlVariable"/> (or the default) to the
-/// <c>BOBCAT_MONITOR_URL</c> of whatever they launch.
+/// <see cref="ConfigurationKey"/> (or <see cref="UrlVariable"/>), and <c>gate exec</c> and
+/// <c>gate run</c> add <see cref="UrlVariable"/> (or the default) to the
+/// <c>BOBCAT_MONITOR_URL</c> of the command they start.
 /// </para>
 /// </remarks>
 public static class RunReceiver
@@ -32,7 +32,7 @@ public static class RunReceiver
     /// <summary>The server's setting, <c>Stoat__RunReceiverUrl</c> in the environment.</summary>
     public const string ConfigurationKey = "Stoat:RunReceiverUrl";
 
-    /// <summary>The one variable both the server and the launchers read.</summary>
+    /// <summary>The one variable both the server and the gate commands read.</summary>
     public const string UrlVariable = "STOAT_RUN_RECEIVER_URL";
 
     /// <summary>
@@ -50,7 +50,7 @@ public static class RunReceiver
            ?? normalize(environment(UrlVariable))
            ?? DefaultUrl;
 
-    /// <summary>The URL a launcher adds to <c>BOBCAT_MONITOR_URL</c>.</summary>
+    /// <summary>The URL a gate command adds to <c>BOBCAT_MONITOR_URL</c>.</summary>
     public static string Resolve(Func<string, string?> environment)
         => normalize(environment(UrlVariable)) ?? DefaultUrl;
 

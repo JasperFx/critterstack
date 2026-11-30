@@ -17,8 +17,8 @@ namespace Stoat.Coordination.Leads;
 /// <remarks>
 /// ⚠️ A lead holds none of a person's checkpoints of its own. Since stoat#244 it RELAYS a person's: the go-ahead, merge policy,
 /// allow-asserted, re-verify and the rest are in <see cref="LeadRelayTools"/>, callable only by the plan's live lead, recorded as
-/// the person's with the lead beside them, and never on a node the lead holds. A question marked for a person, the runner's
-/// commands and a purge stay a person's alone.
+/// the person's with the lead beside them, and never on a node the lead holds. A question marked for a person and a
+/// purge stay a person's alone.
 /// </remarks>
 [McpServerToolType]
 public class LeadTools
@@ -50,7 +50,7 @@ public class LeadTools
                 leading = true,
                 plan,
                 recorded = result.EventsAppended > 0,
-                next = "start the run (stoat run-plan), then park on await_questions"
+                next = "park on await_questions"
             })
             : toJson(new { error = "refused", errors = result.Errors });
     }

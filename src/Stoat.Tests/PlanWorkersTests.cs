@@ -74,10 +74,10 @@ public class PlanWorkersTests : IAsyncLifetime
     }
 
     [Fact]
-    public void a_model_on_a_node_the_runner_never_launches_or_a_model_that_is_not_one_word_is_refused()
+    public void a_model_on_a_node_no_agent_works_or_a_model_that_is_not_one_word_is_refused()
     {
         PlanParser.Parse(Document.Replace("  - id: easy\n    kind: test-run-gate", "  - id: easy\n    kind: publish\n    package: X\n    model: claude-opus-5-5"))
-            .Errors.ShouldContain(x => x.Contains("'model' is for the nodes the plan runner launches"));
+            .Errors.ShouldContain(x => x.Contains("'model' is for the nodes an agent works"));
         PlanParser.Parse(Document.Replace("model: claude-opus-5-5", "model: claude opus")).Errors
             .ShouldContain(x => x.Contains("not one word"));
         PlanParser.Parse(Document.Replace("[wolverine-handlers-fundamentals]", "[../../etc]")).Errors

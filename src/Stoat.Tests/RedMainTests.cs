@@ -118,10 +118,6 @@ public class RedMainTests
         => new(641, PullRequestView.UrlFor("JasperFx/bobcat", 641), "open", checks, null, failing ?? ["test"], null, "mergeable", mergeState,
             head, null, "main", [], baseRed ?? RedMain);
 
-    // ------------------------------------------------------------------- a stalled fix
-
-    // ------------------------------------------------------------------- merge races
-
     // ------------------------------------------------------------------- the failing test, named
 
 }

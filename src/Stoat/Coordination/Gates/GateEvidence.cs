@@ -72,7 +72,7 @@ public record GateAssertion(bool Passed, string By, string? Note, DateTimeOffset
 /// <param name="Evidence"><c>run</c> (a Bobcat run under the step's tag) or <c>exec</c>; null while pending.</param>
 /// <param name="Reason">Why a failed exec run failed, from the end of its output (stoat#121): description only.</param>
 /// <param name="Cwd">The step's declared working directory, environment and timeout (stoat#154), as the plan states them, so
-/// the runner's prompt and the editor carry them; null where the step declares none.</param>
+/// the editor and <c>get_node</c> carry them; null where the step declares none.</param>
 /// <param name="Rerun">The exact command that runs this step again under its gate (stoat#157), with the step's declared
 /// <c>--cwd</c>/<c>--env</c>/<c>--timeout</c>, or null when the step declares no command.</param>
 /// <param name="DurationMs">How long the step's deciding <c>stoat gate exec</c> run took; null for a Bobcat run (the run
@@ -80,7 +80,7 @@ public record GateAssertion(bool Passed, string By, string? Note, DateTimeOffset
 /// <param name="Progress">How far the step's Bobcat run has got while it is in flight (stoat#157), from the run console's
 /// memory; null otherwise. Folded on by the derivation, never by the evidence.</param>
 /// <param name="TimedOut">The step's deciding exec run was killed at its declared timeout (stoat#154). Its
-/// <paramref name="State"/> stays <c>failed</c>, which is what the verdict and the runner read; this says which kind.</param>
+/// <paramref name="State"/> stays <c>failed</c>, which is what the verdict reads; this says which kind.</param>
 /// <param name="Units">The Bobcat runs that decided the step when it ran a Bobcat <c>Gate</c> (stoat#167), one per unit
 /// (<c>{project}.{framework}</c>) under <c>{plan}/{node}/{step}/</c>; null when no unit run decided it. With more than one,
 /// <paramref name="RunId"/> is null and each unit carries its own.</param>
@@ -106,7 +106,7 @@ public record GateUnitView(string? Name, Guid RunId, string Suite, string State,
 /// <summary>What a gate's own evidence says: a status and the sentence that explains it.</summary>
 /// <param name="ProvenAt">The one clean commit every deciding run passed on (stoat#111), or null: not done,
 /// a run on an uncommitted tree, runs on different commits, one that recorded none, or a step a Bobcat run
-/// decided, since Bobcat stamps no commit. It is what lets the runner tell a verification gate that rightly
+/// decided, since Bobcat stamps no commit. It is what tells a verification gate that rightly
 /// committed nothing from a green run of code that never reached the branch.</param>
 /// <param name="Units">The Bobcat runs that decided a gate with no steps when its suite was a Bobcat <c>Gate</c> (stoat#182).</param>
 /// <param name="Proof">The commit a done gate's runs passed on, dirty or not (stoat#228): what the card says it proved. Unlike

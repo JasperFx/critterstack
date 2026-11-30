@@ -47,13 +47,13 @@ public class RealizeNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task the_issue_a_runner_created_keeps_the_go_ahead()
+    public async Task the_issue_created_for_an_approved_node_keeps_the_go_ahead()
     {
         await seed();
         await send(new SetRealizeIssues("unbound", true, "jeremy"));
         await send(new ApproveNodeForAgents("unbound", "store-work", "jeremy"));
 
-        (await send(new RealizeNode("unbound", "store-work", 41, "stoat-runner"))).Succeeded.ShouldBeTrue();
+        (await send(new RealizeNode("unbound", "store-work", 41, "worker"))).Succeeded.ShouldBeTrue();
 
         var bound = await node();
         bound.Ref.ShouldBe("JasperFx/app#41");
@@ -72,19 +72,19 @@ public class RealizeNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_runner_can_never_keep_a_go_ahead_a_person_did_not_allow()
+    public async Task realizing_can_never_keep_a_go_ahead_a_person_did_not_allow()
     {
         await seed();
         await send(new ApproveNodeForAgents("unbound", "store-work", "jeremy"));
 
         // Not turned on.
-        (await send(new RealizeNode("unbound", "store-work", 41, "stoat-runner"))).Succeeded.ShouldBeFalse();
+        (await send(new RealizeNode("unbound", "store-work", 41, "worker"))).Succeeded.ShouldBeFalse();
 
         await send(new SetRealizeIssues("unbound", true, "jeremy"));
         await send(new WithdrawNodeApproval("unbound", "store-work", "jeremy"));
 
         // Turned on, but nobody approved this node.
-        (await send(new RealizeNode("unbound", "store-work", 41, "stoat-runner"))).Succeeded.ShouldBeFalse();
+        (await send(new RealizeNode("unbound", "store-work", 41, "worker"))).Succeeded.ShouldBeFalse();
     }
 
     [Fact]
@@ -93,14 +93,14 @@ public class RealizeNodeTests : IAsyncLifetime
         await seed();
         await send(new SetRealizeIssues("unbound", true, "jeremy"));
         await send(new ApproveNodeForAgents("unbound", "store-work", "jeremy"));
-        await send(new RealizeNode("unbound", "store-work", 41, "stoat-runner"));
+        await send(new RealizeNode("unbound", "store-work", 41, "worker"));
 
-        (await send(new RealizeNode("unbound", "store-work", 42, "stoat-runner"))).Succeeded.ShouldBeFalse();
+        (await send(new RealizeNode("unbound", "store-work", 42, "worker"))).Succeeded.ShouldBeFalse();
         (await node()).Ref.ShouldBe("JasperFx/app#41");
     }
 
     [Fact]
-    public void an_agent_that_is_not_the_plans_live_lead_can_never_let_runners_create_issues()
+    public void an_agent_that_is_not_the_plans_live_lead_can_never_let_agents_create_issues()
     {
         // An issue may be public: turning this on is a person's, relayed over MCP only by the plan's live lead (stoat#244).
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("realize")).ShouldBe(["set_realize_issues"]);

@@ -57,7 +57,7 @@ public class PersonNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_persons_node_takes_no_go_ahead_and_says_nothing_about_a_runner()
+    public async Task a_persons_node_takes_no_go_ahead_and_says_nothing_about_being_free_to_take()
     {
         await seed();
 

@@ -30,7 +30,7 @@ public class MonitorTargetsTests
     [Fact]
     public void the_receiver_is_never_listed_twice()
     {
-        // run-plan's agent inherits the list and then runs `stoat gate exec`, which composes again.
+        // A process that inherited the list and then runs `stoat gate exec` composes it again.
         var once = MonitorTargets.Compose(null, Receiver);
         MonitorTargets.Compose(once, Receiver).ShouldBe(once);
         MonitorTargets.Compose("http://localhost:5527/", Receiver).ShouldBe("http://localhost:5527");

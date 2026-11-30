@@ -12,10 +12,10 @@ namespace Stoat.Coordination.GitHub;
 /// <param name="Branch">The branch the config was read from (stoat#156), or null for the remote's default
 /// branch. Part of the pin's identity: the same package on main and on a release train's integration
 /// branch are two observations, so one going stale never hides behind the other.</param>
-/// <param name="Worktree">When the file was read from a run-plan's integration worktree on this machine rather
-/// than from GitHub, its path: the branch lives there before anything is pushed. Null for a GitHub read.</param>
+/// <param name="Worktree">A checkout on this machine the file was read from, on an observation recorded by an earlier version.
+/// Null for a GitHub read, which every read is now.</param>
 /// <param name="FellBackTo">When <see cref="Branch"/> is a plan's integration branch the repository does not have yet
-/// (run-plan cuts it lazily), the default branch Version and Source were read from instead (decided 2026-10-22). Null
+/// the default branch Version and Source were read from instead (decided 2026-10-22). Null
 /// when the branch was read. Only a node whose branch is IMPLIED takes the fallback; one that named the branch reads
 /// it as not there.</param>
 public record PackagePin(
@@ -37,7 +37,7 @@ public record PackagePin(
         => Version == other.Version && Source == other.Source && Worktree == other.Worktree && FellBackTo == other.FellBackTo;
 
     /// <summary>Where the pin was read, for a node's detail: nothing for the default branch on GitHub, <c> on net11</c>
-    /// for a named branch there, <c> in /path/to/worktree on net11</c> for a run-plan's integration worktree, and
+    /// for a named branch there, <c> in /path/to/worktree on net11</c> for a read from a checkout, and
     /// <c> on main (integration branch net11 not created in JasperFx/x yet)</c> for the fallback.</summary>
     public string Where
         => Worktree is not null ? $" in {Worktree} on {Branch}"

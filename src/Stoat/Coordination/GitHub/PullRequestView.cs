@@ -2,7 +2,7 @@ namespace Stoat.Coordination.GitHub;
 
 /// <summary>
 /// One pull request as everything downstream reads it (stoat#129, #130, #132): the card's PR line, the "needs a human"
-/// strip, the MCP node payloads and the plan runner's follow-up all take this one shape, so the person and the runner
+/// strip and the MCP node payloads all take this one shape, so a person and an agent
 /// can never be shown two different answers about the same PR. Built per status read from the stored observation (its
 /// settled facts) and the sweep's memory (what moves with each check).
 /// </summary>
@@ -87,7 +87,7 @@ public record PullRequestView(
     public PullRequestView WithResolutionTested(Repositories.CiOffView? ciOff, Func<string, bool> testedOn)
         => this with { ResolvedUntested = IsOpen && ciOff is not null && ResolvedAt is not null && !(HeadSha is { } head && testedOn(head)) };
 
-    /// <summary>"resolved at 1a2b3c4, not tested": what the card's PR line and the runner's hold say.</summary>
+    /// <summary>"resolved at 1a2b3c4, not tested": what the card's PR line says.</summary>
     public string? Untested => ResolvedUntested && ResolvedAt is { } at ? $"resolved at {at[..Math.Min(7, at.Length)]}, not tested" : null;
 
     /// <summary>The red default branch, when it is this PR's base (or the PR's base is not known yet).</summary>

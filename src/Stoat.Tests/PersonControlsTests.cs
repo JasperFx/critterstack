@@ -176,14 +176,14 @@ public class PersonControlsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task only_a_node_the_runner_launches_can_be_expedited()
+    public async Task only_a_node_an_agent_works_can_be_expedited()
     {
         await seed();
 
         var refused = await send(new ExpediteNode("column", "ship", "jeremy"));
 
         refused.Succeeded.ShouldBeFalse();
-        refused.Errors.Single().ShouldContain("only the nodes the plan runner launches");
+        refused.Errors.Single().ShouldContain("only the nodes an agent works");
     }
 
     [Fact]

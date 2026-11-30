@@ -57,16 +57,16 @@ public class PlanTimelineTests
         {
             ["pass-safety"] =
             [
-                at(1, new NodeClaimed("p", "pass-safety", "stoat-runner", Noon.AddMinutes(1), Noon.AddMinutes(31), "sess-1")),
-                at(9, new ClaimReleased("stoat-runner", Noon.AddMinutes(9)))
+                at(1, new NodeClaimed("p", "pass-safety", "worker", Noon.AddMinutes(1), Noon.AddMinutes(31), "sess-1")),
+                at(9, new ClaimReleased("worker", Noon.AddMinutes(9)))
             ]
         }));
 
-        var claimed = entries.Single(x => x.Summary == "claimed by stoat-runner");
+        var claimed = entries.Single(x => x.Summary == "claimed by worker");
         claimed.Node.ShouldBe("pass-safety");
         claimed.Session.ShouldBe("sess-1");
         claimed.Provenance.ShouldBe("asserted");
-        entries.First().Summary.ShouldBe("released by stoat-runner");
+        entries.First().Summary.ShouldBe("released by worker");
     }
 
     [Fact]

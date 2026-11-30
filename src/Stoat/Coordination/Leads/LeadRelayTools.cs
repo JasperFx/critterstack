@@ -15,12 +15,11 @@ namespace Stoat.Coordination.Leads;
 /// the very command that endpoint sends, so the decision is the handler's exactly as it is for a person; what a tool adds is the
 /// gate in front (<see cref="LeadRelay.WhyNot"/>: the plan's declared lead, its session alive, never on a node it holds) and the
 /// record behind: the person in <c>by</c> (<c>relayFor</c>), the lead in <see cref="IRelayedDecision.RelayedBy"/>, both on the
-/// event and both on the plan's Activity. Kept off the worker profile (<see cref="McpProfiles.WorkerTools"/>).
+/// event and both on the plan's Activity.
 /// </summary>
 /// <remarks>
 /// Left a person's alone, with no twin: a plan purge (irreversible), clearing a lead (the person's check on the lead itself),
-/// dismissing a question (a question marked for a person is theirs, stoat#120), and the plan runner's commands (they act on
-/// processes, not on the record; stoat#245 is their redesign).
+/// and answering a question marked for a person (it is theirs, stoat#120).
 /// </remarks>
 [McpServerToolType]
 public class LeadRelayTools
@@ -91,8 +90,8 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "set_merge_policy")]
     [Description(
-        "Set how an issue, pr or consume node's PR lands: manual-review (a person merges) or merge-on-green (the runner merges it " +
-        "once Stoat observes its CI green). Keeps the node's go-ahead." + LeadOnly)]
+        "Set how an issue, pr or consume node's PR lands: manual-review (a person merges) or merge-on-green (it may be merged with " +
+        "no review once Stoat observes its CI green). Keeps the node's go-ahead." + LeadOnly)]
     public static async Task<string> SetMergePolicy(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,
@@ -151,7 +150,7 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "expedite_node")]
     [Description(
-        "Ask for a node the runner launches (issue, slice, test-run-gate, review) to run next, ahead of every other launchable node, " +
+        "Ask for an issue, slice, test-run-gate or review node to be taken next, ahead of every other ready node, " +
         "or take that back (withdraw). It never skips the go-ahead, a resource or a dependency." + LeadOnly)]
     public static async Task<string> ExpediteNode(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
@@ -194,7 +193,7 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "mark_for_cloud")]
     [Description(
-        "Keep a node for a cloud agent: the plan runner never takes a local slot for it. withdraw takes a person's mark back (a plan's " +
+        "Keep a node for a cloud agent: no session on this machine should take it. withdraw takes a person's mark back (a plan's " +
         "own 'agent: cloud' is changed by editing the node)." + LeadOnly)]
     public static async Task<string> MarkForCloud(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
@@ -218,7 +217,7 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "reverify_gate")]
     [Description(
-        "Ask for a done test-run gate to be verified again: a pass from before now stops counting, and the runner relaunches it." + LeadOnly)]
+        "Ask for a done test-run gate to be verified again: a pass from before now stops counting, and the gate is ready to run again." + LeadOnly)]
     public static async Task<string> ReverifyGate(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,
@@ -288,12 +287,12 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "set_realize_issues")]
     [Description(
-        "Let the plan's runners create the GitHub issue for an approved unbound issue node from its title and brief, or stop them. " +
+        "Let agents create the GitHub issue for an approved unbound issue node from its title and brief, or stop them. " +
         "Issues may be public: relay it only when the person said so." + LeadOnly)]
     public static async Task<string> SetRealizeIssues(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,
-        [Description("True to let runners create issues, false to stop them.")] bool on,
+        [Description("True to let agents create issues, false to stop them.")] bool on,
         [Description(AgentDescription)] string agent,
         [Description(SessionDescription)] string session,
         [Description(RelayForDescription)] string relayFor,
@@ -308,7 +307,7 @@ public class LeadRelayTools
     [Description(
         "Add the fix node for a default branch a node's merge turned red (its card says 'merged #n · main red since …'): an unbound issue " +
         "node with a brief naming what fails and the merge, linked ahead of the nodes whose open PRs are red only because of it. It still " +
-        "needs a go-ahead, and a runner in that repository adds the same node on its own; answers the existing fix if there is one." + LeadOnly)]
+        "needs a go-ahead; answers the existing fix if there is one." + LeadOnly)]
     public static async Task<string> ProposeBaseFix(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,

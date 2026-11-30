@@ -1,7 +1,7 @@
 namespace Stoat.Coordination.Plans;
 
 /// <summary>
-/// A node a person does (stoat#199): <c>kind: person</c>, or a launchable node with <c>assignee: person</c>. No runner launches it, no
+/// A node a person does (stoat#199): <c>kind: person</c>, or a node an agent could work with <c>assignee: person</c>. No
 /// agent claims it, <c>next_ready_nodes</c> does not offer it, and it needs no go-ahead. Read in one place, so none of those can drift.
 /// </summary>
 public static class PersonNode
@@ -18,7 +18,7 @@ public static class PersonNode
 /// <summary>
 /// A person's go-ahead (stoat#68), as every read model and every decision reads it: ONE place. The status derivation
 /// stamps <see cref="NodeStatusView.ApprovedForAgents"/> and <see cref="NodeStatusView.Approvable"/> from here, and
-/// plan_status, next_ready_nodes, <c>/api/plans/ready</c>, the runner and the plan page's column all read those
+/// plan_status, next_ready_nodes, <c>/api/plans/ready</c> and the plan page's column all read those
 /// fields rather than a second copy of the rule (stoat#127: next_ready_nodes was once seen saying null for nodes
 /// plan_status called approved).
 /// </summary>
@@ -38,7 +38,7 @@ public static class GoAhead
     /// something (an unbound issue derives <c>unrealized</c>), it is not done, and it has none yet. What the plan page's
     /// "approve all" in a column picks, and what the batch endpoint skips.
     /// </summary>
-    /// <param name="realizable">The plan's runners may create the issue (stoat#193): the go-ahead then goes on the unbound node, which is when a person has actually read it.</param>
+    /// <param name="realizable">Agents may create the plan's issues (stoat#193): the go-ahead then goes on the unbound node, which is when a person has actually read it.</param>
     public static string? WhyNot(PlanNode node, NodeStatusView view, bool realizable = false)
     {
         if (!Takes(node.Kind)) return $"a {PlanWire.ToWire(node.Kind)} node takes no go-ahead";
@@ -54,8 +54,8 @@ public static class GoAhead
 }
 
 /// <summary>
-/// A person asking for a node to run next (stoat#131), read in one place like the go-ahead. Only the kinds the plan
-/// runner launches can be expedited, and an expedite stops counting once the node is done.
+/// A person asking for a node to be taken next (stoat#131), read in one place like the go-ahead. Only the kinds an
+/// agent works can be expedited, and an expedite stops counting once the node is done.
 /// </summary>
 public static class Expedite
 {
@@ -63,7 +63,7 @@ public static class Expedite
         => kind is PlanNodeKind.Issue or PlanNodeKind.Slice or PlanNodeKind.TestRunGate or PlanNodeKind.Review;
 
     public static string Refusal(PlanNode node)
-        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes the plan runner launches (issue, slice, test-run-gate, review) can be expedited";
+        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be expedited";
 
     /// <summary>Who expedited the node and when, or null — and null once the node is done, so a finished node never
     /// holds the head of the queue. Derived, not cleared: nothing appends when an issue closes.</summary>
@@ -71,7 +71,7 @@ public static class Expedite
         => status == "done" ? null : document.Expedited.GetValueOrDefault(nodeId);
 }
 
-/// <summary>Where a node's agent runs, as the plan page, the runner and the status read it (stoat#140).</summary>
+/// <summary>Where a node's agent runs, as the plan page and the status read it (stoat#140).</summary>
 /// <param name="By">Who marked it, or <c>plan</c> when only the plan's own <c>agent: cloud</c> says so.</param>
 /// <param name="Declared">The plan itself declares <c>agent: cloud</c>: a person's mark can be taken back, a declaration
 /// is changed by editing the node.</param>
@@ -79,16 +79,16 @@ public record CloudMark(string By, DateTimeOffset? At, bool Declared);
 
 /// <summary>
 /// A node marked for a cloud agent (stoat#140), read in one place like the go-ahead and the expedite. A person's mark, or
-/// the plan's own <c>agent: cloud</c>. The plan runner never takes a local slot for it: with a <c>--cloud-launcher</c> it
-/// hands the node to a cloud agent, without one it says the node is waiting for one, and a person or the lead launches it.
+/// the plan's own <c>agent: cloud</c>. No session on this machine should take it: a person or the plan's lead hands it to a
+/// cloud agent, which claims it with <c>where: cloud</c>.
 /// </summary>
 public static class CloudAgent
 {
-    /// <summary>The kinds the plan runner launches, the same set as an expedite.</summary>
+    /// <summary>The kinds an agent works, the same set as an expedite.</summary>
     public static bool Takes(PlanNodeKind kind) => Expedite.Takes(kind);
 
     public static string Refusal(PlanNode node)
-        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes the plan runner launches (issue, slice, test-run-gate, review) can be marked for a cloud agent";
+        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be marked for a cloud agent";
 
     /// <summary>Who marked the node for the cloud, or null — and null once it is done, like an expedite. A person's mark
     /// wins over the declaration, so the card says who chose it.</summary>

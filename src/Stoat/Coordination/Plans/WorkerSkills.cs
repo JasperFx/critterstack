@@ -3,8 +3,7 @@ namespace Stoat.Coordination.Plans;
 /// <summary>
 /// Which skills a node's work uses (stoat#185), the one place that is decided: the node's own, else the plan's, else a default
 /// for its kind. <see cref="PlanStatus"/> stamps the answer on <see cref="NodeStatusView.Skills"/>, so <c>claim_node</c>,
-/// <c>next_ready_nodes</c>, <c>get_node</c> and the runner all read one answer. A worker is TOLD, never forced: Claude Code can force
-/// only one skill per launch, and only by giving up the prompt to it.
+/// <c>next_ready_nodes</c> and <c>get_node</c> all read one answer. A session is TOLD which to load, never forced.
 /// </summary>
 public static class WorkerSkills
 {

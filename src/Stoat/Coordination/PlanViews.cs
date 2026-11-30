@@ -47,7 +47,7 @@ public record PlanNodeView(
     string? Agent = null,
     // A consume node's own branch to read its pin from (stoat#156); null when it defers to its repo's or the default.
     string? Branch = null,
-    // The model its worker asks for (stoat#178); null for the run's, the plan's or the launcher's default.
+    // The model a session working it is asked to use (stoat#178); null for the plan's, or whatever the session runs on.
     string? Model = null,
     // The skills its work uses (stoat#185); null when it names none and takes the plan's or its kind's.
     IReadOnlyList<string>? Skills = null,
@@ -73,7 +73,7 @@ public record PlanDetail(
     IReadOnlyDictionary<string, string>? Repos,
     IReadOnlyList<PlanNodeView>? Nodes,
     IReadOnlyList<string>? DependencyOrder,
-    // The integration branch run-plan lands finished nodes on (stoat#100); null for none.
+    // The plan's integration branch (stoat#100); null for none.
     string? Branch = null,
     // What a write found wrong with a gate step it kept (stoat#122): warnings, never refusals. Null on a read.
     IReadOnlyList<string>? Warnings = null,
@@ -81,9 +81,9 @@ public record PlanDetail(
     IReadOnlyDictionary<string, int>? Resources = null,
     // The branch each repository's pins are read from, by "org/name" (stoat#156); null when every repo reads its default.
     IReadOnlyDictionary<string, string>? RepoBranches = null,
-    // The model the plan's workers ask for (stoat#178); null for the run's or the launcher's default.
+    // The model a session working the plan's nodes is asked to use (stoat#178); null for whatever the session runs on.
     string? Model = null,
-    // The user skills a lean worker gets (stoat#178); null for none beyond what the runner's prompt names.
+    // The skills the plan's nodes use unless a node names its own (stoat#185); null for none.
     IReadOnlyList<string>? Skills = null);
 
 public static class PlanViews

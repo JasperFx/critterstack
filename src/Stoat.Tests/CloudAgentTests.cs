@@ -72,14 +72,14 @@ public class CloudAgentTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task only_a_node_the_runner_launches_can_be_marked_for_the_cloud()
+    public async Task only_a_node_an_agent_works_can_be_marked_for_the_cloud()
     {
         await seed();
 
         var refused = await send(new MarkNodeForCloud("fanout", "ship", "jeremy"));
 
         refused.Succeeded.ShouldBeFalse();
-        refused.Errors.Single().ShouldContain("only the nodes the plan runner launches");
+        refused.Errors.Single().ShouldContain("only the nodes an agent works");
         (await node("ship")).CloudMarkable.ShouldBeFalse();
     }
 
@@ -136,7 +136,7 @@ public class CloudAgentTests : IAsyncLifetime
         await seed();
 
         var claimed = await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor("fanout", "weasel-tests"), "fanout", "weasel-tests",
-            "stoat-runner", NodeClaim.MaxLease, Where: AgentPlacement.Cloud), ct);
+            "worker", NodeClaim.MaxLease, Where: AgentPlacement.Cloud), ct);
         claimed.Succeeded.ShouldBeTrue();
 
         var view = await node("weasel-tests");
@@ -146,7 +146,7 @@ public class CloudAgentTests : IAsyncLifetime
         view.ClaimHealthReason.ShouldNotBeNull().ShouldContain("a cloud agent");
 
         // The session's page arrives on a renewal, once the cloud agent knows it.
-        (await _host.Bus.InvokeAsync<ReportResult>(new ReportNode(NodeClaim.KeyFor("fanout", "weasel-tests"), "stoat-runner", "cloning",
+        (await _host.Bus.InvokeAsync<ReportResult>(new ReportNode(NodeClaim.KeyFor("fanout", "weasel-tests"), "worker", "cloning",
             NodeClaim.MaxLease, Link: "https://claude.ai/code/session_123"), ct)).Succeeded.ShouldBeTrue();
         (await node("weasel-tests")).ClaimLink.ShouldBe("https://claude.ai/code/session_123");
     }
@@ -160,11 +160,11 @@ public class CloudAgentRuleTests
     private const string Document = CloudAgentTests.Document;
 
     [Fact]
-    public void agent_is_only_cloud_and_only_on_a_node_the_runner_launches()
+    public void agent_is_only_cloud_and_only_on_a_node_an_agent_works()
     {
         PlanParser.Parse(Document.Replace("agent: cloud", "agent: laptop")).Errors.ShouldContain(x => x.Contains("agent 'laptop' is not one of: cloud"));
         PlanParser.Parse(Document.Replace("    bump: minor", "    bump: minor\n    agent: cloud")).Errors
-            .ShouldContain(x => x.Contains("'agent' is for the nodes the plan runner launches"));
+            .ShouldContain(x => x.Contains("'agent' is for the nodes an agent works"));
     }
 
     [Fact]

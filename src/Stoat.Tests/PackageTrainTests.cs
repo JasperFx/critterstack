@@ -216,17 +216,13 @@ public class PackageTrainTests
     }
 
     [Fact]
-    public void a_real_publish_whose_rehearsal_landed_is_a_persons_to_publish_and_a_rehearsed_pin_is_no_persons_bump()
+    public void a_real_publish_whose_rehearsal_landed_is_a_persons_to_publish_and_the_pin_behind_the_local_pack_is_due_a_bump()
     {
         var view = PlanStatus.For(plan(Train), stores(["3.0.0-local.1"], ["2.99.0"], "2.99.0"));
 
         node(view, "rel-jasperfx").Needs.ShouldContain(NodeNeeds.Publish);
-        node(view, "marten-takes-jasperfx").Needs.ShouldNotContain(NodeNeeds.Bump);
+        node(view, "marten-takes-jasperfx").Needs.ShouldContain(NodeNeeds.Bump);
     }
-
-    // ---- the runner's decisions ------------------------------------------------------------------------------------------
-
-    // ---- moving a pin in a manifest --------------------------------------------------------------------------------------
 
     // ---- NuGet's view of the feed ----------------------------------------------------------------------------------------
 

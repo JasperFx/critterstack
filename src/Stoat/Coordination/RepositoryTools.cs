@@ -165,8 +165,8 @@ public class RepositoryTools
 
     [McpServerTool(Name = "declare_repository_pack")]
     [Description(
-        "Record how this repository packs its NuGet packages to a local folder feed (stoat#217), so the plan runner can pack a " +
-        "publish node with no agent next time. The command must carry {version} and {feed}: the runner fills them with the " +
+        "Record how this repository packs its NuGet packages to a local folder feed (stoat#217), so the next pack of a " +
+        "publish node is one command. The command must carry {version} and {feed}, filled with the " +
         "-local.N version and the feed folder, e.g. './build.sh Pack --version {version} --feed {feed}' or " +
         "'dotnet pack -c Release -p:Version={version} -o {feed}'. Prefer the repository's own script over a bare dotnet pack. " +
         "Re-declaring replaces it; no person's OK is needed.")]

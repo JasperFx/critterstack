@@ -367,8 +367,6 @@ public class GateStepsTests
         node.Progress.ShouldBeNull();
     }
 
-    // ------------------------------------------------------------------- the runner's prompt
-
     // ------------------------------------------------------------------- per-step Bobcat runs (stoat#99)
 
     // Three minutes ago by default: newer than the exec runs `run` records, which start five minutes ago.

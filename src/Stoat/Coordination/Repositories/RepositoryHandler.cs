@@ -249,7 +249,7 @@ public static class RepositoryHandler
         var errors = new List<string>();
         if (string.IsNullOrWhiteSpace(command.Command)) errors.Add("command (what packs this repository) is required");
         else if (!command.Command.Contains(RepositoryPack.VersionToken) || !command.Command.Contains(RepositoryPack.FeedToken))
-            errors.Add($"command must carry {RepositoryPack.VersionToken} and {RepositoryPack.FeedToken}, which the runner fills with the -local.N version and the feed folder");
+            errors.Add($"command must carry {RepositoryPack.VersionToken} and {RepositoryPack.FeedToken}, which are filled with the -local.N version and the feed folder");
         if (command.Cwd is { } cwd && (Path.IsPathRooted(cwd) || cwd.Split('/', '\\').Contains("..")))
             errors.Add($"cwd '{cwd}' must be a path inside the checkout");
         if (command.Timeout is { } limit && limit <= TimeSpan.Zero) errors.Add("timeout must be above zero");

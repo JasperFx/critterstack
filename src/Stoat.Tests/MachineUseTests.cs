@@ -74,12 +74,12 @@ public class MachineUseTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task only_a_node_the_runner_launches_can_be_heavy_or_exclusive()
+    public async Task only_a_node_an_agent_works_can_be_heavy_or_exclusive()
     {
         await seed();
         var refused = await send(new SetNodeMachineUse("box", "ship", Heavy: true, Exclusive: null, "jeremy"));
         refused.Succeeded.ShouldBeFalse();
-        refused.Errors.ShouldContain(x => x.Contains("only the nodes the plan runner launches"));
+        refused.Errors.ShouldContain(x => x.Contains("only the nodes an agent works"));
     }
 
     [Fact]

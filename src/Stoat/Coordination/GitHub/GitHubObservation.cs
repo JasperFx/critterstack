@@ -9,8 +9,8 @@ namespace Stoat.Coordination.GitHub;
 /// <c>mergeable</c> lower-cased (<c>mergeable</c> / <c>conflicting</c>; null while GitHub is still computing
 /// it, which is never news, see <see cref="GitHubObservation.KeepingKnownFacts"/>), <paramref name="Review"/> its
 /// <c>reviewDecision</c> (<c>approved</c> / <c>changes_requested</c> / <c>review_required</c>, null with no
-/// review policy), <paramref name="HeadSha"/> the head commit (a push is news: the runner resumes an agent once
-/// per head), <paramref name="MergedAt"/> when it merged, <paramref name="Base"/> the branch it targets and
+/// review policy), <paramref name="HeadSha"/> the head commit (a push is
+/// news), <paramref name="MergedAt"/> when it merged, <paramref name="Base"/> the branch it targets and
 /// <paramref name="MergeCommit"/> the commit its merge made on the base (stoat#259: a squash merge's one commit, or the merge
 /// commit; null until it merged, read only for a merged PR so GitHub's test merge of an open one is never news).
 /// What moves with each finished check (counts, the failing checks' names, <c>mergeStateStatus</c>) is the

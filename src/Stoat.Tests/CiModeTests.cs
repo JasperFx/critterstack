@@ -19,7 +19,7 @@ public class CiModeTests : IAsyncLifetime
     private static CancellationToken ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task turning_ci_off_reaches_the_repositorys_cards_and_runner_row_and_back_on_clears_them()
+    public async Task turning_ci_off_reaches_the_repositorys_cards_and_back_on_clears_them()
     {
         (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new RegisterRepository("JasperFx/wolverine", null, null, "agent"), ct)).Succeeded.ShouldBeTrue();
         (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new DeclareRepositoryGate("JasperFx/wolverine", "CommitGate", "./build.sh CommitGate", null, null,

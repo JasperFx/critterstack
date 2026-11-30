@@ -19,15 +19,15 @@ public record ClaimNodeRequest(string Agent, double? LeaseMinutes = null, string
 public record ReportNodeRequest(string Agent, string? Note = null, double? LeaseMinutes = null, string? Session = null, string? Link = null,
     IReadOnlyList<string>? LeftOut = null, int? ScopeDone = null, int? ScopeTotal = null, int? Pr = null);
 
-/// <summary>A PR the runner links to an issue node from what its worker opened (stoat#265). <c>Repo</c> left out is the node's.</summary>
+/// <summary>A PR to link to an issue node (stoat#265). <c>Repo</c> left out is the node's.</summary>
 public record LinkPrRequest(int Number, string? Repo = null, string? Url = null, string? By = null);
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>stoat#193: whether the plan's runners may create issues, and who said.</summary>
+/// <summary>stoat#193: whether agents may create the plan's issues, and who said.</summary>
 public record RealizeIssuesRequest(bool On, string? By = null);
 
-/// <summary>stoat#193: the issue a runner created for a node.</summary>
+/// <summary>stoat#193: the issue created for a node.</summary>
 public record RealizeRequest(int Issue, string? By = null);
 
 /// <summary>stoat#68: who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
@@ -39,7 +39,7 @@ public record NodesApprovalRequest(IReadOnlyList<string>? Nodes, string? By);
 /// <summary>stoat#131: who is asking for a node to run next. A person, not an agent.</summary>
 public record NodeExpediteRequest(string? By);
 
-/// <summary>The pin-bump PR a consume node rides (stoat#226), as the runner found or opened it.</summary>
+/// <summary>The pin-bump PR a consume node rides (stoat#226).</summary>
 public record BumpPrRequest(string Repo, int Number, string Url, string? By);
 
 /// <summary>A node the batch go-ahead left alone, and why.</summary>
@@ -331,8 +331,8 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person asks for a node to run next (stoat#131): the plan runner launches it ahead of every other launchable
-    /// node, whatever its leverage. People only, like the go-ahead and the merge pill: an agent that could expedite
+    /// A person asks for a node to be taken next (stoat#131): ahead of every other ready node, whatever its
+    /// leverage. People only, like the go-ahead and the merge pill: an agent that could expedite
     /// its own node would jump the queue a person is ordering, so over MCP only the plan's live lead relays it (stoat#244).
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/expedite")]
@@ -343,7 +343,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person lets the plan's runners create the issue for an approved unbound node, or stops them (stoat#193). A person's, relayed over MCP only by the
+    /// A person lets agents create the issue for an approved unbound node, or stops them (stoat#193). A person's, relayed over MCP only by the
     /// plan's live lead (stoat#244): creating an issue is an action in what may be a public repository.
     /// </summary>
     [WolverinePut("/api/plans/{slug}/realize-issues")]
@@ -396,7 +396,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person marks a node for a cloud agent (stoat#140): the plan runner never takes a local slot for it. A person's,
+    /// A person marks a node for a cloud agent (stoat#140): no session on this machine should take it. A person's,
     /// like the expedite, relayed over MCP only by the plan's live lead (stoat#244); a plan can also declare it with <c>agent: cloud</c>.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/cloud")]

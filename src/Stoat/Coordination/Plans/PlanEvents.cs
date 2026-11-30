@@ -44,7 +44,7 @@ public record DependencyRemoved(string NodeId, string DependsOn, string By, Date
 
 /// <summary>An unrealized issue/pr node bound to the real thing — the "materialize" step an
 /// agent reports after creating the issue. Status stops being "unrealized" from here.</summary>
-/// <param name="Realized">A runner created this issue from the node a person approved (stoat#193): the same work they read, so the go-ahead stands.</param>
+/// <param name="Realized">The issue was created from the node a person approved (stoat#193): the same work they read, so the go-ahead stands.</param>
 public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest, string By, DateTimeOffset At, bool Realized = false);
 
 /// <summary>Out of the active set. The stream stays — history is the point.</summary>
@@ -57,13 +57,13 @@ public record PlanArchived(string By, DateTimeOffset At);
 /// </summary>
 /// <remarks>
 /// ⚠️ A person's by construction: a REST endpoint and a button, and over MCP only the plan's live lead relaying a person's
-/// word (stoat#244, <see cref="RelayedBy"/>). An agent able to approve the work it is about to be launched against is no checkpoint.
+/// word (stoat#244, <see cref="RelayedBy"/>). An agent able to approve the work it is about to take is no checkpoint.
 /// </remarks>
 public record NodeApprovedForAgents(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person set how an issue or pr node's pull request lands: reviewed by a person, or merged by the
-/// runner once its CI is green. One click on the plan page, per node. Not a <see cref="NodeChanged"/>,
+/// A person set how an issue or pr node's pull request lands: reviewed by a person, or merged with no
+/// review once its CI is green. One click on the plan page, per node. Not a <see cref="NodeChanged"/>,
 /// because that clears the node's go-ahead and asserted grant, and how a PR lands says nothing about
 /// whether an agent may start on the work.
 /// </summary>
@@ -87,8 +87,8 @@ public record GateAssertionsAllowed(string NodeId, string By, DateTimeOffset At,
 /// every plan on the machine shares (stoat#191); null on events written before it, which declared none.</summary>
 public record PlanResourcesDeclared(IReadOnlyDictionary<string, int> Resources, string By, DateTimeOffset At, IReadOnlyList<string>? Machine = null);
 
-/// <summary>What the plan's workers start with (stoat#178), replaced whole: the model run-plan asks for (null: the run's or the
-/// launcher's default) and the user skills a lean worker gets. Like the resources, the YAML's <c>model:</c> and <c>skills:</c>.</summary>
+/// <summary>What a session working the plan's nodes is asked to use (stoat#178), replaced whole: the model (null: whatever the
+/// session runs on) and the skills a node that names none uses. Like the resources, the YAML's <c>model:</c> and <c>skills:</c>.</summary>
 public record PlanWorkersDeclared(string? Model, IReadOnlyList<string> Skills, string By, DateTimeOffset At);
 
 /// <summary>
@@ -119,8 +119,8 @@ public record GateAssertionsWithdrawn(string NodeId, string By, DateTimeOffset A
 public record NodeApprovalWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person asked for a node to run NEXT (stoat#131): the plan runner launches it ahead of every other
-/// launchable node, whatever its leverage. Operational, like the go-ahead: kept beside the nodes, never in the
+/// A person asked for a node to be taken NEXT (stoat#131): ahead of every other ready node, whatever its
+/// leverage. Operational, like the go-ahead: kept beside the nodes, never in the
 /// YAML, and recorded with who and when.
 /// </summary>
 /// <remarks>
@@ -130,7 +130,7 @@ public record NodeApprovalWithdrawn(string NodeId, string By, DateTimeOffset At,
 /// </remarks>
 public record NodeExpedited(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person let, or stopped letting, the plan's runners create issues (stoat#193). Issues can be public, so it is theirs to turn on.</summary>
+/// <summary>A person let, or stopped letting, agents create this plan's issues (stoat#193). Issues can be public, so it is theirs to turn on.</summary>
 public record PlanRealizeIssuesSet(bool On, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A person accepted a node's reported partial work as enough (stoat#200). Dependents go on, and what was left out stays said.</summary>
@@ -140,8 +140,8 @@ public record NodePartialAccepted(string NodeId, string By, DateTimeOffset At, s
 public record NodePartialAcceptWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// The runner opened, or found open, the pin-bump PR that moves a consume node's pin (stoat#226). ASSERTED by the runner, never by an
-/// agent: no MCP twin, never exported. The sweep then observes the PR, so the node's merge policy applies to it like an issue's.
+/// The pin-bump PR that moves a consume node's pin (stoat#226), recorded by whoever opened or found it. ASSERTED, and never
+/// exported. The sweep then observes the PR, so the node's merge policy applies to it like an issue's.
 /// </summary>
 public record NodeBumpPrRecorded(string NodeId, string Repo, int Number, string Url, string By, DateTimeOffset At);
 
@@ -151,8 +151,8 @@ public record BumpPr(string Repo, int Number, string Url, string By, DateTimeOff
 /// <summary>
 /// A PR attached to an issue node however its body is worded (stoat#265): the sweep finds a node's PRs only through GitHub's closing keywords,
 /// so a "Part of #n" PR never attached and sat green for two hours. ASSERTED: by the worker holding the node (<c>report_node</c>'s <c>pr</c>),
-/// or by the runner from what its worker opened. The sweep then observes it like a pr node's, and it rides the card, follow-ups and
-/// merge-on-green. ⚠️ It never closes the node: the issue does. Never exported.
+/// or by anyone else over REST. The sweep then observes it like a pr node's, and it rides the card and the node's merge
+/// policy. ⚠️ It never closes the node: the issue does. Never exported.
 /// </summary>
 public record NodePrLinked(string NodeId, string Repo, int Number, string Url, string By, DateTimeOffset At);
 
@@ -173,8 +173,7 @@ public record PlanAgentCapSet(int? Cap, string By, DateTimeOffset At, string? Re
 public record NodeExpediteWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person marked a node for a cloud agent (stoat#140): the plan runner never takes a local slot for it, and hands it to
-/// a cloud agent when it has a cloud launcher. Operational, like the expedite: kept beside the nodes, never in the YAML
+/// A person marked a node for a cloud agent (stoat#140): no session on this machine should take it. Operational, like the expedite: kept beside the nodes, never in the YAML
 /// (the YAML's own word is <c>agent: cloud</c>), recorded with who and when.
 /// </summary>
 /// <remarks>⚠️ People only, like the expedite: a REST endpoint and the card's ☁, and the live lead's relay (stoat#244).</remarks>
@@ -197,7 +196,7 @@ public record NodeQuestionDismissed(string NodeId, string QuestionId, string By,
 
 public record NodeAnswerDelivered(string NodeId, string QuestionId, string How, string By, DateTimeOffset At);
 
-/// <summary>A person took a cloud mark back (stoat#140): the node is the local runner's again.</summary>
+/// <summary>A person took a cloud mark back (stoat#140): a session on this machine may take the node again.</summary>
 public record NodeCloudMarkWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
@@ -213,7 +212,7 @@ public record PlanLeadCleared(string? Reason, string By, DateTimeOffset At);
 
 /// <summary>
 /// A fix node proposed for a default branch a node's merge turned red (stoat#260, design #248 3.3): appended right after its
-/// <see cref="NodeAdded"/>. A runner proposes one on its own (<c>runner:{agent}</c>), a person from the <c>fix-base</c> need's button.
+/// <see cref="NodeAdded"/>. A person proposes one from the <c>fix-base</c> need's button, or the plan's lead relays theirs.
 /// </summary>
 /// <param name="BrokenBy">The node, in this plan, whose merge turned <paramref name="Branch"/> red.</param>
 public record BaseFixProposed(string NodeId, string Repo, string Branch, string Commit, string BrokenBy, string By, DateTimeOffset At,
@@ -254,8 +253,8 @@ public class PlanRecord
     /// <summary>#rrggbb as stored; null for plans created before colours existed.</summary>
     public string? Color { get; set; }
 
-    /// <summary>The plan's integration branch (stoat#100), or null: where run-plan lands each finished
-    /// node's work. Never the default branch; the PR from it to main stays a person's.</summary>
+    /// <summary>The plan's integration branch (stoat#100), or null: where each finished node's work is
+    /// gathered. Never the default branch; the PR from it to main stays a person's.</summary>
     public string? Branch { get; set; }
 
     public string EffectiveColor => Color ?? PlanColors.Fallback(Slug);
@@ -301,7 +300,7 @@ public class PlanRecord
     /// <summary>The user skills a lean worker gets (stoat#178).</summary>
     public List<string> Skills { get; set; } = new();
 
-    /// <summary>A person lets the plan's runners create the issue for an approved unbound node (stoat#193).</summary>
+    /// <summary>A person lets agents create the issue for an approved unbound node (stoat#193).</summary>
     public bool RealizeIssues { get; set; }
 
     /// <summary>Partial work a person accepted (stoat#200), by node id. Never exported; removed with the node and when it is rebound.</summary>

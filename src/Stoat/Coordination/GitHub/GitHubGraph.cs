@@ -45,8 +45,8 @@ public static partial class GitHubGraph
         // status context — the at-a-glance answer without one request per check.
         // The counts by state ride the same field at no extra request: GitHub tallies them itself,
         // so no context node is read (first: 1 only because a connection wants a page size).
-        // What a PR line on the card and the runner's follow-up both read (stoat#129, #130, #132): whether it can merge,
-        // the review decision, its head commit (the runner resumes an agent once per head) and when it merged.
+        // What a PR line on the card reads (stoat#129, #130, #132): whether it can merge,
+        // the review decision, its head commit and when it merged.
         // The commit its merge made (stoat#259): a scalar under a single object, so it costs nothing (a dry run said 16 points
         // for 60 references with it and without), and a red default branch is attributed to the node whose merge it went red on.
         query.Append("fragment PrFacts on PullRequest { isDraft mergeable mergeStateStatus reviewDecision mergedAt baseRefName headRefOid mergeCommit { oid } } ");

@@ -1,8 +1,8 @@
 namespace Stoat.Coordination.Bobcat;
 
 /// <summary>
-/// The string that says which plan node a Bobcat run belongs to — stamped on an agent's run by
-/// <c>run-plan</c> through Bobcat's <c>BOBCAT_RUN_TAG</c>, and read back by a slice node's gate to
+/// The string that says which plan node a Bobcat run belongs to — stamped on a run through Bobcat's
+/// <c>BOBCAT_RUN_TAG</c>, by <c>stoat gate exec</c> or by the session itself, and read back by a slice node's gate to
 /// decide whose evidence it may believe (issue #29).
 /// </summary>
 /// <remarks>
@@ -31,12 +31,12 @@ public static class RunTag
                || tag.StartsWith(For(plan, nodeId) + "/", StringComparison.Ordinal));
 
     /// <summary>
-    /// Does this run's tag name that node? The canonical form <c>run-plan</c> stamps, plus the bare
+    /// Does this run's tag name that node? The canonical form <c>{plan}/{node}</c>, plus the bare
     /// node id — because an agent that sets the variable itself reaches for the node id first.
     /// </summary>
     /// <remarks>
-    /// The runner sets <c>BOBCAT_RUN_TAG</c> on the process it spawns, and the agent's own spec run
-    /// inherits it — but only if the agent leaves it alone, and observed agents do not. A first
+    /// An agent's own spec run inherits a <c>BOBCAT_RUN_TAG</c> it was started with — but only if the agent
+    /// leaves it alone, and observed agents do not. A first
     /// real chapter run produced five tag shapes across ten slices: the canonical one, bare node
     /// ids, a truncated node id (<c>propose-foster-handover</c> for
     /// <c>propose-foster-handover-appointment</c>), and one with a timestamp appended

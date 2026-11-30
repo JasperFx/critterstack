@@ -18,7 +18,6 @@ public class PlanToolsTests : IAsyncLifetime
 {
     private StoatHost _host = null!;
 
-
     public async ValueTask InitializeAsync() => _host = await StoatHost.StartAsync("plan-tools");
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();

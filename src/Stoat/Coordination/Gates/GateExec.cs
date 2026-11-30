@@ -30,8 +30,8 @@ namespace Stoat.Coordination.Gates;
 /// why it failed.
 /// </para>
 /// <para>
-/// The target defaults to <c>BOBCAT_RUN_TAG</c>, which <c>run-plan</c> sets to <c>{plan}/{node}</c>
-/// for every agent, so an agent's plain <c>stoat gate exec -- dotnet test …</c> lands on its own gate.
+/// The target defaults to <c>BOBCAT_RUN_TAG</c>, so a session that set it to <c>{plan}/{node}</c> lands a plain
+/// <c>stoat gate exec -- dotnet test …</c> on its own gate.
 /// </para>
 /// </remarks>
 public static class GateExec
@@ -128,7 +128,7 @@ public static class GateExec
 
     /// <summary>
     /// A declared step's <c>cwd</c>, <c>env</c> and <c>timeout</c> as the options <see cref="Parse"/> reads them back
-    /// (stoat#154): what the runner's prompt puts between <c>--step id</c> and <c>--</c>, so the agent's command line
+    /// (stoat#154): what goes between <c>--step id</c> and <c>--</c>, so the command line
     /// and the plan agree. Empty when the step declares none. Shell-quoted where a value needs it.
     /// </summary>
     public static string Flags(string? cwd, IReadOnlyDictionary<string, string>? env, TimeSpan? timeout)

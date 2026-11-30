@@ -101,8 +101,8 @@ public class PlanTools
     [Description(
         "One node, zoomed in: everything Stoat knows about it in one read, the same view a person gets by clicking its " +
         "card. Its plan_status entry (status, PRs with CI and review, claim health), why it is or is not ready, its brief, " +
-        "its claim (who, since when, session, steps), the questions asked on it, people's notes, a gate's runs, the plan " +
-        "runner's callouts about it (with the claude --resume line when one is known), its Activity lines, what it depends " +
+        "its claim (who, since when, session, steps), the questions asked on it, people's notes, a gate's runs, " +
+        "its Activity lines, what it depends " +
         "on and what it unblocks, and the repository notes and memories worth reading before starting it. " +
         "includeGitHub adds the issue's body and recent comments and each PR's description, diff stat and checks, a " +
         "failing check with the tail of its log (a GitHub request or two, cached for a minute).")]
@@ -197,9 +197,9 @@ public class PlanTools
         [Description("Anchoring GitHub issue, 'org/repo#n' — the epic's face for discussion.")] string? anchor = null,
         [Description("Repo aliases, alias -> 'org/name', so node repos can stay terse.")] Dictionary<string, string>? repos = null,
         [Description("Plan colour on the board, #rrggbb; the server assigns a distinct one when omitted.")] string? color = null,
-        [Description("Integration branch run-plan lands each finished node on (never main); omit for none.")] string? branch = null,
+        [Description("The plan's integration branch: where its finished work is gathered before one PR to the default branch (never main); omit for none.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch (stoat#156); omit for the default branch.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model run-plan's workers ask for (stoat#178), e.g. claude-sonnet-5-5; omit for the run's or Stoat's default.")] string? model = null,
+        [Description("The model a session working this plan's nodes is asked to use (stoat#178), e.g. claude-sonnet-5-5; omit to leave it to the session.")] string? model = null,
         [Description("The skills this plan's work uses, by name, for a node that names none (stoat#178, #185).")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
@@ -219,7 +219,7 @@ public class PlanTools
         [Description("Plan colour on the board, #rrggbb.")] string? color = null,
         [Description("Integration branch (never main); \"\" clears it, omit to leave it.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch (stoat#156), replacing what the plan had; {} clears them, omit to leave them.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model run-plan's workers ask for (stoat#178), e.g. claude-sonnet-5-5; \"\" clears it, omit to leave it.")] string? model = null,
+        [Description("The model a session working this plan's nodes is asked to use (stoat#178), e.g. claude-sonnet-5-5; \"\" clears it, omit to leave it.")] string? model = null,
         [Description("The skills this plan's work uses, by name, replacing what the plan had; [] clears them.")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
@@ -231,10 +231,10 @@ public class PlanTools
     [Description(
         "Declare the infrastructure a plan's nodes share and how many may hold each at once, replacing what the plan had: " +
         "{ \"postgres\": 1, \"sqlserver\": 1 } for databases two parallel agents would both reset (more than 1 when each " +
-        "worktree gets its own schema). Nodes then name what they hold with 'uses', and run-plan launches a node only when " +
-        "every resource it uses has room. A resource a node still uses cannot be removed. Name some in 'machine' for infrastructure " +
-        "every plan on this machine shares (a docker fleet, fixed ports): Stoat then holds it across every plan, runner and repository, " +
-        "a running `stoat gate exec` included. 'heavy' needs no declaration: a node with uses: [heavy] runs one at a time on the machine.")]
+        "worktree gets its own schema). Nodes then name what they hold with 'uses', for the sessions working the plan to read " +
+        "and honour. A resource a node still uses cannot be removed. Name some in 'machine' for infrastructure " +
+        "every plan on this machine shares (a docker fleet, fixed ports): Stoat itself then holds it across every plan and repository, " +
+        "refusing a claim while it is full, a running `stoat gate exec` included. 'heavy' needs no declaration: a node with uses: [heavy] runs one at a time on the machine.")]
     public static async Task<string> DeclarePlanResources(
         IMessageBus bus,
         [Description("Plan slug.")] string slug,
@@ -257,7 +257,7 @@ public class PlanTools
         "the bound {Feature}/{Scenario} identities whose green evidence IS the node's done — " +
         "empty specs derive as unrealized), review (a review of the integration branch before the plan's PR: its agent " +
         "records findings with submit_review, a person accepts or rejects each, and it is done only when they have), " +
-        "person (a step a person does: no runner launches it and no agent can claim it; only a person marks it done). " +
+        "person (a step a person does: no agent can claim it; only a person marks it done). " +
         "depends_on names nodes that must already exist " +
         "— add upstream nodes first, or link_plan_nodes afterwards. Refused with the reason when " +
         "it would break the plan (unknown dependency, cycle, wrong field for the kind).")]
@@ -283,17 +283,17 @@ public class PlanTools
         [Description("Bound specification identities ({Feature}/{Scenario}) — slice nodes.")] string[]? specs = null,
         [Description("Repo-relative pin file — consume nodes: a package.json for npm, a csproj/props for NuGet; default Directory.Packages.props.")] string? manifest = null,
         [Description("Declared steps — test-run-gate nodes: [{ id, title?, run?, cwd?, env?, timeout? }], run being the command for that step, cwd a directory relative to the repository root, env a map of variables (never BOBCAT_RUN_TAG, which Stoat stamps itself), timeout a duration such as 20m or 00:20:00. With steps declared, the gate is done only when every step has a passing `stoat gate exec --step <id>` run.")] GateStepSpec[]? steps = null,
-        [Description("The author's instructions for the node, markdown, any kind: the runner puts them in the agent's prompt under the title. Use it instead of filing an issue only to hold a brief.")] string? brief = null,
-        [Description("test-run-gate nodes: 'on-branch-change' makes a done gate stale, and ready again, whenever the plan's integration branch carries something it did not pass on. For a gate that verifies the whole branch; leave it out for one that verifies its own slice.")] string? reverify = null,
-        [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). The runner never runs more nodes on a resource than its capacity. 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan (stoat#191).")] string[]? uses = null,
-        [Description("'cloud' for work that suits a cloud agent (long-running, self-contained, in another repository): the plan runner never takes a local slot for it (stoat#140). Leave it out otherwise.")] string? placement = null,
+        [Description("The author's instructions for the node, markdown, any kind: what a session that takes the node reads with get_node. Use it instead of filing an issue only to hold a brief.")] string? brief = null,
+        [Description("test-run-gate nodes: 'on-branch-change' says the gate verifies the whole branch, so its pass stands only for the tree it ran on and it is due again when the branch moves. Stoat watches no branch: whoever works the plan runs it again, or a person asks with re-verify. Leave it out for a gate that verifies its own slice.")] string? reverify = null,
+        [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan (stoat#191).")] string[]? uses = null,
+        [Description("'cloud' for work that suits a cloud agent (long-running, self-contained, in another repository): no session on this machine should take it (stoat#140). Leave it out otherwise.")] string? placement = null,
         [Description("The branch this node's pin is read from — consume nodes (stoat#156); over the repo's declared branch, default the remote's default branch.")] string? branch = null,
-        [Description("The model this node's worker asks for (stoat#178) — the nodes the runner launches; over the run's --model and the plan's model. For a hard node that needs a bigger one.")] string? model = null,
-        [Description("The skills this node's work uses, by name (stoat#185), for the nodes the runner launches; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
+        [Description("The model a session working this node is asked to use (stoat#178) — issue, slice, test-run-gate and review nodes; over the plan's model. For a hard node that needs a bigger one.")] string? model = null,
+        [Description("The skills this node's work uses, by name (stoat#185) — issue, slice, test-run-gate and review nodes; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
         [Description("'person' keeps the node for a person (stoat#199): no agent claims it, and it needs no go-ahead.")] string? assignee = null,
-        [Description("Publish nodes on a local folder feed (stoat#220): the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships the runner moves their pins to it and pushes. Leave it out for a local pack that stays local.")] string? rehearses = null,
-        [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test (stoat#221): once a runner would launch it, no other claim is taken in any plan, and it starts when every other claim and gate run has finished. The nodes the runner launches only.")] string? exclusive = null,
-        [Description("Consume nodes (stoat#226): the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The runner then opens no pin-bump PR for it. Leave it out and the runner opens one PR per repository for real releases due on the default branch.")] string? bumpedBy = null,
+        [Description("Publish nodes on a local folder feed (stoat#220): the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships their pins are due to move to it. Leave it out for a local pack that stays local.")] string? rehearses = null,
+        [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test (stoat#221): its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
+        [Description("Consume nodes (stoat#226): the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The card names that node, and no person is asked to bump the pin.")] string? bumpedBy = null,
         [Description(CheckoutDescription)] string? checkout = null,
         CancellationToken cancellationToken = default)
     {
@@ -995,7 +995,7 @@ public class PlanTools
 
     private const string CheckoutDescription =
         "A checkout of the work (your working directory) to check gate steps against: a `dotnet test` step's project exists, is a test project and targets the framework it names. " +
-        "Defaults to this plan's runner's checkout on this machine; with neither, nothing is checked. Problems come back as warnings, never a refusal.";
+        "Left out, nothing is checked. Problems come back as warnings, never a refusal.";
 
     /// <summary>A planning command's answer: the plan as it now is, with any step warnings (stoat#122), or the refusal.</summary>
     private static string relay(PlanCommandResult result, IReadOnlyList<string>? warnings = null)

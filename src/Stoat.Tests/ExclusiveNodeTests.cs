@@ -72,7 +72,7 @@ public class ExclusiveNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task an_exclusive_node_never_launches_while_another_claim_is_live()
+    public async Task an_exclusive_node_is_never_claimed_while_another_claim_is_live()
     {
         await seed();
         (await claim("work", "build")).Succeeded.ShouldBeTrue();
@@ -127,7 +127,7 @@ public class ExclusiveNodeTests : IAsyncLifetime
     }
 
     [Fact]
-    public void exclusive_is_refused_on_a_node_the_runner_does_not_launch_and_for_any_other_value()
+    public void exclusive_is_refused_on_a_node_no_agent_works_and_for_any_other_value()
     {
         var publish = PlanParser.Parse("""
             schema: 1
@@ -139,7 +139,7 @@ public class ExclusiveNodeTests : IAsyncLifetime
                 bump: minor
                 exclusive: machine
             """);
-        publish.Errors.ShouldContain(x => x.Contains("'exclusive' is for the nodes the plan runner launches"));
+        publish.Errors.ShouldContain(x => x.Contains("'exclusive' is for the nodes an agent works"));
 
         var other = PlanParser.Parse("""
             schema: 1

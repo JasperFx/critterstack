@@ -58,7 +58,7 @@ public record ReportResult(NodeClaim? Claim, string? GateRunning = null)
     public bool Succeeded => Claim is not null;
 }
 
-/// <param name="GateRunning">The node's gate is still running (stoat#204). The release stands, since the runner releases whatever happened, and the
+/// <param name="GateRunning">The node's gate is still running (stoat#204). The release stands, and the
 /// gate keeps any machine resource it holds until it finishes; this says the gate has no result yet.</param>
 public record ReleaseResult(bool Released, string? GateRunning = null);
 

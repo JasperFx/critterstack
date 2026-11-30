@@ -173,13 +173,13 @@ public record ExpediteNode(string Slug, string NodeId, string By, string? Relaye
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person lets the plan's runners create issues, or stops them (stoat#193). A person's, or the lead relaying one (stoat#244).</summary>
+/// <summary>A person lets agents create the plan's issues, or stops them (stoat#193). A person's, or the lead relaying one (stoat#244).</summary>
 public record SetRealizeIssues(string Slug, bool On, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A runner created the issue for an approved unbound node (stoat#193), and binds it keeping the go-ahead.</summary>
+/// <summary>Whoever created the issue for an approved unbound node binds it, keeping the go-ahead (stoat#193).</summary>
 public record RealizeNode(string Slug, string NodeId, int Issue, string By)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
@@ -191,15 +191,15 @@ public record AcceptPartialNode(string Slug, string NodeId, string By, bool Acce
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>The runner records the pin-bump PR a consume node's pin rides (stoat#226). Runner only, no MCP tool.</summary>
+/// <summary>Record the pin-bump PR a consume node's pin rides (stoat#226). REST only, no MCP tool.</summary>
 public record RecordBumpPr(string Slug, string NodeId, string Repo, int Number, string Url, string By)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
 /// <summary>
-/// A PR attached to an issue node however its body is worded (stoat#265): <c>report_node</c>'s <c>pr</c>, by the worker holding the node, or the
-/// runner from what its worker opened. <paramref name="Repo"/> left out is the node's; <paramref name="Url"/> left out is GitHub's.
+/// A PR attached to an issue node however its body is worded (stoat#265): <c>report_node</c>'s <c>pr</c>, by the worker holding the node, or
+/// anyone else over REST. <paramref name="Repo"/> left out is the node's; <paramref name="Url"/> left out is GitHub's.
 /// </summary>
 public record LinkNodePr(string Slug, string NodeId, int Number, string By, string? Repo = null, string? Url = null)
 {
@@ -476,7 +476,7 @@ public static class PlanHandler
     /// </summary>
     /// <summary>
     /// The one thing plan authoring over MCP may not do: move a node TO merge-on-green. That policy lets
-    /// the runner merge a PR with no person looking, so an agent that could set it could skip the review
+    /// a PR be merged with no person looking, so an agent that could set it could skip the review
     /// its own work waits on, which is the go-ahead's rule again. A node a person already set stays
     /// settable as it is (an agent editing its title keeps it), and back to manual review is always
     /// allowed, being the safe direction. Null when nothing is refused.
@@ -500,12 +500,12 @@ public static class PlanHandler
 
         return raised.Count == 0
             ? null
-            : $"only a person can set merge-on-green ({string.Join(", ", raised.Select(x => $"'{x}'"))}): it lets the runner merge a PR with no review, " +
+            : $"only a person can set merge-on-green ({string.Join(", ", raised.Select(x => $"'{x}'"))}): it lets a PR be merged with no review, " +
               "so an agent cannot turn it on — leave merge as manual-review and a person can switch it from the node's pill on the plan page";
     }
 
     /// <summary>
-    /// How a node's PR lands. Issue and pr nodes open PRs, and a consume rides the runner's pin-bump PR (stoat#226). Setting the policy a node already has
+    /// How a node's PR lands. Issue and pr nodes open PRs, and a consume rides its pin-bump PR (stoat#226). Setting the policy a node already has
     /// appends nothing; an unset policy is manual review, so setting that on an unset node is no news.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -532,7 +532,7 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// Heavy (stoat#191) and exclusive (stoat#221) from the card (stoat#236), on the nodes the runner launches, as the parser allows them. Keeps
+    /// Heavy (stoat#191) and exclusive (stoat#221) from the card (stoat#236), on the nodes an agent works, as the parser allows them. Keeps
     /// the go-ahead and the asserted grant a replace would clear, and appends nothing when the node already stands that way.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -545,7 +545,7 @@ public static class PlanHandler
         if (!Expedite.Takes(node.Kind))
         {
             return PlanCommandResult.Refused(
-                $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes the plan runner launches (issue, slice, test-run-gate, review) can be heavy or exclusive");
+                $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be heavy or exclusive");
         }
 
         // In the parser's order, so the export of a toggled card imports back as no change.
@@ -625,7 +625,7 @@ public static class PlanHandler
 
         var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
         if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!plan.RealizeIssues) return PlanCommandResult.Refused($"plan '{plan.Slug}' does not let its runners create issues: a person turns that on");
+        if (!plan.RealizeIssues) return PlanCommandResult.Refused($"plan '{plan.Slug}' does not let agents create its issues: a person turns that on");
         if (node.Kind != PlanNodeKind.Issue || node.Repo is null || node.Issue is not null) return PlanCommandResult.Refused($"node '{node.Id}' is not an unbound issue node");
         if (!plan.Approvals.ContainsKey(node.Id)) return PlanCommandResult.Refused($"node '{node.Id}' has no go-ahead");
 
@@ -649,7 +649,7 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// The pin-bump PR a consume node rides (stoat#226). The same PR again appends nothing, so the runner records it on every look; a newer one
+    /// The pin-bump PR a consume node rides (stoat#226). The same PR again appends nothing, so it can be recorded on every look; a newer one
     /// (a new title after a person closed the last) replaces it.
     /// </summary>
     public static PlanCommandResult Handle(
@@ -671,7 +671,7 @@ public static class PlanHandler
 
     /// <summary>
     /// A PR linked to an issue node (stoat#265). Only in the node's own repository, since that is where the sweep looks and where its merge
-    /// policy acts; the same PR again appends nothing, so a worker and the runner may both say it.
+    /// policy acts; the same PR again appends nothing, so it can be said twice.
     /// </summary>
     public static PlanCommandResult Handle(
         LinkNodePr command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)

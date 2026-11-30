@@ -124,7 +124,7 @@ public class NodeNeedsTests
     }
 
     [Fact]
-    public void an_unbound_issue_needs_no_bind_when_the_plans_runners_create_issues()
+    public void an_unbound_issue_needs_no_bind_when_agents_create_the_plans_issues()
     {
         var unbound = node("unbound", "unrealized");
 

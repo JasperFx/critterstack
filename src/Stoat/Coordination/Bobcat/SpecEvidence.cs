@@ -8,8 +8,8 @@ namespace Stoat.Coordination.Bobcat;
 /// run evidence with no mapping table and no reference to Bobcat.
 /// </summary>
 /// <param name="Tag">
-/// The run's <c>BOBCAT_RUN_TAG</c>, when it had one. <c>run-plan</c> stamps each agent's run with
-/// <c>{plan}/{nodeId}</c>, which is what lets a slice ignore verdicts produced by a DIFFERENT
+/// The run's <c>BOBCAT_RUN_TAG</c>, when it had one. A run tagged
+/// <c>{plan}/{nodeId}</c> is what lets a slice ignore verdicts produced by a DIFFERENT
 /// slice's agent — see <see cref="SpecEvidenceCache.VerdictFor"/>. Null for any run nobody tagged,
 /// which is the ordinary case and keeps its old meaning: evidence about everything.
 /// </param>

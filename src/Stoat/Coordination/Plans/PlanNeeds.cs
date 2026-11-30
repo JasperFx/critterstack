@@ -154,9 +154,9 @@ public static class PlanNeeds
         NodeNeeds.Findings => node is { Kind: "review" or "test-run-gate", Status: "findings" },
         NodeNeeds.Person => node is { ForPerson: true, Ready: true } && node.Status != "done",
         NodeNeeds.Publish => node is { Kind: "publish", RehearsedBy: not null, Ready: true } && node.Status != "done",
-        // A pin a rehearsal feeds moves with its replay (stoat#218), and one another node moves is that node's (stoat#226): neither is a person's bump.
-        // Nor is one riding an open pin-bump PR: that is a Merge for a person under manual review.
-        NodeNeeds.Bump => node.BumpDue is not null && node.Pin is not { Rehearsal: not null } and not { BumpedBy: not null }
+        // A pin another node moves is that node's (stoat#226), not a bump for a person. Nor is one riding an open pin-bump PR: that is a
+        // Merge for a person under manual review.
+        NodeNeeds.Bump => node.BumpDue is not null && node.Pin is not { BumpedBy: not null }
                           && !(node.Kind == "consume" && (node.Prs ?? []).Any(pr => pr.IsOpen)),
         NodeNeeds.Align => node.VersionSkew is { Count: > 0 },
         NodeNeeds.Bind => !realizeIssues && node is { Kind: "issue", Status: "unrealized", Ready: true },

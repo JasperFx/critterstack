@@ -25,7 +25,7 @@ public record PlanResourcesRequest(Dictionary<string, int>? Resources, string? B
 /// <summary>A person's note (stoat#119): what they say, any http(s) links that back it, and who.</summary>
 public record PlanNoteRequest(string? Text, IReadOnlyList<string>? Links, string? By);
 
-/// <param name="Checkout">A checkout to check a gate's steps against (stoat#122); defaults to the plan runner's on this machine.</param>
+/// <param name="Checkout">A checkout to check a gate's steps against (stoat#122); left out, nothing is checked.</param>
 public record PlanNodeRequest(NodeSpec Node, string? By, string? Checkout = null);
 
 public record BindNodeRequest(string? Repo, int? Issue, int? Pr, string? By);

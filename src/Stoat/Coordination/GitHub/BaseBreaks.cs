@@ -33,9 +33,8 @@ public static class BaseBreaks
     private const string MarkerPrefix = "stoat-base-red:";
 
     /// <summary>
-    /// What a fix node's brief carries for one red (<c>stoat-base-red:{repo}@{sha}</c>), the way <c>RealizedIssues.Marker</c> stops a
-    /// duplicate issue: a node whose brief has it is the fix, so <c>fix-base</c> stops being a person's need, and a runner proposing a fix
-    /// (stoat#260) never adds a second. It must never change.
+    /// What a fix node's brief carries for one red (<c>stoat-base-red:{repo}@{sha}</c>): a node whose brief has it is the fix, so
+    /// <c>fix-base</c> stops being a person's need, and proposing a fix (stoat#260) never adds a second. It must never change.
     /// </summary>
     public static string Marker(string repo, string sha) => $"{MarkerPrefix}{repo}@{sha}";
 

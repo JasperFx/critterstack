@@ -21,7 +21,7 @@ namespace Stoat.Coordination.Sessions;
 ///
 /// <para>
 /// Session id is a first-class key here (issue #10), which is what makes
-/// <c>/api/agents/{sessionId}</c> the thing a launcher can deep-link — the UI route over it is
+/// <c>/api/agents/{sessionId}</c> the thing another tool can deep-link — the UI route over it is
 /// issue #11.
 /// </para>
 /// </summary>
