@@ -159,7 +159,9 @@
     -->
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.1" />
 
-    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="1.2.0" />
+    <!-- 2.x since the .NET 11 train (critterstack#12): the server stays stateless (Program.cs), and McpStatelessHttpSpecs
+         pins that it hands out no session and that the per-request call filter still runs on every call. -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <!-- Plan documents (docs/agent-coordination-design.md) are hand-authored YAML. -->
     <PackageVersion Include="YamlDotNet" Version="16.3.0" />
 
