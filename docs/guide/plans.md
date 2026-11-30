@@ -485,9 +485,9 @@ each band's header counts its folded cards beside its done count, and a reposito
 keeps its band header. **⌕ find** still finds a folded card, and showing it shows the done cards on that page
 only, leaving your choice as it was.
 
-<!-- JEREMY: why fold finished work, in your words. Draft: "A plan that has been running for weeks is mostly done
-cards. Folding the ones nothing open depends on leaves the work that is left, with just enough of what is finished
-to show where it came from." -->
+Done starts off because a plan that has been running for a few weeks is mostly finished cards, and what you
+open the page for is the work that is left. The done cards that open work depends on stay, so you can still see
+what that work builds on.
 
 **Bands per repository.** The graph keeps its dependency columns, and stacks each repository's cards
 in a band, upstream repositories first (a repository whose cards others depend on, or whose packages
@@ -514,8 +514,8 @@ or slug, and the plan's [lead](/guide/people#a-lead-agent). The views row beside
 band's and a card's) is a square-cornered button with a shadow under it, shown pushed in while it is on. A round,
 flat pill is a status: the lead, a status in the table, a repository's name.
 
-<!-- JEREMY: why controls and pills look different, if you want it said. Draft: "On a busy board a button that
-looks like a label is never pressed, and a label that looks like a button gets pressed and does nothing." -->
+The difference matters on a crowded board: a control that looks like a label never gets pressed, and a label
+that looks like a button gets clicked and does nothing.
 
 **On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, ☁ a node
 kept for a cloud agent, and 👤 a person's step.
