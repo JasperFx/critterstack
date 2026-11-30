@@ -6,6 +6,7 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Stoat.Tests;
@@ -48,6 +49,12 @@ public class PlanLeadTests : IAsyncLifetime
 
     /// <summary>The session last called longer ago than the window: it is gone.</summary>
     private void silent(string id) => _host.Services.GetRequiredService<LeadPresence>().Heard(id, DateTimeOffset.UtcNow - LeadPresence.Window - TimeSpan.FromMinutes(1));
+
+    /// <summary>The session probe saw the session in <paramref name="state"/> just now (critterstack#17).</summary>
+    private Task<bool> session(string id, string state)
+        => _host.Recorder.RecordAsync(new AgentSessionObservation(id, "a session", "/code/wolverine", "/code/wolverine", "wolverine", true,
+            "main", 100, "2.1.238", "cli", state, state == SessionStates.Stopped ? StopCauses.EndedIdle : null,
+            DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow), ct);
 
     private Task<PlanCommandResult> takeLead(string sessionId = Lead, string agent = "lead")
         => _host.Bus.InvokeAsync<PlanCommandResult>(new TakePlanLead("outbox", sessionId, agent), ct);
@@ -232,5 +239,39 @@ public class PlanLeadTests : IAsyncLifetime
             .OfType<string>()
             .Order()
             .ShouldBe(["answer_question", "await_questions", "escalate_question", "lead_plan", "release_plan_lead"]);
+    }
+
+    // ------------------------------------------------------------------- the session probe's word (restored with critterstack#17)
+
+    [Fact]
+    public async Task a_lead_the_probe_sees_gone_never_leaves_a_question_unrouted_however_lately_it_called()
+    {
+        await takeLead();
+        var asked = await ask(QuestionNeeds.Agent);
+        (await node()).QuestionRoute.ShouldBe(QuestionRoutes.Lead);
+
+        // Heard from a moment ago, and its session stopped since: the probe's word wins.
+        await session(Lead, SessionStates.Stopped);
+
+        // The person has it at once: on the card and the strip.
+        (await node()).QuestionRoute.ShouldBe(QuestionRoutes.Person);
+        (await plan()).Lead.ShouldNotBeNull().ShouldSatisfyAllConditions(x => x.Live.ShouldBeFalse(), x => x.State.ShouldBe(SessionStates.Stopped));
+        QuestionRouting.Open(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct), DateTimeOffset.UtcNow)
+            .Single().Route.ShouldBe(QuestionRoutes.Person);
+
+        // And a lead critterstack sees as gone can no longer answer what it was holding, though answering is itself a call.
+        (await leadAnswers(asked.Id)).GetProperty("errors")[0].GetString().ShouldContain("neither sees");
+    }
+
+    [Fact]
+    public async Task a_successor_takes_over_from_a_lead_the_probe_sees_gone()
+    {
+        (await takeLead()).EventsAppended.ShouldBe(1);
+        (await takeLead(Other, "usurper")).Errors.Single().ShouldContain("which is alive");
+
+        await session(Lead, SessionStates.Stopped);
+        (await takeLead(Other, "successor")).EventsAppended.ShouldBe(1);
+        (await plan()).Lead.ShouldNotBeNull().ShouldSatisfyAllConditions(
+            x => x.Agent.ShouldBe("successor"), x => x.Session.ShouldBe(Other), x => x.Live.ShouldBeTrue());
     }
 }

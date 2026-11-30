@@ -9,6 +9,7 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Repositories;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -101,6 +102,24 @@ public class LeadRelayTests : IAsyncLifetime
         (await document()).AgentApprovals["fix"].RelayedBy.ShouldBeNull();
         var timeline = await PlanTimeline.LoadAsync(_host.Services.GetRequiredService<IDocumentSessionFactory>(), Plan, (await document()).Nodes, 50, ct);
         timeline.Single(x => x.Node == "fix" && x.Summary.StartsWith("approved")).Summary.ShouldBe("approved for agents");
+    }
+
+    /// <summary>The session probe saw the session in <paramref name="state"/> just now.</summary>
+    private Task<bool> session(string id, string state)
+        => _host.Recorder.RecordAsync(new AgentSessionObservation(id, "a session", "/code/wolverine", "/code/wolverine", "wolverine", true,
+            "main", 100, "2.1.238", "cli", state, state == SessionStates.Stopped ? StopCauses.EndedIdle : null,
+            DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow), ct);
+
+    [Fact]
+    public async Task a_lead_whose_session_is_gone_can_never_relay_a_decision()
+    {
+        // Restored with session observation (critterstack#17). The relay is itself a call from the lead, so it is heard; the probe
+        // seeing its session stopped still refuses it, since the probe's word wins where it has one.
+        await takeLead();
+        await session(Lead, SessionStates.Stopped);
+
+        firstError(await approve()).ShouldContain("neither sees session lead-session alive");
+        (await document()).AgentApprovals.ShouldBeEmpty();
     }
 
     [Fact]

@@ -103,6 +103,32 @@ describe('a claim the session probe sees stalled or gone (critterstack#17)', () 
   })
 })
 
+describe('isWorked, with the session probe (restored with critterstack#17)', () => {
+  it('is a held claim or an observed run', () => {
+    expect(isWorked({ claimedBy: 'claude', claimHealth: 'held', status: 'waiting' })).toBe(true)
+    expect(isWorked({ claimedBy: null, claimHealth: null, status: 'running' })).toBe(true)
+  })
+
+  it('is never a claim whose agent is not there', () => {
+    // A stalled or orphaned claim is the wait-trap or a dead agent: a spinner would say the opposite.
+    expect(isWorked({ claimedBy: 'claude', claimHealth: 'stalled', status: 'waiting' })).toBe(false)
+    expect(isWorked({ claimedBy: 'gemini', claimHealth: 'orphaned', status: 'failed' })).toBe(false)
+    expect(isWorked({ claimedBy: null, claimHealth: null, status: 'done' })).toBe(false)
+  })
+})
+
+describe('a failed card whose agent is not there (restored with critterstack#17)', () => {
+  const failing = { claimedBy: 'claude' as string | null, status: 'failed', ready: true, detail: 'step http exited 1 after 7s: error NETSDK1005' }
+
+  it('never softens a failure whose agent is not there', () => {
+    // A stalled or orphaned claim, or none: the failure is the verdict. An unlinked claim counts by its lease since #17.
+    for (const node of [{ ...failing, claimHealth: 'stalled' }, { ...failing, claimHealth: 'orphaned' }, { ...failing, claimedBy: null, claimHealth: null }]) {
+      expect(shownStatus(node)).toBe('failed')
+      expect(shownDetail(node)).toBe('step http exited 1 after 7s: error NETSDK1005')
+    }
+  })
+})
+
 describe('a done card still landing its PR', () => {
   it('keeps the done pill and says the PR beside it', () => {
     const node = { claimedBy: null, status: 'done', landing: { pr: 790 } }

@@ -202,7 +202,7 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void a_hook_written_by_hand_is_never_taken()
+    public void a_hook_already_written_by_hand_is_never_taken_by_uninstall()
     {
         var byHand = new JsonObject
         {
@@ -300,7 +300,7 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void uninstall_takes_out_an_earlier_setups_hooks_too_and_nothing_of_theirs()
+    public void uninstall_takes_out_an_earlier_setups_hooks_too()
     {
         earlierSetup(TheirSettings);
 
