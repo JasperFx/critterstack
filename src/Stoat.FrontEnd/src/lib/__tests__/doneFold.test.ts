@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doneParam, foldedDone, foldedWords, isFinished, showsDone, type Foldable } from '@/lib/doneFold'
+import { doneParam, foldedDone, foldedWords, isFinished, loadShowDone, saveShowDone, showsDone, type Foldable } from '@/lib/doneFold'
 
 /**
  * Finished work folded out of the graph (critterstack#13): with Done off, a done card that feeds no unfinished work folds, one that
@@ -50,12 +50,23 @@ describe('folding finished work', () => {
     expect([...foldedDone(['done'], nodes, () => ['elsewhere/gone'])]).toEqual(['done'])
   })
 
-  it('shows every card unless the URL says Done is off, and says nothing for the default', () => {
-    expect(showsDone(undefined)).toBe(true)
-    expect(showsDone('on')).toBe(true)
-    expect(showsDone('off')).toBe(false)
-    expect(doneParam(true)).toBeUndefined()
+  it('folds done cards unless this browser turned Done on, and a link\'s ?done= wins for its page', () => {
+    expect(showsDone(undefined, false)).toBe(false)
+    expect(showsDone(undefined, true)).toBe(true)
+    expect(showsDone('on', false)).toBe(true)
+    expect(showsDone('off', true)).toBe(false)
+    expect(doneParam(true)).toBe('on')
     expect(doneParam(false)).toBe('off')
+  })
+
+  it('remembers the choice in this browser, off until a person turns it on', () => {
+    localStorage.clear()
+    expect(loadShowDone()).toBe(false)
+    saveShowDone(true)
+    expect(loadShowDone()).toBe(true)
+    saveShowDone(false)
+    expect(loadShowDone()).toBe(false)
+    localStorage.clear()
   })
 
   it('says how many folded, and nothing when none did', () => {

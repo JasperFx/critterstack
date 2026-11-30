@@ -175,6 +175,9 @@ describe('PlanView', () => {
       { at: '2026-10-13T10:05:00Z', source: 'plan', provenance: 'asserted', node: 'retired', summary: 'removed', by: 'jeremy', session: null, link: null, tone: null },
     ]
     stubFetch()
+    // Done folds finished cards by default; the tests of anything else start from a browser that turned it on, so every card is
+    // drawn. The Done tests clear this themselves.
+    localStorage.setItem('critterstack.planDone.shown', 'on')
   })
 
   afterEach(() => {
@@ -1880,32 +1883,45 @@ describe('PlanView', () => {
       return page.findAll('.bm-node .bm-node-title').map((t) => t.text())
     }
 
-    it('shows every card while Done is on, the default', async () => {
-      status = foldStatus()
-      const page = await render()
+    beforeEach(() => localStorage.removeItem('critterstack.planDone.shown'))
 
-      expect(titles(page)).toEqual(expect.arrayContaining(['Title of fix-codegen', 'Title of shipped', 'Title of retired']))
-      expect(page.find('[data-test="done-folded"]').exists()).toBe(false)
-      expect(page.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('true')
-      expect(page.get('[data-test="done-toggle"]').text()).toContain('3')
+    it('folds by default, until a person in this browser turns Done on', async () => {
+      status = foldStatus()
+      const folded = await render()
+      expect(titles(folded)).not.toContain('Title of shipped')
+      expect(folded.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('false')
+
+      localStorage.setItem('critterstack.planDone.shown', 'on')
+      const shown = await render()
+      expect(titles(shown)).toEqual(expect.arrayContaining(['Title of fix-codegen', 'Title of shipped', 'Title of retired']))
+      expect(shown.find('[data-test="done-folded"]').exists()).toBe(false)
+      expect(shown.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('true')
+      expect(shown.get('[data-test="done-toggle"]').text()).toContain('3')
     })
 
     it('with Done off, folds each done card that feeds no unfinished work, keeps the one that does, and says how many folded', async () => {
       status = foldStatus()
-      const page = await render({ done: 'off' })
+      const page = await render()
 
       expect(titles(page)).toContain('Title of fix-codegen')
       expect(titles(page)).not.toContain('Title of shipped')
       expect(titles(page)).not.toContain('Title of retired')
       expect(titles(page)).toHaveLength(5)
       expect(page.get('[data-test="done-folded"]').text()).toContain('2 done cards folded: none of them feeds unfinished work')
-      expect(page.get('[data-test="done-toggle"]').attributes('aria-pressed')).toBe('false')
       expect(page.get('[data-test="done-toggle"]').text()).toContain('2 folded')
+    })
+
+    it('a link\'s ?done= says it for its page, whatever this browser remembers', async () => {
+      status = foldStatus()
+      expect(titles(await render({ done: 'on' }))).toContain('Title of shipped')
+
+      localStorage.setItem('critterstack.planDone.shown', 'on')
+      expect(titles(await render({ done: 'off' }))).not.toContain('Title of shipped')
     })
 
     it('keeps the band of a repository whose every card folded, saying so, and shows them from it', async () => {
       status = foldStatus()
-      const page = await render({ done: 'off' })
+      const page = await render()
 
       const band = page.get('[data-test="band-head"][data-repository="JasperFx/oakton"]')
       expect(band.get('[data-test="band-done"]').text()).toBe('1/1 done')
@@ -1913,44 +1929,55 @@ describe('PlanView', () => {
 
       await page.get('[data-test="band-done-show"]').trigger('click')
       await flushPromises()
-      expect(router.currentRoute.value.query.done).toBeUndefined()
+      expect(localStorage.getItem('critterstack.planDone.shown')).toBe('on')
       expect(titles(page)).toContain('Title of retired')
     })
 
     it('says only that a repository\'s band folded its done cards, never that none is in the lens', async () => {
       status = foldStatus()
-      const page = await render({ done: 'off', lens: 'stuck' })
+      const page = await render({ lens: 'stuck' })
 
       const band = page.get('[data-test="band-head"][data-repository="JasperFx/oakton"]').element.parentElement!
       expect(band.textContent).toContain('1 folded')
       expect(band.textContent).not.toContain('none in this lens')
     })
 
-    it('switches Done off from its toggle and back on from the count over the graph', async () => {
+    it('remembers a person\'s choice from the toggle and the count over the graph, and drops a link\'s own', async () => {
       status = foldStatus()
-      const page = await render()
-
-      await page.get('[data-test="done-toggle"]').trigger('click')
-      await flushPromises()
-      expect(router.currentRoute.value.query.done).toBe('off')
-      expect(titles(page)).not.toContain('Title of shipped')
+      const page = await render({ done: 'off' })
 
       await page.get('[data-test="done-show"]').trigger('click')
       await flushPromises()
+      expect(localStorage.getItem('critterstack.planDone.shown')).toBe('on')
       expect(router.currentRoute.value.query.done).toBeUndefined()
       expect(titles(page)).toContain('Title of shipped')
+
+      await page.get('[data-test="done-toggle"]').trigger('click')
+      await flushPromises()
+      expect(localStorage.getItem('critterstack.planDone.shown')).toBe('off')
+      expect(titles(page)).not.toContain('Title of shipped')
     })
 
-    it('finds a folded card, and shows the done cards again to bring it into view', async () => {
+    it('leaves a card that has just turned done in view while it flashes', async () => {
       status = foldStatus()
-      const page = await render({ done: 'off' })
+      const page = await render()
+
+      usePlansStore().applyStatus('train', { ...foldStatus(), nodes: foldStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, status: 'done', claimedBy: null, claimHealth: null } : n)) })
+      await flushPromises()
+      expect(card(page, 'Title of docs').attributes('data-flash')).toBe('true')
+    })
+
+    it('finds a folded card and shows the done cards on this page to bring it into view, leaving the remembered choice alone', async () => {
+      status = foldStatus()
+      const page = await render()
 
       await page.get('[data-test="find-card"]').trigger('click')
       await page.get('input[data-test="node-picker-input"]').setValue('retired')
       await page.get('input[data-test="node-picker-input"]').trigger('keydown', { key: 'Enter', shiftKey: true })
       await flushPromises()
 
-      expect(router.currentRoute.value.query.done).toBeUndefined()
+      expect(router.currentRoute.value.query.done).toBe('on')
+      expect(localStorage.getItem('critterstack.planDone.shown')).toBeNull()
       expect(page.get('.bm-node[data-cursor="true"] .bm-node-title').text()).toBe('Title of retired')
     })
   })

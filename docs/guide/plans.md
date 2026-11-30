@@ -474,13 +474,16 @@ screen without scrolling the page; when they do not, the page scrolls once and t
 window under the sticky bars. Inside the frame, the header of the band you are reading stays at the top of the
 board and its repository's name stays at the left edge as you scroll sideways.
 
-**Done.** The **✓ Done** button beside the lens switches finished work off and on, and the choice rides
-the URL (`?done=off`). With Done off, the graph and the table leave out every done card that no unfinished
-card depends on, and keep the done cards that unfinished work does depend on, as context. A done card that
-still owes something (a version to align, a PR still landing) is never left out. The board says how many
-cards it folded (`12 done cards folded: none of them feeds unfinished work`, with **show them**), each band's
-header counts its folded cards beside its done count, and a repository whose every card folded keeps its
-band header. **⌕ find** still finds a folded card, and showing it switches Done back on.
+**Done.** The **✓ Done** button beside the lens switches finished work off and on. It is off until you
+turn it on, and your choice is remembered in this browser for every plan. A link can say it for its own page
+(`?done=on` or `?done=off`) whatever the browser remembers. With Done off, the graph and the table leave out
+every done card that no unfinished card depends on, and keep the done cards that unfinished work does depend
+on, as context. A done card that still owes something (a version to align, a PR still landing) is never left
+out, and a card that has just turned done stays in view while it flashes. The board says how many cards it
+folded (`12 done cards folded: none of them feeds unfinished work`, with **show them**, which turns Done on),
+each band's header counts its folded cards beside its done count, and a repository whose every card folded
+keeps its band header. **⌕ find** still finds a folded card, and showing it shows the done cards on that page
+only, leaving your choice as it was.
 
 <!-- JEREMY: why fold finished work, in your words. Draft: "A plan that has been running for weeks is mostly done
 cards. Folding the ones nothing open depends on leaves the work that is left, with just enough of what is finished

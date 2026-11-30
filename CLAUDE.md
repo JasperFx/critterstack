@@ -931,11 +931,13 @@ adds `↩ session …` (`Bar(path, session)`); the bar has the Agents tab again.
 selection (the boxes) gives or withdraws go-aheads through the band's batch endpoint and confirm, and a row that leaves the table leaves
 the selection (`stillSelected`). There are no keyboard shortcuts.
 
-**Done folded, the board in the window, the table's columns (critterstack#13)**. `?done=off` (the views row's **✓ Done**) folds
-every finished card that no unfinished card depends on out of the graph AND the table (`lib/doneFold.ts`, pure: finished is
+**Done folded, the board in the window, the table's columns (critterstack#13)**. **✓ Done** (OFF by default, remembered per browser
+in localStorage `critterstack.planDone.shown`; a link's `?done=on|off` wins for its page) folds every finished card that no
+unfinished card depends on out of the graph AND the table (`lib/doneFold.ts`, pure: finished is
 done, not landing, no needs, not `you`/`broken`/`held`; direct dependents only), keeps the ones that feed open work, says the
 count over the board and on each band header (`folded`), keeps an empty band for a repository whose every card folded
-(`bandLayout`'s `empty`), and still finds a folded card from ⌕ find (bringing it into view switches Done back on). The board's
+(`bandLayout`'s `empty`), leaves a card that just turned done in view while it flashes, and still finds a folded card from ⌕ find (bringing it into view
+sets `?done=on` for that page, never the remembered choice). The board's
 scroller is measured (`lib/boardRoom.ts`): it ends at the window's bottom when what stands above it leaves room, else it takes the
 window under the sticky bars; the CSS `max-height` is the fallback until it measures. The table's columns are status, node, kind,
 repository, needs, PR and CI, last activity (`NodeStatusView.ActivityAt`: the newer of `ObservedAt` and the latest claim's

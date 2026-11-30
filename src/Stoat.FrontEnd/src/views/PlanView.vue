@@ -55,7 +55,7 @@ import { focusOf, type PickerCandidate } from '@/lib/nodeSearch'
 import { stillSelected, tableRows, toggled, toggledAll } from '@/lib/planTable'
 import NodePicker from '@/components/NodePicker.vue'
 import PlanTable from '@/components/PlanTable.vue'
-import { doneParam, foldedDone, foldedWords, showsDone } from '@/lib/doneFold'
+import { doneParam, foldedDone, foldedWords, loadShowDone, saveShowDone, showsDone } from '@/lib/doneFold'
 import { boardRoom } from '@/lib/boardRoom'
 
 /** `nodeId` is the zoomed-in node, from the `/plans/{slug}/nodes/{id}` deep link. */
@@ -188,18 +188,32 @@ const BAND_HEAD = 34
 const BAND_GAP = 18
 
 /**
- * Done switched off (`?done=off`) folds each finished card that feeds no unfinished work out of the graph and the table; a finished
- * card something unfinished depends on stays, as context. The count is said on the board and on each band.
+ * Done switched off folds each finished card that feeds no unfinished work out of the graph and the table; a finished card something
+ * unfinished depends on stays, as context. The count is said on the board and on each band. Off by default; a person's choice is
+ * remembered in this browser, and a link's `?done=on|off` says it for that page only.
  */
-const showDone = computed(() => showsDone(route.query.done))
+const rememberedDone = ref(loadShowDone())
+const showDone = computed(() => showsDone(route.query.done, rememberedDone.value))
 
+/** A person's choice: remembered in this browser, and the link's own `?done=` dropped so the choice is what the page shows. */
 function setDone(shown: boolean): Promise<unknown> {
-  return router.replace({ query: { ...route.query, done: doneParam(shown) } })
+  rememberedDone.value = shown
+  saveShowDone(shown)
+  return router.replace({ query: { ...route.query, done: undefined } })
 }
 
-const folded = computed(() => (showDone.value
-  ? new Set<string>()
-  : foldedDone(layout.value.nodes.map((n) => n.id), nodeById.value, dependenciesOnPage)))
+/** Show the done cards on this page only, to bring a folded card into view: the remembered choice stays as it was. */
+function showDoneHere(): Promise<unknown> {
+  return router.replace({ query: { ...route.query, done: doneParam(true) } })
+}
+
+// A card that has just turned done is left in view while it flashes, so a person sees it finish before it folds away.
+const folded = computed(() => {
+  if (showDone.value) return new Set<string>()
+  const finished = foldedDone(layout.value.nodes.map((n) => n.id), nodeById.value, dependenciesOnPage)
+  for (const id of flashed.value) finished.delete(id)
+  return finished
+})
 const doneCount = computed(() => allNodes.value.filter((n) => n.status === 'done').length)
 const foldedLine = computed(() => foldedWords(folded.value.size))
 
@@ -424,7 +438,7 @@ async function bringIntoView(id: string): Promise<void> {
   }
   // A finished card folded out of the graph: show the done cards again, or there is nothing to bring into view.
   if (folded.value.has(id)) {
-    await setDone(true)
+    await showDoneHere()
     await nextTick()
   }
   // A card in a band a lens folded, say one the needs panel names: open its band first, or there is nothing to show.

@@ -1,7 +1,7 @@
 import type { NodeNeed, Stance } from '@/stores/plans-store'
 
 /**
- * Finished work folded out of the plan page (critterstack#13). With Done switched off, the graph and the table leave out each
+ * Finished work folded out of the plan page (critterstack#13). With Done switched off (the default), the graph and the table leave out each
  * finished card that feeds no unfinished work, and keep the finished cards that do, as context for what is still open. The page
  * says how many it folded, so a folded graph never reads as the whole plan. Pure: the page passes its own ids and edges.
  */
@@ -45,14 +45,38 @@ export function foldedDone(
   return folded
 }
 
-/** Whether a URL's `?done=` shows the done cards: anything but `off` does, so the plain URL shows the whole plan. */
-export function showsDone(value: unknown): boolean {
-  return value !== 'off'
+/**
+ * Whether the page shows the done cards: a link's `?done=on` or `?done=off` says so for that page, and otherwise this browser's
+ * remembered choice does. Folded (off) until a person in this browser turns Done on.
+ */
+export function showsDone(query: unknown, remembered: boolean): boolean {
+  if (query === 'on') return true
+  if (query === 'off') return false
+  return remembered
 }
 
-/** What `?done=` says for a choice: nothing when the done cards are shown. */
-export function doneParam(shown: boolean): string | undefined {
-  return shown ? undefined : 'off'
+/** What `?done=` says in a link that shows or folds the done cards whatever the browser remembers. */
+export function doneParam(shown: boolean): string {
+  return shown ? 'on' : 'off'
+}
+
+const SHOW_DONE_KEY = 'critterstack.planDone.shown'
+
+/** This browser's choice: off (done cards folded) unless a person here turned Done on. Storage can be missing or refuse. */
+export function loadShowDone(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(SHOW_DONE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+export function saveShowDone(shown: boolean): void {
+  try {
+    globalThis.localStorage?.setItem(SHOW_DONE_KEY, shown ? 'on' : 'off')
+  } catch {
+    // A refused write keeps the choice for this page only.
+  }
 }
 
 /** The line over the graph: "12 done cards folded: none of them feeds unfinished work". Null when nothing is folded. */
