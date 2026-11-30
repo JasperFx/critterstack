@@ -179,7 +179,7 @@ public class HybridRecallTests: IAsyncLifetime
     }
 
     /// <summary>
-    ///     ⚠️ The Fisher twin of the Marten tier's crowd-out test (stoat#52). The vector leg searches
+    ///     ⚠️ The crowd-out test (stoat#52). The vector leg searches
     ///     <see cref="MemoryEmbedding"/> and narrows afterwards, so a scoped recall whose nearest
     ///     embeddings all belong to another scope loses the whole semantic leg — and the loss is
     ///     silent, because the lexical leg still narrows in SQL and still answers.
@@ -188,8 +188,8 @@ public class HybridRecallTests: IAsyncLifetime
     ///     <para>
     ///         The wrinkle that makes this test about the VECTOR leg rather than the lexical one: the
     ///         wanted memory shares no token with the query, so lexical recall cannot reach it at all.
-    ///         If the vector leg does not return it, nothing does. A straight port of the Marten test
-    ///         would have passed on the lexical hit and proved nothing.
+    ///         If the vector leg does not return it, nothing does. A test the lexical leg could answer
+    ///         would pass on the lexical hit and prove nothing.
     ///     </para>
     ///     <para>
     ///         Eight decoys against a <c>Limit: 1</c> recall, whose vector depth is <c>limit * 5</c>.

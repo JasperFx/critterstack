@@ -35,7 +35,7 @@ public sealed record StreamCompaction(string StreamKey, long Version, long Throu
 /// </para>
 /// <para>
 /// Written to the JasperFx.Events seam (<c>IEventStoreOperations.CompactStreamAsync&lt;T&gt;</c>), so
-/// the Marten tier gets the same thing. Reclaiming the file's free pages is SQLite's business and
+/// it names no store. Reclaiming the file's free pages is SQLite's business and
 /// lives in <c>Persistence/</c>.
 /// </para>
 /// </remarks>

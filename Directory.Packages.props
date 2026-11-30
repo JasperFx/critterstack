@@ -115,23 +115,6 @@
     -->
     <PackageVersion Include="Fisher" Version="1.24.1" />
 
-    <!--
-      The Postgres tier (the plan's stoat-postgres-tier). Marten is the PostgreSQL sibling of Fisher
-      and Marten.PgVector is its vector half, which gained the store-neutral contracts, an HNSW index
-      and HybridSearchAsync in 9.36.0 — the release this tier waited on. Same version as Marten
-      itself: the family ships one version across every package.
-
-      9.38.0 is where Marten.PgVector implements IDocumentSearchOperations, and with it the `filter`
-      predicate that jasperfx#843 put in the hybrid signature — the one MartenMemorySearch's
-      candidate-multiplier over-read existed to work around (stoat#45).
-
-      ⚠️ Referenced by Stoat, but the Fisher store is still the ONE the host registers. The Marten
-      tier is a sibling behind IMemorySearch, so a deployment chooses a memory backend without any
-      handler or tool knowing which it got.
-    -->
-    <PackageVersion Include="Marten" Version="9.54.2" />
-    <PackageVersion Include="Marten.PgVector" Version="9.54.2" />
-
     <PackageVersion Include="WolverineFx" Version="6.55.1" />
     <PackageVersion Include="WolverineFx.Fisher" Version="6.55.1" />
     <PackageVersion Include="WolverineFx.Http" Version="6.55.1" />

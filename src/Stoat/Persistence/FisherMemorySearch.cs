@@ -181,9 +181,9 @@ public sealed class FisherMemorySearch : IMemorySearch
         ///         store's LINQ translates alike. That is why the over-fetch has not gone away.
         ///     </para>
         /// </remarks>
-        // Built as an expression tree rather than written as a lambda for the reason the Marten
-        // tier's NarrowingFor is: the clauses are decided at runtime, and a lambda would have to test
-        // captured locals inside the predicate, leaving the store to fold a constant it need not fold.
+        // Built as an expression tree rather than written as a lambda because the clauses are decided
+        // at runtime, and a lambda would have to test captured locals inside the predicate, leaving the
+        // store to fold a constant it need not fold.
         Expression<Func<MemoryEmbedding, bool>>? narrowing()
         {
             var x = Expression.Parameter(typeof(MemoryEmbedding), "x");

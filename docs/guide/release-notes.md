@@ -47,6 +47,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
   watches no branch, so the gate is run again by whoever works the plan, or when a person asks with ⟲.
 - **Notifications** are of four kinds, all on by default: `question`, `review`, `person` and `stalled`.
 - **A question** lives on the claim it was asked under, and is answered while that claim is live.
+- **Memory** is this machine's: the local store, with full-text recall. There is no PostgreSQL tier.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
 

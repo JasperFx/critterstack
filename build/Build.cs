@@ -36,8 +36,6 @@ partial class Build : NukeBuild
 
     // `--solution`, not the positional path: global.json puts `dotnet test` in its
     // Microsoft.Testing.Platform mode, which refuses a positional solution or project.
-    // The Marten tier's tests skip without a PostgreSQL carrying pgvector (CLAUDE.md), so a green
-    // run here proves nothing about them unless stoat_postgres_database points at one.
     Target Test => _ => _
         .DependsOn(Compile)
         .Executes(() => DotNetTest(s => s

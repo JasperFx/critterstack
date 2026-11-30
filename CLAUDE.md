@@ -1194,10 +1194,10 @@ refuses revision. `MemoryHandler` decides under `[WriteModel]` and appends only 
 FTS5 index `StoatStorage.ConfigureProjections` declares on title, body and the space-joined tags,
 ranked by `bm25()` with the title weighted 3, tags 2, body 1 — those weights are in the index's
 declaration order, so keep the two in step. ⚠️ **The prefix search always runs and is fused**
-(stoat#82, both tiers): as a fallback for an EMPTY plain search, one whole-word hit anywhere hid
+(stoat#82): as a fallback for an EMPTY plain search, one whole-word hit anywhere hid
 every longer form ("wolverine" missed "WolverineFx"). Whole words still rank first because a word is
-a prefix of itself. It is handed `MemorySearchText.PrefixTerms`, the query's words only: neither
-store's prefix search is safe for raw text (Marten's is a `to_tsquery` syntax error on `&`). `IMemoryReader` is the plain listing (scope, kind,
+a prefix of itself. It is handed `MemorySearchText.PrefixTerms`, the query's words only: the store's prefix search is
+not safe for raw text (it finds nothing for `&`). `IMemoryReader` is the plain listing (scope, kind,
 AND-ed tags, paging) and back-links. With an `IEmbeddingProvider` registered a vector leg joins it
 over `MemoryEmbedding`; with none, recall is lexical-only, by design — most deployments have no
 embedding model, and a recall that threw without one would make the memory context useless to them.
@@ -1225,22 +1225,17 @@ JasperFx.Events.Vectors from jasperfx#846). What that bought, and what it did no
   progression, so nothing replays on upgrade and a memory nothing touches again is never re-embedded.
   ⚠️ The corollary bites anything else: a NEW field on `MemoryEmbedding` is never filled in for an
   untouched memory, so it needs a backfill of its own.
-- **The two `IMemorySearch` implementations stay two**, and not because of the search API: the Fisher
-  tier indexes two documents and joins them, the Marten tier indexes one and lets the store fuse it.
-  The contract has nothing to say about a document-shape difference.
 
-⚠️ **Both tiers now narrow IN the search, not after it** (Marten in stoat#45, Fisher in stoat#52).
-jasperfx#843's `filter` runs before the limit and before each leg's candidate depth. The failure it
-closes is not a short list but an EMPTY one when every nearest match belongs to another scope — both
-tiers have a test that fails with `[]` against the old code, and the Fisher one is the sharper of the
-two because its wanted memory shares no token with the query, so the lexical leg cannot mask the
-loss.
+⚠️ **The search narrows IN the search, not after it** (stoat#52). jasperfx#843's `filter` runs before
+the limit and before each leg's candidate depth. The failure it closes is not a short list but an EMPTY
+one when every nearest match belongs to another scope: `HybridRecallTests` fails with `[]` against the
+old code, and its wanted memory shares no token with the query, so the lexical leg cannot mask the loss.
 
 The Fisher fix needed `MemoryEmbedding` to CARRY `ScopePath` and `Archived`, since a filter is over
 the document being searched and those live on `MemoryRecord`. Measured rather than argued: filtering
 by in-scope ids instead (`x.Id.IsOneOf(...)`) is flat to ~1k ids then falls off a cliff — 204ms at
 5k, 690ms at 10k, 2.6s at 20k — where the scalar equality is 19ms over the same 20k, the same as no
-filter. Tags still narrow after the fact in both tiers' Fisher-side legs, because a per-tag
+filter. Tags still narrow after the fact in both legs, because a per-tag
 `Contains` over a JSON array is the one shape not every store's LINQ translates alike.
 
 ⚠️ **Two traps come with that denormalisation, each with a test named for it.** A refile or an
@@ -1252,9 +1247,8 @@ repairs embeddings written before the fields existed; until it reaches them the 
 tolerates a null scope, which is the old behaviour for exactly those documents rather than a wrong
 one. Both the service and the tolerance can be deleted when no store predating stoat#52 is left.
 
-⚠️ **The Marten tier's tests SKIP without a PostgreSQL carrying pgvector**, so they prove nothing on
-a box that has none. CI provisions one (`.github/workflows/tests.yml`); locally, point
-`stoat_postgres_database` at one before trusting a green run of `src/Stoat.Marten.Tests`.
+**One tier, on this machine.** Memory lives in the local Fisher store and nowhere else; there is no
+PostgreSQL tier. Shared memory for a team is CritterWatch's, not this tool's.
 
 **The MCP surface is `MemoryTools`** (stoat#37): `record_memory`, `recall`, `get_memory` (with
 `includeHistory` reading the stream through `MemoryHistory`), `revise_memory`, `refile_memory`,
