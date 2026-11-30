@@ -36,6 +36,17 @@ bound specs, edges from the model, a test-run gate per module or chapter and a r
 changes, it diffs the plan, and never takes out a node someone worked on. See
 [A plan from the model](/guide/event-model#a-plan-from-the-model).
 
+**The supervisor event stream** (critterstack#8). One log with a cursor of what happens across the plans and the
+monitors: CI going red or green, PRs opened, pushed, merged or conflicting, a default branch turning red, versions
+on their feeds, pins moving, the GitHub sweep throttled and when it resets, node status, claims stalling, sessions
+blocked on a prompt, and the needs as they appear and clear, each with the repository, PR or package, commit or
+version and plan nodes to act on. Read as Server-Sent Events (`GET /api/events/stream`, resuming with
+`Last-Event-ID`), as a long poll (`GET /api/events`), or over MCP with `await_events`, which waits at most 240 seconds.
+Facts kept only in memory (check counts, run progress, session activity) go out as ephemeral events, and a reader
+that missed them gets a snapshot of the present. `assert_observation` (and `POST /api/observations/asserted`) records a
+fact the monitors have not seen yet, which advances the waiting node and is confirmed or contradicted by the next
+sweep. See [Supervisor event stream](/reference/events).
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

@@ -866,9 +866,9 @@ first, at most 25, with `LiveRunProgress` for one in flight and `/runs/{id}` as 
 nothing (a gate's verdict stays `GateEvidence`'s). **Run activity per node** (`Plans/NodeRunActivity.cs`): `NodeRunActivityService`
 watches `MonitorRunRegistry.Changed` (debounced 1s, a 1-minute backstop for an orphan), sights runs on the active plans' nodes
 with the same tags and sends what moved (`NodeRunActivities.Between`, pure: started, progressed when the finished count moved,
-finished) to every `INodeActivitySink`. Today's sink is `PushedNodeActivity` (`node_run_activity` over SignalR, which the zoom and
-the Activity fetch again on, progress aside). ⚠️ `INodeActivitySink` is the hook point the supervisor event stream (#8) plugs
-into, as another registered sink; nothing is stored.
+finished) to every `INodeActivitySink`: `PushedNodeActivity` (`node_run_activity` over SignalR, which the zoom and
+the Activity fetch again on, progress aside) and `SupervisorRunSink`, the supervisor event stream's ephemeral `run-*` events (#8);
+nothing is stored.
 `GET .../github` is separate on purpose so the modal opens fast: `NodeGitHubReader` reads the issue (body, labels, milestone,
 last 10 comments) and its closing PRs (description, diff stat, checks with summaries and annotations, and a failing GitHub
 Actions job's log tail via `IGitHubQueryClient.GetTextAsync`, a default member) through the sweep's token, cached a minute in
@@ -1493,6 +1493,39 @@ it fire for events written by anyone (another process, a replay, the CritterWatc
 type names are the event's snake_case simple name (`SignalRBatchAccumulator.WireTypeName`);
 `relayToStore.ts` folds `plan_status_updated` with `plansStore.applyStatus`, and `PlanView.vue`
 keeps a 60s backstop poll only because a claim lease expiring is time, not an event.
+
+### The supervisor event stream (critterstack#8)
+
+`Coordination/Supervisor/`. One log with a cursor, read as SSE (`GET /api/events/stream`, `Last-Event-ID`), a JSON long poll
+(`GET /api/events?since=&wait=`) and MCP `await_events`, at most 240s a call (`SupervisorWait`, `CritterStack:AwaitEventsSeconds`,
+`ask_person`'s reason). Reference: `docs/reference/events.md`; contract version 1 (`SupervisorLog.ContractVersion`), a kind is added,
+never renamed. It reports; nothing here starts, claims or merges.
+
+- **Stored events are DERIVED, by diff** (`SupervisorFacts`, pure). A pass (`SupervisorFeed`, on the coordination signal debounced
+  500ms, and every 30s for what moves with no event: a red default branch, a spent rate limit, a lease running out) takes
+  `PlanStatus.ForAll` and the observations into a set of facts (`pr/`, `issue/`, `base/`, `feed/`, `pin/`, `sweep/`, `node/`, `need/`,
+  `assert/`, `session/`), diffs them against `SupervisorBaseline` and appends the events. Same derivation as the page, so the stream
+  cannot say what the page does not, and it sees writes from anyone. ⚠️ The first pass a store ever sees is silent (everything would be
+  "new"). Monitor facts are read from `ObservationStores.ObservedGitHub` / `ObservedNuGet`, never the assertion overlay, so a
+  contradicted assertion never reads as a PR reopening.
+- **Needs** are each own node's `Needs` (actor `person`), `Launch` `next` (need `claim`, actor `agent`) and stance `broken` (actor `any`),
+  `need-appeared` / `need-cleared`, both stored.
+- **The log** (`SupervisorLog`): stored events are `SupervisorEntry` documents numbered from 1 (`Seq`), appended in ONE commit with the
+  new baseline (no gap or duplicate across a crash or restart). Ephemeral events (`ci-progress` from `CheckCountsCache`, `run-*` from
+  `SupervisorRunSink`, `session-activity` at most once a minute) are numbered in memory per run (`Epoch`) and never stored. Cursor
+  `{stored}.{ephemeral}.{epoch}`; a ring of 2,000 serves recent reads. A cursor whose ephemeral half cannot be served (another epoch,
+  a plain number, off the ring) gets ONE `snapshot` of the ephemeral present, then the stored events; no cursor gets the snapshot with
+  the open needs and the end; behind the retention floor, `truncated` plus a snapshot with needs. Retention 7 days / 20,000 events
+  (`CritterStack:EventRetentionDays` / `EventRetentionCount`), trimmed hourly.
+- **Asserted observations** (`assert_observation`, `POST /api/observations/asserted`): `pr-merged`, `issue-closed`,
+  `package-published`, ASSERTED on `assertion/{id}` (`ObservationAsserted`, folded into the inline `AssertedObservation`). A pending one
+  is laid over the observations in `StoatObservationReader` (`AssertedObservations.Overlay`: a merge also closes the issues the PR
+  closes when its base is the default branch), so the waiting node advances; `NodeStatusView.Asserted` says so (and a contradiction,
+  for a day; the card's chip). `AssertedObservationJudge` (signal or 15s) judges against what the sweeps OBSERVED:
+  confirmed when observed, contradicted when a sweep READ the subject after `at` + grace (30s GitHub, 15 min feeds,
+  `CritterStack:AssertedGitHubGraceSeconds` / `AssertedPackageGraceMinutes`) and did not see it. ⚠️ "Read", not "recorded": a sweep that
+  sees nothing new appends nothing, so `WolverineObservationRecorder` notes every read in `ObservationReads` (memory). A feed answering
+  with an error reads nothing.
 
 ### The Event Model's halves
 

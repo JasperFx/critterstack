@@ -139,6 +139,9 @@ Each waits 240 seconds by default, under the time an MCP client commonly lets a 
 a timeout rather than being cut off: the lead calls again. A lead in a conversation with you can also check
 between steps: `await_questions` returns at once with every question already open.
 
+To watch everything at once (every plan's CI, merges, feeds, claims and needs), park on `await_events` instead; see
+[Supervising with the event stream](#event-stream).
+
 ### Answer workers, escalate what is yours
 
 ```
@@ -202,6 +205,67 @@ Each of these is refused, with a test named for it:
 
 The decision is still yours. The relay is a record of what you said, not a way for the lead to decide.
 
+## Supervising with the event stream {#event-stream}
+
+<!-- JEREMY: why a supervisor watches one stream rather than polling, in your words. Draft: "A lead that polls
+plan_status every few minutes either polls too often or hears about red CI too late. The event stream is the other
+way round: critterstack's monitors already watch GitHub, the feeds and the sessions, and the stream hands the lead each
+change as it is seen, with what it needs to act on it in the event itself." -->
+
+`await_events` is one open request that comes back when anything changes across the plans and the monitors: a PR
+opened, pushed or merged, CI going red or green, a default branch turning red, a version on its feed, GitHub's rate
+limit spent and when it resets, a node's status, a claim stalling, a session blocked on a prompt, and the needs
+(your checkpoints, nodes free to claim, broken nodes) as they appear and clear. The [Supervisor event stream](/reference/events)
+reference lists every kind and its fields.
+
+```
+await_events()                                         # the present: open needs, CI counts, runs in flight
+await_events(since: "1843.27.3fa9c2d1")                # what happened after that, waiting up to 240 seconds
+await_events(since: "…", plan: "net11-train", type: "need")
+```
+
+Each call answers `{ events, cursor, timedOut }`. Pass `cursor` as the next `since`. A timeout is an empty answer
+with the same cursor: call again. Each event names the repository and PR or the package and version, the commit, and
+the plan nodes it affects, so the lead can act on it without a second call:
+
+| The event | What the lead might do |
+|---|---|
+| `checks-failed` on a node it holds | `failing_tests`, or read the failing job with `get_node(includeGitHub: true)`, and fix it |
+| `checks-passed` on a `merge-on-green` node with no unmet dependencies | Have the PR merged, as the node's policy allows |
+| `need-appeared` with `actor: agent` (`need: claim`) | `claim_node` it, or hand it to a session it supervises |
+| `need-appeared` with `actor: person` | Tell you, in the conversation |
+| `claim-health` `orphaned` | Look at the session; the claim holds the node until its lease runs out |
+| `sweep-throttled` | Expect no GitHub news until `until` |
+| `base-red` | Look at the merge that turned it (`sha`) before merging anything else there |
+
+critterstack only reports. Every action in the right-hand column is the lead's, through the tools it already has.
+
+<!-- JEREMY: where this sits against merging, if you want it said. Draft: "critterstack never merges. A lead that merges a
+merge-on-green PR when its checks pass does it itself, on GitHub, because the node's policy says it may." -->
+
+### Telling critterstack what you just did
+
+The GitHub sweep reads every minute, and not at all while the rate limit is spent. When a PR has just been merged
+(by you, or under a node's `merge-on-green` policy) or a package has just been pushed, the node waiting on it would
+otherwise wait for the next sweep. `assert_observation` says it now:
+
+```
+assert_observation(kind: "pr-merged", subject: "JasperFx/wolverine#5475", by: "net11-lead",
+                   note: "merged on green", session: "<its session id>")
+assert_observation(kind: "package-published", package: "WolverineFx", version: "7.0.0", by: "net11-lead")
+```
+
+The node advances at once and shows the assertion, with who said it and when. The next sweep that reads the PR or the
+feed confirms it, or contradicts it: a contradicted assertion stops counting, the node goes back to what was observed
+and shows the contradiction, and the stream sends `assertion-contradicted` with what the sweep saw. See
+[Asserted observations](/reference/events#asserted).
+
+A program can read the same stream as Server-Sent Events, resuming with `Last-Event-ID`:
+
+```bash
+curl -N http://localhost:5525/api/events/stream
+```
+
 ## Working a plan without a lead
 
 Nothing above needs a lead. Any session wired with `critterstack setup` can read `next_ready_nodes`, claim a node
@@ -213,4 +277,5 @@ question is a person's, answered from the plan page, and every control on a card
 - [A person's controls](/guide/people) — every control a lead may relay, and what waits on you
 - [Gates](/guide/gates) — running a gate and what it records
 - [MCP tool reference](/reference/mcp-tools#leads) — the lead and relay tools
+- [Supervisor event stream](/reference/events) — every event, its fields, and the cursor
 - [An agent's first session](/guide/first-agent) — the claim, report, release loop on its own
