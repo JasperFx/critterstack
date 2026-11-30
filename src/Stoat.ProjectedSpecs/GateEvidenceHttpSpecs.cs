@@ -10,7 +10,7 @@ using Stoat.Coordination.Gates;
 namespace Stoat.ProjectedSpecs;
 
 /// <summary>
-/// stoat#98 over REST, and <c>stoat gate exec</c> end to end against the booted host: a gate whose
+/// stoat#98 over REST, and <c>critterstack gate exec</c> end to end against the booted host: a gate whose
 /// suite reports to no Bobcat monitor is still proven by observation, and an agent's word moves it
 /// only where a person said it may.
 /// </summary>
@@ -58,7 +58,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // Given a plan with a test-run gate whose suite reports to no Bobcat monitor
         await givenAGatedPlanAsync();
 
-        // When its suite is run through stoat gate exec and exits 0
+        // When its suite is run through critterstack gate exec and exits 0
         var exit = await gateExecAsync("outbox/core-mode", "/bin/sh", "-c", "exit 0");
 
         // Then the gate is done, and says the evidence was gate exec
@@ -74,7 +74,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // Given a gated plan
         await givenAGatedPlanAsync();
 
-        // When the suite exits 3 under stoat gate exec
+        // When the suite exits 3 under critterstack gate exec
         var exit = await gateExecAsync("outbox/core-mode", "/bin/sh", "-c", "exit 3");
 
         // Then the caller sees 3, and the gate failed with it
@@ -91,7 +91,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await givenAGatedPlanAsync();
         var log = new StringWriter();
 
-        // When the suite fails to build under stoat gate exec
+        // When the suite fails to build under critterstack gate exec
         var exit = await gateExecAsync("outbox/core-mode", log, "/bin/sh", "-c",
             "echo 'Http.csproj : error NETSDK1005: no target for net9.0'; echo 'Build FAILED.'; exit 1");
 
@@ -100,8 +100,8 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var gate = await gateAsync();
         gate["status"]!.GetValue<string>().ShouldBe("failed");
         gate["detail"]!.GetValue<string>().ShouldMatch(@"exited 1 after \d+s: Http\.csproj : error NETSDK1005: no target for net9\.0");
-        log.ToString().ShouldContain("stoat: a run for outbox/core-mode is running (run ");
-        log.ToString().ShouldMatch(@"stoat: a run for outbox/core-mode finished: failed \(exit 1\) after \d+s, exit code 1 — recorded");
+        log.ToString().ShouldContain("critterstack: a run for outbox/core-mode is running (run ");
+        log.ToString().ShouldMatch(@"critterstack: a run for outbox/core-mode finished: failed \(exit 1\) after \d+s, exit code 1 — recorded");
     }
 
     [Fact]
@@ -343,7 +343,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await givenAGateOfStepsAsync(steps);
         var log = new StringWriter();
 
-        // When stoat gate run runs them six at once
+        // When critterstack gate run runs them six at once
         var exit = await gateRunAsync(6, Path.GetTempPath(), log);
 
         // Then every start and finish raced onto the gate's one stream and every one was recorded, so the gate is done
@@ -366,7 +366,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
                 new GateStepSpec { Id = "quick", Run = "/bin/sh -c 'exit 0'" },
                 new GateStepSpec { Id = "slow", Run = "/bin/sh -c 'while [ ! -f go ]; do sleep 0.05; done; exit 1'" });
 
-            // When stoat gate run runs both at once
+            // When critterstack gate run runs both at once
             var running = gateRunAsync(2, directory);
 
             // Then the quick step reads passed while the slow one is still running

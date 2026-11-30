@@ -38,7 +38,7 @@ export interface GateStepView {
   reason?: string | null
   /** The exact command that runs this step again under its gate (stoat#157); null when it declares no command. */
   rerun?: string | null
-  /** How long the step's deciding stoat gate exec run took (stoat#157); null for a Bobcat run and while running. */
+  /** How long the step's deciding critterstack gate exec run took (stoat#157); null for a Bobcat run and while running. */
   durationMs?: number | null
   /** The server's live snapshot of the step's in-flight Bobcat run (stoat#157); null otherwise. */
   progress?: import('@/lib/gateProgress').LiveRunProgress | null
@@ -333,13 +333,13 @@ export interface NodeStatus {
   slice?: string | null
   /** The latest note a person left on this node (stoat#119): their word, moving nothing. */
   personNote?: { nodeId: string | null; text: string; links: string[]; by: string; at: string } | null
-  /** What decided a test-run gate: run (Bobcat) | exec (stoat gate exec) | asserted. Null otherwise. */
+  /** What decided a test-run gate: run (Bobcat) | exec (critterstack gate exec) | asserted. Null otherwise. */
   evidence?: string | null
   /** A test-run gate's declared steps and where each stands (stoat#99); null when it declares none. */
   steps?: GateStepView[] | null
   /** A gate with no steps whose suite was a Bobcat Gate (stoat#182): one run per unit under `{plan}/{node}/`. */
   units?: GateUnitView[] | null
-  /** The one clean commit a done gate's stoat gate exec evidence passed on (stoat#111); null otherwise. */
+  /** The one clean commit a done gate's critterstack gate exec evidence passed on (stoat#111); null otherwise. */
   provenAt?: string | null
   /** What a done gate proved (stoat#228): its commit, a dirty tree, and how far its release branch has moved past it. */
   proof?: import('@/lib/gateProof').GateProof | null

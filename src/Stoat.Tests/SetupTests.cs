@@ -6,7 +6,7 @@ using Stoat.Hosting.Setup;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#174: <c>stoat setup</c> merges the MCP server into what is there, owns only what it wrote, and takes back exactly that.
+/// stoat#174: <c>critterstack setup</c> merges the MCP server into what is there, owns only what it wrote, and takes back exactly that.
 /// It installs no hooks; the hooks an earlier setup wrote are taken out by its record, and nothing else in settings.json.
 /// </summary>
 public class SetupTests : IDisposable
@@ -399,7 +399,7 @@ public class SetupTests : IDisposable
     }
 }
 
-/// <summary>What <c>stoat setup</c> says about the server and this machine's skills.</summary>
+/// <summary>What <c>critterstack setup</c> says about the server and this machine's skills.</summary>
 public class SetupServerTests
 {
     [Fact]

@@ -7,7 +7,7 @@ using Stoat.Hosting;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// <c>stoat gate exec [plan/node] [--step id] [--url url] -- command [args...]</c> (stoat#98): run a
+/// <c>critterstack gate exec [plan/node] [--step id] [--url url] -- command [args...]</c> (stoat#98): run a
 /// gate's suite, and tell Stoat it started and how it exited. What makes a gate's done observable
 /// when its suite reports to no Bobcat monitor.
 /// </summary>
@@ -31,7 +31,7 @@ namespace Stoat.Coordination.Gates;
 /// </para>
 /// <para>
 /// The target defaults to <c>BOBCAT_RUN_TAG</c>, so a session that set it to <c>{plan}/{node}</c> lands a plain
-/// <c>stoat gate exec -- dotnet test …</c> on its own gate.
+/// <c>critterstack gate exec -- dotnet test …</c> on its own gate.
 /// </para>
 /// </remarks>
 public static class GateExec
@@ -61,7 +61,7 @@ public static class GateExec
     public static readonly TimeSpan SayWaitingEvery = TimeSpan.FromMinutes(5);
 
     public const string Usage =
-        "usage: stoat gate exec [<plan>/<node>] [--step <id>] [--cwd <dir>] [--env NAME=VALUE]... [--timeout <duration>] [--no-wait] [--url <stoat url>] -- <command> [args...]";
+        "usage: critterstack gate exec [<plan>/<node>] [--step <id>] [--cwd <dir>] [--env NAME=VALUE]... [--timeout <duration>] [--no-wait] [--url <critterstack url>] -- <command> [args...]";
 
     /// <summary>The options, or null with the reasons in <paramref name="errors"/>.</summary>
     public static Options? Parse(IReadOnlyList<string> args, Func<string, string?> environment, List<string> errors)
@@ -153,7 +153,7 @@ public static class GateExec
         var options = Parse(args, Environment.GetEnvironmentVariable, errors);
         if (options is null)
         {
-            foreach (var error in errors) System.Console.Error.WriteLine($"stoat gate exec: {error}");
+            foreach (var error in errors) System.Console.Error.WriteLine($"critterstack gate exec: {error}");
             System.Console.Error.WriteLine(Usage);
             return 2;
         }
@@ -193,7 +193,7 @@ public static class GateExec
             if (DateTimeOffset.UtcNow - said >= SayWaitingEvery)
             {
                 said = DateTimeOffset.UtcNow;
-                await log.WriteLineAsync($"stoat: {what} for {gate} has not started: {waitFor} — it starts when there is room "
+                await log.WriteLineAsync($"critterstack: {what} for {gate} has not started: {waitFor} — it starts when there is room "
                                          + $"(waited {GateOutput.Duration(waited.Elapsed)}; --no-wait runs it now)");
             }
 
@@ -202,9 +202,9 @@ public static class GateExec
 
         // Running, never a result (stoat#204): a worker read "recorded step CommitGate" at the start as a pass and finished on a gate with no result.
         if (reporting)
-            await log.WriteLineAsync($"stoat: {what} for {gate} is running (run {runId.ToString("N")[..8]}) — it has no result until this prints its exit code");
+            await log.WriteLineAsync($"critterstack: {what} for {gate} is running (run {runId.ToString("N")[..8]}) — it has no result until this prints its exit code");
         // Said, never enforced (stoat#221): the command runs whatever Stoat thinks of it.
-        if (reserved is not null) await log.WriteLineAsync($"stoat: {reserved} — this run goes ahead, and that node waits for it to finish");
+        if (reserved is not null) await log.WriteLineAsync($"critterstack: {reserved} — this run goes ahead, and that node waits for it to finish");
 
         var printed = new GateOutput();
         var clock = Stopwatch.StartNew();
@@ -224,14 +224,14 @@ public static class GateExec
 
         if (!Directory.Exists(directory))
         {
-            await sayAsync($"stoat gate exec: cwd '{options.Cwd}' is not a directory under {workingDirectory}");
+            await sayAsync($"critterstack gate exec: cwd '{options.Cwd}' is not a directory under {workingDirectory}");
             exitCode = 127;
         }
         else
         {
             try
             {
-                // A command written the shell's way, `NAME=VALUE command args` (a step's `run:` as `stoat gate run` hands it
+                // A command written the shell's way, `NAME=VALUE command args` (a step's `run:` as `critterstack gate run` hands it
                 // over, stoat#155), sets those variables for the command: the recorded command keeps them, word for word.
                 var (assigned, command) = LeadingAssignments(options.Command);
                 if (command.Count == 0) throw new InvalidOperationException("the command is only variable assignments");
@@ -261,7 +261,7 @@ public static class GateExec
                             ?? options.Env?.FirstOrDefault(x => isRunTag(x.Key)).Value;
                 foreach (var name in start.Environment.Keys.Where(isRunTag).ToList()) start.Environment.Remove(name);
                 if (inner is not null && inner != tag)
-                    await log.WriteLineAsync($"stoat gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag Stoat stamps");
+                    await log.WriteLineAsync($"critterstack gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag Stoat stamps");
                 start.Environment[RunTag.Variable] = tag;
 
                 // ...and reaches Stoat's own run receiver as well as wherever it already published (stoat#128):
@@ -287,7 +287,7 @@ public static class GateExec
                     if (!process.HasExited)
                     {
                         timedOut = true;
-                        await log.WriteLineAsync($"stoat gate exec: {what} for {gate} exceeded its {Durations.Format(options.Timeout!.Value)} timeout — killed");
+                        await log.WriteLineAsync($"critterstack gate exec: {what} for {gate} exceeded its {Durations.Format(options.Timeout!.Value)} timeout — killed");
                         try
                         {
                             process.Kill(entireProcessTree: true);
@@ -305,7 +305,7 @@ public static class GateExec
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
-                await sayAsync($"stoat gate exec: could not start '{options.Command[0]}': {e.Message}");
+                await sayAsync($"critterstack gate exec: could not start '{options.Command[0]}': {e.Message}");
                 exitCode = 127;
             }
         }
@@ -319,11 +319,11 @@ public static class GateExec
             && await postAsync(http, $"{route}/{runId}/finish",
                 new GateRunFinishRequest(exitCode, took.TotalSeconds, printed.Tail(), timedOut ? options.Timeout!.Value.TotalSeconds : null), gate, log))
         {
-            await log.WriteLineAsync($"stoat: {what} for {gate} finished: {outcome}, exit code {exitCode} — recorded");
+            await log.WriteLineAsync($"critterstack: {what} for {gate} finished: {outcome}, exit code {exitCode} — recorded");
         }
         else
         {
-            await log.WriteLineAsync($"stoat: {what} for {gate} {outcome} — NOT recorded, see above");
+            await log.WriteLineAsync($"critterstack: {what} for {gate} {outcome} — NOT recorded, see above");
         }
 
         return exitCode;
@@ -402,13 +402,13 @@ public static class GateExec
 
             var said = await response.Content.ReadAsStringAsync();
             await log.WriteLineAsync(
-                $"stoat gate exec: Stoat refused the evidence for {gate} ({(int)response.StatusCode}): {said} — the command's result stands, but this gate will not see it");
+                $"critterstack gate exec: Stoat refused the evidence for {gate} ({(int)response.StatusCode}): {said} — the command's result stands, but this gate will not see it");
             return false;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
             await log.WriteLineAsync(
-                $"stoat gate exec: could not reach Stoat at {http.BaseAddress} ({e.Message}) — the command's result stands, but {gate} will not see it");
+                $"critterstack gate exec: could not reach Stoat at {http.BaseAddress} ({e.Message}) — the command's result stands, but {gate} will not see it");
             return false;
         }
     }

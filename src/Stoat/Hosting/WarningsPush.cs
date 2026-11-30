@@ -5,7 +5,7 @@ using Stoat.Coordination.Gates;
 namespace Stoat.Hosting;
 
 /// <summary>
-/// <c>stoat warnings push [--source name] [--url url] [file]</c> (stoat#91): hand Stoat what <c>wolverine scaffold --json</c>
+/// <c>critterstack warnings push [--source name] [--url url] [file]</c> (stoat#91): hand Stoat what <c>wolverine scaffold --json</c>
 /// or <c>bobcat import-event-model --json</c> wrote, from a file or a pipe, and print the warnings as text, since
 /// <c>--json</c> took the tool's own report off the terminal. Answered in <c>Program.cs</c> before any host is built.
 /// Stoat never runs either tool: this is the person's push, the same as an Event Model half.
@@ -14,7 +14,7 @@ public static class WarningsPush
 {
     public record Options(string? Source, string Url, string? File);
 
-    public const string Usage = "usage: wolverine scaffold --json | stoat warnings push [--source <name>] [--url <stoat url>] [<file>]";
+    public const string Usage = "usage: wolverine scaffold --json | critterstack warnings push [--source <name>] [--url <critterstack url>] [<file>]";
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "warnings" && args[1] == "push";
 
@@ -43,7 +43,7 @@ public static class WarningsPush
         var options = Parse(args, Environment.GetEnvironmentVariable, errors);
         if (options is null)
         {
-            foreach (var error in errors) System.Console.Error.WriteLine($"stoat warnings push: {error}");
+            foreach (var error in errors) System.Console.Error.WriteLine($"critterstack warnings push: {error}");
             System.Console.Error.WriteLine(Usage);
             return 2;
         }
@@ -59,7 +59,7 @@ public static class WarningsPush
     {
         if (ModelWarningParser.Parse(body, out var error) is not { } parsed)
         {
-            await log.WriteLineAsync($"stoat warnings push: {error}");
+            await log.WriteLineAsync($"critterstack warnings push: {error}");
             return 2;
         }
 
@@ -78,20 +78,20 @@ public static class WarningsPush
             if (!response.IsSuccessStatusCode)
             {
                 await log.WriteLineAsync(
-                    $"stoat warnings push: NOT recorded — Stoat refused it ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                    $"critterstack warnings push: NOT recorded — Stoat refused it ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
                 return 1;
             }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            await log.WriteLineAsync($"stoat warnings push: NOT recorded — could not reach Stoat at {http.BaseAddress} ({e.Message})");
+            await log.WriteLineAsync($"critterstack warnings push: NOT recorded — could not reach Stoat at {http.BaseAddress} ({e.Message})");
             return 1;
         }
 
         var model = parsed.Model is { } named ? $" for {named}" : "";
         await log.WriteLineAsync(parsed.Warnings.Count == 0
-            ? $"stoat: recorded {tool}{model} with nothing to work through — its earlier warnings are cleared"
-            : $"stoat: recorded {parsed.Warnings.Count} warning{(parsed.Warnings.Count == 1 ? "" : "s")} from {tool}{model} — the Event Model page lists them");
+            ? $"critterstack: recorded {tool}{model} with nothing to work through — its earlier warnings are cleared"
+            : $"critterstack: recorded {parsed.Warnings.Count} warning{(parsed.Warnings.Count == 1 ? "" : "s")} from {tool}{model} — the Event Model page lists them");
         return 0;
     }
 }

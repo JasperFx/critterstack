@@ -281,7 +281,7 @@ describe('PlanView', () => {
           ...trainStatus().nodes,
           node('jfx-gate', {
             kind: 'test-run-gate', status: 'done', ready: false,
-            detail: 'all 1 steps passed under stoat gate exec at 96b9202, with uncommitted changes in the tree',
+            detail: 'all 1 steps passed under critterstack gate exec at 96b9202, with uncommitted changes in the tree',
             proof: { commit: '96b9202abcdef', dirty: true },
           }),
         ],
@@ -332,7 +332,7 @@ describe('PlanView', () => {
           ...trainStatus().nodes,
           node('pass-safety', {
             kind: 'test-run-gate', status: 'failed', ready: true, claimedBy: 'claude', claimSession: 'sess-held',
-            detail: 'step http exited 1 after 7s: error NETSDK1005 (stoat gate exec)',
+            detail: 'step http exited 1 after 7s: error NETSDK1005 (critterstack gate exec)',
             steps: [{ id: 'http', title: null, run: null, state: 'failed', exitCode: 1, at: null, evidence: 'exec', reason: 'exited 1 after 7s: error NETSDK1005' }],
           }),
           node('dead', { kind: 'test-run-gate', status: 'failed', ready: true, claimedBy: null, detail: 'core exited 2' }),
@@ -345,7 +345,7 @@ describe('PlanView', () => {
       expect(failing.attributes('data-status')).toBe('failing')
       expect(failing.find('.bm-node-status').text()).toBe('failing')
       expect(failing.find('.bm-node-ready').exists()).toBe(false)
-      expect(failing.find('.bm-node-detail').text()).toBe('agent still on it — step http exited 1 after 7s: error NETSDK1005 (stoat gate exec)')
+      expect(failing.find('.bm-node-detail').text()).toBe('agent still on it — step http exited 1 after 7s: error NETSDK1005 (critterstack gate exec)')
       expect(failing.find('.bm-node-step').attributes('title')).toContain('exited 1 after 7s: error NETSDK1005')
 
       // Nobody holds it: the failure is the verdict, and the node is up for grabs.
@@ -1510,7 +1510,7 @@ describe('PlanView', () => {
       status = trainStatus({
         nodes: [...trainStatus().nodes,
           stepsGate('mixed', {
-            status: 'failed', ready: true, detail: 'step core exited 1 after 7s (stoat gate exec)',
+            status: 'failed', ready: true, detail: 'step core exited 1 after 7s (critterstack gate exec)',
             steps: [
               { id: 'core', title: null, run: null, state: 'failed', exitCode: 1, at: null, evidence: 'exec' },
               { id: 'postgres', title: null, run: null, state: 'passed', exitCode: 0, at: null, evidence: 'run' },

@@ -233,7 +233,7 @@ public class PlanTools
         "worktree gets its own schema). Nodes then name what they hold with 'uses', for the sessions working the plan to read " +
         "and honour. A resource a node still uses cannot be removed. Name some in 'machine' for infrastructure " +
         "every plan on this machine shares (a docker fleet, fixed ports): Stoat itself then holds it across every plan and repository, " +
-        "refusing a claim while it is full, a running `stoat gate exec` included. 'heavy' needs no declaration: a node with uses: [heavy] runs one at a time on the machine.")]
+        "refusing a claim while it is full, a running `critterstack gate exec` included. 'heavy' needs no declaration: a node with uses: [heavy] runs one at a time on the machine.")]
     public static async Task<string> DeclarePlanResources(
         IMessageBus bus,
         [Description("Plan slug.")] string slug,
@@ -281,7 +281,7 @@ public class PlanTools
         [Description("Domain / bounded context — slice nodes.")] string? domain = null,
         [Description("Bound specification identities ({Feature}/{Scenario}) — slice nodes.")] string[]? specs = null,
         [Description("Repo-relative pin file — consume nodes: a package.json for npm, a csproj/props for NuGet; default Directory.Packages.props.")] string? manifest = null,
-        [Description("Declared steps — test-run-gate nodes: [{ id, title?, run?, cwd?, env?, timeout? }], run being the command for that step, cwd a directory relative to the repository root, env a map of variables (never BOBCAT_RUN_TAG, which Stoat stamps itself), timeout a duration such as 20m or 00:20:00. With steps declared, the gate is done only when every step has a passing `stoat gate exec --step <id>` run.")] GateStepSpec[]? steps = null,
+        [Description("Declared steps — test-run-gate nodes: [{ id, title?, run?, cwd?, env?, timeout? }], run being the command for that step, cwd a directory relative to the repository root, env a map of variables (never BOBCAT_RUN_TAG, which Stoat stamps itself), timeout a duration such as 20m or 00:20:00. With steps declared, the gate is done only when every step has a passing `critterstack gate exec --step <id>` run.")] GateStepSpec[]? steps = null,
         [Description("The author's instructions for the node, markdown, any kind: what a session that takes the node reads with get_node. Use it instead of filing an issue only to hold a brief.")] string? brief = null,
         [Description("test-run-gate nodes: 'on-branch-change' says the gate verifies the whole branch, so its pass stands only for the tree it ran on and it is due again when the branch moves. Stoat watches no branch: whoever works the plan runs it again, or a person asks with re-verify. Leave it out for a gate that verifies its own slice.")] string? reverify = null,
         [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan (stoat#191).")] string[]? uses = null,
@@ -551,9 +551,9 @@ public class PlanTools
     [McpServerTool(Name = "report_gate_result")]
     [Description(
         "State a test-run gate's result in your own words (stoat#98), when its suite reports to no Bobcat " +
-        "monitor and could not be run through `stoat gate exec` either. ASSERTED, not observed: it is " +
+        "monitor and could not be run through `critterstack gate exec` either. ASSERTED, not observed: it is " +
         "recorded and shown as yours, and it decides the gate only where a person allowed asserted results " +
-        "on it. The answer says whether it counts. Prefer `stoat gate exec <plan>/<node> -- <command>`, " +
+        "on it. The answer says whether it counts. Prefer `critterstack gate exec <plan>/<node> -- <command>`, " +
         "which Stoat observes.")]
     public static async Task<string> ReportGateResult(
         IMessageBus bus,

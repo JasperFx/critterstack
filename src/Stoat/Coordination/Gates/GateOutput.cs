@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// The last lines a <c>stoat gate exec</c> command printed (stoat#121), kept so a failure says why:
+/// The last lines a <c>critterstack gate exec</c> command printed (stoat#121), kept so a failure says why:
 /// <c>http exited 1 after 7s: error NETSDK1005 …</c> rather than a bare <c>exited 1</c>.
 /// </summary>
 /// <remarks>

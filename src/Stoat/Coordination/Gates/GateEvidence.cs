@@ -5,14 +5,14 @@ namespace Stoat.Coordination.Gates;
 // A test-run gate's evidence when its suite does not report to Bobcat (stoat#98). One stream per
 // gate, `gate/{plan}/{node}`. Two provenances, kept apart exactly as everywhere else in Stoat:
 //
-// - OBSERVED: `stoat gate exec` ran the command and watched it exit. That is the same trust a
+// - OBSERVED: `critterstack gate exec` ran the command and watched it exit. That is the same trust a
 //   Bobcat publisher gets (it is a process posting what it saw), and less detail: an exit code and
 //   a commit, never which tests ran.
 // - ASSERTED: an agent's word, `report_gate_result`. Recorded always, and allowed to decide the gate
 //   only where a person said so (`GateAssertionsAllowed` on the plan).
 
-/// <summary><c>stoat gate exec</c> started a command. <see cref="Step"/> is null for the gate as a whole.</summary>
-/// <param name="Pid">The <c>stoat gate exec</c> process itself, which waits on the command, so it dies with
+/// <summary><c>critterstack gate exec</c> started a command. <see cref="Step"/> is null for the gate as a whole.</summary>
+/// <param name="Pid">The <c>critterstack gate exec</c> process itself, which waits on the command, so it dies with
 /// the agent that ran it (stoat#107). With <see cref="ProcessStartedAt"/> it is how a run whose process is
 /// gone is told from one still going. Null on runs recorded before that.</param>
 public record GateRunStarted(Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host, DateTimeOffset At,
@@ -31,7 +31,7 @@ public record GateRunFinished(Guid RunId, int ExitCode, DateTimeOffset At, TimeS
 /// <summary>An agent's own word on the gate. Never evidence unless a person allowed it.</summary>
 public record GateResultAsserted(bool Passed, string By, string? Note, DateTimeOffset At);
 
-/// <summary>One command run under <c>stoat gate exec</c>.</summary>
+/// <summary>One command run under <c>critterstack gate exec</c>.</summary>
 /// <param name="Dirty">The tree had changes no commit carries: evidence of a run, not of a mergeable branch.</param>
 /// <param name="OutputTail">The last lines it printed (stoat#121): description, never evidence.</param>
 /// <param name="Gone">Its process was found gone with no finish recorded, when the snapshot was read (stoat#107).
@@ -68,14 +68,14 @@ public record GateAssertion(bool Passed, string By, string? Note, DateTimeOffset
 
 /// <summary>One declared step and where it stands: <c>pending</c> (no run), <c>running</c>, <c>passed</c>,
 /// <c>failed</c>, or <c>mismatch</c> (it passed, under a different command than the step declares, stoat#122),
-/// from its latest <c>stoat gate exec --step</c> run.</summary>
+/// from its latest <c>critterstack gate exec --step</c> run.</summary>
 /// <param name="Evidence"><c>run</c> (a Bobcat run under the step's tag) or <c>exec</c>; null while pending.</param>
 /// <param name="Reason">Why a failed exec run failed, from the end of its output (stoat#121): description only.</param>
 /// <param name="Cwd">The step's declared working directory, environment and timeout (stoat#154), as the plan states them, so
 /// the editor and <c>get_node</c> carry them; null where the step declares none.</param>
 /// <param name="Rerun">The exact command that runs this step again under its gate (stoat#157), with the step's declared
 /// <c>--cwd</c>/<c>--env</c>/<c>--timeout</c>, or null when the step declares no command.</param>
-/// <param name="DurationMs">How long the step's deciding <c>stoat gate exec</c> run took; null for a Bobcat run (the run
+/// <param name="DurationMs">How long the step's deciding <c>critterstack gate exec</c> run took; null for a Bobcat run (the run
 /// console has its two stamps) and while the run is going.</param>
 /// <param name="Progress">How far the step's Bobcat run has got while it is in flight (stoat#157), from the run console's
 /// memory; null otherwise. Folded on by the derivation, never by the evidence.</param>
@@ -157,7 +157,7 @@ public class GateEvidence
 
     /// <summary>
     /// The commit a Bobcat run under the gate's own tag ran on (net11 gotcha 26): a Bobcat run stamps none, so only the green
-    /// <c>stoat gate exec</c> run that launched it says one, as for a Bobcat <c>Gate</c>'s units (stoat#182). Null otherwise.
+    /// <c>critterstack gate exec</c> run that launched it says one, as for a Bobcat <c>Gate</c>'s units (stoat#182). Null otherwise.
     /// </summary>
     public (string? ProvenAt, GateProofView? Proof) WrappingProof(Bobcat.BobcatRun run)
         => Runs.GetValueOrDefault("") is { Finished: true, ExitCode: 0 } exec && wraps(exec, run)
@@ -225,26 +225,26 @@ public class GateEvidence
         {
             return new GateVerdict("failed",
                 abandoned.All(x => x.Gone)
-                    ? $"{describe(abandoned)} never finished — its stoat gate exec process is gone"
+                    ? $"{describe(abandoned)} never finished — its critterstack gate exec process is gone"
                     : $"{describe(abandoned)} started {Math.Round((now - abandoned.Max(x => x.StartedAt)).TotalHours)}h ago and never finished — its process is gone", latest,
                 Failure: new GateFailure(GateFailureKinds.Abandoned));
         }
 
         var running = runs.Where(x => !x.Finished).ToList();
-        if (running.Count > 0) return new GateVerdict("running", $"{describe(running)} running under stoat gate exec", latest);
+        if (running.Count > 0) return new GateVerdict("running", $"{describe(running)} running under critterstack gate exec", latest);
 
         var failed = runs.Where(x => x.ExitCode != 0).ToList();
         if (failed.Count > 0)
         {
             // No Bobcat run under the gate's tag spoke (it would have decided first), so none started inside the window.
             return new GateVerdict("failed",
-                string.Join("; ", failed.Select(x => $"{name(x)} {x.DescribeExit()}")) + " (stoat gate exec)", latest,
+                string.Join("; ", failed.Select(x => $"{name(x)} {x.DescribeExit()}")) + " (critterstack gate exec)", latest,
                 Failure: GateFailures.Classify("failed", failed[0], [], failing));
         }
 
         var commit = runs.Select(x => x.Commit).FirstOrDefault(x => x is not null);
         return new GateVerdict("done",
-            $"{describe(runs)} passed under stoat gate exec"
+            $"{describe(runs)} passed under critterstack gate exec"
             + (commit is not null ? $" at {commit[..Math.Min(7, commit.Length)]}" : "")
             + (runs.Any(x => x.Dirty) ? ", with uncommitted changes in the tree" : ""), latest,
             provenAt(runs.Select(x => (x.Commit, x.Dirty))), Proof: proofOf(runs.Select(x => (x.Commit, x.Dirty))));
@@ -273,9 +273,9 @@ public class GateEvidence
     private static readonly GateStep WholeGate = new("gate", null, null);
 
     /// <summary>One declared step's newest evidence (stoat#153): its Bobcat run under the step's tag or its
-    /// <c>stoat gate exec</c> run, whichever started later. A re-run replaces the step's last attempt
+    /// <c>critterstack gate exec</c> run, whichever started later. A re-run replaces the step's last attempt
     /// whichever channel saw it, so a step run again under exec after a failed Bobcat run reads the re-run.</summary>
-    /// <param name="Window">The <c>stoat gate exec</c> run that is this attempt or launched it, and the Bobcat runs that are this attempt:
+    /// <param name="Window">The <c>critterstack gate exec</c> run that is this attempt or launched it, and the Bobcat runs that are this attempt:
     /// what <see cref="GateFailures.Classify"/> reads to say what kind of red the step is (stoat#269).</param>
     private sealed record StepResult(GateStep Step, string State, int? ExitCode, DateTimeOffset At, string Source,
         Guid? RunId, string? Commit, bool Dirty, GateRun? Exec = null, IReadOnlyList<Bobcat.UnitRun>? Units = null,
@@ -324,7 +324,7 @@ public class GateEvidence
     /// </summary>
     /// <remarks>
     /// The newer attempt is the step's evidence, by start time since Bobcat records no finish. A tie is the
-    /// Bobcat run's: it knows which tests ran. That is also the wrapped case, <c>stoat gate exec --step</c>
+    /// Bobcat run's: it knows which tests ran. That is also the wrapped case, <c>critterstack gate exec --step</c>
     /// around a suite that reports to Bobcat, where the exec run starts first and the runs it launches after,
     /// so with an exec run only the runs started at or after it are its attempt: a unit an earlier attempt
     /// published, and this one did not, says nothing about this one. With no exec run every unit's latest
@@ -427,7 +427,7 @@ public class GateEvidence
         source = results.All(x => x.Source == "run") ? "run" : "exec";
         var latest = results.Max(x => x.At);
         var missing = declared.Where(x => results.All(r => r.Step.Id != x.Id)).Select(x => x.Id).ToList();
-        var by = source == "run" ? "in Bobcat runs" : "under stoat gate exec";
+        var by = source == "run" ? "in Bobcat runs" : "under critterstack gate exec";
 
         var abandoned = results.Where(x => x.State == "abandoned").ToList();
         if (abandoned.Count > 0)
@@ -439,7 +439,7 @@ public class GateEvidence
                 ? x.Units is not null
                     ? $"step {x.Step.Id} failed in Bobcat: {x.Reason}"
                     : $"step {x.Step.Id} failed its Bobcat run{(x.ExitCode is { } code ? $" (exit {code})" : "")}"
-                : $"step {x.Step.Id} {x.Exec!.DescribeExit()}")) + (source == "exec" ? " (stoat gate exec)" : ""), latest);
+                : $"step {x.Step.Id} {x.Exec!.DescribeExit()}")) + (source == "exec" ? " (critterstack gate exec)" : ""), latest);
 
         var mismatched = results.Where(x => x.State == "mismatch").ToList();
         if (mismatched.Count > 0)
@@ -522,7 +522,7 @@ public class GateEvidence
     /// <summary>Why an unfinished exec run no longer counts as running: the same sentence <see cref="Observed"/> gives the gate.</summary>
     private static string abandonedReason(GateRun exec, DateTimeOffset now)
         => exec.Gone
-            ? "never finished — its stoat gate exec process is gone"
+            ? "never finished — its critterstack gate exec process is gone"
             : $"started {Math.Round((now - exec.StartedAt).TotalHours)}h ago and never finished — its process is gone";
 
     /// <summary>
@@ -535,7 +535,7 @@ public class GateEvidence
         if (running.Count == 0) return null;
 
         var which = string.Join(", ", running.Select(x => $"{name(x)} (started {Claims.MachineResources.Took(now - x.StartedAt)} ago)"));
-        return $"the gate is still running here — {which} — and has no result until `stoat gate exec` / `gate run` prints its exit code: wait for it before you finish";
+        return $"the gate is still running here — {which} — and has no result until `critterstack gate exec` / `gate run` prints its exit code: wait for it before you finish";
     }
 
     /// <summary>What the agent asserted, when a person allowed assertions to decide this gate.</summary>
@@ -583,7 +583,7 @@ public sealed class GateEvidenceCache
 }
 
 /// <summary>
-/// Whether a <c>stoat gate exec</c> run's process is gone (stoat#107). Only a run on THIS machine that
+/// Whether a <c>critterstack gate exec</c> run's process is gone (stoat#107). Only a run on THIS machine that
 /// recorded its pid can be judged: a run elsewhere, or one recorded before pids were, is never called
 /// gone, because a probe that cannot see a process has learned nothing about it.
 /// </summary>

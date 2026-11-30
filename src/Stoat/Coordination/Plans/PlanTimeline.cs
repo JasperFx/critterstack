@@ -9,7 +9,7 @@ namespace Stoat.Coordination.Plans;
 /// <summary>One line of a plan's activity.</summary>
 /// <param name="Source"><c>plan</c> (authoring), <c>claim</c>, <c>gate</c> or <c>github</c>.</param>
 /// <param name="Provenance"><c>asserted</c> (a person or an agent said so) or <c>observed</c> (a poll or
-/// <c>stoat gate exec</c> saw it): the line says which, the way every event does.</param>
+/// <c>critterstack gate exec</c> saw it): the line says which, the way every event does.</param>
 /// <param name="Node">The node the line is about; null for the plan as a whole.</param>
 /// <param name="Session">The Claude Code session behind a claim, for the agent page's deep link.</param>
 /// <param name="Link">Where the thing lives, for an issue or a pull request.</param>
@@ -36,7 +36,7 @@ public record TimelineSources(
 
 /// <summary>
 /// The plan page's Activity (2026-10-15): one timeline, newest first, over the plan's own stream, its
-/// nodes' claims, their <c>stoat gate exec</c> runs and the GitHub observations of their issues and PRs.
+/// nodes' claims, their <c>critterstack gate exec</c> runs and the GitHub observations of their issues and PRs.
 /// <see cref="PlanHistory"/> answered "what happened to the plan document"; this answers "what
 /// happened on this plan", naming the node, the agent and the issue or PR on every line.
 /// </summary>

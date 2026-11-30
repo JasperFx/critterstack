@@ -219,8 +219,8 @@ describe('NodeDetailDialog', () => {
         kind: 'test-run-gate', status: 'running', ready: false, ref: null, openPrs: null, claimedBy: null, claimSession: null,
         detail: 'step postgres running in Bobcat runs — 1 of 3 steps passed',
         steps: [
-          { id: 'core', title: 'CoreTests', run: 'dotnet test --project src/CoreTests', state: 'passed', exitCode: 0, at: '2026-10-16T09:00:00Z', evidence: 'run', runId: FINISHED, rerun: 'stoat gate exec outbox/fix --step core -- dotnet test --project src/CoreTests' },
-          { id: 'postgres', title: null, run: 'dotnet test --project src/PostgresqlTests', state: 'running', exitCode: null, at: '2026-10-16T09:05:00Z', evidence: 'run', runId: RUNNING, rerun: 'stoat gate exec outbox/fix --step postgres -- dotnet test --project src/PostgresqlTests', progress: { runId: RUNNING, done: 5, total: 120, inFlight: 1, stalled: 0, longest: null } },
+          { id: 'core', title: 'CoreTests', run: 'dotnet test --project src/CoreTests', state: 'passed', exitCode: 0, at: '2026-10-16T09:00:00Z', evidence: 'run', runId: FINISHED, rerun: 'critterstack gate exec outbox/fix --step core -- dotnet test --project src/CoreTests' },
+          { id: 'postgres', title: null, run: 'dotnet test --project src/PostgresqlTests', state: 'running', exitCode: null, at: '2026-10-16T09:05:00Z', evidence: 'run', runId: RUNNING, rerun: 'critterstack gate exec outbox/fix --step postgres -- dotnet test --project src/PostgresqlTests', progress: { runId: RUNNING, done: 5, total: 120, inFlight: 1, stalled: 0, longest: null } },
           { id: 'docs', title: null, run: null, state: 'pending', exitCode: null, at: null, rerun: null },
         ],
         ...overrides,
@@ -253,7 +253,7 @@ describe('NodeDetailDialog', () => {
       expect(running.find('[data-testid="gate-progress"]').exists()).toBe(true)
       expect(running.find('.bm-gate-bar-count').text()).toBe('143 / 275')
       expect(running.find('[data-testid="gate-progress-split"]').text()).toBe('140 passed · 3 failed · 2 retried · 4 workers busy')
-      expect(running.find('[data-test="step-rerun"]').text()).toBe('stoat gate exec outbox/fix --step postgres -- dotnet test --project src/PostgresqlTests')
+      expect(running.find('[data-test="step-rerun"]').text()).toBe('critterstack gate exec outbox/fix --step postgres -- dotnet test --project src/PostgresqlTests')
 
       // A finished step keeps its result: its run card, its duration, and the gap its publisher admitted to.
       const finished = steps[0]!
@@ -265,7 +265,7 @@ describe('NodeDetailDialog', () => {
 
       // A step that declares no command gets the shape, not a command.
       expect(steps[2]!.find('[data-test="step-rerun"]').exists()).toBe(false)
-      expect(steps[2]!.text()).toContain('stoat gate exec outbox/fix --step docs -- <command>')
+      expect(steps[2]!.text()).toContain('critterstack gate exec outbox/fix --step docs -- <command>')
     })
 
     it('lists a card per unit for a step that ran a Bobcat Gate, the running unit with its own bar (stoat#167)', async () => {
@@ -332,8 +332,8 @@ describe('NodeDetailDialog', () => {
       answers = {
         detail: detail({
           node: gate({
-            status: 'failed', detail: 'step core exited 1 after 7s: error NETSDK1005 (stoat gate exec)',
-            steps: [{ id: 'core', title: null, run: 'dotnet test', state: 'failed', exitCode: 1, at: '2026-10-16T09:00:00Z', evidence: 'exec', reason: 'exited 1 after 7s: error NETSDK1005', durationMs: 7000, rerun: 'stoat gate exec outbox/fix --step core -- dotnet test' }],
+            status: 'failed', detail: 'step core exited 1 after 7s: error NETSDK1005 (critterstack gate exec)',
+            steps: [{ id: 'core', title: null, run: 'dotnet test', state: 'failed', exitCode: 1, at: '2026-10-16T09:00:00Z', evidence: 'exec', reason: 'exited 1 after 7s: error NETSDK1005', durationMs: 7000, rerun: 'critterstack gate exec outbox/fix --step core -- dotnet test' }],
           }),
         }),
         gitHub,
@@ -367,8 +367,8 @@ describe('NodeDetailDialog', () => {
       answers = {
         detail: detail({
           node: gate({
-            status: 'failed', detail: 'step core timed out (limit 20m) after 20m 0s (stoat gate exec)',
-            steps: [{ id: 'core', title: null, run: 'dotnet test', state: 'failed', exitCode: 137, at: '2026-10-16T09:00:00Z', evidence: 'exec', reason: 'timed out (limit 20m) after 20m 0s', durationMs: 1_200_000, timeout: '00:20:00', timedOut: true, rerun: 'stoat gate exec outbox/fix --step core --timeout 20m -- dotnet test' }],
+            status: 'failed', detail: 'step core timed out (limit 20m) after 20m 0s (critterstack gate exec)',
+            steps: [{ id: 'core', title: null, run: 'dotnet test', state: 'failed', exitCode: 137, at: '2026-10-16T09:00:00Z', evidence: 'exec', reason: 'timed out (limit 20m) after 20m 0s', durationMs: 1_200_000, timeout: '00:20:00', timedOut: true, rerun: 'critterstack gate exec outbox/fix --step core --timeout 20m -- dotnet test' }],
           }),
         }),
         gitHub,
@@ -379,7 +379,7 @@ describe('NodeDetailDialog', () => {
       expect(step.find('[data-test="step-state"]').text()).toBe('timed out')
       expect(step.classes()).toContain('is-timed-out')
       expect(step.find('[data-test="step-limit"]').text()).toBe('limit 20m')
-      expect(step.find('[data-test="step-rerun"]').text()).toBe('stoat gate exec outbox/fix --step core --timeout 20m -- dotnet test')
+      expect(step.find('[data-test="step-rerun"]').text()).toBe('critterstack gate exec outbox/fix --step core --timeout 20m -- dotnet test')
     })
 
     it('keeps a stale gate’s steps and says it is stale', async () => {

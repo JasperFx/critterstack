@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Stoat.Hosting.Setup;
 
-/// <summary>One hook an earlier <c>stoat setup</c> installed: an event, Claude Code's own name verbatim, an optional matcher,
+/// <summary>One hook an earlier <c>critterstack setup</c> installed: an event, Claude Code's own name verbatim, an optional matcher,
 /// and the shell command. A hook is identified by all three, so the same command under another event is someone else's.</summary>
 public record ManagedHook(string Event, string? Matcher, string Command, string Purpose)
 {
@@ -11,7 +11,7 @@ public record ManagedHook(string Event, string? Matcher, string Command, string 
         => Event == other.Event && Matcher == other.Matcher && Command == other.Command;
 }
 
-/// <summary>What <c>stoat setup</c> wrote, kept at <c>{claude config}/stoat/setup.json</c> so a later run can upgrade
+/// <summary>What <c>critterstack setup</c> wrote, kept at <c>{claude config}/stoat/setup.json</c> so a later run can upgrade
 /// it and <c>--uninstall</c> can take back exactly that and nothing else.</summary>
 public class SetupManifest
 {
@@ -72,7 +72,7 @@ public class SetupReport
 }
 
 /// <summary>
-/// The file half of <c>stoat setup</c> (stoat#174): the Stoat MCP server in a repository's <c>.mcp.json</c>, merged into
+/// The file half of <c>critterstack setup</c> (stoat#174): the Stoat MCP server in a repository's <c>.mcp.json</c>, merged into
 /// whatever is there and never clobbering it. It installs no hooks: the Claude Code hooks an earlier setup wrote into
 /// <c>settings.json</c> are taken back out, by its record.
 /// </summary>

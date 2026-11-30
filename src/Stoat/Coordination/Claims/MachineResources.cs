@@ -3,7 +3,7 @@ using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Claims;
 
-/// <summary>Something holding a machine resource (stoat#191): a node with a live claim, or with a <c>stoat gate exec</c> still running on this host.</summary>
+/// <summary>Something holding a machine resource (stoat#191): a node with a live claim, or with a <c>critterstack gate exec</c> still running on this host.</summary>
 /// <param name="Kind"><see cref="MachineActivity.Claim"/> or <see cref="MachineActivity.GateRun"/>: a gate run holds even after its claim is gone (stoat#204).</param>
 /// <param name="Who">The claim's agent, or the gate run's step.</param>
 public record MachineResourceHolder(string Plan, string Node, string Kind, string? Who, DateTimeOffset Since)
@@ -23,7 +23,7 @@ public record MachineResourceView(string Name, int Capacity, IReadOnlyList<Machi
 /// <see cref="PlanStatus.ForAll"/> stamps the wait and <see cref="ClaimHandler"/> and <see cref="GateHandler"/> refuse by the same answer.
 /// </summary>
 /// <remarks>
-/// A node holds a resource while it has a live claim, or while a <c>stoat gate exec</c> of it is still
+/// A node holds a resource while it has a live claim, or while a <c>critterstack gate exec</c> of it is still
 /// running on this host, whoever started it and whether or not a claim is left (stoat#204): a worker that exited with its gate still running
 /// must not hand the fleet to the next one. A gate run that is gone or abandoned holds nothing, by the probe the gate already uses.
 /// </remarks>

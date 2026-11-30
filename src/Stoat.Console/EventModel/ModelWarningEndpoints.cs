@@ -9,7 +9,7 @@ public record DismissModelWarningRequest(string Key, string? By, string? Reason)
 
 /// <summary>
 /// The Event Model's tool warnings (stoat#91), on the same open wire as the model itself: a person pipes a tool's
-/// <c>--json</c> here (<c>wolverine scaffold --json | stoat warnings push</c>, or curl), and the Event Model page and a
+/// <c>--json</c> here (<c>wolverine scaffold --json | critterstack warnings push</c>, or curl), and the Event Model page and a
 /// plan's slice cards read it back. Open, like <c>/api/event-model</c>: the producers are MIT tools, and the canvas the
 /// warnings sit beside is open.
 /// </summary>

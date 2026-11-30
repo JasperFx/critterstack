@@ -3,7 +3,7 @@ using Stoat.Coordination.Gates;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#154: the one duration grammar a step's <c>timeout:</c> and <c>stoat gate exec --timeout</c> share.</summary>
+/// <summary>stoat#154: the one duration grammar a step's <c>timeout:</c> and <c>critterstack gate exec --timeout</c> share.</summary>
 public class DurationsTests
 {
     [Theory]

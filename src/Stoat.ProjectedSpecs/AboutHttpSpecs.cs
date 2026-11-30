@@ -8,7 +8,7 @@ namespace Stoat.ProjectedSpecs;
 
 /// <summary>
 /// <c>GET /api/about</c>: the version and where the docs and release notes are. The About dialog reads it, and it is
-/// the route <c>stoat setup</c> asks to see whether a server answers.
+/// the route <c>critterstack setup</c> asks to see whether a server answers.
 /// </summary>
 [BobcatFeature("About Http"), BobcatScenario]
 public class AboutHttpSpecs(SpecHost spec) : HostedSpec(spec)

@@ -9,8 +9,8 @@ using Stoat.Hosting;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// <c>stoat gate run &lt;plan&gt;/&lt;node&gt; [--parallel N] [--step id]... [--url url]</c> (stoat#155): run every
-/// declared step of a test-run gate, each exactly as <c>stoat gate exec --step</c> runs it, at most N at once. On an issue or pr node
+/// <c>critterstack gate run &lt;plan&gt;/&lt;node&gt; [--parallel N] [--step id]... [--url url]</c> (stoat#155): run every
+/// declared step of a test-run gate, each exactly as <c>critterstack gate exec --step</c> runs it, at most N at once. On an issue or pr node
 /// (stoat#189) the steps are its repository's commit gates, or the gates <c>--step</c> names.
 /// </summary>
 /// <remarks>
@@ -40,7 +40,7 @@ public static class GateRunCommand
     /// <summary>How one step ended. <see cref="ExitCode"/> is null for a step that ran nothing.</summary>
     public record StepOutcome(string Step, string Verdict, int? ExitCode, TimeSpan Duration);
 
-    public const string Usage = "usage: stoat gate run [<plan>/<node>] [--parallel <n>] [--step <id>]... [--no-wait] [--url <stoat url>]";
+    public const string Usage = "usage: critterstack gate run [<plan>/<node>] [--parallel <n>] [--step <id>]... [--no-wait] [--url <critterstack url>]";
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "run";
 
@@ -68,7 +68,7 @@ public static class GateRunCommand
                 case "--url" when i + 1 < args.Count: url = args[++i]; break;
                 case "--no-wait": noWait = true; break;
                 case "--":
-                    errors.Add("gate run takes no command: it runs the gate's declared steps (use `stoat gate exec` for a command of your own)");
+                    errors.Add("gate run takes no command: it runs the gate's declared steps (use `critterstack gate exec` for a command of your own)");
                     i = args.Count;
                     break;
                 case var flag when flag.StartsWith("--", StringComparison.Ordinal): errors.Add($"unknown or incomplete option '{flag}'"); break;
@@ -104,7 +104,7 @@ public static class GateRunCommand
         var options = Parse(args, Environment.GetEnvironmentVariable, errors);
         if (options is null)
         {
-            foreach (var error in errors) System.Console.Error.WriteLine($"stoat gate run: {error}");
+            foreach (var error in errors) System.Console.Error.WriteLine($"critterstack gate run: {error}");
             System.Console.Error.WriteLine(Usage);
             return 2;
         }
@@ -124,14 +124,14 @@ public static class GateRunCommand
         var (node, refusal, primaryOnly) = await loadGateAsync(http, options);
         if (node is null)
         {
-            await log.WriteLineAsync($"stoat gate run: {refusal}");
+            await log.WriteLineAsync($"critterstack gate run: {refusal}");
             return 2;
         }
 
         var root = GitRemotes.FindRoot(directory) ?? directory;
         if (primaryOnly.FirstOrDefault(options.Steps.Contains) is { } primary && IsWorktree(root))
         {
-            await log.WriteLineAsync($"stoat gate run: {primary} runs only from the repository's primary checkout, and {root} is a worktree");
+            await log.WriteLineAsync($"critterstack gate run: {primary} runs only from the repository's primary checkout, and {root} is a worktree");
             return 2;
         }
 
@@ -140,7 +140,7 @@ public static class GateRunCommand
             var checkout = GitRemotes.SlugForRoot(root);
             if (!string.Equals(repository, checkout, StringComparison.OrdinalIgnoreCase))
             {
-                await log.WriteLineAsync($"stoat gate run: {gate} is {NotThisCheckout(repository, checkout)}");
+                await log.WriteLineAsync($"critterstack gate run: {gate} is {NotThisCheckout(repository, checkout)}");
                 return 2;
             }
         }
@@ -149,13 +149,13 @@ public static class GateRunCommand
         if (unknown.Count > 0)
         {
             await log.WriteLineAsync(
-                $"stoat gate run: {gate} declares no step {string.Join(", ", unknown.Select(x => $"'{x}'"))} (it declares {string.Join(", ", node.Steps.Select(x => x.Id))})");
+                $"critterstack gate run: {gate} declares no step {string.Join(", ", unknown.Select(x => $"'{x}'"))} (it declares {string.Join(", ", node.Steps.Select(x => x.Id))})");
             return 2;
         }
 
         var selected = node.Steps.Where(x => options.Steps.Count == 0 || options.Steps.Contains(x.Id)).ToList();
         await log.WriteLineAsync(
-            $"stoat: running {selected.Count} step{(selected.Count == 1 ? "" : "s")} of {gate}{(options.Parallel > 1 ? $", up to {options.Parallel} at once" : "")}: {string.Join(", ", selected.Select(x => x.Id))}");
+            $"critterstack: running {selected.Count} step{(selected.Count == 1 ? "" : "s")} of {gate}{(options.Parallel > 1 ? $", up to {options.Parallel} at once" : "")}: {string.Join(", ", selected.Select(x => x.Id))}");
 
         // With steps side by side their output would interleave mid-line; each line says whose it is. One at a time,
         // the output is the command's own, as `gate exec` prints it.
@@ -178,7 +178,7 @@ public static class GateRunCommand
                 catch (Exception e)
                 {
                     // gate exec answers for its own failures; anything past it still ends in the summary, never a lost step.
-                    lock (shared) log.WriteLine($"stoat gate run: step {selected[index].Id} could not be run: {e.Message}");
+                    lock (shared) log.WriteLine($"critterstack gate run: step {selected[index].Id} could not be run: {e.Message}");
                     outcomes[index] = new StepOutcome(selected[index].Id, "errored", 1, TimeSpan.Zero);
                 }
                 finally
@@ -199,7 +199,7 @@ public static class GateRunCommand
     {
         if (string.IsNullOrWhiteSpace(step.Run))
         {
-            lock (shared) log.WriteLine($"stoat gate run: step {step.Id} declares no run: command, so there is nothing to run — run it by hand with `stoat gate exec --step {step.Id} -- …`");
+            lock (shared) log.WriteLine($"critterstack gate run: step {step.Id} declares no run: command, so there is nothing to run — run it by hand with `critterstack gate exec --step {step.Id} -- …`");
             return new StepOutcome(step.Id, "not run (no run: command)", null, TimeSpan.Zero);
         }
 
@@ -207,7 +207,7 @@ public static class GateRunCommand
         var command = ShellWords.Split(step.Run, errors);
         if (errors.Count > 0 || command.Count == 0)
         {
-            lock (shared) log.WriteLine($"stoat gate run: step {step.Id}'s run: is not a command a shell could split ({string.Join("; ", errors)})");
+            lock (shared) log.WriteLine($"critterstack gate run: step {step.Id}'s run: is not a command a shell could split ({string.Join("; ", errors)})");
             return new StepOutcome(step.Id, "not run (unreadable run:)", 2, TimeSpan.Zero);
         }
 
@@ -236,7 +236,7 @@ public static class GateRunCommand
     {
         var width = outcomes.Select(x => x.Step.Length).DefaultIfEmpty(4).Max();
         var verdictWidth = outcomes.Select(x => x.Verdict.Length).DefaultIfEmpty(7).Max();
-        var lines = new List<string> { $"stoat: gate run {gate}" };
+        var lines = new List<string> { $"critterstack: gate run {gate}" };
         lines.AddRange(outcomes.Select(x => $"  {x.Step.PadRight(width)}  {x.Verdict.PadRight(verdictWidth)}  {GateOutput.Duration(x.Duration)}"));
         return string.Join(Environment.NewLine, lines);
     }
@@ -327,7 +327,7 @@ public static class GateRunCommand
         if (node.Kind != PlanNodeKind.TestRunGate)
             return (null, $"node '{options.NodeId}' is a {PlanWire.ToWire(node.Kind)} node — only a test-run gate has steps to run");
         if (node.Steps.Count == 0)
-            return (null, $"{gate} declares no steps — run its suite with `stoat gate exec {gate} -- <command>`");
+            return (null, $"{gate} declares no steps — run its suite with `critterstack gate exec {gate} -- <command>`");
 
         return (node, null);
     }

@@ -3,7 +3,7 @@ using Stoat.Coordination.Gates;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#121: the last lines a <c>stoat gate exec</c> command printed, kept so a failure says why.</summary>
+/// <summary>stoat#121: the last lines a <c>critterstack gate exec</c> command printed, kept so a failure says why.</summary>
 public class GateOutputTests
 {
     [Fact]

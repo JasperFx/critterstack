@@ -385,7 +385,7 @@ async function answer(): Promise<void> {
               </li>
             </ul>
             <div v-if="step.rerun" class="bm-nd-gate-rerun"><code data-test="step-rerun">{{ step.rerun }}</code></div>
-            <div v-else-if="!step.run" class="bm-nd-muted">declares no command — run it through <code>stoat gate exec {{ node.plan }}/{{ node.id }} --step {{ step.id }} -- &lt;command&gt;</code></div>
+            <div v-else-if="!step.run" class="bm-nd-muted">declares no command — run it through <code>critterstack gate exec {{ node.plan }}/{{ node.id }} --step {{ step.id }} -- &lt;command&gt;</code></div>
           </li>
         </ol>
       </section>

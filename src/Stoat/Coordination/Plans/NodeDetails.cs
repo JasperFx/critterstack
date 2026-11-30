@@ -40,7 +40,7 @@ public record NodeRecall(string? Repository, IReadOnlyList<RepositoryNote> Repos
 /// <param name="Unblocks">The nodes that depend on it directly, across plans (the card's leverage counts them transitively).</param>
 /// <param name="Questions">What the holder asked, oldest first, answered and open (stoat#114).</param>
 /// <param name="Notes">Every note a person left on it, oldest first (stoat#119).</param>
-/// <param name="GateRuns">A test-run gate's <c>stoat gate exec</c> runs, newest first (stoat#98).</param>
+/// <param name="GateRuns">A test-run gate's <c>critterstack gate exec</c> runs, newest first (stoat#98).</param>
 /// <param name="Timeline">This node's lines of the plan's Activity, newest first.</param>
 public record NodeDetailView(
     NodeStatusView Node,

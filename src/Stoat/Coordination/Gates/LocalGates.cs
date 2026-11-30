@@ -99,7 +99,7 @@ public static class LocalGates
             var other => (other, step.Reason)
         };
 
-        return new LocalGateView(gate.Name, gate.Command, gate.Role, gate.Primary, gate.StandsIn, state, $"stoat gate run {plan}/{nodeId} --step {gate.Name}",
+        return new LocalGateView(gate.Name, gate.Command, gate.Role, gate.Primary, gate.StandsIn, state, $"critterstack gate run {plan}/{nodeId} --step {gate.Name}",
             exec?.Commit, step.At, reason, gate.Timeout,
             step.Units?.Select(x => x is { State: "running" } && live?.Invoke(x.RunId) is { } unit ? x with { Progress = unit } : x).ToList(),
             step is { State: "running", RunId: { } run } ? live?.Invoke(run) : null);

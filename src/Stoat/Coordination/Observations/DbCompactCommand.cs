@@ -23,7 +23,7 @@ public class DbCompactInput : NetCoreInput
 }
 
 /// <summary>
-/// <c>stoat db-compact</c> (stoat#95): compact every observed stream to its snapshot plus its newest
+/// <c>critterstack db-compact</c> (stoat#95): compact every observed stream to its snapshot plus its newest
 /// <c>--keep</c> events, check each one still rebuilds to the snapshot the derivation reads, then
 /// <c>VACUUM</c> the file and say what it saved.
 /// </summary>

@@ -6,13 +6,13 @@ using Wolverine.Http;
 
 namespace Stoat.Coordination.Gates;
 
-/// <summary>What <c>stoat gate exec</c> posts when it starts a command. <c>RunId</c> is the
+/// <summary>What <c>critterstack gate exec</c> posts when it starts a command. <c>RunId</c> is the
 /// caller's, so a retried POST is recognised as the same run.</summary>
 /// <c>Wait</c> (stoat#191): hold the start while another node holds a machine resource this node uses, answering <c>wait</c> with who holds it.
 public record GateRunStartRequest(Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
     int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null);
 
-/// <summary>What <c>stoat gate exec</c> posts when the command exits: its exit code, how long it ran, and
+/// <summary>What <c>critterstack gate exec</c> posts when the command exits: its exit code, how long it ran, and
 /// the last lines it printed (stoat#121), which say why a failure failed and decide nothing. <c>TimeoutSeconds</c>
 /// is the limit the command was killed at (stoat#154), absent when it exited on its own.</summary>
 public record GateRunFinishRequest(int ExitCode, double? DurationSeconds = null, string? OutputTail = null, double? TimeoutSeconds = null);
@@ -22,7 +22,7 @@ public record GateResultRequest(bool Passed, string? By, string? Note);
 
 /// <summary>
 /// A test-run gate's own evidence over REST (stoat#98), every route under
-/// <c>/api/plans</c>. The run routes are what <c>stoat gate exec</c> calls; the result route is the
+/// <c>/api/plans</c>. The run routes are what <c>critterstack gate exec</c> calls; the result route is the
 /// twin of the <c>report_gate_result</c> MCP tool; the allow and re-verify routes are a person's, relayed over MCP only by the
 /// plan's live lead (stoat#244).
 /// </summary>

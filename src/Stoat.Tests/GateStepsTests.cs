@@ -203,7 +203,7 @@ public class GateStepsTests
         var node = gate(evidence(run("core", 0), timedOut));
 
         node.Status.ShouldBe("failed");
-        node.Detail.ShouldBe("step postgres timed out (limit 20m) after 20m 0s (stoat gate exec)");
+        node.Detail.ShouldBe("step postgres timed out (limit 20m) after 20m 0s (critterstack gate exec)");
         node.Steps!.Single(x => x.Id == "postgres").Reason.ShouldBe("timed out (limit 20m) after 20m 0s");
     }
 
@@ -293,7 +293,7 @@ public class GateStepsTests
         var node = gate(evidence(run("core", 0), run("postgres", 0)));
 
         node.Status.ShouldBe("waiting");
-        node.Detail.ShouldBe("2 of 3 steps passed under stoat gate exec; not run yet: docs");
+        node.Detail.ShouldBe("2 of 3 steps passed under critterstack gate exec; not run yet: docs");
         node.Steps!.Select(x => (x.Id, x.State)).ShouldBe([("core", "passed"), ("postgres", "passed"), ("docs", "pending")]);
     }
 
@@ -304,7 +304,7 @@ public class GateStepsTests
 
         node.Status.ShouldBe("done");
         node.Evidence.ShouldBe("exec");
-        node.Detail.ShouldStartWith("all 3 steps passed under stoat gate exec at abcdef1");
+        node.Detail.ShouldStartWith("all 3 steps passed under critterstack gate exec at abcdef1");
     }
 
     [Fact]
@@ -337,7 +337,7 @@ public class GateStepsTests
         var node = gate();
 
         node.Steps!.ShouldAllBe(x => x.State == "pending");
-        node.Detail.ShouldContain("run each of its 3 steps through `stoat gate exec epic/suite-green --step <id> -- <command>`");
+        node.Detail.ShouldContain("run each of its 3 steps through `critterstack gate exec epic/suite-green --step <id> -- <command>`");
     }
 
     // ------------------------------------------------------------------- live progress (memory, never stored)
@@ -398,8 +398,8 @@ public class GateStepsTests
         var node = gate();
 
         node.Steps!.Select(x => x.Rerun).ShouldBe([
-            "stoat gate exec epic/suite-green --step core -- dotnet test --project src/CoreTests",
-            "stoat gate exec epic/suite-green --step postgres -- dotnet test --project src/PostgresqlTests",
+            "critterstack gate exec epic/suite-green --step core -- dotnet test --project src/CoreTests",
+            "critterstack gate exec epic/suite-green --step postgres -- dotnet test --project src/PostgresqlTests",
             // A step that declares no command has no exact re-run; the prompt gives the shape instead.
             null
         ]);
@@ -427,7 +427,7 @@ public class GateStepsTests
 
         var core = gate(planYaml: withFlags).Steps!.Single();
 
-        core.Rerun.ShouldBe($"stoat gate exec epic/suite-green --step core{GateExec.Flags("src/Wolverine", new Dictionary<string, string> { ["DB"] = "postgres" }, TimeSpan.FromMinutes(20))} -- dotnet test --project src/CoreTests");
+        core.Rerun.ShouldBe($"critterstack gate exec epic/suite-green --step core{GateExec.Flags("src/Wolverine", new Dictionary<string, string> { ["DB"] = "postgres" }, TimeSpan.FromMinutes(20))} -- dotnet test --project src/CoreTests");
         core.Rerun.ShouldContain("--cwd src/Wolverine");
         core.Rerun.ShouldContain("--timeout 20m");
     }
@@ -490,7 +490,7 @@ public class GateStepsTests
 
         var core = node.Steps!.Single(x => x.Id == "core");
         core.State.ShouldBe("failed");
-        core.Reason.ShouldBe("never finished — its stoat gate exec process is gone");
+        core.Reason.ShouldBe("never finished — its critterstack gate exec process is gone");
     }
 
     private static NodeStatusView gateWithLiveRuns(GateEvidence? evidence, LiveRunProgress live, params BobcatRun[] runs)
@@ -681,7 +681,7 @@ public class GateStepsTests
         var node = gateWithoutSteps(null);
 
         node.Status.ShouldBe("waiting");
-        node.Detail.ShouldContain("stoat gate exec epic/suite-green -- <command>");
+        node.Detail.ShouldContain("critterstack gate exec epic/suite-green -- <command>");
         node.Detail.ShouldContain("BOBCAT_MONITOR_URL");
     }
 
@@ -735,7 +735,7 @@ public class GateStepsTests
     [Fact]
     public void a_newer_gate_exec_pass_outranks_an_older_failed_bobcat_run_on_the_same_step()
     {
-        // core failed its Bobcat run ten minutes ago, then was run again under stoat gate exec and passed.
+        // core failed its Bobcat run ten minutes ago, then was run again under critterstack gate exec and passed.
         var node = gateWithRuns(evidence(run("core", 0), run("postgres", 0), run("docs", 0)), stepRun("core", exitCode: 1, minutesAgo: 10));
 
         node.Status.ShouldBe("done");
@@ -758,7 +758,7 @@ public class GateStepsTests
     [Fact]
     public void a_bobcat_run_started_inside_a_gate_exec_wrapper_is_the_newer_of_the_two_and_decides_the_step()
     {
-        // `stoat gate exec --step core -- dotnet test …` records its exec run first, then the suite it starts
+        // `critterstack gate exec --step core -- dotnet test …` records its exec run first, then the suite it starts
         // reports to Bobcat under the step's tag seconds later: the Bobcat run is the newer, and it knows
         // which tests ran. Here the exec run started five minutes ago and the Bobcat run four.
         var node = gateWithRuns(evidence(run("core", 0), run("postgres", 0), run("docs", 0)), stepRun("core", exitCode: 1, minutesAgo: 4));

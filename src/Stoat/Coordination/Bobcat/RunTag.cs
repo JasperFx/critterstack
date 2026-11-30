@@ -2,7 +2,7 @@ namespace Stoat.Coordination.Bobcat;
 
 /// <summary>
 /// The string that says which plan node a Bobcat run belongs to — stamped on a run through Bobcat's
-/// <c>BOBCAT_RUN_TAG</c>, by <c>stoat gate exec</c> or by the session itself, and read back by a slice node's gate to
+/// <c>BOBCAT_RUN_TAG</c>, by <c>critterstack gate exec</c> or by the session itself, and read back by a slice node's gate to
 /// decide whose evidence it may believe (issue #29).
 /// </summary>
 /// <remarks>

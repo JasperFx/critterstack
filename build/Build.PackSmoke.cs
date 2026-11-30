@@ -14,8 +14,8 @@ using Nuke.Common;
 using Nuke.Common.IO;
 using Serilog;
 
-// `./build.sh PackSmoke` (stoat#174): the tool as a stranger gets it. Pack with the SPA embedded, install the package
-// from a local folder feed into a clean tool home, run `stoat setup --dry-run`, start the server, and ask the SPA, the
+// `./build.sh PackSmoke`: the tool as a stranger gets it. Pack with the SPA embedded, install the package
+// from a local folder feed into a clean tool home, run `critterstack setup --dry-run`, start the server, and ask the SPA, the
 // API and the MCP endpoint whether they answer.
 //
 // Everything a person's box carries is kept out of it, because each one has hidden a broken package before:
@@ -23,9 +23,9 @@ using Serilog;
 //     warm cache satisfies the install without reading the feed, so the gate passes while testing whatever was cached
 //     (CritterWatch #997, proven both ways there);
 //   - the install reads a nuget.config holding the folder feed and nothing else, so nuget.org cannot answer for it;
-//   - DOTNET_CLI_HOME, the Claude config folder, the repository and every Stoat data path are temp folders, so the
-//     smoke reads and writes nothing of the box's own Stoat, and its ports are free ones, never 5526/5527, which a live
-//     Stoat may own (CLAUDE.md, "Tests never bind 5525, 5526 or 5527").
+//   - DOTNET_CLI_HOME, the Claude config folder, the repository and every data path are temp folders, so the
+//     smoke reads and writes nothing of the box's own installed tool, and its ports are free ones, never 5526/5527, which
+//     a live server may own (CLAUDE.md, "Tests never bind 5525, 5526 or 5527").
 partial class Build
 {
     AbsolutePath SmokeFeed => RootDirectory / "artifacts" / "smoke-feed";
@@ -45,7 +45,7 @@ partial class Build
             // against a hollow package (publish.yml says the same).
             SmokeFeed.CreateOrCleanDirectory();
             run("dotnet", $"pack src/Stoat/Stoat.csproj -c Release -p:EmbedFrontend=true -o \"{SmokeFeed}\"", RootDirectory);
-            var package = SmokeFeed / $"Stoat.{version}.nupkg";
+            var package = SmokeFeed / $"critterstack.{version}.nupkg";
             Assert.FileExists(package, "the pack did not produce the version Directory.Build.props names");
             assertPackageEmbedsTheSpa(package);
 
@@ -64,14 +64,14 @@ partial class Build
 
     void installAndBoot(string version, string source)
     {
-        var cached = (AbsolutePath)Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) / ".nuget" / "packages" / "stoat" / version.ToLowerInvariant();
+        var cached = (AbsolutePath)Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) / ".nuget" / "packages" / "critterstack" / version.ToLowerInvariant();
         if (cached.DirectoryExists())
         {
             Log.Information("Evicting the cached {Path}", cached);
             cached.DeleteDirectory();
         }
 
-        var scratch = (AbsolutePath)Path.Combine(Path.GetTempPath(), "stoat-pack-smoke-" + Guid.NewGuid().ToString("N")[..8]);
+        var scratch = (AbsolutePath)Path.Combine(Path.GetTempPath(), "critterstack-pack-smoke-" + Guid.NewGuid().ToString("N")[..8]);
         Process server = null;
         try
         {
@@ -103,16 +103,16 @@ partial class Build
                 ["CLAUDE_CONFIG_DIR"] = claude,
             };
 
-            run("dotnet", $"tool install Stoat --version {version} --tool-path \"{tools}\" --configfile \"{config}\"", scratch, environment);
-            var stoat = tools / (OperatingSystem.IsWindows() ? "stoat.exe" : "stoat");
-            Assert.FileExists(stoat, "dotnet tool install put no stoat command in the tool path");
+            run("dotnet", $"tool install critterstack --version {version} --tool-path \"{tools}\" --configfile \"{config}\"", scratch, environment);
+            var tool = tools / (OperatingSystem.IsWindows() ? "critterstack.exe" : "critterstack");
+            Assert.FileExists(tool, "dotnet tool install put no critterstack command in the tool path");
             if (source == NuGetOrg)
             {
                 // What was restored is what is checked: the package nuget.org served. A --tool-path install keeps it
                 // in the tool path's own store, never in NUGET_PACKAGES.
                 var lower = version.ToLowerInvariant();
-                var restored = tools / ".store" / "stoat" / lower / "stoat" / lower / $"stoat.{lower}.nupkg";
-                Assert.FileExists(restored, "the install restored no Stoat package into the tool path's store");
+                var restored = tools / ".store" / "critterstack" / lower / "critterstack" / lower / $"critterstack.{lower}.nupkg";
+                Assert.FileExists(restored, "the install restored no critterstack package into the tool path's store");
                 assertPackageEmbedsTheSpa(restored);
             }
 
@@ -120,7 +120,7 @@ partial class Build
             var receiver = $"http://localhost:{freePort()}";
 
             // setup --dry-run: says what it would write, writes nothing, and knows no server answers at this address.
-            var setup = run(stoat, $"setup --dry-run --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
+            var setup = run(tool, $"setup --dry-run --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
             Assert.True(setup.Contains($"Stoat setup {version}"), "setup did not print its version");
             Assert.True(setup.Contains("Dry run: nothing was written."), "setup --dry-run did not say it wrote nothing");
             Assert.True(setup.Contains("+ mcpServers.stoat"), "setup --dry-run did not offer the MCP server entry");
@@ -145,7 +145,7 @@ partial class Build
             (scratch / "plans").CreateDirectory();
 
             var log = new StringBuilder();
-            server = start(stoat, "", scratch, serverEnvironment, log);
+            server = start(tool, "", scratch, serverEnvironment, log);
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             waitForAnswer(http, coordination + "/api/about", server, log);
@@ -168,13 +168,13 @@ partial class Build
             Assert.True(toolsList.Contains("claim_node") && toolsList.Contains("next_ready_nodes"), "MCP tools/list did not list the coordination tools");
 
             // And now setup against the running server, for real, into the scratch folders.
-            var wired = run(stoat, $"setup --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
+            var wired = run(tool, $"setup --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
             Assert.True(wired.Contains($"Server    {coordination}  answering") && wired.Contains($"Receiver  {receiver}  answering"),
                 "setup did not see the running server");
             Assert.FileExists(repo / ".mcp.json");
             Assert.FileExists(claude / "settings.json");
 
-            Log.Information("Smoke: Stoat {Version} installed from {Source}, set up, booted, and answered on SPA, API, receiver and MCP", version, source);
+            Log.Information("Smoke: critterstack {Version} installed from {Source}, set up, booted, and answered on SPA, API, receiver and MCP", version, source);
         }
         finally
         {

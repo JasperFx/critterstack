@@ -1,21 +1,21 @@
 <Project>
 
   <!--
-    Shared MSBuild properties for the Stoat source tree.
+    Shared MSBuild properties for the critterstack source tree (its projects are still named Stoat.*).
 
-    critterstack (formerly Stoat) is MIT, like Bobcat. Bobcat is the test framework (projected
-    specs + supervisor); critterstack is the AI-agent coordination tool. Stoat may depend on Bobcat; Bobcat must never depend on Stoat. Today
-    Stoat has NO compile-time dependency on Bobcat at all — it observes Bobcat over HTTP the
-    same way it observes GitHub and NuGet.
+    critterstack is MIT, like Bobcat. Bobcat is the test framework (projected specs + supervisor);
+    critterstack is the AI-agent coordination tool. critterstack may depend on Bobcat; Bobcat must
+    never depend on critterstack. Today it has NO compile-time dependency on Bobcat at all — it
+    observes Bobcat over HTTP the same way it observes GitHub and NuGet.
   -->
   <PropertyGroup>
-    <!-- 0.5.0 was the first published version and 0.6.0 the second; see docs/publishing.md
-         before shipping another. -->
+    <!-- The critterstack package has not been published yet (the version carries on from the
+         snapshot it started from); see docs/publishing.md before shipping one. -->
     <Version>0.6.0</Version>
 
     <Authors>Jeremy D. Miller</Authors>
     <Company>JasperFx Software</Company>
-    <Product>Stoat</Product>
+    <Product>critterstack</Product>
     <PackageProjectUrl>https://github.com/JasperFx/critterstack</PackageProjectUrl>
     <RepositoryUrl>https://github.com/JasperFx/critterstack</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

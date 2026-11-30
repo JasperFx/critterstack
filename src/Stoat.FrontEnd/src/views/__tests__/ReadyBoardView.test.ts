@@ -149,7 +149,7 @@ describe('ReadyBoardView', () => {
       stalled: true,
       headline: 'Nothing is running. To continue:',
       actions: [
-        { kind: 'go-ahead', title: 'Give a go-ahead', count: 2, items: [{ label: 'Bump Marten', node: 'bump-marten' }, { label: 'Start here', command: 'stoat gate run train/gate' }] },
+        { kind: 'go-ahead', title: 'Give a go-ahead', count: 2, items: [{ label: 'Bump Marten', node: 'bump-marten' }, { label: 'Start here', command: 'critterstack gate run train/gate' }] },
       ],
     }
     statuses = { ...statuses, train: { ...statuses.train!, needs: stalled } }

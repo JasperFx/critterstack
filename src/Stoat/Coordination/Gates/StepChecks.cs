@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace Stoat.Coordination.Gates;
 
 /// <summary>
-/// Is the command a <c>stoat gate exec --step</c> run recorded the one the step declares (stoat#122)?
+/// Is the command a <c>critterstack gate exec --step</c> run recorded the one the step declares (stoat#122)?
 /// </summary>
 /// <remarks>
 /// On the serverless-with-outbox run a step declared <c>-f net9.0</c> for a net10.0-only project. Two agents
@@ -34,7 +34,7 @@ public static class GateCommands
     public static string? Rerun(string correlation, GateStep step)
         => string.IsNullOrWhiteSpace(step.Run)
             ? null
-            : $"stoat gate exec {correlation} --step {step.Id}{GateExec.Flags(step.Cwd, step.Env, step.Timeout)} -- {step.Run}";
+            : $"critterstack gate exec {correlation} --step {step.Id}{GateExec.Flags(step.Cwd, step.Env, step.Timeout)} -- {step.Run}";
 }
 
 /// <summary>

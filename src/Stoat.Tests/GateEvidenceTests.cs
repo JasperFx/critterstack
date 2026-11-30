@@ -9,7 +9,7 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// stoat#98: a test-run gate's own evidence, and the order the derivation hears it in. A Bobcat run
-/// under the gate's tag, then <c>stoat gate exec</c>, then an agent's assertion where a person allowed
+/// under the gate's tag, then <c>critterstack gate exec</c>, then an agent's assertion where a person allowed
 /// one. Each refusal has a test named for the wrong answer it refuses.
 /// </summary>
 public class GateEvidenceTests
@@ -31,7 +31,7 @@ public class GateEvidenceTests
         var verdict = evidence(run("core", 0), run("postgres", 0)).Observed(Noon)!;
 
         verdict.Status.ShouldBe("done");
-        verdict.Detail.ShouldContain("2 steps (core, postgres) passed under stoat gate exec at abcdef1");
+        verdict.Detail.ShouldContain("2 steps (core, postgres) passed under critterstack gate exec at abcdef1");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class GateEvidenceTests
         var verdict = evidence(finished("http", 1, "Http.csproj : error NETSDK1005: Assets file doesn't have a target for 'net9.0'.\nBuild FAILED."))
             .Observed(Noon)!;
 
-        verdict.Detail.ShouldBe("http exited 1 after 7s: Http.csproj : error NETSDK1005: Assets file doesn't have a target for 'net9.0'. (stoat gate exec)");
+        verdict.Detail.ShouldBe("http exited 1 after 7s: Http.csproj : error NETSDK1005: Assets file doesn't have a target for 'net9.0'. (critterstack gate exec)");
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class GateEvidenceTests
         GateStep[] declared = [new("core", null, null), new("http", null, null)];
         var gate = evidence(run("core", 0), finished("http", 1, "Failed! - Failed: 2, Passed: 1265", seconds: 92));
 
-        gate.Observed(Noon, declared)!.Detail.ShouldBe("step http exited 1 after 1m 32s: Failed! - Failed: 2, Passed: 1265 (stoat gate exec)");
+        gate.Observed(Noon, declared)!.Detail.ShouldBe("step http exited 1 after 1m 32s: Failed! - Failed: 2, Passed: 1265 (critterstack gate exec)");
         gate.StepsAgainst(declared, Noon).Single(x => x.Id == "http").Reason.ShouldBe("exited 1 after 1m 32s: Failed! - Failed: 2, Passed: 1265");
         gate.StepsAgainst(declared, Noon).Single(x => x.Id == "core").Reason.ShouldBeNull();
     }
@@ -68,7 +68,7 @@ public class GateEvidenceTests
     [Fact]
     public void a_run_recorded_before_durations_falls_back_to_the_gap_between_its_events()
     {
-        evidence(run("core", 2)).Observed(Noon)!.Detail.ShouldBe("core exited 2 after 1m 0s (stoat gate exec)");
+        evidence(run("core", 2)).Observed(Noon)!.Detail.ShouldBe("core exited 2 after 1m 0s (critterstack gate exec)");
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public class GateEvidenceTests
         var gate = cache.For("epic", "suite-green")!;
         var verdict = gate.Observed(Noon)!;
         verdict.Status.ShouldBe("failed");
-        verdict.Detail.ShouldContain("its stoat gate exec process is gone");
+        verdict.Detail.ShouldContain("its critterstack gate exec process is gone");
 
         // ...and with the step declared, the step reads failed, which leaves the gate ready to run again.
         gate.ObservedSteps([new GateStep("core", null, null)], Noon, null, out _)!.Status.ShouldBe("failed");
@@ -346,6 +346,6 @@ public class GateEvidenceTests
 
         node.Status.ShouldBe("waiting");
         node.Detail.ShouldContain("BOBCAT_RUN_TAG=epic/suite-green");
-        node.Detail.ShouldContain("stoat gate exec epic/suite-green -- <command>");
+        node.Detail.ShouldContain("critterstack gate exec epic/suite-green -- <command>");
     }
 }

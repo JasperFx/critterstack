@@ -5,7 +5,7 @@ using Stoat.Hosting;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#98: how <c>stoat gate exec</c> reads its command line.</summary>
+/// <summary>stoat#98: how <c>critterstack gate exec</c> reads its command line.</summary>
 public class GateExecTests
 {
     private static GateExec.Options? parse(string line, Dictionary<string, string>? environment = null)
@@ -115,8 +115,8 @@ public class GateExecTests
         var (_, log, _, recording) = await execAsync("http", "exit 0");
 
         var runId = System.Text.Json.JsonDocument.Parse(recording.Bodies[0]).RootElement.GetProperty("runId").GetGuid();
-        log.ShouldContain($"stoat: step http for epic/suite-green is running (run {runId.ToString("N")[..8]}) — it has no result until this prints its exit code");
-        log.ShouldMatch(@"stoat: step http for epic/suite-green finished: passed after \d+s, exit code 0 — recorded");
+        log.ShouldContain($"critterstack: step http for epic/suite-green is running (run {runId.ToString("N")[..8]}) — it has no result until this prints its exit code");
+        log.ShouldMatch(@"critterstack: step http for epic/suite-green finished: passed after \d+s, exit code 0 — recorded");
     }
 
     [Fact]
@@ -125,8 +125,8 @@ public class GateExecTests
         var (exit, log, _, _) = await execAsync(null, "exit 4");
 
         exit.ShouldBe(4);
-        log.ShouldContain("stoat: a run for epic/suite-green is running (run ");
-        log.ShouldMatch(@"stoat: a run for epic/suite-green finished: failed \(exit 4\) after \d+s, exit code 4 — recorded");
+        log.ShouldContain("critterstack: a run for epic/suite-green is running (run ");
+        log.ShouldMatch(@"critterstack: a run for epic/suite-green finished: failed \(exit 4\) after \d+s, exit code 4 — recorded");
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public class GateExecTests
         exit.ShouldBe(1);
         log.ShouldContain("could not reach Stoat");
         log.ShouldNotContain("— recorded");
-        log.ShouldMatch(@"stoat: step http for epic/suite-green failed \(exit 1\) after \d+s — NOT recorded");
+        log.ShouldMatch(@"critterstack: step http for epic/suite-green failed \(exit 1\) after \d+s — NOT recorded");
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public class GateExecTests
             exit.ShouldBe(0);
             (await File.ReadAllTextAsync(Path.Combine(directory, "tag.txt"), TestContext.Current.CancellationToken)).ShouldBe("epic/suite-green/core|true");
             var said = log.ToString().Split('\n').Where(x => x.Contains("replaced")).ToList();
-            said.ShouldHaveSingleItem().ShouldBe("stoat gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with epic/suite-green/core, the tag Stoat stamps");
+            said.ShouldHaveSingleItem().ShouldBe("critterstack gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with epic/suite-green/core, the tag Stoat stamps");
 
             // The recorded command is the command as written, assignments and all, so it still matches the step's run:.
             var command = System.Text.Json.JsonDocument.Parse(recording.Bodies[0]).RootElement.GetProperty("command").GetString();
@@ -411,7 +411,7 @@ public class GateExecTests
         exit.ShouldBe(GateExec.TimeoutExitCode);
         clock.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20), "the sleep was killed, not waited out");
         log.ToString().ShouldContain("exceeded its 1s timeout — killed");
-        log.ToString().ShouldMatch(@"stoat: step slow for epic/suite-green finished: timed out \(limit 1s\) after \d+s, exit code 124 — recorded");
+        log.ToString().ShouldMatch(@"critterstack: step slow for epic/suite-green finished: timed out \(limit 1s\) after \d+s, exit code 124 — recorded");
 
         var finish = System.Text.Json.JsonDocument.Parse(recording.Bodies[1]).RootElement;
         finish.GetProperty("exitCode").GetInt32().ShouldBe(GateExec.TimeoutExitCode);

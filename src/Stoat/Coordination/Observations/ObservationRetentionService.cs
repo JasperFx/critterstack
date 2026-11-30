@@ -9,7 +9,7 @@ namespace Stoat.Coordination.Observations;
 /// By count, not by age. The compactor knows each stream's version without reading it and cannot
 /// know an event's timestamp without fetching it, which is exactly the read compacting exists to
 /// avoid. No <c>VACUUM</c> here: SQLite reuses the freed pages, so the file stops growing, and
-/// giving the space back needs the file to itself (<c>stoat db-compact</c>). A failure is logged and
+/// giving the space back needs the file to itself (<c>critterstack db-compact</c>). A failure is logged and
 /// waits for the next day; a missed compaction costs disk, never correctness.
 /// </remarks>
 public sealed class ObservationRetentionService : BackgroundService

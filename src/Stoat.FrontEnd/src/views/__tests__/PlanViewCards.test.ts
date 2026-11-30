@@ -42,7 +42,7 @@ const NODES: NodeStatus[] = [
     status: 'pr-open', ref: 'JasperFx/marten#3400', openPrs: [3401], checks: 'failure',
     checkCounts: { running: 1, passed: 3, failed: 1, total: 5 }, prs: [pr(3401)], merge: 'manual-review',
     claimedBy: 'claude', claimSession: 'sess-held', approvedForAgents: { by: 'jeremy', at: '2026-11-12T08:00:00Z' },
-    localGates: [{ name: 'CommitGate', command: './build.sh CommitGate', role: 'commit', primary: false, standsIn: false, state: 'passed', rerun: 'stoat gate run train/pr-issue', commit: 'abc1234', sentence: 'CommitGate passed on abc1234' }],
+    localGates: [{ name: 'CommitGate', command: './build.sh CommitGate', role: 'commit', primary: false, standsIn: false, state: 'passed', rerun: 'critterstack gate run train/pr-issue', commit: 'abc1234', sentence: 'CommitGate passed on abc1234' }],
     mergeOrder: { rank: 2, after: [{ node: 'pr-first', pr: 3399, url: 'https://github.com/JasperFx/marten/pull/3399' }], words: 'after #3399 (pr-first): this depends on it' },
     stance: 'moving', stanceWhy: 'an agent is on it',
   }),

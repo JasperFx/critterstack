@@ -141,7 +141,7 @@ public static class PlanEndpoints
     /// plan appends nothing. Null (a 404) for a plan that is not here, or one with no readable
     /// document to export.
     /// </summary>
-    /// <summary>Every skill the active plans' nodes use (stoat#185), so <c>stoat setup</c> can say which aren't installed here.</summary>
+    /// <summary>Every skill the active plans' nodes use (stoat#185), so <c>critterstack setup</c> can say which aren't installed here.</summary>
     [WolverineGet("/api/plans/skills")]
     public static async Task<IReadOnlyList<string>> Skills(IPlanReader plans, CancellationToken ct)
         => (await plans.LoadAsync(ct)).All()
@@ -149,7 +149,7 @@ public static class PlanEndpoints
             .SelectMany(x => x.Document!.Nodes.SelectMany(n => Plans.WorkerSkills.For(n, x.Document.Skills)))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
 
-    /// <summary>The folder feeds this server watches (stoat#218), by name: what <c>stoat setup</c> registers as NuGet sources on this machine.</summary>
+    /// <summary>The folder feeds this server watches (stoat#218), by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
     [WolverineGet("/api/plans/feeds")]
     public static IReadOnlyDictionary<string, string> Feeds(NuGet.NuGetFeeds feeds) => feeds.FolderFeeds();
 

@@ -4,7 +4,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Coordination.Claims;
 
 /// <summary>Something else at work on the machine, which an exclusive node waits for (stoat#221): a live claim, or a running
-/// <c>stoat gate exec</c> on this host.</summary>
+/// <c>critterstack gate exec</c> on this host.</summary>
 /// <param name="Kind"><c>claim</c> or <c>gate-run</c>.</param>
 /// <param name="Who">The claim's agent, or the gate run's step.</param>
 public record MachineActivity(string Plan, string Node, string Kind, string? Who)
@@ -36,7 +36,7 @@ public record MachineReservationView(string Plan, string Node, string Title, boo
 
 /// <summary>
 /// An exclusive node (stoat#221, <see cref="PlanNode.Exclusive"/>) keeps the machine to itself. Its own claim is refused until every
-/// other live claim and every running <c>stoat gate exec</c> on this host has finished; once it holds a live claim, no other claim is
+/// other live claim and every running <c>critterstack gate exec</c> on this host has finished; once it holds a live claim, no other claim is
 /// taken in any plan until it is done. Pure over every plan's statuses, so <see cref="PlanStatus.ForAll"/> stamps it and
 /// <see cref="ClaimHandler"/> refuses by the same answer.
 /// </summary>
@@ -74,7 +74,7 @@ public static class MachineReservation
 
     /// <summary>
     /// Everything at work on the machine except the one node: every live claim in every plan (its lease is its holder's word that it is
-    /// there), and every <c>stoat gate exec</c> run on this host that has not finished and is not gone.
+    /// there), and every <c>critterstack gate exec</c> run on this host that has not finished and is not gone.
     /// A gate run by hand counts: it is the load an exclusive node exists to keep away.
     /// </summary>
     public static IReadOnlyList<MachineActivity> Activity(IReadOnlyList<RegisteredPlan> plans, IReadOnlyDictionary<string, NodeStatusView> views,

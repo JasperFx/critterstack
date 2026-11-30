@@ -6,7 +6,7 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#122: a gate step's command is checked twice — against what <c>stoat gate exec</c> recorded running,
+/// stoat#122: a gate step's command is checked twice — against what <c>critterstack gate exec</c> recorded running,
 /// and, when it is written, against the plan's checkout. Each refusal has a test named for it.
 /// </summary>
 public class StepChecksTests : IDisposable

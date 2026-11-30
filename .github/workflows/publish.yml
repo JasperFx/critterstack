@@ -1,7 +1,7 @@
 name: publish
 
-# Publishes the Stoat NuGet package. There is exactly ONE: `Stoat`, the dotnet global tool —
-# Directory.Build.props sets IsPackable=false and only src/Stoat opts back in.
+# Publishes the critterstack NuGet package. There is exactly ONE: `critterstack`, the dotnet global tool
+# (its project is still src/Stoat) — Directory.Build.props sets IsPackable=false and only src/Stoat opts back in.
 #
 # The version lives in Directory.Build.props (<Version>); bump it there to cut a release, then
 # either push a matching `v*` tag or run this workflow from the Actions tab.
@@ -97,7 +97,7 @@ jobs:
       # --no-build it never runs, and neither does the guard that errors when dist/index.html is
       # missing. The result would be a tool package that serves no UI, and nothing would say so.
       #
-      # PackSmoke (stoat#174) packs, then installs that package from a folder feed into a clean tool home on a cold
+      # PackSmoke packs, then installs that package from a folder feed into a clean tool home on a cold
       # NuGet cache, runs `stoat setup --dry-run`, boots the server on free ports and asks the SPA, the API, the run
       # receiver and the MCP endpoint whether they answer. The push below takes the package it tested, from
       # artifacts/smoke-feed, so what ships is what booted.

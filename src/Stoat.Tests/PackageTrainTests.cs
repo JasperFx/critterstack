@@ -247,7 +247,7 @@ public class PackageTrainTests
         var mapped = withSource.Replace("</packageSourceMapping>", "<packageSource key=\"stoat-local\"><package pattern=\"*\" /></packageSource></packageSourceMapping>");
         NuGetSources.WhyNot(mapped, "/home/.nuget/NuGet", null, "/code/marten", "/feeds/local", "JasperFx").ShouldBeNull();
 
-        NuGetSources.WhyNot(MappedToNuGetOnly, "/home/.nuget/NuGet", null, "/code/marten", "/feeds/local", "JasperFx")!.ShouldContain("stoat setup");
+        NuGetSources.WhyNot(MappedToNuGetOnly, "/home/.nuget/NuGet", null, "/code/marten", "/feeds/local", "JasperFx")!.ShouldContain("critterstack setup");
     }
 
     [Fact]

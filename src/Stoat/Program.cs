@@ -21,17 +21,17 @@ using Wolverine;
 using Wolverine.Http;
 using Wolverine.SignalR;
 
-// `stoat gate exec` (stoat#98) wraps every gate command an agent runs, so it is answered before any
+// `critterstack gate exec` (stoat#98) wraps every gate command an agent runs, so it is answered before any
 // host is built: a process and two HTTP posts, not two bound ports and a daemon.
 if (Stoat.Coordination.Gates.GateExec.Matches(args)) return await Stoat.Coordination.Gates.GateExec.RunAsync(args);
 
-// `stoat gate run` (stoat#155) runs a gate's declared steps through that same wrapper, so it is answered here too.
+// `critterstack gate run` (stoat#155) runs a gate's declared steps through that same wrapper, so it is answered here too.
 if (Stoat.Coordination.Gates.GateRunCommand.Matches(args)) return await Stoat.Coordination.Gates.GateRunCommand.RunAsync(args);
 
-// `stoat warnings push` (stoat#91) hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
+// `critterstack warnings push` (stoat#91) hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
 if (Stoat.Hosting.WarningsPush.Matches(args)) return await Stoat.Hosting.WarningsPush.RunAsync(args);
 
-// `stoat setup` (stoat#174) writes two JSON files and asks two HTTP questions, so it needs no host either; answered
+// `critterstack setup` (stoat#174) writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
 // JasperFx command, so `stoat help` lists it.
 if (args is ["setup", ..]) return await JasperFx.CommandLine.CommandExecutor.ExecuteCommandAsync<Stoat.Hosting.Setup.SetupCommand>(args);
@@ -167,7 +167,7 @@ builder.Services.AddHostedService<PlanFileImportService>();
 builder.Services.AddHostedService<MemoryNarrowingBackfill>();
 
 // Observed streams are history nothing derives from (stoat#95), so they are compacted to their
-// snapshots once a day; `stoat db-compact` is the offline twin that also gives the space back.
+// snapshots once a day; `critterstack db-compact` is the offline twin that also gives the space back.
 builder.Services.AddSingleton<ObservationCompactor>();
 builder.Services.AddHostedService<ObservationRetentionService>();
 

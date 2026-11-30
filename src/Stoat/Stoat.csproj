@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!--
-    Stoat — the AI agent coordination tool, packaged as a dotnet tool (`dotnet stoat`):
-    ASP.NET + Wolverine + Wolverine.SignalR backend with the Vue SPA (src/Stoat.FrontEnd)
-    served embedded in a published build.
+    critterstack — the AI agent coordination tool for the Critter Stack, packaged as the dotnet
+    tool `critterstack` (package id `critterstack`; the project, its assembly and its namespaces
+    are still named Stoat): ASP.NET + Wolverine + Wolverine.SignalR backend with the Vue SPA
+    (src/Stoat.FrontEnd) served embedded in a published build.
 
     There is deliberately NO project or package reference to Bobcat, in either direction. Bobcat
     is MIT and must never depend on Stoat; keeping the dependency at ZERO rather than one-way
@@ -25,18 +26,21 @@
 
     <IsPackable>$(EmbedFrontend)</IsPackable>
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>stoat</ToolCommandName>
-    <Description>AI agent coordination for the Critter Stack: cross-repo dependency plans, GitHub and NuGet observation, agent claims, and MCP tools agents block on instead of polling.</Description>
+    <PackageId>critterstack</PackageId>
+    <ToolCommandName>critterstack</ToolCommandName>
+    <Description>critterstack: AI agent coordination for the Critter Stack. Cross-repo dependency plans, GitHub CI and NuGet observation, agent claims, and MCP tools agents block on instead of polling. It visualizes progress and never starts work itself.</Description>
 
     <!--
       The mark, rendered to PNG because NuGet does not accept SVG icons — the brand's own
       avatar-circle.svg is the source of truth (docs/BRAND.md), and this is a 128px export of
       it. Regenerate by rendering the SVG with qlmanage into a temp directory at 512, then
-      downsizing that PNG to 128 with sips into src/Stoat/stoat-icon-128.png.
+      downsizing that PNG to 128 with sips into src/Stoat/critterstack-icon-128.png.
+      ⚠️ The artwork is still the earlier stoat mark: a critterstack mark replaces the SVG and
+      this export together.
       128px because the badge stays legible there and the S has not dropped out yet (the brand's
       floor for the full badge is 24px; below that it is mark.svg, silhouette only).
     -->
-    <PackageIcon>stoat-icon-128.png</PackageIcon>
+    <PackageIcon>critterstack-icon-128.png</PackageIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -52,7 +56,7 @@
          qualifies its own. -->
     <ProjectReference Include="..\Stoat.Console\Stoat.Console.csproj" />
 
-    <None Include="stoat-icon-128.png" Pack="true" PackagePath="" />
+    <None Include="critterstack-icon-128.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
   <!--

@@ -4,7 +4,7 @@ using System.Xml.Linq;
 namespace Stoat.Hosting.Setup;
 
 /// <summary>
-/// The NuGet half of <c>stoat setup</c> (stoat#218): each folder feed Stoat watches registered as a source in the user's NuGet config, so a
+/// The NuGet half of <c>critterstack setup</c> (stoat#218): each folder feed Stoat watches registered as a source in the user's NuGet config, so a
 /// local pack restores in every checkout on this machine without a committed <c>nuget.config</c> naming a path on it. Ownership is by
 /// record, exactly like the hooks: <c>{claude}/stoat/nuget-setup.json</c> lists every entry setup added, a source a person added by hand is
 /// left as it is, and <c>--uninstall</c> takes back only what the record says setup wrote.

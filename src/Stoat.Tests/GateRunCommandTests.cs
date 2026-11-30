@@ -8,7 +8,7 @@ using Stoat.Hosting;
 
 namespace Stoat.Tests;
 
-/// <summary>stoat#155: <c>stoat gate run</c> runs a gate's declared steps through <c>gate exec</c>'s own path, N at once.</summary>
+/// <summary>stoat#155: <c>critterstack gate run</c> runs a gate's declared steps through <c>gate exec</c>'s own path, N at once.</summary>
 public class GateRunCommandTests
 {
     private static GateRunCommand.Options? parse(string line, Dictionary<string, string>? environment = null)
@@ -89,7 +89,7 @@ public class GateRunCommandTests
             [outcome("core", 0), new("postgres", "failed (exit 1)", 1, TimeSpan.FromSeconds(75))]);
 
         summary.Split(Environment.NewLine).ShouldBe([
-            "stoat: gate run epic/suite-green",
+            "critterstack: gate run epic/suite-green",
             "  core      passed           3s",
             "  postgres  failed (exit 1)  1m 15s"
         ]);
@@ -190,7 +190,7 @@ public class GateRunCommandTests
         stoat.Posts.First().Body.GetProperty("command").GetString().ShouldBe("/bin/sh -c exit 0");
         GateCommands.Matches("/bin/sh -c 'exit 0'", stoat.Posts.First().Body.GetProperty("command").GetString()).ShouldBeTrue();
 
-        log.ShouldContain("stoat: running 3 steps of epic/suite-green: core, http, docs");
+        log.ShouldContain("critterstack: running 3 steps of epic/suite-green: core, http, docs");
         log.ShouldMatch(@"\n  core  passed +\d+s");
         log.ShouldMatch(@"\n  http  failed \(exit 3\)  \d+s");
     }
@@ -250,7 +250,7 @@ public class GateRunCommandTests
         output.ShouldContain("[core] one\n");
         output.ShouldContain("[core] two\n");
         output.ShouldContain("[http] partial\n");
-        log.ShouldContain("[core] stoat: step core for epic/suite-green is running");
+        log.ShouldContain("[core] critterstack: step core for epic/suite-green is running");
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public class GateRunCommandTests
         var (exit, log, _, _) = await runAsync("schema: 1\nplan: epic\nnodes:\n  - id: suite-green\n    kind: test-run-gate\n", checkout.Root);
 
         exit.ShouldBe(2);
-        log.ShouldContain("epic/suite-green declares no steps — run its suite with `stoat gate exec epic/suite-green -- <command>`");
+        log.ShouldContain("epic/suite-green declares no steps — run its suite with `critterstack gate exec epic/suite-green -- <command>`");
     }
 
     [Fact]

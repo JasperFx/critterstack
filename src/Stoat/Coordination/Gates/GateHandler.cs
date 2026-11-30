@@ -7,7 +7,7 @@ namespace Stoat.Coordination.Gates;
 
 // [WriteModel] finds the stream on the command as {modelTypeName}Id.
 
-/// <summary><c>stoat gate exec</c> started a command against a gate (stoat#98).</summary>
+/// <summary><c>critterstack gate exec</c> started a command against a gate (stoat#98).</summary>
 /// <param name="Wait">The caller waits for room on a machine resource the node uses (stoat#191): when another node holds it, nothing is recorded
 /// and the answer says who holds it. False (an older <c>gate exec</c>, or <c>--no-wait</c>) records the start whatever holds it.</param>
 public record RecordGateRunStarted(string Plan, string NodeId, Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,

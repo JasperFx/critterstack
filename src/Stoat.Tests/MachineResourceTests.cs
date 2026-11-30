@@ -64,7 +64,7 @@ public class MachineResourceTests : IAsyncLifetime
     private Task<ReleaseResult> release(string plan, string node, string agent = "worker")
         => _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor(plan, node), agent), ct);
 
-    /// <summary>A gate run started on this host by this (live) process, as `stoat gate exec` records one.</summary>
+    /// <summary>A gate run started on this host by this (live) process, as `critterstack gate exec` records one.</summary>
     private async Task<(Guid RunId, GateCommandResult Result)> startGate(string plan, string node, bool wait = false)
     {
         using var self = Process.GetCurrentProcess();

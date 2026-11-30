@@ -1,6 +1,6 @@
 /**
  * What the Event Model's own tools could not decide (stoat#91): `wolverine scaffold --json` notices and
- * `bobcat import-event-model --json` callouts, pushed with `stoat warnings push`. A warning is cleared by fixing it and
+ * `bobcat import-event-model --json` callouts, pushed with `critterstack warnings push`. A warning is cleared by fixing it and
  * running the tool again, which is observed; a person can also dismiss one they checked and judged fine, which is kept
  * only while the tool still reports it.
  */

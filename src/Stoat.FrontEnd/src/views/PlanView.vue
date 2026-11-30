@@ -778,7 +778,7 @@ function evidenceTitle(evidence: string): string {
   return evidence === 'run'
     ? 'Observed: a Bobcat run under this gate\'s tag'
     : evidence === 'exec'
-      ? 'Observed: a command run through stoat gate exec, judged by its exit code'
+      ? 'Observed: a command run through critterstack gate exec, judged by its exit code'
       : 'Asserted: an agent\'s own word, which a person allowed to decide this gate. Not observed.'
 }
 

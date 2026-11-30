@@ -47,7 +47,7 @@ public static class GateFailures
 
     /// <summary>
     /// The kind of a red step, pure. <paramref name="state"/> is the step's own state (<c>failed</c>, <c>mismatch</c>, <c>abandoned</c>;
-    /// anything else has no failure). <paramref name="exec"/> is the <c>stoat gate exec</c> run that is this attempt, or wraps it;
+    /// anything else has no failure). <paramref name="exec"/> is the <c>critterstack gate exec</c> run that is this attempt, or wraps it;
     /// <paramref name="runs"/> are the Bobcat runs that are this attempt (or started inside the exec run's window).
     /// </summary>
     /// <remarks>

@@ -8,8 +8,8 @@ describe('proofLine', () => {
   it('a gate whose proof is dirty never shows a bare check', () => {
     expect(proofLine(gate)).toBe('proven at 96b9202 · dirty')
     expect(proofWarns(gate)).toBe(true)
-    expect(withProof(gate, 'all 1 steps passed under stoat gate exec')).toBe(
-      'proven at 96b9202 · dirty — all 1 steps passed under stoat gate exec',
+    expect(withProof(gate, 'all 1 steps passed under critterstack gate exec')).toBe(
+      'proven at 96b9202 · dirty — all 1 steps passed under critterstack gate exec',
     )
   })
 

@@ -95,7 +95,7 @@ public sealed class StoatObservationReader : IObservationReader
         var repositories = new RepositoryRegistry(
             (await session.Query<RepositoryRecord>().ToListAsync(ct)).Where(x => !x.Archived));
 
-        // A run whose stoat gate exec process is gone is abandoned now, not six hours from now (stoat#107).
+        // A run whose critterstack gate exec process is gone is abandoned now, not six hours from now (stoat#107).
         var machine = Environment.MachineName;
         var gates = new Gates.GateEvidenceCache(await session.Query<Gates.GateEvidence>().ToListAsync(ct), DateTimeOffset.UtcNow,
             run => Gates.GateRunLiveness.IsGone(run, machine, Gates.GateRunLiveness.IsAlive));

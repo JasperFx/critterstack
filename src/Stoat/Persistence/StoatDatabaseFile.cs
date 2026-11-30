@@ -24,7 +24,7 @@ public static class StoatDatabaseFile
 
     /// <summary>
     /// Checkpoint the WAL and rewrite the file. Needs the file to itself: <c>VACUUM</c> fails while
-    /// another connection holds a transaction, which is one reason <c>stoat db-compact</c> refuses to
+    /// another connection holds a transaction, which is one reason <c>critterstack db-compact</c> refuses to
     /// run beside a live server.
     /// </summary>
     public static async Task VacuumAsync(string connectionString, CancellationToken ct)

@@ -296,7 +296,7 @@ public record PlanNode
 
     /// <summary>
     /// A test-run gate's declared steps (stoat#99): what Stoat knows the gate consists of before
-    /// anyone claims it. With steps declared, <c>stoat gate exec</c> evidence proves the gate only when
+    /// anyone claims it. With steps declared, <c>critterstack gate exec</c> evidence proves the gate only when
     /// EVERY step has a passing run (<c>--step id</c>); without, one run speaks for the gate as before.
     /// Empty for every other kind.
     /// </summary>
@@ -355,12 +355,12 @@ public record PlanNode
 public readonly record struct PinBranch(string? Name, bool Implied);
 
 /// <summary>One step of a test-run gate (stoat#99). <see cref="Run"/> is the command that runs it,
-/// under <c>stoat gate exec --step {Id}</c> (what <c>stoat gate run</c> does); null when the step is a
+/// under <c>critterstack gate exec --step {Id}</c> (what <c>critterstack gate run</c> does); null when the step is a
 /// description only. <see cref="Title"/> is null unless the author gave one.</summary>
 /// <param name="Cwd">Where the command runs (stoat#154), relative to the repository root; null for the root.</param>
 /// <param name="Env">Environment the command gets on top of the agent's own (stoat#154), sorted by name; null for none.
 /// Never <c>BOBCAT_RUN_TAG</c>: Stoat stamps that itself as <c>{plan}/{node}/{step}</c>, and the parser refuses it.</param>
-/// <param name="Timeout">How long the command may run before <c>stoat gate exec</c> kills it and records a run that
+/// <param name="Timeout">How long the command may run before <c>critterstack gate exec</c> kills it and records a run that
 /// timed out (stoat#154); null for no limit.</param>
 public record GateStep(string Id, string? Title, string? Run, string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null)
 {

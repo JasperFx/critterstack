@@ -33,7 +33,7 @@ public record ObservationStores(
     /// </summary>
     public RepositoryRegistry Repositories { get; init; } = new([]);
 
-    /// <summary>Test-run gates' own evidence (stoat#98): <c>stoat gate exec</c> runs, observed, and
+    /// <summary>Test-run gates' own evidence (stoat#98): <c>critterstack gate exec</c> runs, observed, and
     /// asserted results, which decide a gate only where a person allowed them.</summary>
     public Gates.GateEvidenceCache Gates { get; init; } = new();
 
@@ -264,7 +264,7 @@ public record NodeStatusView(
     public Plans.PlanNote? PersonNote { get; init; }
 
     /// <summary>What decided a test-run gate's status: <c>run</c> (a Bobcat run under its tag),
-    /// <c>exec</c> (<c>stoat gate exec</c>), or <c>asserted</c> (an agent's word, allowed by a
+    /// <c>exec</c> (<c>critterstack gate exec</c>), or <c>asserted</c> (an agent's word, allowed by a
     /// person). Null for every other kind, and for a gate nothing has spoken for yet.</summary>
     public string? Evidence { get; init; }
 
@@ -282,7 +282,7 @@ public record NodeStatusView(
     /// unit, the same cards a step's units get.</summary>
     public IReadOnlyList<Gates.GateUnitView>? Units { get; init; }
 
-    /// <summary>The one clean commit a done test-run gate's <c>stoat gate exec</c> evidence passed on
+    /// <summary>The one clean commit a done test-run gate's <c>critterstack gate exec</c> evidence passed on
     /// (<see cref="Gates.GateVerdict.ProvenAt"/>, stoat#111); null otherwise, and always null for a gate a
     /// Bobcat run decided.</summary>
     public string? ProvenAt { get; init; }
@@ -1254,7 +1254,7 @@ public static class PlanStatus
 
     /// <summary>
     /// A gate's status from the strongest evidence that speaks for it (stoat#98): a Bobcat run under
-    /// its tag, then <c>stoat gate exec</c>, then an agent's assertion where a person allowed one.
+    /// its tag, then <c>critterstack gate exec</c>, then an agent's assertion where a person allowed one.
     /// The newest answer at the strongest level wins, and a weaker level is heard only when no
     /// stronger one has spoken — a green exec run never outvotes a red Bobcat run.
     /// </summary>
@@ -1393,7 +1393,7 @@ public static class PlanStatus
         // nothing: one stray un-suffixed run used to turn a gate of red or unrun steps green.
         var unassigned = run is not null ? $"; {unassignedRun(correlation, run)}" : "";
 
-        // stoat gate exec is a second, independent observation: it answers even when Bobcat cannot,
+        // critterstack gate exec is a second, independent observation: it answers even when Bobcat cannot,
         // because it never needed Bobcat to see the run.
         if (node.Steps.Count > 0)
         {
@@ -1447,8 +1447,8 @@ public static class PlanStatus
 
         // A gate with steps is proven per step, so its tag is each step's: the bare one would make a run that counts for nothing.
         var how = node.Steps.Count > 0
-            ? $"no step run observed — run each of its {node.Steps.Count} steps through `stoat gate exec {correlation} --step <id> -- <command>`, which sets the tag and the monitor, or launch each step's suite with BOBCAT_RUN_TAG={correlation}/<step> and {MonitorHint}"
-            : $"no run observed — run it through `stoat gate exec {correlation} -- <command>`, which sets the tag and the monitor, or launch the suite with BOBCAT_RUN_TAG={correlation} and {MonitorHint}";
+            ? $"no step run observed — run each of its {node.Steps.Count} steps through `critterstack gate exec {correlation} --step <id> -- <command>`, which sets the tag and the monitor, or launch each step's suite with BOBCAT_RUN_TAG={correlation}/<step> and {MonitorHint}"
+            : $"no run observed — run it through `critterstack gate exec {correlation} -- <command>`, which sets the tag and the monitor, or launch the suite with BOBCAT_RUN_TAG={correlation} and {MonitorHint}";
         return bare(node, "waiting", correlation, $"{how}{unassigned}{unheard}") with { Steps = steps };
     }
 

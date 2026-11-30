@@ -30,7 +30,7 @@ public class MonitorTargetsTests
     [Fact]
     public void the_receiver_is_never_listed_twice()
     {
-        // A process that inherited the list and then runs `stoat gate exec` composes it again.
+        // A process that inherited the list and then runs `critterstack gate exec` composes it again.
         var once = MonitorTargets.Compose(null, Receiver);
         MonitorTargets.Compose(once, Receiver).ShouldBe(once);
         MonitorTargets.Compose("http://localhost:5527/", Receiver).ShouldBe("http://localhost:5527");

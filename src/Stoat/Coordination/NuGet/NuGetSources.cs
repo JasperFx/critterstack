@@ -4,7 +4,7 @@ namespace Stoat.Coordination.NuGet;
 
 /// <summary>
 /// Whether a restore in a checkout can see a folder feed (stoat#218), read from the NuGet config files the way NuGet reads them, pure. The
-/// feed is registered machine-wide by <c>stoat setup</c>, never in a committed <c>nuget.config</c>; a repository whose own config clears the
+/// feed is registered machine-wide by <c>critterstack setup</c>, never in a committed <c>nuget.config</c>; a repository whose own config clears the
 /// inherited sources, or maps packages to sources, hides it, and a pin moved to a version nothing can restore is a broken build.
 /// </summary>
 /// <remarks>
@@ -32,7 +32,7 @@ public static class NuGetSources
         {
             return repoConfig?.Clears == true
                 ? $"the checkout's nuget.config clears the inherited sources and does not list {folder}"
-                : $"{folder} is not a NuGet source on this machine: run `stoat setup` to register it";
+                : $"{folder} is not a NuGet source on this machine: run `critterstack setup` to register it";
         }
 
         var mapping = repoConfig?.Mapping ?? userConfig?.Mapping;
@@ -94,7 +94,7 @@ public static class NuGetSources
             ? Directory.EnumerateFiles(root).FirstOrDefault(x => string.Equals(Path.GetFileName(x), "nuget.config", StringComparison.OrdinalIgnoreCase))
             : null;
 
-    /// <summary>The user's NuGet config, where <c>stoat setup</c> registers a folder feed.</summary>
+    /// <summary>The user's NuGet config, where <c>critterstack setup</c> registers a folder feed.</summary>
     public static string UserConfigPath()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "NuGet", "NuGet.Config");
 }

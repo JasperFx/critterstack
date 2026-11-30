@@ -479,7 +479,7 @@ onBeforeUnmount(() => {
           reported {{ new Date(source.reportedAt).toLocaleString() }}
         </div>
         <p class="bm-em-hint">
-          Fix a warning (the flag or line it names, or the code) and run the tool again with <code>--json | stoat warnings push</code>:
+          Fix a warning (the flag or line it names, or the code) and run the tool again with <code>--json | critterstack warnings push</code>:
           what it no longer reports is gone.
         </p>
         <el-checkbox v-model="showDismissed" size="small">show dismissed</el-checkbox>

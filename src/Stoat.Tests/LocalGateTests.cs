@@ -41,7 +41,7 @@ public class LocalGateTests
 
         view.State.ShouldBe(LocalGateStates.Passed);
         view.Sentence.ShouldBe("CommitGate passed on abc1234");
-        view.Rerun.ShouldBe("stoat gate run p/n --step CommitGate");
+        view.Rerun.ShouldBe("critterstack gate run p/n --step CommitGate");
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public class LocalGateRecordTests : IAsyncLifetime
     }
 }
 
-/// <summary><c>stoat gate run</c> on an issue node: its repository's gates, with the rule about the primary checkout.</summary>
+/// <summary><c>critterstack gate run</c> on an issue node: its repository's gates, with the rule about the primary checkout.</summary>
 public class GateRunOnAnIssueTests
 {
     private const string Yaml = """

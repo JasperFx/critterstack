@@ -140,7 +140,7 @@ public class RepositoryTools
         "run and not a CI workflow: it is local, repo-specific, and Stoat never runs it. An agent " +
         "working a node reports running one through report_node_step's gate field, which is how " +
         "the agent view shows what is and is not complete. With a role, it is run on a node's work: a " +
-        "commit gate through `stoat gate run`, proved on the commit it ran on. Only a person lets a gate " +
+        "commit gate through `critterstack gate run`, proved on the commit it ran on. Only a person lets a gate " +
         "stand in for CI, and changing its command takes that back. Re-declaring a gate by name replaces it.")]
     public static async Task<string> DeclareRepositoryGate(
         IMessageBus bus,

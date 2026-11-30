@@ -8,7 +8,7 @@ namespace Stoat.Coordination.Gates;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>stoat gate run --parallel</c> runs a gate's steps at once, and every step's start and finish is an append
+/// <c>critterstack gate run --parallel</c> runs a gate's steps at once, and every step's start and finish is an append
 /// to the ONE stream <c>gate/{plan}/{node}</c>. Two steps finishing in the same instant both fetch the stream at
 /// version n and both append n+1: the second save is refused as a concurrency conflict (the first start on a new
 /// stream races the same way, as a stream-id collision). Before this the route answered 500, and

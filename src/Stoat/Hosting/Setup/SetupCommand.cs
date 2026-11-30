@@ -30,7 +30,7 @@ public class SetupInput
 }
 
 /// <summary>
-/// <c>stoat setup</c> (stoat#174): after <c>dotnet tool install -g Stoat</c>, one command wires a machine and a
+/// <c>critterstack setup</c> (stoat#174): after <c>dotnet tool install -g critterstack</c>, one command wires a machine and a
 /// repository. The Stoat MCP server goes into the repository's <c>.mcp.json</c> (see <see cref="ClaudeSetup"/>), and then
 /// it says whether a server answers and what to do next. It installs no Claude Code hooks, and takes out the ones an earlier
 /// setup wrote.
@@ -209,7 +209,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             output.WriteLine();
             output.WriteLine("Stoat is not running. Start it in its own terminal with:");
             output.WriteLine();
-            output.WriteLine("    stoat");
+            output.WriteLine("    critterstack");
             output.WriteLine();
             output.WriteLine($"It serves the UI, the API and the MCP endpoint on {StoatHostUrls.Coordination} and receives Bobcat runs on {RunReceiver.DefaultUrl}.");
             if (!sameAddress(probe.CoordinationUrl, StoatHostUrls.Coordination) || !sameAddress(probe.ReceiverUrl, RunReceiver.DefaultUrl))
@@ -229,11 +229,11 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
     {
         output.WriteLine("Next:");
         var step = 1;
-        if (!probe.Coordination) output.WriteLine($"  {step++}. Start the server: stoat");
+        if (!probe.Coordination) output.WriteLine($"  {step++}. Start the server: critterstack");
         output.WriteLine($"  {step++}. Restart Claude Code in this repository so it reads .mcp.json, and approve the \"{ClaudeSetup.ServerName}\" MCP server when it asks.");
         output.WriteLine($"  {step++}. Open {options.CoordinationUrl} for the ready board, plans and memories.");
         output.WriteLine($"  {step}. Point your agent at a plan: https://stoat.jasperfx.net/guide/first-agent");
         output.WriteLine();
-        output.WriteLine("Run setup again after an upgrade; it changes only what it wrote. stoat setup --uninstall takes it back out.");
+        output.WriteLine("Run setup again after an upgrade; it changes only what it wrote. critterstack setup --uninstall takes it back out.");
     }
 }
