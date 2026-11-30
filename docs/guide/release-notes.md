@@ -25,6 +25,11 @@ of its gate steps or a step its holder declared, with a live bar and a link to t
 reports; the plan's Activity carries the claim's steps and each run's start and finish, with the live count while it runs
 and a **runs** filter; and a run starting, moving or finishing for a node is pushed to the page as activity on that node.
 
+**The Event Model import moves here** (critterstack#6). `critterstack import-event-model` is `bobcat import-event-model`
+with the same flags and `--json` callout codes, and `critterstack model import <board> --project <app>` runs the import,
+then the application's own `write-specs` and `scaffold`, stopping at the first that fails. See
+[Importing a board](/guide/event-model#importing-a-board).
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
@@ -55,7 +60,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
 ### The surface
 
 - **Commands**: `critterstack` (the server), `critterstack setup`, `critterstack gate exec`, `critterstack gate run`,
-  `critterstack warnings push` and `critterstack db-compact`.
+  `critterstack warnings push`, `critterstack import-event-model`, `critterstack model import` and `critterstack db-compact`.
 - **84 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. critterstack

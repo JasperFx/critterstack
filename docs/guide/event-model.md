@@ -17,7 +17,7 @@ system**, and merged.
 
 | Producer | What it knows |
 |---|---|
-| **A running Wolverine application** | Its handler chains and HTTP routes (commands, handlers, emitted events, messages, read models), plus any slices declared in code ahead of their implementation, such as the ones `bobcat import-event-model` writes. |
+| **A running Wolverine application** | Its handler chains and HTTP routes (commands, handlers, emitted events, messages, read models), plus any slices declared in code ahead of their implementation, such as the ones `critterstack import-event-model` writes. |
 | **The store** | One `View` slice per registered projection, named after the document type, carrying the events it really applies. |
 | **A Bobcat spec assembly** | The slices its specs are bound to (`[BobcatSpec]`, `[BobcatSlice]`) and the specifications bound to each. |
 
@@ -45,22 +45,10 @@ when it is running:
 bobcat watch-event-model src/MyApp
 ```
 
-**From an [eventmodelers.ai](https://eventmodelers.ai) board export**, with Bobcat's free tool. The
-import writes the model into your codebase as C# (stub types and a model definition per chapter,
-and with `--specs` a spec per board example), so it reaches critterstack the next time the application
-pushes its model:
-
-```bash
-bobcat import-event-model board.yaml --model MyApp --namespace MyApp --out ./src/MyApp --specs
-```
-
-`--model` must be the application's Wolverine service name, or the imported model and the running
-application show as two models.
-
-**Review what it wrote before editing it.** How a board splits into slices, aggregates and stream
-starts is a set of reported guesses, and a wrong guess should be a one-line fix in the generated
-model rather than a re-import. Pipe its `--json` report to critterstack to keep those guesses in view
-([below](#what-the-tools-could-not-decide)).
+**From a board export**, with `critterstack import-event-model`. The import writes the model into your codebase as C#:
+stub types in `Features/{Chapter}/{Slice}.cs` and an `EventModelDefinition` per chapter. It reaches critterstack the next
+time the application pushes its model. See [Importing a board](#importing-a-board) for the command, and for
+`critterstack model import`, which runs the import, the specs and the scaffold in one go.
 
 **From a spec run**: a Bobcat run publishes its spec assembly's half of the model to every address
 in `BOBCAT_MONITOR_URL`, under a source named for the assembly. Like the run itself, this never
@@ -86,6 +74,132 @@ A flagged half is **still merged**. A host export is often pushed far less often
 still the most authoritative half there is, so dropping a half is never automatic. **Remove** takes one out
 (`DELETE /api/event-model/{source}?name={model}`), and its producer's next push brings it back.
 
+## Importing a board
+
+<!-- JEREMY: why the import lives in critterstack. Draft: "The import writes code into a project, so it must not need
+that project to compile; and what it writes is JasperFx.Events Event Model definitions, so it is Critter Stack
+specific. It moved here from Bobcat (`bobcat import-event-model`), which keeps the library that reads and writes
+the stubs, because `write-specs` reads those stubs too." -->
+
+### `critterstack import-event-model`
+
+```bash
+critterstack import-event-model board.json --model MyApp --namespace MyApp --out ./src/MyApp
+```
+
+Reads a board export and writes C# into `--out`. The input is any of:
+
+- an [eventmodelers.ai](https://eventmodelers.ai) export (a board backup or a `config.json`)
+- an emlang model (YAML)
+- a dcb.events Playground model (JSON)
+- an ESDM document, or a directory of `*.esdm.yaml` documents read as one model
+
+| Flag | |
+|---|---|
+| `-m`, `--model <name>` | Model name. Defaults to the file name. It must be the application's Wolverine service name, or the imported model and the running application show as two models. |
+| `-n`, `--namespace <ns>` | Namespace of the stubs and definitions. Defaults to the model name. |
+| `-o`, `--out <dir>` | Directory written to, normally the application project. Defaults to the input's directory. Created when missing. |
+| `--chapter <A> <B>` | Import only these chapters. The rest of the board is still read. |
+| `--aggregate <Slice=Type>…` | The aggregate a slice decides against, over the inferred one. |
+| `--starts-stream <Slice=Type>…` | The aggregate whose stream a slice starts, over the inference. |
+| `--strong-typed-ids` | A `readonly record struct {Aggregate}Id(Guid Value)` per aggregate, in `Identities.cs`, used for every identity member and `IdentifiedBy`. |
+| `--single-definition` | One `EventModelDefinition` for the whole model instead of one per chapter. |
+| `-f`, `--force` | Overwrite existing files. Without it an existing file is merged into: new slices and types are added and nothing already there changes. |
+| `--json` | Write the import to stdout as JSON (below) instead of the text report. |
+| `-u`, `--url <url>` | Push the assembled model to a console, such as critterstack's own `http://localhost:5525`. |
+
+The exit code is 0 when the import wrote its files (and the push, with `--url`, was taken), and 1 otherwise: a missing
+file, a file of no known shape, a curated `.emodel.yaml` (no longer read), a malformed `--aggregate` or
+`--starts-stream`, a `--chapter` the board does not have, or a push the console refused.
+
+The flags, their short forms and the `--json` body are the ones `bobcat import-event-model` had, so a script that ran
+the Bobcat command runs this one with the verb changed. `bobcat import-event-model` keeps working for now; the
+next Bobcat release names this command when it runs, and the one after removes it.
+
+**Review what it wrote before editing it.** Every inferred aggregate and stream start is reported with a ⚠ line, and
+corrected with a one-line edit in the generated `{Chapter}Model.cs` or with the override flag the line names, never by
+a re-import.
+
+#### `--json`
+
+```json
+{
+  "model": "Shop",
+  "callouts": [
+    {
+      "slice": "PlaceOrder",
+      "code": "stream-start-unknown",
+      "aggregates": ["Order"],
+      "message": "⚠ no example says whether it starts the Order stream, so it is assumed to append to one.",
+      "evidence": { "events": ["OrderPlaced"], "examples": [] },
+      "override": "--starts-stream PlaceOrder=Order"
+    }
+  ],
+  "report": ["chapter 'Ordering': Command slice 'PlaceOrder'.", "…"],
+  "files": [{ "path": "/src/Shop/Features/Ordering/PlaceOrder.cs", "mode": "write" }]
+}
+```
+
+Each callout's `code` is stable. `override` is the flag that settles it; a project or merge callout carries `file`,
+`fix`, `type`, `field` or `roles` instead. A file's `mode` is `write`, `merge` (an existing file the import added to)
+or `kept` (an existing file with nothing to add). Pipe it to `critterstack warnings push` to keep the callouts in view
+([below](#what-the-tools-could-not-decide)).
+
+### `critterstack model import`
+
+```bash
+critterstack model import board.json --project ./src/MyApp --model MyApp --store marten
+```
+
+Runs three steps, in order, and stops at the first that fails:
+
+1. the import, as `critterstack import-event-model`, into the project's directory (or `--out`)
+2. `dotnet run --project <project> -- write-specs <board> …`: the application's own command, from
+   `WolverineFx.Bobcat.EventModel`, which writes a spec per board example and the spec project
+3. `dotnet run --project <project> -- scaffold`: the application's own command, which writes the handlers the model
+   declares and the code lacks
+
+Steps 2 and 3 run as child processes in the application, so the application must reference
+`WolverineFx.Bobcat.EventModel` and end `Program.cs` with `return await app.RunJasperFxCommands(args);`.
+critterstack runs nothing else: it starts no agent session and claims nothing.
+
+It takes every flag `import-event-model` takes, and hands `write-specs` the ones given (`--model`, `--namespace`,
+`--out`, `--chapter`, `--aggregate`, `--starts-stream`, `--strong-typed-ids`, `--single-definition`, `--force`), since
+`write-specs` re-reads the board and must place each example the same way. Its own:
+
+| Flag | |
+|---|---|
+| `-p`, `--project <app>` | The application project, a directory or its `.csproj`. Required. |
+| `--store <marten\|polecat\|fisher>` | Handed to `write-specs`: how the spec project's test host runs the async daemon. |
+| `--acts <board\|http\|message>` | Handed to `write-specs`: how a command example's act is written. |
+| `--dry-run` | Print the three commands, and run none of them. |
+| `--json` | Hand `--json` to each step and write one JSON object (below) instead of their text. |
+
+The exit code is 0 when all three steps passed. Otherwise it is the failing step's own: 1 for the import, and
+whatever `dotnet run` returned for `write-specs` or `scaffold`. Without `--json` each step's output goes to the terminal
+as it runs, under a `==> 2/3 …` line naming the command.
+
+With `--json`:
+
+```json
+{
+  "exitCode": 0,
+  "failedStep": null,
+  "steps": [
+    { "step": "import", "command": "critterstack import-event-model …", "exitCode": 0, "output": { "model": "MyApp", "callouts": [] } },
+    { "step": "write-specs", "command": "dotnet run --project ./src/MyApp -- write-specs … --json", "exitCode": 0, "output": { } },
+    { "step": "scaffold", "command": "dotnet run --project ./src/MyApp -- scaffold --json", "exitCode": 0, "output": { } }
+  ]
+}
+```
+
+A step's `output` is its own `--json` body when it wrote one, else its text; `error` is what it wrote to stderr.
+`failedStep` names the step that stopped the loop. `--dry-run --json` writes `{ "dryRun": true, "steps": [...] }` with
+each step's `command`.
+
+<!-- JEREMY: what comes after the loop, if you want it said here. Draft: "Then build the spec project, see every spec
+red, and implement slice by slice; the critterstack-sdd-* skills walk through it." -->
+
 ## What the canvas draws
 
 critterstack, `bobcat ui` and CritterWatch draw the model with the same renderer, so one model looks the same
@@ -105,7 +219,7 @@ in each.
 
 ## What the tools could not decide
 
-`wolverine scaffold` and `bobcat import-event-model` each report what they could not decide on their own: a stream
+`wolverine scaffold` and `critterstack import-event-model` each report what they could not decide on their own: a stream
 start inferred from a chapter that was not imported, an aggregate a command decides against with no `{Aggregate}Id`
 member, `Apply` methods to add by hand, an application with no public `Program`. Both write those as JSON with
 `--json`, and critterstack lists them beside the canvas so you can work through them:
@@ -115,7 +229,7 @@ wolverine scaffold --json | critterstack warnings push
 ```
 
 ```bash
-bobcat import-event-model board.json --json | critterstack warnings push
+critterstack import-event-model board.json --out ./src/MyApp --json | critterstack warnings push
 ```
 
 `critterstack warnings push` prints each warning as text (the `--json` flag took the tool's own report off the terminal) and
@@ -132,7 +246,7 @@ drill-down shows its own, and a plan's slice card carries a ⚠ badge linking to
 - **Dismiss** one you checked and judged fine, with why. It stays listed as dismissed while the tool still reports it,
   and the dismissal goes when the warning does, so a warning that returns later is not hidden.
 
-critterstack never runs either tool.
+The server never runs either tool: a person runs them, or `critterstack model import` does when a person types it.
 
 ## Identity
 

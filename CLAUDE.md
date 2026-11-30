@@ -154,7 +154,7 @@ fails the build when two specs end up with one identity.
   `CritterStackScenario` records the touched types for each run's evidence. `NodeClaimSpecs` rides
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
   wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does. The critterstack app
-  references Bobcat.Ui alone (the composed console). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
+  references Bobcat.Ui (the composed console) and Bobcat.EventModel (the board import, #6). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
   with Bobcat 1.2.4, JasperFx 3.19.1, Fisher 2.0.0-rc.3).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
@@ -359,7 +359,8 @@ logged and tried again at the next interval; a test that compacts what it has ju
 `BobcatPoller` is the newest. A `test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its
 verdict through `IBobcatRunsClient`: `LocalRunsClient` over the composed console's registry by default, or the
 documented `GET /api/runs` wire shape (`BobcatRun`) from a remote console with `CritterStack:BobcatUrl`. Since #5 the app
-references ONE Bobcat package, `Bobcat.Ui` (the run console it composes), and nothing else of Bobcat's. The direction is
+references two Bobcat packages, `Bobcat.Ui` (the run console it composes) and, since #6, `Bobcat.EventModel` (the board
+import's library), and nothing else of Bobcat's. The direction is
 one-way and must stay so: Bobcat is MIT and never depends on critterstack.
 
 Consequence worth knowing: a gate whose evidence source is unreachable renders **unknown**,
@@ -1510,7 +1511,7 @@ halves of several models); its next push brings it back.
 
 ### The Event Model tools' warnings
 
-`wolverine scaffold --json` (wolverine#4928) and `bobcat import-event-model --json` (bobcat#454) each write what they
+`wolverine scaffold --json` (wolverine#4928) and `critterstack import-event-model --json` (bobcat#454, here since #6) each write what they
 could not decide, with stable codes. A person pipes either into `critterstack warnings push` (`Hosting/WarningsPush`, answered
 before any host is built, like `gate exec`; it also prints the warnings as text) or curls it to the OPEN
 `PUT /api/event-model-warnings[/{source}]`, beside the Event Model wire. `Coordination/EventModel/ModelWarnings.cs`:
@@ -1522,7 +1523,29 @@ path. A push replaces its source, so fixing and re-running is what clears a warn
 `a_rewording_never_turns_one_warning_into_a_new_one` (the key is tool, code, subject and where, never the message) and
 `a_dismissal_never_outlives_the_warning_it_was_about` (a push drops its source's dismissals for warnings it no longer
 reports). `model_warnings_changed` refreshes the Event Model page's "⚠ n warnings" drawer, the slice drill-down and a
-plan's slice card badge (`NodeStatusView.Slice`, `?slice=` deep link).
+plan's slice card badge (`NodeStatusView.Slice`, `?slice=` deep link). ⚠ The import's tool id stays `bobcat-import`
+(`ModelWarningTools.Import`) though the command moved: a dismissal's key carries it.
+
+### The board import: `import-event-model` and `model import` (critterstack#6)
+
+`ModelImport/`, both answered in `Program.cs` before any host is built (files into files, so the application written into
+need not compile, which is why the command left Bobcat). **Only the command moved**: the reader, segmentation and C#
+writer are `Bobcat.EventModel` (pinned with the other Bobcat packages), whose stub layout `write-specs` also reads.
+
+- **`critterstack import-event-model`** (`ImportEventModelCommand`, `BoardImport`) is Bobcat 1.2.4's
+  `ImportEventModelCommand` ported: the SAME flags, short aliases (`-m -n -o -f -u`, the rest long-only), refusals, exit
+  codes and `--json` body (the library's `ImportJson`, so every callout code is Bobcat's). `BoardImport.RunAsync` writes to
+  the writers it is handed, never the console, so tests read it and `model import` captures it. `--url` pushes the model
+  with `PushProvenance` (root, `owner/name` and branch, read with Bobcat.Ui's `GitRemotes`, so the app takes no Bobcat
+  core). `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
+  `ShortFlagTests` did) on copies of Bobcat's boards (`Stoat.Tests/Fixtures/boards`).
+- **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`): the import, then
+  `dotnet run --project <app> -- write-specs <board> …` with the import flags AS GIVEN plus `--store` / `--acts`, then
+  `-- scaffold`, as child processes (`ChildRunner`; critterstack references no Wolverine to run them). Stops at the first
+  failing step with its exit code (`ModelCommand.RunAsync` returns it in place of JasperFx's 0/1); `--dry-run` prints the
+  three commands; `--json` hands `--json` to each step and writes one `{exitCode, failedStep, steps}` object. The verb is a
+  string argument, not an enum: JasperFx's generated parser reads an enum case-sensitively. It runs only what a person
+  typed (the rule of thumb). `ModelImportLoopTests` fake the children.
 
 ## Not built yet
 
