@@ -55,6 +55,10 @@ Last activity columns (each node's status carries `activityAt`), lists what need
 opens the node view from a row. **Plans ▾** beside the title narrows its list as you type, and every control on the page
 looks pressable, apart from the round status pills. See [Reading the plan page](/guide/plans#reading-the-plan-page).
 
+**A package feed's 304 Not Modified is not a failure** (critterstack#14). A NuGet flat container, a service index or an npm
+registry answering 304 means nothing changed, so the sweep keeps the last observation, records nothing and logs nothing
+above debug, where it used to log a failed sweep with a stack trace. `await_package_version` keeps what it has read.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

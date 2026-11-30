@@ -40,7 +40,7 @@ public class NuGetPoller
         {
             var first = group.First();
             var observation = await observe(first.Feed, first.Package, ct);
-            if (observation is null) continue; // transient failure — last observation stands
+            if (observation is null) continue; // transient failure or 304 Not Modified — last observation stands
 
             if (await _recorder.RecordAsync(observation, ct)) changed++;
 
@@ -97,6 +97,15 @@ public class NuGetPoller
         try
         {
             var versions = await feed.GetVersionsAsync(package, ct);
+
+            // 304 Not Modified: nothing changed, so this is neither a failure nor news. The last observation
+            // stands, and nothing is logged above debug.
+            if (versions is null)
+            {
+                _logger.LogDebug("NuGet feed {Feed} reports {Package} not modified", feedName, package);
+                return null;
+            }
+
             return new NuGetObservation(feedName, package, versions, null, DateTimeOffset.UtcNow);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

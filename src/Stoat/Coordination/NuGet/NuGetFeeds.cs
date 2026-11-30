@@ -6,10 +6,12 @@ using System.Text.Json;
 namespace Stoat.Coordination.NuGet;
 
 /// <summary>One feed's version listing. Empty means "package not published here (yet)" — a
-/// brand-new package's first publish is the normal case, not an error.</summary>
+/// brand-new package's first publish is the normal case, not an error. <c>null</c> means the feed
+/// said nothing changed (HTTP 304 Not Modified): not a failure, and not an observation either, so
+/// the caller keeps the last one it recorded.</summary>
 public interface INuGetFeed
 {
-    Task<IReadOnlyList<string>> GetVersionsAsync(string packageId, CancellationToken ct);
+    Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken ct);
 }
 
 /// <summary>
@@ -99,9 +101,9 @@ public sealed class FolderFeed : INuGetFeed
 
     public FolderFeed(string path) => _path = path;
 
-    public Task<IReadOnlyList<string>> GetVersionsAsync(string packageId, CancellationToken ct)
+    public Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken ct)
     {
-        if (!Directory.Exists(_path)) return Task.FromResult<IReadOnlyList<string>>([]);
+        if (!Directory.Exists(_path)) return Task.FromResult<IReadOnlyList<string>?>([]);
 
         var prefix = packageId + ".";
         var versions = new List<string>();
@@ -118,20 +120,21 @@ public sealed class FolderFeed : INuGetFeed
             if (PackageVersion.TryParse(rest) is not null) versions.Add(rest);
         }
 
-        return Task.FromResult<IReadOnlyList<string>>(versions);
+        return Task.FromResult<IReadOnlyList<string>?>(versions);
     }
 }
 
 /// <summary>
 /// The V3 protocol feed: resolves PackageBaseAddress from the service index once, then reads
 /// <c>{base}/{id-lower}/index.json</c>. A 404 at the package level is "not published yet";
-/// only the service index failing is an actual fault.
+/// only the service index failing is an actual fault. A 304 Not Modified (a caching proxy in the
+/// way) means nothing changed, so it answers <c>null</c>: the last observation stands.
 /// </summary>
 public sealed class FlatContainerFeed : INuGetFeed
 {
     private readonly HttpClient _http;
     private readonly string _serviceIndexUrl;
-    private Task<string>? _baseAddress;
+    private Task<string?>? _baseAddress;
 
     public FlatContainerFeed(HttpClient http, string serviceIndexUrl, string? username, string? password)
     {
@@ -147,14 +150,19 @@ public sealed class FlatContainerFeed : INuGetFeed
         }
     }
 
-    public async Task<IReadOnlyList<string>> GetVersionsAsync(string packageId, CancellationToken ct)
+    public async Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken ct)
     {
         _baseAddress ??= resolveBaseAddress(ct);
-        var baseAddress = await _baseAddress;
+        if (await _baseAddress is not { } baseAddress)
+        {
+            _baseAddress = null; // a 304 resolved nothing: ask again next sweep
+            return null;
+        }
 
         using var response = await _http.GetAsync(
             $"{baseAddress}{packageId.ToLowerInvariant()}/index.json", ct);
 
+        if (response.StatusCode == HttpStatusCode.NotModified) return null;
         if (response.StatusCode == HttpStatusCode.NotFound) return [];
         response.EnsureSuccessStatusCode();
 
@@ -168,11 +176,15 @@ public sealed class FlatContainerFeed : INuGetFeed
             .ToArray();
     }
 
-    private async Task<string> resolveBaseAddress(CancellationToken ct)
+    /// <summary>The base address, or null when the service index answered 304 Not Modified: nothing is
+    /// known to compare against, so this sweep reads nothing and the next asks again.</summary>
+    private async Task<string?> resolveBaseAddress(CancellationToken ct)
     {
         try
         {
             using var response = await _http.GetAsync(_serviceIndexUrl, ct);
+            if (response.StatusCode == HttpStatusCode.NotModified) return null;
+
             response.EnsureSuccessStatusCode();
 
             using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
@@ -204,7 +216,7 @@ public sealed class FlatContainerFeed : INuGetFeed
 /// URL-encoded (<c>@jasperfx%2fevent-model-vue</c>), read through the abbreviated metadata
 /// document — the one <c>npm install</c> uses, a fraction of the full packument. Its
 /// <c>versions</c> is an object keyed by version. A 404 is "not published yet", exactly like a
-/// NuGet flat container.
+/// NuGet flat container, and a 304 Not Modified is <c>null</c>: nothing changed, the last observation stands.
 /// </summary>
 /// <remarks>
 /// <b>Versions seen are remembered for the life of the process.</b> Registry metadata is
@@ -235,7 +247,7 @@ public sealed class NpmRegistryFeed : INuGetFeed
     /// <summary><c>@scope/name</c> → <c>@scope%2fname</c>, the form the registry routes on.</summary>
     public static string PathFor(string package) => package.Replace("/", "%2f");
 
-    public async Task<IReadOnlyList<string>> GetVersionsAsync(string packageId, CancellationToken ct)
+    public async Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, _registry + PathFor(packageId));
         request.Headers.Accept.ParseAdd(abbreviatedMetadata);
@@ -244,6 +256,8 @@ public sealed class NpmRegistryFeed : INuGetFeed
         if (_token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
 
         using var response = await _http.SendAsync(request, ct);
+
+        if (response.StatusCode == HttpStatusCode.NotModified) return null;
 
         IReadOnlyList<string> read = [];
         if (response.StatusCode != HttpStatusCode.NotFound)

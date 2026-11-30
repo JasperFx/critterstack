@@ -934,12 +934,16 @@ public class PlanTools
 
             try
             {
-                lastVersions = (await resolved.GetVersionsAsync(package, cancellationToken)).ToArray();
+                // A feed answering 304 Not Modified (null) changed nothing: keep what this wait has read.
+                if (await resolved.GetVersionsAsync(package, cancellationToken) is { } read)
+                {
+                    lastVersions = read.ToArray();
 
-                // The await IS an observation — record it so the dashboard benefits too. The
-                // recorder's change detection makes a quiet feed append nothing.
-                await recorder.RecordAsync(new NuGetObservation(
-                    feed, package, lastVersions, null, DateTimeOffset.UtcNow), cancellationToken);
+                    // The await IS an observation — record it so the dashboard benefits too. The
+                    // recorder's change detection makes a quiet feed append nothing.
+                    await recorder.RecordAsync(new NuGetObservation(
+                        feed, package, lastVersions, null, DateTimeOffset.UtcNow), cancellationToken);
+                }
 
                 var satisfying = lastVersions
                     .Select(PackageVersion.TryParse)
