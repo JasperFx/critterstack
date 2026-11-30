@@ -41,6 +41,14 @@
       floor for the full badge is 24px; below that it is mark.svg, silhouette only).
     -->
     <PackageIcon>critterstack-icon-128.png</PackageIcon>
+
+    <!--
+      The .NET 11 SDK registers a Blazor hot-reload JS module for every Web SDK project in Debug, and this project then
+      failed StaticWebAssets with "scoped css bundles do not have matching endpoints:
+      _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload...", which stopped ./build.sh Codegen and so CommitGate. There is no
+      Blazor here: the SPA is embedded resources (BuildFrontend below). The same answer as Wolverine's TracingTests.
+    -->
+    <EnableHotReloadInRuntimeConfigDevFile>false</EnableHotReloadInRuntimeConfigDevFile>
   </PropertyGroup>
 
   <ItemGroup>

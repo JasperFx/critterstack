@@ -13,7 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          # Both SDKs of the .NET 11 train (critterstack#12): global.json rolls forward to 11, which builds net11.0.
+          dotnet-version: |
+            10.0.x
+            11.0.x
       # Stoat runs on Static codegen, so handler code that changed without `./build.sh Codegen` would run stale here with
       # every test green. This is the step that notices.
       - run: ./build.sh CodegenCheck

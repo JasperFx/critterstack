@@ -33,7 +33,8 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>ai;agents;coordination;critterstack;planning</PackageTags>
 
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- Both frameworks of the .NET 11 release train (critterstack#12), as every repository on it targets. -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 

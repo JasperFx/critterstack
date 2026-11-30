@@ -64,7 +64,15 @@ partial class Build : NukeBuild
     // Stoat runs on Static codegen, so a changed handler or endpoint means rewriting Internal/Generated. This
     // is that command, and the check below is what refuses an invalid chain: `codegen write` assembles every chain.
     Target Codegen => _ => _
-        .Executes(writeGeneratedCode);
+        .Executes(() =>
+        {
+            writeGeneratedCode(Frameworks[0]);
+            assertEveryFrameworkWritesTheSame();
+        });
+
+    // Both target frameworks of the .NET 11 train (critterstack#12). The committed code is written on the first; each
+    // other one must write exactly the same files, since one Internal/Generated folder compiles into both builds.
+    static readonly string[] Frameworks = ["net10.0", "net11.0"];
 
     // Static never looks at a chain again, so nothing at run time would notice code gone stale. It stops the gate before
     // the build, having already rewritten the code, so the fix is to commit what it wrote.
@@ -73,23 +81,35 @@ partial class Build : NukeBuild
         .Executes(() =>
         {
             var committed = fingerprint(GeneratedCode);
-            writeGeneratedCode();
+            writeGeneratedCode(Frameworks[0]);
             Assert.True(fingerprint(GeneratedCode) == committed,
                 "src/Stoat/Internal/Generated was stale, and has been rewritten: commit it");
+            assertEveryFrameworkWritesTheSame();
         });
 
     Target CommitGate => _ => _
         .DependsOn(CodegenCheck, Test, FrontEnd);
 
+    void assertEveryFrameworkWritesTheSame()
+    {
+        var written = fingerprint(GeneratedCode);
+        foreach (var framework in Frameworks.Skip(1))
+        {
+            writeGeneratedCode(framework);
+            Assert.True(fingerprint(GeneratedCode) == written,
+                $"codegen write on {framework} wrote different code than on {Frameworks[0]}: one folder cannot serve both builds");
+        }
+    }
+
     // Deleted first: stale code can stop the project compiling, and `codegen write` runs on that build. A temp data path
     // and a temp home folder because the command builds the real host, whose store and folder are otherwise this box's own.
-    void writeGeneratedCode()
+    void writeGeneratedCode(string framework)
     {
         GeneratedCode.DeleteDirectory();
 
         var data = TemporaryDirectory / "codegen";
         data.CreateOrCleanDirectory();
-        run("dotnet", $"run --project src/Stoat --no-launch-profile --configuration {Configuration} -- codegen write",
+        run("dotnet", $"run --project src/Stoat --framework {framework} --no-launch-profile --configuration {Configuration} -- codegen write",
             RootDirectory, new Dictionary<string, string>
             {
                 ["Stoat__DataPath"] = data,

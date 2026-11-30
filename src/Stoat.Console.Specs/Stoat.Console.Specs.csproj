@@ -14,7 +14,6 @@
     A spec project referencing Stoat.Console is fine; the rule is that no Bobcat.* LIBRARY may.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>

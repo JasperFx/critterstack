@@ -34,7 +34,10 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          # Both SDKs of the .NET 11 train (critterstack#12): global.json rolls forward to 11, which builds net11.0.
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       # The package embeds the Vue SPA, so the frontend toolchain is a publish dependency, not
       # just a test one — see the pack step.
