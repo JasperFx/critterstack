@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Stoat.Hosting;
-using Stoat.Hosting;
 
 namespace Stoat.Security;
 
@@ -13,11 +12,10 @@ namespace Stoat.Security;
 public static class ListenAddresses
 {
     /// <summary>
-    /// What the host binds when <c>ASPNETCORE_URLS</c> is not set: coordination and the run receiver, both on
-    /// <c>localhost</c>. The receiver moves with <c>Stoat:RunReceiverUrl</c> or <c>STOAT_RUN_RECEIVER_URL</c>.
+    /// What the host binds when <c>ASPNETCORE_URLS</c> is not set: one address, <c>http://localhost:5525</c>, for the
+    /// pages, the API, MCP and the run console alike.
     /// </summary>
-    public static string[] Defaults(IConfiguration configuration, Func<string, string?> environment)
-        => [StoatHostUrls.Coordination, RunReceiver.Resolve(configuration, environment)];
+    public static string[] Defaults => [StoatHostUrls.Coordination];
 
     /// <summary>Does this address accept connections from this machine only? <c>localhost</c>, a <c>*.localhost</c> name or a
     /// loopback address does; a wildcard (<c>*</c>, <c>+</c>, <c>0.0.0.0</c>, <c>[::]</c>), another address or a host name does not.</summary>

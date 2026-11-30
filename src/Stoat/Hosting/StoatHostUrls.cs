@@ -11,11 +11,14 @@ namespace Stoat.Hosting;
 /// bare :5000, and it was simultaneously invisible to every publisher — all of which probe 5525 —
 /// and squatting on the port every other ASP.NET default host on the box wants.
 /// <para>
-/// 5526 had exactly the same defect on Stoat's side until the fold.
+/// Since critterstack#5 it is ONE address, 5525: the port every Bobcat publisher already targets, so critterstack's own
+/// pages and API and the composed run console (Bobcat.Ui) share it, and a run reaches critterstack with no
+/// configuration. 5526 and 5527 are retired; 5526 is still where an earlier STOAT server answers
+/// (<see cref="CritterStackHome.EarlierServerUrl"/>).
 /// </para>
 /// </remarks>
 public static class StoatHostUrls
 {
-    /// <summary>Coordination: plans, claims, the await tools.</summary>
-    public const string Coordination = "http://localhost:5526";
+    /// <summary>critterstack: its pages, the API, MCP and the run console. <c>bobcat ui</c>'s address too, on purpose.</summary>
+    public const string Coordination = "http://localhost:5525";
 }

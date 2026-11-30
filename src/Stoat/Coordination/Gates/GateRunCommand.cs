@@ -35,7 +35,7 @@ public static class GateRunCommand
 {
     /// <param name="Steps">The steps to run, by id; empty for every declared step.</param>
     /// <param name="NoWait">Start each step at once even while another node holds a machine resource this one uses.</param>
-    public record Options(string Plan, string NodeId, int Parallel, IReadOnlyList<string> Steps, string Url, string? Receiver = null, bool NoWait = false);
+    public record Options(string Plan, string NodeId, int Parallel, IReadOnlyList<string> Steps, string Url, bool NoWait = false);
 
     /// <summary>How one step ended. <see cref="ExitCode"/> is null for a step that ran nothing.</summary>
     public record StepOutcome(string Step, string Verdict, int? ExitCode, TimeSpan Duration);
@@ -94,7 +94,7 @@ public static class GateRunCommand
         if (errors.Count > 0) return null;
 
         return new Options(parts[0], parts[1], parallel, steps.Distinct(StringComparer.Ordinal).ToList(),
-            url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? StoatHostUrls.Coordination, RunReceiver.Resolve(environment), noWait);
+            url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? StoatHostUrls.Coordination, noWait);
     }
 
     /// <summary>The entry point <c>Program.cs</c> calls.</summary>
@@ -216,7 +216,7 @@ public static class GateRunCommand
 
         var clock = Stopwatch.StartNew();
         var exit = await GateExec.RunAsync(
-            new GateExec.Options(options.Plan, options.NodeId, step.Id, options.Url, command, options.Receiver, step.Cwd, step.Env, step.Timeout, options.NoWait),
+            new GateExec.Options(options.Plan, options.NodeId, step.Id, options.Url, command, step.Cwd, step.Env, step.Timeout, options.NoWait),
             http, root, stepLog, stepOutput);
         (stepLog as PrefixedWriter)?.Finish();
         (stepOutput as PrefixedWriter)?.Finish();

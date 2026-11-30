@@ -505,12 +505,22 @@ public class SetupServerTests
     public void with_no_server_at_another_address_setup_says_how_to_start_it_there()
     {
         var elsewhere = new StringWriter();
-        SetupCommand.PrintServer(new SetupCommand.ServerProbe("http://localhost:5626", "http://localhost:5628", false, false), elsewhere);
-        elsewhere.ToString().ShouldContain("This setup points at http://localhost:5626 (receiver http://localhost:5628), so start it there");
+        SetupCommand.PrintServer(new SetupCommand.ServerProbe("http://localhost:5626", false), elsewhere);
+        elsewhere.ToString().ShouldContain("This setup points at http://localhost:5626, so start it there");
 
         var defaults = new StringWriter();
-        SetupCommand.PrintServer(new SetupCommand.ServerProbe("http://localhost:5526", "http://localhost:5527", false, false), defaults);
+        SetupCommand.PrintServer(new SetupCommand.ServerProbe("http://localhost:5525", false), defaults);
         defaults.ToString().ShouldNotContain("This setup points at");
+        defaults.ToString().ShouldContain("critterstack is not running");
+    }
+
+    [Fact]
+    public void a_bobcat_ui_holding_the_address_is_named_rather_than_called_critterstack_not_running()
+    {
+        var output = new StringWriter();
+        SetupCommand.PrintServer(new SetupCommand.ServerProbe("http://localhost:5525", false, OtherConsole: true), output);
+
+        output.ToString().ShouldContain("`bobcat ui` is answering at http://localhost:5525, not critterstack");
     }
 
     // A worker is only told about the skills it can load, so setup says which ones this machine lacks.

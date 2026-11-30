@@ -1321,8 +1321,8 @@ public static class PlanStatus
                 : $"{accepted} finding{(accepted == 1 ? "" : "s")} accepted and fixed, {review.Findings.Count - accepted} rejected", review.SubmittedAt);
     }
 
-    // Unset, Bobcat publishes only to 5525, which is bobcat ui's: a tagged run started by hand never reaches Stoat.
-    private const string MonitorHint = "BOBCAT_MONITOR_URL at critterstack's run receiver (5527 by default)";
+    // Unset, Bobcat publishes to 5525, critterstack's own address: only a BOBCAT_MONITOR_URL naming somewhere else keeps a run away.
+    private const string MonitorHint = "BOBCAT_MONITOR_URL unset or naming critterstack (5525 by default)";
 
     private static NodeStatusView gateNode(string plan, PlanNode node, ObservationStores stores, bool assertionsAllowed,
         Plans.AgentApproval? reverifyAsked = null)
@@ -1447,8 +1447,8 @@ public static class PlanStatus
 
         // A gate with steps is proven per step, so its tag is each step's: the bare one would make a run that counts for nothing.
         var how = node.Steps.Count > 0
-            ? $"no step run observed — run each of its {node.Steps.Count} steps through `critterstack gate exec {correlation} --step <id> -- <command>`, which sets the tag and the monitor, or launch each step's suite with BOBCAT_RUN_TAG={correlation}/<step> and {MonitorHint}"
-            : $"no run observed — run it through `critterstack gate exec {correlation} -- <command>`, which sets the tag and the monitor, or launch the suite with BOBCAT_RUN_TAG={correlation} and {MonitorHint}";
+            ? $"no step run observed — run each of its {node.Steps.Count} steps through `critterstack gate exec {correlation} --step <id> -- <command>`, which sets the tag, or launch each step's suite with BOBCAT_RUN_TAG={correlation}/<step> and {MonitorHint}"
+            : $"no run observed — run it through `critterstack gate exec {correlation} -- <command>`, which sets the tag, or launch the suite with BOBCAT_RUN_TAG={correlation} and {MonitorHint}";
         return bare(node, "waiting", correlation, $"{how}{unassigned}{unheard}") with { Steps = steps };
     }
 

@@ -54,19 +54,6 @@ public class ProductSettingsTests
     }
 
     [Fact]
-    public void the_run_receiver_reads_critterstack_run_receiver_url_then_stoat_run_receiver_url()
-    {
-        RunReceiver.Resolve(environment(("STOAT_RUN_RECEIVER_URL", "http://old:7527"))).ShouldBe("http://old:7527");
-        RunReceiver.Resolve(environment(("CRITTERSTACK_RUN_RECEIVER_URL", "http://new:7527"))).ShouldBe("http://new:7527");
-        RunReceiver.Resolve(environment(("STOAT_RUN_RECEIVER_URL", "http://old:7527"), ("CRITTERSTACK_RUN_RECEIVER_URL", "http://new:7527")))
-            .ShouldBe("http://new:7527");
-
-        // The server's own setting, by either section name.
-        RunReceiver.Resolve(settings(("CritterStack:RunReceiverUrl", "http://new:8527"), ("Stoat:RunReceiverUrl", "http://old:8527")), environment())
-            .ShouldBe("http://new:8527");
-    }
-
-    [Fact]
     public void the_plans_directory_reads_critterstack_plans_then_stoat_plans()
     {
         ProductSettings.Variable(environment(("STOAT_PLANS", "/old/plans")), PlanImporter.PlansPathVariable).ShouldBe("/old/plans");

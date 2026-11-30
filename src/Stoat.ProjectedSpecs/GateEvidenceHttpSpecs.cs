@@ -332,7 +332,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         => JsonNode.Parse(await Host.GetAsText("/api/plans/parallel/status"))!["nodes"]!.AsArray().Single()!;
 
     private Task<int> gateRunAsync(int parallel, string directory, TextWriter? log = null)
-        => GateRunCommand.RunAsync(new GateRunCommand.Options("parallel", "suite", parallel, [], "http://unused", "http://localhost:1"),
+        => GateRunCommand.RunAsync(new GateRunCommand.Options("parallel", "suite", parallel, [], "http://unused"),
             Host.Server.CreateClient(), directory, log ?? TextWriter.Null, TextWriter.Null);
 
     [Fact]

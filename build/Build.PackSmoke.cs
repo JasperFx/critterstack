@@ -24,7 +24,7 @@ using Serilog;
 //     (CritterWatch #997, proven both ways there);
 //   - the install reads a nuget.config holding the folder feed and nothing else, so nuget.org cannot answer for it;
 //   - DOTNET_CLI_HOME, the Claude config folder, the repository and every data path are temp folders, so the
-//     smoke reads and writes nothing of the box's own installed tool, and its ports are free ones, never 5526/5527, which
+//     smoke reads and writes nothing of the box's own installed tool, and its port is a free one, never 5525 (or 5526/5527), which
 //     a live server may own (CLAUDE.md, "Tests never bind 5525, 5526 or 5527").
 partial class Build
 {
@@ -117,22 +117,20 @@ partial class Build
             }
 
             var coordination = $"http://localhost:{freePort()}";
-            var receiver = $"http://localhost:{freePort()}";
 
             // setup --dry-run: says what it would write, writes nothing, and knows no server answers at this address.
-            var setup = run(tool, $"setup --dry-run --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
+            var setup = run(tool, $"setup --dry-run --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination}", repo, environment);
             Assert.True(setup.Contains($"critterstack setup {version}"), "setup did not print its version");
             Assert.True(setup.Contains("Dry run: nothing was written."), "setup --dry-run did not say it wrote nothing");
             Assert.True(setup.Contains("+ mcpServers.critterstack"), "setup --dry-run did not offer the MCP server entry");
-            Assert.True(setup.Contains($"Server    {coordination}  not answering") && setup.Contains($"Receiver  {receiver}  not answering"),
+            Assert.True(setup.Contains($"Server    {coordination}  not answering"),
                 "setup reported a server where none runs");
             Assert.True(!Directory.EnumerateFileSystemEntries(claude).Any() && !File.Exists(repo / ".mcp.json"),
                 "setup --dry-run wrote files");
 
             var serverEnvironment = new Dictionary<string, string>(environment)
             {
-                ["ASPNETCORE_URLS"] = $"{coordination};{receiver}",
-                ["CRITTERSTACK_RUN_RECEIVER_URL"] = receiver,
+                ["ASPNETCORE_URLS"] = coordination,
                 ["CritterStack__DataPath"] = scratch / "data",
                 ["CritterStack__PlansPath"] = scratch / "plans",
                 ["CritterStack__PurgedPath"] = scratch / "purged",
@@ -160,8 +158,9 @@ partial class Build
             var about = http.GetStringAsync(coordination + "/api/about").GetAwaiter().GetResult();
             Assert.True(about.Contains($"\"version\":\"{version}"), $"GET /api/about answered {about}");
 
-            var ping = http.GetAsync(receiver + "/api/ping").GetAwaiter().GetResult();
-            Assert.True(ping.IsSuccessStatusCode, $"the run receiver's /api/ping answered {(int)ping.StatusCode}");
+            // The composed run console, on the same address: the probe every Bobcat publisher makes.
+            var ping = http.GetStringAsync(coordination + "/api/ping").GetAwaiter().GetResult();
+            Assert.True(ping.Contains("\"tool\":\"bobcat\""), $"the run console's /api/ping answered {ping}");
 
             var initialize = mcp(http, coordination, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"pack-smoke","version":"1"}}}""");
             Assert.True(initialize.Contains("\"serverInfo\":{\"name\":\"critterstack\""), $"MCP initialize answered {initialize}");
@@ -169,14 +168,14 @@ partial class Build
             Assert.True(toolsList.Contains("claim_node") && toolsList.Contains("next_ready_nodes"), "MCP tools/list did not list the coordination tools");
 
             // And now setup against the running server, for real, into the scratch folders.
-            var wired = run(tool, $"setup --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
-            Assert.True(wired.Contains($"Server    {coordination}  answering") && wired.Contains($"Receiver  {receiver}  answering"),
+            var wired = run(tool, $"setup --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination}", repo, environment);
+            Assert.True(wired.Contains($"Server    {coordination}  answering"),
                 "setup did not see the running server");
             Assert.FileExists(repo / ".mcp.json");
             Assert.True(File.ReadAllText(repo / ".mcp.json").Contains("\"critterstack\""), "setup did not write the critterstack MCP server");
             Assert.FileExists(claude / "critterstack" / "setup.json");
 
-            Log.Information("Smoke: critterstack {Version} installed from {Source}, set up, booted, and answered on SPA, API, receiver and MCP", version, source);
+            Log.Information("Smoke: critterstack {Version} installed from {Source}, set up, booted, and answered on SPA, API, run console and MCP", version, source);
         }
         finally
         {

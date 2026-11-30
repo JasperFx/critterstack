@@ -32,7 +32,7 @@ public class LocalPersonRequestTests
     {
         LocalPersonRequest.Refusal(request(header)).ShouldBeNull();
         LocalPersonRequest.Refusal(request(header, origin: null)).ShouldBeNull();
-        LocalPersonRequest.Refusal(request(header, "127.0.0.1:5527", "http://127.0.0.1:5527")).ShouldBeNull();
+        LocalPersonRequest.Refusal(request(header, "127.0.0.1:5525", "http://127.0.0.1:5525")).ShouldBeNull();
     }
 
     [Fact]

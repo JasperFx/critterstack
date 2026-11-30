@@ -41,15 +41,13 @@ public static class GateExec
     /// <summary>The exit code of a command killed at its timeout: <c>timeout(1)</c>'s, so a script reads it the same way.</summary>
     public const int TimeoutExitCode = 124;
 
-    /// <param name="Receiver">Stoat's run receiver, added to the command's <c>BOBCAT_MONITOR_URL</c>;
-    /// null for <see cref="RunReceiver.DefaultUrl"/>.</param>
     /// <param name="Cwd">Where the command runs, relative to the working directory; null for the working directory itself.</param>
     /// <param name="Env">Environment the command gets on top of this process's. Stoat's own <c>BOBCAT_RUN_TAG</c>
     /// is stamped after it, so nothing here can move the run to another gate.</param>
     /// <param name="Timeout">How long the command may run before it is killed and recorded as timed out.</param>
     /// <param name="NoWait">Start at once even while another node holds a machine resource this one uses; the run still takes it.</param>
     /// <param name="WaitPoll">How often a waiting start asks again; null for <see cref="WaitEvery"/>.</param>
-    public record Options(string Plan, string NodeId, string? Step, string Url, IReadOnlyList<string> Command, string? Receiver = null,
+    public record Options(string Plan, string NodeId, string? Step, string Url, IReadOnlyList<string> Command,
         string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null, bool NoWait = false, TimeSpan? WaitPoll = null);
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "exec";
@@ -122,7 +120,6 @@ public static class GateExec
 
         return new Options(target[..slash], target[(slash + 1)..], step,
             url ?? ProductSettings.Variable(environment, UrlVariable) ?? StoatHostUrls.Coordination, args.Skip(separator + 1).ToList(),
-            RunReceiver.Resolve(environment),
             string.IsNullOrWhiteSpace(cwd) ? null : cwd, env.Count > 0 ? env : null, timeout, noWait);
     }
 
@@ -264,9 +261,8 @@ public static class GateExec
                     await log.WriteLineAsync($"critterstack gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag critterstack stamps");
                 start.Environment[RunTag.Variable] = tag;
 
-                // ...and reaches Stoat's own run receiver as well as wherever it already published:
-                // 5525 is `bobcat ui`'s, and the gate must not depend on anyone having started it.
-                MonitorTargets.Apply(start.Environment, options.Receiver ?? RunReceiver.DefaultUrl, workingDirectory);
+                // BOBCAT_MONITOR_URL is left as the command inherited it: a Bobcat publisher sends to 5525 by default, which
+                // is critterstack's own address (critterstack#5), so the run reaches this server with nothing added.
 
                 using var process = Process.Start(start) ?? throw new InvalidOperationException("the process did not start");
                 // The redirected streams are this method's to dispose (see IntegrationBranch.git).

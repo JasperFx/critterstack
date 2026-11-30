@@ -33,9 +33,8 @@ public record BobcatScenario(string Uid, string? Outcome, DateTimeOffset? Finish
 ///
 /// <para>
 /// Registered only when <c>Stoat:BobcatUrl</c> names a remote console. The default path reads this
-/// host's own receiver in memory (<see cref="LocalRunsClient"/>): that receiver is on
-/// Stoat's own port (5527), and runs reach it because <c>BOBCAT_MONITOR_URL</c> lists it beside
-/// <c>bobcat ui</c>'s 5525.
+/// composed console's registry in memory (<see cref="LocalRunsClient"/>): it listens on 5525, where every Bobcat
+/// publisher sends by default.
 /// </para>
 /// </summary>
 public sealed class BobcatRunsClient : IBobcatRunsClient

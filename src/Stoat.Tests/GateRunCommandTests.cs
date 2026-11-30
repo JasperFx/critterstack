@@ -39,7 +39,6 @@ public class GateRunCommandTests
         options.Parallel.ShouldBe(1);
         options.Steps.ShouldBeEmpty();
         options.Url.ShouldBe(StoatHostUrls.Coordination);
-        options.Receiver.ShouldBe(RunReceiver.DefaultUrl);
     }
 
     [Fact]
@@ -165,7 +164,7 @@ public class GateRunCommandTests
         var log = new StringWriter();
         var output = new StringWriter();
         var exit = await GateRunCommand.RunAsync(
-            new GateRunCommand.Options("epic", "suite-green", parallel, only ?? [], "http://localhost:5526", "http://localhost:1"),
+            new GateRunCommand.Options("epic", "suite-green", parallel, only ?? [], "http://localhost:5525"),
             http, directory, log, output);
         return (exit, log.ToString(), output.ToString(), stoat);
     }

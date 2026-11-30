@@ -56,36 +56,25 @@ if (CritterStackHome.StartUsesData(args))
     if (homeMove.Outcome == HomeMoveOutcome.Failed) return 1;
 }
 
-// ONE host, TWO ports, and both are server-side defaults rather than launchSettings.json entries.
+// ONE host, ONE port, and a server-side default rather than a launchSettings.json entry: http://localhost:5525
+// (critterstack#5). It is the address every Bobcat publisher sends to and `bobcat ui`'s, on purpose: this host composes
+// the run console (Bobcat.Ui), so its pages, API and MCP and every `bobcat ui` route share it, and a run reaches
+// critterstack with no configuration. 5526 and 5527 are retired. A `bobcat ui` started after critterstack stands aside
+// (critterstack answers its /api/ping as a console); one already there makes this start say so and stop, below.
 //
-// 5526 is coordination's address and 5527 is Stoat's run receiver. 5525 is NOT Stoat's:
-// it belongs to `bobcat ui`, which serves the run board and the Event Model canvas, and is where
-// every Bobcat publisher looks by default. Stoat still receives runs, because a test-run gate
-// resolves from them and the run MCP tools read them, so it listens on a port of its own and a run
-// reaches both: BOBCAT_MONITOR_URL is a list (bobcat#530), and `gate exec` and `gate run`
-// add this receiver to the list they hand the command they start (MonitorTargets). Gates and the run tools
-// therefore keep working whether or not anyone started `bobcat ui`.
+// The port lived only in launchSettings.json once, a `dotnet run` file no packaged tool ever sees (the defect issue
+// #200 found: the host fell to Kestrel's bare :5000, invisible to every publisher). Stating it here makes the packaged
+// host reachable where its clients look.
 //
-// The receiver is Stoat:RunReceiverUrl, else STOAT_RUN_RECEIVER_URL, else 5527 (RunReceiver). Every
-// route is served on both ports, as before; the second port exists so publishers have an address
-// that is Stoat's alone.
+// A default, not an override: ASPNETCORE_URLS still wins, and must, because the command line cannot reach this --
+// RunJasperFxCommands wraps an already-built WebApplication in a PreBuiltHostBuilder and
+// NetCoreInput.ApplyHostBuilderInput returns early for one, so `--config:urls=` is inert.
 //
-// Stoat's 5526 previously lived ONLY in launchSettings.json, which is a `dotnet run` file no
-// packaged tool ever sees — the same defect issue #200 found on the console's side, where the host
-// fell to Kestrel's bare :5000 and was invisible to every publisher. Stating both here makes the
-// packaged host reachable at the addresses its clients actually use.
-//
-// Defaults, not overrides: ASPNETCORE_URLS still wins, and must, because the command line cannot
-// reach this — RunJasperFxCommands wraps an already-built WebApplication in a PreBuiltHostBuilder
-// and NetCoreInput.ApplyHostBuilderInput returns early for one, so `--config:urls=` is inert.
-//
-// Both defaults are loopback (ListenAddresses): neither port has authentication, so with nothing
-// configured no other machine can reach them. A wider address is a person's choice, and even then
-// LocalRequestGuard below refuses other machines until Stoat:AllowRemoteRequests says to serve them.
-if (string.IsNullOrWhiteSpace(builder.Configuration[WebHostDefaults.ServerUrlsKey]))
-{
-    builder.WebHost.UseUrls(ListenAddresses.Defaults(builder.Configuration, Environment.GetEnvironmentVariable));
-}
+// Loopback (ListenAddresses): the port has no authentication, so with nothing configured no other machine can reach
+// it. A wider address is a person's choice, and even then LocalRequestGuard below refuses other machines until
+// CritterStack:AllowRemoteRequests says to serve them.
+var bindsTheDefault = string.IsNullOrWhiteSpace(builder.Configuration[WebHostDefaults.ServerUrlsKey]);
+if (bindsTheDefault) builder.WebHost.UseUrls(ListenAddresses.Defaults);
 
 builder.Host.UseWolverine(opts =>
 {
@@ -317,6 +306,16 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     .WithRequestFilters(filters => filters.AddCallToolFilter(Stoat.Coordination.McpArguments.Filter));
 
 var app = builder.Build();
+
+// Something already on 5525 (a `bobcat ui`, another critterstack, anything): say what, stop, and leave it running. Only
+// for a start that will bind it with Kestrel: an in-process test server binds nothing, and `codegen` or `describe` serve
+// nothing (DefaultAddress.StartServes).
+if (bindsTheDefault && DefaultAddress.StartServes(args) && DefaultAddress.BindsSockets(app.Services)
+    && await DefaultAddress.HolderAsync(StoatHostUrls.Coordination) is { } holder)
+{
+    Console.Error.WriteLine(DefaultAddress.Refusal(holder));
+    return 1;
+}
 
 // First in the pipeline: a request that is not from this machine is refused on every route, the page, the
 // hub and the MCP endpoint included, unless this server was told to serve other machines.

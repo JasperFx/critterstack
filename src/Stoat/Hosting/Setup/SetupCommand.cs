@@ -22,11 +22,8 @@ public class SetupInput
     [Description("Claude Code's config folder; defaults to CLAUDE_CONFIG_DIR, else ~/.claude")]
     public string? ClaudeDirFlag { get; set; }
 
-    [Description("critterstack's coordination address, for the MCP entry and the server check; default http://localhost:5526")]
+    [Description("critterstack's address, for the MCP entry and the server check; default http://localhost:5525")]
     public string UrlFlag { get; set; } = StoatHostUrls.Coordination;
-
-    [Description("critterstack's run receiver, for the server check; defaults to CRITTERSTACK_RUN_RECEIVER_URL, else http://localhost:5527")]
-    public string? ReceiverUrlFlag { get; set; }
 }
 
 /// <summary>
@@ -77,7 +74,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         if (!options.Uninstall)
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-            var probe = await ProbeAsync(http, options.CoordinationUrl, input.ReceiverUrlFlag ?? RunReceiver.Resolve(Environment.GetEnvironmentVariable));
+            var probe = await ProbeAsync(http, options.CoordinationUrl);
             PrintServer(probe, output);
             if (probe.Coordination)
             {
@@ -170,52 +167,54 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         output.WriteLine();
     }
 
-    /// <summary>What answered: the coordination port's About route and the run receiver's ping. Either may be
-    /// down; neither is an error for setup.</summary>
-    public record ServerProbe(string CoordinationUrl, string ReceiverUrl, bool Coordination, bool Receiver);
+    /// <summary>What answered at critterstack's address: its About route, or, when that did not answer, a run console's
+    /// ping (a `bobcat ui` holding the address). Down is not an error for setup.</summary>
+    public record ServerProbe(string CoordinationUrl, bool Coordination, bool OtherConsole = false);
 
-    public static async Task<ServerProbe> ProbeAsync(HttpClient http, string coordinationUrl, string receiverUrl)
+    public static async Task<ServerProbe> ProbeAsync(HttpClient http, string coordinationUrl)
     {
-        var coordination = false;
+        if (await answers(http, coordinationUrl.TrimEnd('/') + "/api/about")) return new ServerProbe(coordinationUrl, true);
+        return new ServerProbe(coordinationUrl, false, await answers(http, coordinationUrl.TrimEnd('/') + "/api/ping"));
+    }
+
+    private static async Task<bool> answers(HttpClient http, string url)
+    {
         try
         {
-            using var response = await http.GetAsync(coordinationUrl.TrimEnd('/') + "/api/about");
-            coordination = response.IsSuccessStatusCode;
+            using var response = await http.GetAsync(url);
+            return response.IsSuccessStatusCode;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
+            return false;
         }
-
-        var receiver = false;
-        try
-        {
-            using var response = await http.GetAsync(receiverUrl.TrimEnd('/') + "/api/ping");
-            receiver = response.IsSuccessStatusCode;
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        {
-        }
-
-        return new ServerProbe(coordinationUrl, receiverUrl, coordination, receiver);
     }
 
     public static void PrintServer(ServerProbe probe, TextWriter output)
     {
         output.WriteLine($"Server    {probe.CoordinationUrl}  {(probe.Coordination ? "answering" : "not answering")}");
-        output.WriteLine($"Receiver  {probe.ReceiverUrl}  {(probe.Receiver ? "answering" : "not answering")}");
 
         if (!probe.Coordination)
         {
             output.WriteLine();
-            output.WriteLine("critterstack is not running. Start it in its own terminal with:");
+            if (probe.OtherConsole)
+            {
+                output.WriteLine($"`bobcat ui` is answering at {probe.CoordinationUrl}, not critterstack. critterstack serves the run console");
+                output.WriteLine("itself: stop `bobcat ui`, then start critterstack in its own terminal with:");
+            }
+            else
+            {
+                output.WriteLine("critterstack is not running. Start it in its own terminal with:");
+            }
+
             output.WriteLine();
             output.WriteLine("    critterstack");
             output.WriteLine();
-            output.WriteLine($"It serves the UI, the API and the MCP endpoint on {StoatHostUrls.Coordination} and receives Bobcat runs on {RunReceiver.DefaultUrl}.");
-            if (!sameAddress(probe.CoordinationUrl, StoatHostUrls.Coordination) || !sameAddress(probe.ReceiverUrl, RunReceiver.DefaultUrl))
+            output.WriteLine($"It serves the UI, the API, the MCP endpoint and the run console Bobcat publishers send to on {StoatHostUrls.Coordination}.");
+            if (!sameAddress(probe.CoordinationUrl, StoatHostUrls.Coordination))
             {
-                output.WriteLine($"This setup points at {probe.CoordinationUrl} (receiver {probe.ReceiverUrl}), so start it there: list both in ASPNETCORE_URLS,");
-                output.WriteLine($"and set {RunReceiver.UrlVariable} to the receiver's. See {AboutEndpoints.Docs}/guide/configuration#ports");
+                output.WriteLine($"This setup points at {probe.CoordinationUrl}, so start it there with ASPNETCORE_URLS, and name it in");
+                output.WriteLine($"BOBCAT_MONITOR_URL for runs to reach it. See {AboutEndpoints.Docs}/guide/configuration#ports");
             }
             output.WriteLine("Until it answers, the MCP server shows as failed in Claude Code.");
         }

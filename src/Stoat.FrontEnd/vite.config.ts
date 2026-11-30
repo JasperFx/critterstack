@@ -3,11 +3,10 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 
-// The /api proxy targets the critterstack host's fixed dev port. ws: true carries the SignalR
-// websocket upgrade for /api/messages through the same proxy. critterstack binds 5526 (coordination) and
-// 5527 (its run receiver); 5525 is `bobcat ui`'s, and the two run side by side.
-// CRITTERSTACK_URL (or the earlier STOAT_URL) points a second dev server at a second host, beside the one on 5526.
-const stoatUrl = process.env.CRITTERSTACK_URL ?? process.env.STOAT_URL ?? "http://localhost:5526";
+// The /api proxy targets the critterstack host's fixed port, 5525: its pages and API and the composed run console share
+// it (critterstack#5). ws: true carries the SignalR websocket upgrade for /api/messages through the same proxy.
+// CRITTERSTACK_URL (or the earlier STOAT_URL) points a dev server at a host elsewhere.
+const stoatUrl = process.env.CRITTERSTACK_URL ?? process.env.STOAT_URL ?? "http://localhost:5525";
 
 // https://vite.dev/config/
 export default defineConfig({

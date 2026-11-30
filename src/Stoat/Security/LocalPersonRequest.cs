@@ -5,14 +5,14 @@ namespace Stoat.Security;
 
 /// <summary>
 /// Is this request a person on THIS machine using critterstack's own page? What a route that starts a process here, or does anything else only a
-/// person at this machine should, asks first. 5526 is an unauthenticated port on localhost, so any web page open in the person's browser
+/// person at this machine should, asks first. 5525 is an unauthenticated port on localhost, so any web page open in the person's browser
 /// can POST to it; these checks are what keep such a page from passing for the person.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
 /// <item><b>This machine only</b> (<see cref="LocalRequestGuard.IsLocal"/>): a request from another machine, or through a proxy, is
 /// refused, whatever the server is told to serve.</item>
-/// <item><b>A loopback host name</b>: a DNS-rebinding page (<c>evil.example</c> answering 127.0.0.1) reaches 5526 from loopback with its
+/// <item><b>A loopback host name</b>: a DNS-rebinding page (<c>evil.example</c> answering 127.0.0.1) reaches 5525 from loopback with its
 /// own name in <c>Host</c> and <c>Origin</c>, so those agree. Only <c>localhost</c>, <c>*.localhost</c> and loopback addresses are critterstack.</item>
 /// <item><b>The page's own header</b> (<see cref="Header"/>, or <see cref="EarlierHeader"/> from a page an earlier Stoat served): a
 /// browser sends a custom header cross-origin only after a CORS preflight, and critterstack answers no preflight (it configures no CORS),

@@ -11,7 +11,7 @@
         "-c",
         "Release"
       ],
-      "port": 5526
+      "port": 5525
     },
     {
       "name": "stoat-frontend",

@@ -32,10 +32,10 @@ public class AboutHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // When setup asks whether a server answers at this address
         var client = Host.Server.CreateClient();
         var address = client.BaseAddress!.ToString();
-        var probe = await SetupCommand.ProbeAsync(client, address, address);
+        var probe = await SetupCommand.ProbeAsync(client, address);
 
-        // Then it sees coordination and the run receiver
+        // Then it sees critterstack, not some other console holding the address
         probe.Coordination.ShouldBeTrue();
-        probe.Receiver.ShouldBeTrue();
+        probe.OtherConsole.ShouldBeFalse();
     }
 }

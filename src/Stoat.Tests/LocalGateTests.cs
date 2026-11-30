@@ -312,7 +312,7 @@ public class GateRunOnAnIssueTests
         var stoat = new FakeStoat(status);
         using var http = new HttpClient(stoat) { BaseAddress = new Uri("http://localhost:5526/") };
         var log = new StringWriter();
-        var exit = await GateRunCommand.RunAsync(new GateRunCommand.Options("epic", "work", 1, only, "http://localhost:5526", "http://localhost:1"),
+        var exit = await GateRunCommand.RunAsync(new GateRunCommand.Options("epic", "work", 1, only, "http://localhost:5525"),
             http, directory, log, new StringWriter());
         return (exit, log.ToString(), stoat);
     }

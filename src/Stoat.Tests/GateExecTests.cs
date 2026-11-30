@@ -207,7 +207,7 @@ public class GateExecTests
     }
 
     [Fact]
-    public async Task the_command_publishes_to_stoats_run_receiver_as_well_as_anywhere_it_already_did()
+    public async Task a_gate_leaves_where_its_command_publishes_as_the_command_inherited_it()
     {
         var directory = Path.Combine(Path.GetTempPath(), "stoat-gate-exec", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -216,25 +216,18 @@ public class GateExecTests
             using var http = new HttpClient { BaseAddress = new Uri("http://localhost:1/"), Timeout = TimeSpan.FromSeconds(2) };
             var exit = await GateExec.RunAsync(
                 new GateExec.Options("epic", "suite-green", null, "http://localhost:1",
-                    ["/bin/sh", "-c", "printf %s \"$BOBCAT_MONITOR_URL\" > monitors.txt"], Receiver: "http://localhost:59127"),
+                    ["/bin/sh", "-c", "printf %s \"${BOBCAT_MONITOR_URL-unset}\" > monitors.txt"],
+                    Env: new Dictionary<string, string> { ["BOBCAT_MONITOR_URL"] = "http://localhost:59127" }),
                 http, directory, TextWriter.Null);
 
             exit.ShouldBe(0);
-            var monitors = (await File.ReadAllTextAsync(Path.Combine(directory, "monitors.txt"))).Split(',');
-            monitors.ShouldContain("http://localhost:59127");
-            monitors.Length.ShouldBeGreaterThan(1, "the receiver is added to the list, never put in place of it");
+            // Publishers send to 5525, critterstack's own address: the gate adds nothing to where its command publishes.
+            (await File.ReadAllTextAsync(Path.Combine(directory, "monitors.txt"))).ShouldBe("http://localhost:59127");
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
         }
-    }
-
-    [Fact]
-    public void the_receiver_is_5527_unless_the_environment_names_another()
-    {
-        parse("gate exec epic/suite-green -- x")!.Receiver.ShouldBe(RunReceiver.DefaultUrl);
-        parse("gate exec epic/suite-green -- x", new() { [RunReceiver.UrlVariable] = "http://box:6000/" })!.Receiver.ShouldBe("http://box:6000");
     }
 
     // ------------------------------------------------------------------- a step's cwd, env and timeout
