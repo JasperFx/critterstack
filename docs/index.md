@@ -1,24 +1,24 @@
 ---
 layout: home
-title: Stoat
+title: critterstack
 titleTemplate: The design-time surface for Critter Stack development
 hero:
-  name: Stoat
+  name: critterstack
   text: Where the model, the work and the evidence live.
   tagline: Turn the work into a plan your agents can claim, close it on the test runs that prove it, and keep what they learn. One server, one MCP endpoint, free on your machine.
   image:
     src: /logo.svg
-    alt: Stoat
+    alt: critterstack
   actions:
     - theme: brand
       text: Get started
       link: /guide/installation
     - theme: alt
-      text: What is Stoat?
+      text: What is critterstack?
       link: /guide/
 features:
   - title: Work as a cross-repo DAG
-    details: A plan is a graph of GitHub issues, NuGet publishes and test-run gates across repositories. Stoat derives what is ready; nobody maintains a status column.
+    details: A plan is a graph of GitHub issues, NuGet publishes and test-run gates across repositories. critterstack derives what is ready; nobody maintains a status column.
     link: /guide/plans
     linkText: Plans and nodes
   - title: Agents park, they don't poll
@@ -26,7 +26,7 @@ features:
     link: /reference/mcp-tools
     linkText: All 88 tools
   - title: Runs and evidence
-    details: Stoat receives every Bobcat run sent its way, so a gate closes on a green run, agents read failures over MCP, and CI gets CTRF and JUnit exports.
+    details: critterstack receives every Bobcat run sent its way, so a gate closes on a green run, agents read failures over MCP, and CI gets CTRF and JUnit exports.
     link: /guide/run-board
     linkText: Runs and evidence
   - title: Memory that outlives the session
@@ -34,11 +34,11 @@ features:
     link: /reference/mcp-tools#memory
     linkText: The memory tools
   - title: The Event Model, joined to the work
-    details: Stoat merges the halves your application and your specs push, flags one that looks stale, and keeps what the scaffolding tools could not decide, so a plan's slice cards point at the model, and draws it beside them.
+    details: critterstack merges the halves your application and your specs push, flags one that looks stale, and keeps what the scaffolding tools could not decide, so a plan's slice cards point at the model, and draws it beside them.
     link: /guide/event-model
     linkText: The Event Model
   - title: Free, and on your machine
-    details: dotnet tool install -g Stoat, then stoat setup in your repository. MIT licensed, with no account to create; the server listens on localhost and serves the machine it runs on. 0.6.0 is a public preview.
+    details: dotnet tool install -g critterstack, then critterstack setup in your repository. MIT licensed, with no account to create; the server listens on localhost and serves the machine it runs on. 0.6.0 is a public preview.
     link: /guide/installation
     linkText: Installation
 ---
@@ -55,6 +55,6 @@ features:
     <span>Fisher</span>
     <span>Weasel</span>
     <span>Bobcat</span>
-    <span class="is-self">Stoat</span>
+    <span class="is-self">critterstack</span>
   </div>
 </div>

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
-  title: 'Stoat',
+  title: 'critterstack',
   description: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.',
   lang: 'en-US',
   cleanUrls: true,
@@ -15,27 +15,27 @@ export default defineConfig({
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap' }],
     ['meta', { name: 'theme-color', content: '#161826' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:site_name', content: 'Stoat' }],
-    ['meta', { property: 'og:url', content: 'https://stoat.jasperfx.net/' }],
-    ['meta', { property: 'og:title', content: 'Stoat' }],
+    ['meta', { property: 'og:site_name', content: 'critterstack' }],
+    ['meta', { property: 'og:url', content: 'https://critterstack.jasperfx.net/' }],
+    ['meta', { property: 'og:title', content: 'critterstack' }],
     ['meta', { property: 'og:description', content: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.' }],
     // Social crawlers (Facebook, LinkedIn, X, Slack, Discord) reject SVG previews, so the card is a PNG.
-    ['meta', { property: 'og:image', content: 'https://stoat.jasperfx.net/social-card.png' }],
+    ['meta', { property: 'og:image', content: 'https://critterstack.jasperfx.net/social-card.png' }],
     ['meta', { property: 'og:image:type', content: 'image/png' }],
     ['meta', { property: 'og:image:width', content: '1280' }],
     ['meta', { property: 'og:image:height', content: '640' }],
-    ['meta', { property: 'og:image:alt', content: 'Stoat: the design-time surface for Critter Stack development.' }],
+    ['meta', { property: 'og:image:alt', content: 'CritterStack: the design-time surface for Critter Stack development.' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:title', content: 'Stoat' }],
+    ['meta', { name: 'twitter:title', content: 'critterstack' }],
     ['meta', { name: 'twitter:description', content: 'The design-time surface for Critter Stack development: the model, the work it implies, and the evidence that closes it.' }],
-    ['meta', { name: 'twitter:image', content: 'https://stoat.jasperfx.net/social-card.png' }]
+    ['meta', { name: 'twitter:image', content: 'https://critterstack.jasperfx.net/social-card.png' }]
   ],
   // localhost URLs are instructions to the reader, not links to check — the same rule
   // bobcat's site uses.
   ignoreDeadLinks: [/^https?:\/\/localhost/],
   themeConfig: {
     logo: '/mark.svg',
-    siteTitle: 'Stoat',
+    siteTitle: 'critterstack',
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },
       { text: 'Reference', link: '/reference/mcp-tools', activeMatch: '/reference/' },
@@ -46,7 +46,7 @@ export default defineConfig({
         {
           text: 'Getting started',
           items: [
-            { text: 'What is Stoat?', link: '/guide/' },
+            { text: 'What is critterstack?', link: '/guide/' },
             { text: 'Installation', link: '/guide/installation' },
             { text: "An agent's first session", link: '/guide/first-agent' },
             { text: 'Configuration', link: '/guide/configuration' },
@@ -77,11 +77,11 @@ export default defineConfig({
       ]
     },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/JasperFx/stoat' }
+      { icon: 'github', link: 'https://github.com/JasperFx/critterstack' }
     ],
     outline: { level: [2, 3], label: 'On this page' },
     editLink: {
-      pattern: 'https://github.com/JasperFx/stoat/edit/main/docs/:path',
+      pattern: 'https://github.com/JasperFx/critterstack/edit/main/docs/:path',
       text: 'Suggest a change'
     },
     footer: {

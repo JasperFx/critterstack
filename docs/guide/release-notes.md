@@ -1,11 +1,18 @@
 # Release notes
 
-What changed in each release that a person or an agent using Stoat would notice. The GitHub releases at
-<https://github.com/JasperFx/stoat/releases> carry the same notes.
+What changed in each release that a person or an agent using critterstack would notice. The GitHub releases at
+<https://github.com/JasperFx/critterstack/releases> carry the same notes.
 
 ## Unreleased
 
-Stoat coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
+**Stoat is now critterstack**: the package and the command are `critterstack` (`dotnet tool install -g critterstack`),
+and this package provides no `stoat` command. The data folder is `~/.critterstack`, and the first start moves an
+existing `~/.stoat` there, saying so. `CritterStack:*` settings and `CRITTERSTACK_*` variables join the `Stoat:*` and
+`STOAT_*` names, which keep working (the new name wins where both are set). `critterstack setup` writes its MCP server
+as `critterstack` and replaces the `stoat` entry an earlier setup wrote. The MCP tool names, the REST routes and the
+ports are unchanged. See [Coming from Stoat](/guide/installation#coming-from-stoat).
+
+critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds and test runs to say what is done.
 
@@ -25,35 +32,35 @@ package feeds and test runs to say what is done.
 - **A person's controls**: the go-ahead, the merge policy, partial
   work, a gate's re-verify and asserted results, review and gate findings, CI off, and one list of what
   waits on you.
-- **Gates**: `stoat gate exec` and `stoat gate run` run a gate's commands and record what they proved. See
+- **Gates**: `critterstack gate exec` and `critterstack gate run` run a gate's commands and record what they proved. See
   [Gates](/guide/gates).
 - **The machine**: a `heavy` node, or one using a resource declared with `scope: machine`, runs one at a
-  time across every plan, enforced on every claim and every `stoat gate exec`. An `exclusive` node waits
+  time across every plan, enforced on every claim and every `critterstack gate exec`. An `exclusive` node waits
   for the machine to drain, and reserves it while it holds its claim.
 - **Memory and the Event Model page**, as before.
 
 ### The surface
 
-- **Commands**: `stoat` (the server), `stoat setup`, `stoat gate exec`, `stoat gate run`,
-  `stoat warnings push` and `stoat db-compact`.
+- **Commands**: `critterstack` (the server), `critterstack setup`, `critterstack gate exec`, `critterstack gate run`,
+  `critterstack warnings push` and `critterstack db-compact`.
 - **79 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
-- **Merge-on-green** says a pull request may be merged with no review once its checks are green. Stoat
+- **Merge-on-green** says a pull request may be merged with no review once its checks are green. critterstack
   merges nothing: a person does, or a session they told to.
 - **A plan's own resources** (`resources:` without `scope: machine`) are declarations the sessions working
   the plan read and honour. Machine resources are held by the server.
 - **A gate's proof** is the commit it passed on and whether the tree was dirty: `proven at 96b9202 · dirty`.
-  A dirty pass reads stale. `reverify: on-branch-change` is the plan's statement about a gate; Stoat
+  A dirty pass reads stale. `reverify: on-branch-change` is the plan's statement about a gate; critterstack
   watches no branch, so the gate is run again by whoever works the plan, or when a person asks with ⟲.
 - **A question** lives on the claim it was asked under, and is answered while that claim is live.
 - **Memory** is this machine's: the local store, with full-text recall. There is no PostgreSQL tier.
 - **The plan page shows a plan and does not edit its nodes**: plans are authored over MCP or REST. It has no
   keyboard shortcuts; **⌕ find** searches the plan. Nothing notifies outside the page: the desktop, Discord and
-  webhook notifications (`Stoat:Notifications`) are gone, and so is the top bar's count of claims being worked.
-- **Stoat watches no agent session.** The session poller, the agent roster and claim health, the Agents
+  webhook notifications (`CritterStack:Notifications`) are gone, and so is the top bar's count of claims being worked.
+- **critterstack watches no agent session.** The session poller, the agent roster and claim health, the Agents
   pages, agent declarations, session journals and what a starting session was told are gone, with
   `declare_agent`, `report_activity`, `depart_agent`, `agent_roster`, `session_journal` and the
-  `/api/agents` routes. `stoat setup` installs no hooks, and takes out the ones an earlier setup wrote.
+  `/api/agents` routes. `critterstack setup` installs no hooks, and takes out the ones an earlier setup wrote.
 - **No control steers what is taken next or where**: expediting a node, a person's cloud mark, the card's
   heavy and exclusive toggles and letting agents create a plan's issues are gone (`expedite_node`,
   `mark_for_cloud`, `set_machine_use`, `set_realize_issues` and their routes). A plan still says
@@ -63,6 +70,8 @@ package feeds and test runs to say what is done.
   running says "Nothing is running. Ready work waits for an agent to claim it."
 
 ## 0.6.0
+
+Released as **Stoat** (the `Stoat` package and the `stoat` command), as was 0.5.0: their notes name it so.
 
 The second public preview. Upgrade with `dotnet tool update -g Stoat`, then run `stoat setup` again in each
 repository you wired: it adds the new session-context hook and changes nothing else of yours.

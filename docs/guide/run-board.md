@@ -9,12 +9,12 @@ dotnet tool install -g Bobcat.Console
 bobcat ui
 ```
 
-See [The Bobcat UI](https://bobcat.jasperfx.net/bobcat-ui) for what it shows. Stoat's own `/runs`
+See [The Bobcat UI](https://bobcat.jasperfx.net/bobcat-ui) for what it shows. critterstack's own `/runs`
 pages link to the same page there.
 
-## What Stoat keeps
+## What critterstack keeps
 
-Stoat still **receives** runs, on its own port, **5527**, because coordination is built on them:
+critterstack still **receives** runs, on its own port, **5527**, because coordination is built on them:
 
 - a [`test-run-gate`](/guide/plans) goes done on a green run carrying its `BOBCAT_RUN_TAG`;
 - a slice node's evidence is the latest verdict of each spec it binds;
@@ -23,7 +23,7 @@ Stoat still **receives** runs, on its own port, **5527**, because coordination i
 - the plan page shows a gate's live progress while its suite runs.
 
 None of that needs `bobcat ui` running. A run reaches both because `BOBCAT_MONITOR_URL` is a list
-and a Bobcat publisher sends to every URL in it. `stoat gate exec` and `stoat gate run` add Stoat's
+and a Bobcat publisher sends to every URL in it. `critterstack gate exec` and `critterstack gate run` add critterstack's
 receiver to the list for the commands they wrap. For a suite you start yourself, list both:
 
 ```bash
@@ -31,7 +31,7 @@ export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"
 ```
 
 A run checks each address once at startup (`GET /api/ping`, with a short timeout) and stops
-publishing to one that does not answer. A Stoat that is down never slows or fails a test suite.
+publishing to one that does not answer. A critterstack that is down never slows or fails a test suite.
 Bobcat 0.60.4 and earlier read only one URL; see
 [Ports and wire contracts](/reference/ports#who-puts-5527-in-the-list).
 
@@ -73,7 +73,7 @@ evidence that closes a node is the run itself.
 That bare `{plan}/{node}` tag is for a gate that declares no steps. A gate **with** steps reads each
 step's runs under `{plan}/{node}/{step}`, and a run under the bare tag counts for none of them; a step
 whose command starts a Bobcat Gate publishes one run per unit under
-`{plan}/{node}/{step}/{project}.{framework}`. Running the steps with `stoat gate run` sets all of this
+`{plan}/{node}/{step}/{project}.{framework}`. Running the steps with `critterstack gate run` sets all of this
 for you. See [How a step is decided](/guide/plans#how-a-step-is-decided).
 
 ## Run evidence joins back to the model

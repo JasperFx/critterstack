@@ -19,7 +19,7 @@ not local (an address that is not loopback, or one a proxy forwarded) gets **403
 
 | Route | |
 |---|---|
-| `GET /api/about` | `{ version, docs, releaseNotes }`: the server's version, and where the docs and the release notes are. The web UI's **About Stoat** dialog reads it, and `stoat setup` asks it to see whether a server answers. |
+| `GET /api/about` | `{ version, docs, releaseNotes }`: the server's version, and where the docs and the release notes are. The web UI's **About critterstack** dialog reads it, and `critterstack setup` asks it to see whether a server answers. |
 
 ## The work loop
 
@@ -72,7 +72,7 @@ makes the node [partial](/guide/plans#partial-work) until a person accepts it.
 ```
 
 **Status stays whatever observation says.** Finishing is proven by the issue closing or the suite
-passing, never by this call. The answer carries `gateRunning` when a `stoat gate exec` of the node is
+passing, never by this call. The answer carries `gateRunning` when a `critterstack gate exec` of the node is
 still going: its result is not in until it prints its exit code.
 
 ### `POST /api/plans/{slug}/nodes/{id}/steps`
@@ -124,7 +124,7 @@ lead's `answer_question` takes only one marked `agent`.
 
 ### Facts recorded on a node
 
-Two routes record a fact about a node that Stoat then observes or shows. Each takes `by`, and none has
+Two routes record a fact about a node that critterstack then observes or shows. Each takes `by`, and none has
 an MCP twin of its own (`report_node`'s `pr` sends the first):
 
 | Route | |
@@ -141,7 +141,7 @@ an MCP twin of its own (`report_node`'s `pr` sends the first):
 
 ### Test-run gate evidence
 
-A gate whose suite reports to no Bobcat monitor is proven by [`stoat gate exec`](/guide/gates), which posts these:
+A gate whose suite reports to no Bobcat monitor is proven by [`critterstack gate exec`](/guide/gates), which posts these:
 
 | Route | |
 |---|---|
@@ -155,10 +155,10 @@ A gate whose suite reports to no Bobcat monitor is proven by [`stoat gate exec`]
 
 Each is **400** for a node that is not a test-run gate and **404** for no such plan or node. Every
 start, finish and assertion is an append to the gate's one evidence stream, so steps run side by side
-(`stoat gate run --parallel`) race on it; an append that loses the race is retried a few times
+(`critterstack gate run --parallel`) race on it; an append that loses the race is retried a few times
 after a short random pause, and only a conflict still standing after every attempt is answered **409**. A gate's
 status says what decided it in `evidence`: `run` (a Bobcat run under its tag) outranks `exec`
-(`stoat gate exec`), which outranks `asserted`. A weaker level is heard only when no stronger one has
+(`critterstack gate exec`), which outranks `asserted`. A weaker level is heard only when no stronger one has
 spoken, so a green `exec` run never outvotes a red Bobcat run. That order is a gate with no steps. A
 gate with declared steps is decided by its steps alone: a run under the bare `{plan}/{node}` tag is
 named in `detail` as unassigned and never counts, and each step reads the newer of its Bobcat run and
@@ -216,8 +216,8 @@ Reads:
 | `GET /api/plans/archived` | Archived plans, newest archive first: slug, title, colour, node count, when and by whom. |
 | `GET /api/plans/{slug}/nodes/{id}` | One node, zoomed in ([below](#one-node)). |
 | `GET /api/plans/{slug}/nodes/{id}/github` | The GitHub text the node is about, on demand ([below](#one-node)). |
-| `GET /api/plans/skills` | Every skill the active plans' nodes use: what `stoat setup` checks this machine for. |
-| `GET /api/plans/feeds` | The local folder feeds this server watches, by name: what `stoat setup` registers with NuGet. |
+| `GET /api/plans/skills` | Every skill the active plans' nodes use: what `critterstack setup` checks this machine for. |
+| `GET /api/plans/feeds` | The local folder feeds this server watches, by name: what `critterstack setup` registers with NuGet. |
 
 Authoring — the same commands the MCP tools send, with `by` (in the body, or `?by=`) naming who:
 
@@ -244,7 +244,7 @@ The depends-on endpoints take the dependency in the body or query, not the path 
 reference is `plan/node`, and a slash in a path segment does not survive routing.
 :::
 
-`POST /api/plans/rescan` re-imports the `Stoat:PlansPath` directory, which startup also does. **The
+`POST /api/plans/rescan` re-imports the `CritterStack:PlansPath` directory, which startup also does. **The
 store is the master copy**: a file creates a plan the store has never had, and is otherwise ignored
 — whatever it says, and whether the stored plan is active or archived. So a stale file cannot undo an
 edit made over the API or MCP, and an archived plan stays archived. The itemized report names each
@@ -254,7 +254,7 @@ removals included.
 
 ### One node {#one-node}
 
-`GET /api/plans/{slug}/nodes/{id}` is everything Stoat knows about one node in one read: what the plan
+`GET /api/plans/{slug}/nodes/{id}` is everything critterstack knows about one node in one read: what the plan
 page's node modal shows, and what the [`get_node`](/reference/mcp-tools#plans) MCP tool returns.
 
 | Field | |
@@ -266,7 +266,7 @@ page's node modal shows, and what the [`get_node`](/reference/mcp-tools#plans) M
 | `claim` | The node's latest claim, live or not: agent, `claimedAt`, `expiresAt`, `lastActivityAt`, `live`, `released`, `session`, the holder's `note` and its steps. |
 | `questions` | Every question asked on that claim, answered and open. |
 | `notes` | Every note a person left on the node, oldest first. |
-| `gateRuns` | A test-run gate's `stoat gate exec` runs, newest first, with exit code and output tail. |
+| `gateRuns` | A test-run gate's `critterstack gate exec` runs, newest first, with exit code and output tail. |
 | `timeline` | This node's lines of the plan's Activity, newest first (at most 100). |
 | `recall` | The repository's notes, and the memories filed under the plan and the repository, newest first: what `recall` would give an agent starting it. |
 
@@ -285,7 +285,7 @@ own refusal. Bodies are GitHub's Markdown as written; the page renders them with
 
 Hard archive: delete an **archived** plan for good, with its claims (and their steps) and its publish
 baselines. Body `{ "confirm": "<the slug again>", "by": "..." }`. The plan's YAML is written to
-`Stoat:PurgedPath` (default `~/.stoat/purged/{slug}-{timestamp}.yaml`) before anything is deleted, and
+`CritterStack:PurgedPath` (default `~/.critterstack/purged/{slug}-{timestamp}.yaml`) before anything is deleted, and
 importing that file is the only way back. A plans-directory file for a purged plan is not brought
 back (`purged` in the rescan report); an explicit `PUT` or `create_plan` of the slug still works.
 
@@ -304,7 +304,7 @@ cannot show.
 
 `GET /api/repositories/{owner}/{name}/icon` — the icon itself, cached a day by the browser, **404** when
 the repository has none. An SVG is served sandboxed, with no scripts allowed, so an icon opened on its
-own never runs in Stoat's origin.
+own never runs in critterstack's origin.
 
 `GET /api/repositories/lanes` — one lane per repository: its agents, every plan's items
 attributed to it (being worked, ready, waiting; done counted), and its five most recent runs.
@@ -323,7 +323,7 @@ What agents have learned, the REST twins of the memory MCP tools.
 
 | Route | |
 |---|---|
-| `GET /api/memories` | Browse, newest change first. `?scope=repository/JasperFx/stoat` (a scope **path**), `kind=`, repeated `tag=` (AND-ed), `archived=true`, `page=`, `pageSize=`. |
+| `GET /api/memories` | Browse, newest change first. `?scope=repository/JasperFx/critterstack` (a scope **path**), `kind=`, repeated `tag=` (AND-ed), `archived=true`, `page=`, `pageSize=`. |
 | `GET /api/memories/search?q=` | The same recall `recall` runs, best first, each hit naming the legs that found it. Takes the same filters, and `limit=`. |
 | `GET /api/memories/facets` | The scopes, kinds and tags in use, with counts. |
 | `GET /api/memories/{id}` | One memory in full: body, links both ways, and its whole history. **404** for none. |

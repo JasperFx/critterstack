@@ -21,7 +21,7 @@ public class DocsExampleTests
         var parsed = PlanParser.Parse(yaml);
 
         parsed.Errors.ShouldBeEmpty();
-        parsed.Document!.Nodes.Select(x => x.Id).ShouldBe(["fix-codegen", "ship-fisher", "stoat-takes-fisher", "stoat-green"]);
+        parsed.Document!.Nodes.Select(x => x.Id).ShouldBe(["fix-codegen", "ship-fisher", "critterstack-takes-fisher", "critterstack-green"]);
     }
 
     private static string repositoryRoot()

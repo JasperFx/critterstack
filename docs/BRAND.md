@@ -1,4 +1,23 @@
-# Stoat brand assets
+# Brand assets
+
+⚠️ **These are still the Stoat mark.** critterstack has no mark of its own yet: until it does, the files below keep the
+stoat silhouette and its "S", and every place that shows a mark (the docs site, the web UI's favicon and logo, the
+NuGet icon, the README banner) shows this one. A critterstack mark replaces them all at once, and
+`src/Stoat/critterstack-icon-128.png` is re-exported from the new `avatar-circle.svg` (see `publishing.md`).
+
+## Screenshots wanted
+
+The guide has no screenshots: the earlier ones showed pages that have since changed and the old name, and were removed.
+Retake them from a server with real plans, once the mark is settled:
+
+- **The ready board** (`/`) for [What is critterstack?](/guide/) and [An agent's first session](/guide/first-agent).
+- **A plan page** in its graph view, with bands, a lens and the needs panel, for [Plans and nodes](/guide/plans).
+- **A node zoomed in** (`/plans/{slug}/nodes/{id}`) with a gate's steps, for [Gates](/guide/gates).
+- **The ⚑ queue and the chat** for [A person's controls](/guide/people).
+- **The Event Model page** with its halves and warnings drawers, for [The Event Model](/guide/event-model).
+- **The Repositories page** for the repository sections of [Plans and nodes](/guide/plans).
+
+## The Stoat mark
 
 The mark is the stoat silhouette set on an accent "S" — a family resemblance with
 the rest of the Critter Stack, and its own letter.

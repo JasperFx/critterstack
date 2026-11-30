@@ -5,34 +5,34 @@ One process, two ports — and neither is 5525.
 | Port | What it carries |
 |---|---|
 | **5526** | Coordination — the web UI, the plan/agent/memory API, the SignalR hub, the MCP endpoint |
-| **5527** | Stoat's run receiver — ingestion, the run list and detail, exports, the Event Model wire |
-| 5525 | **Not Stoat's.** `bobcat ui`, Bobcat's free run board and Event Model canvas |
+| **5527** | critterstack's run receiver — ingestion, the run list and detail, exports, the Event Model wire |
+| 5525 | **Not critterstack's.** `bobcat ui`, Bobcat's free run board and Event Model canvas |
 
 Both are defaults. `ASPNETCORE_URLS` replaces them, so list both addresses in it if you set it; a
-`--urls` argument on the command line has no effect. `Stoat:RunReceiverUrl` moves the receiver
+`--urls` argument on the command line has no effect. `CritterStack:RunReceiverUrl` moves the receiver
 alone. Every route is served on both ports. See [Configuration](/guide/configuration#ports).
 
 ## Why not 5525
 
 5525 is the address every Bobcat publisher sends to by default, and it belongs to `bobcat ui`: the
-run board and the Event Model canvas, free, in Bobcat's own tool. Stoat does not bind it, so one
+run board and the Event Model canvas, free, in Bobcat's own tool. critterstack does not bind it, so one
 machine can run both.
 
-Stoat still needs the runs: a `test-run-gate` resolves from them, and the run MCP tools
+critterstack still needs the runs: a `test-run-gate` resolves from them, and the run MCP tools
 (`list_runs`, `failing_tests`, `await_run_completion`) read them. So it has **its own receiver on
 5527**, and a run reaches both because `BOBCAT_MONITOR_URL` is a **list**: a Bobcat publisher sends
-to every URL in it. Because Stoat receives runs itself, gates and the run tools work whether or not
+to every URL in it. Because critterstack receives runs itself, gates and the run tools work whether or not
 anyone started `bobcat ui`.
 
 ### Who puts 5527 in the list
 
-`stoat gate exec` and `stoat gate run`, for the commands they wrap.
+`critterstack gate exec` and `critterstack gate run`, for the commands they wrap.
 
 Each keeps whatever `BOBCAT_MONITOR_URL` it inherited and appends the receiver; an unset variable
 becomes `http://localhost:5525,http://localhost:5527`, because setting the variable replaces a
 publisher's 5525 default.
 
-A suite you start yourself, outside those, publishes only to 5525 unless you list Stoat as well:
+A suite you start yourself, outside those, publishes only to 5525 unless you list critterstack as well:
 
 ```bash
 export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"
@@ -41,15 +41,15 @@ export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"
 ::: warning Bobcat 0.60.4 and earlier read one URL
 Those versions read the whole variable as one URL, and a list is not one: the publisher fails to
 start. So a checkout that pins a Bobcat package at 0.60.4 or earlier (in
-`Directory.Packages.props` or a project file) is handed **Stoat's receiver alone** — its gates keep
+`Directory.Packages.props` or a project file) is handed **critterstack's receiver alone** — its gates keep
 working, and its runs miss `bobcat ui` until it upgrades. Don't export a list by hand in such a
 checkout either.
 :::
 
 ### Moving the receiver
 
-`Stoat:RunReceiverUrl` in configuration (`Stoat__RunReceiverUrl` in the environment), or
-`STOAT_RUN_RECEIVER_URL`. `stoat gate exec` and `stoat gate run` read `STOAT_RUN_RECEIVER_URL` too, so
+`CritterStack:RunReceiverUrl` in configuration (`CritterStack__RunReceiverUrl` in the environment), or
+`CRITTERSTACK_RUN_RECEIVER_URL`. `critterstack gate exec` and `critterstack gate run` read `CRITTERSTACK_RUN_RECEIVER_URL` too, so
 setting that one variable moves both ends.
 
 ## The receiver's HTTP surface
@@ -70,9 +70,9 @@ shapes.
 | `DELETE /api/runs` | Eject a set, narrowed by `?olderThan=` / `?exceptRunId=` and by `?repository={owner/name}` or `?unattributed=true` (the board's repository filter), returning the ids it actually took. |
 | `GET /api/event-model` | The merged Event Model descriptor. |
 | `PUT /api/event-model/{source}` | A push. **Names its source and replaces only that source** — see below. `PUT /api/event-model` is the default source. Optional `root`, `repository` and `branch` query parameters say where the producer pushed from; a half from another repository or checkout than the newest is flagged. A source name is letters, digits, `-` and `_`. |
-| `GET /api/event-model/halves` | Each producer's half: when it was last pushed, and whether it is flagged stale (more than `Stoat:EventModelStaleAfterDays`, default 7, older than the newest half of its model). A flag, never a drop. |
+| `GET /api/event-model/halves` | Each producer's half: when it was last pushed, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model). A flag, never a drop. |
 | `DELETE /api/event-model/{source}` | A person removes one half. Its producer's next push brings it back. |
-| `PUT /api/event-model-warnings[/{source}]` | What `wolverine scaffold --json` or `bobcat import-event-model --json` could not decide; `stoat warnings push` sends it. A push replaces its source's warnings. `GET` reads them all. |
+| `PUT /api/event-model-warnings[/{source}]` | What `wolverine scaffold --json` or `bobcat import-event-model --json` could not decide; `critterstack warnings push` sends it. A push replaces its source's warnings. `GET` reads them all. |
 | `POST /api/event-model-warnings/dismissals` · `DELETE …/dismissals/{key}` | A person's dismissal of one warning, and taking it back. A push that no longer reports the warning drops its dismissal. |
 
 Plus, on the coordination side: the SignalR hub at `/api/messages`, MCP at `/api/mcp`, and
@@ -109,12 +109,12 @@ in Bobcat's own repository, because that is where it ships:
 
 - [What a run publishes](https://bobcat.jasperfx.net/monitor-design)
 
-Bobcat references nothing in Stoat, and Stoat references nothing in Bobcat. The wire shape is the
-contract, so a Bobcat upgrade needs no Stoat upgrade to keep publishing, and the reverse.
+Bobcat references nothing in critterstack, and critterstack references nothing in Bobcat. The wire shape is the
+contract, so a Bobcat upgrade needs no critterstack upgrade to keep publishing, and the reverse.
 
 ## Runs received on another server
 
-By default, test-run gates read the runs Stoat's own receiver holds. To have gates read runs from a
-run console on another server instead, set `Stoat:BobcatUrl` to its address; Stoat then polls its
-`GET /api/runs` every `Stoat:BobcatPollSeconds` (default 15). The run MCP tools still read Stoat's
+By default, test-run gates read the runs critterstack's own receiver holds. To have gates read runs from a
+run console on another server instead, set `CritterStack:BobcatUrl` to its address; critterstack then polls its
+`GET /api/runs` every `CritterStack:BobcatPollSeconds` (default 15). The run MCP tools still read critterstack's
 own receiver.

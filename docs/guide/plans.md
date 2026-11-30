@@ -1,7 +1,7 @@
 # Plans and nodes
 
 A plan is a **DAG of work across repositories**. Nodes are the pieces; edges are dependencies; and
-a node's status is *derived from what Stoat observes*, never from someone marking it done.
+a node's status is *derived from what critterstack observes*, never from someone marking it done.
 
 That last part is the whole design. Nobody maintains a status column, nobody can mark something
 finished that isn't, and a plan cannot quietly go stale — because there is nothing in it to go
@@ -16,7 +16,7 @@ title: Fisher 1.10 across the stack
 anchor: JasperFx/fisher#120
 repos:
   fisher: JasperFx/fisher
-  stoat: JasperFx/stoat
+  critterstack: JasperFx/critterstack
 nodes:
   - id: fix-codegen
     kind: issue
@@ -29,23 +29,23 @@ nodes:
     package: Fisher
     bump: minor
     depends_on: [fix-codegen]
-  - id: stoat-takes-fisher
+  - id: critterstack-takes-fisher
     kind: consume
-    repo: stoat
+    repo: critterstack
     package: Fisher
     depends_on: [ship-fisher]
-  - id: stoat-green
+  - id: critterstack-green
     kind: test-run-gate
-    title: Stoat's suites green on the new Fisher
-    repo: stoat
+    title: critterstack's suites green on the new Fisher
+    repo: critterstack
     steps:
       - id: tests
         run: dotnet test --solution stoat.slnx
-    depends_on: [stoat-takes-fisher]
+    depends_on: [critterstack-takes-fisher]
 ```
 
-Read top to bottom, that is the work: fix an issue in Fisher, publish a minor release, have Stoat
-pin it, and prove Stoat's suites green on it. Each node is done when Stoat *observes* it done (the
+Read top to bottom, that is the work: fix an issue in Fisher, publish a minor release, have critterstack
+pin it, and prove critterstack's suites green on it. Each node is done when critterstack *observes* it done (the
 issue closed, the version on nuget.org, the pin committed, the steps passing), so `ship-fisher` is
 ready only once the issue is actually closed.
 
@@ -72,7 +72,7 @@ The header:
 | `pr` | A pull request. Merge policy is `manual-review` (default) or `merge-on-green`; see [The merge policy](/guide/people#the-merge-policy). |
 | `publish` | A package version being genuinely downloadable. Declare a `bump` (`fix`/`minor`/`major`) or an exact version; the feed defaults to nuget.org, and `feed: npmjs.org` makes it an npm package. On a local folder feed it is done when a pack of the release is in the folder, and `rehearses:` names the real publish it stands in for; see [Local packs](#local-packs-and-the-replay). |
 | `consume` | A repository taking an upstream package version — its committed pin reaching what the publish shipped. `manifest` names the file the pin is read from; without one, Central Package Management's `Directory.Packages.props`. `branch` names the branch it is read from, over the one its repo declares, which is over the plan's integration `branch:`; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
-| `test-run-gate` | A suite passing: a Bobcat run under its `BOBCAT_RUN_TAG`, or a command run through [`stoat gate exec`](/guide/gates#stoat-gate-exec), or (where a person allowed it) an agent's asserted result. Optional `steps` declare what the gate consists of, and an optional `repo` says which checkout they run in; see below. |
+| `test-run-gate` | A suite passing: a Bobcat run under its `BOBCAT_RUN_TAG`, or a command run through [`critterstack gate exec`](/guide/gates#critterstack-gate-exec), or (where a person allowed it) an agent's asserted result. Optional `steps` declare what the gate consists of, and an optional `repo` says which checkout they run in; see below. |
 | `slice` | An Event Modeling slice, with a `pattern` of `command`/`view`/`automation`/`translation`/`query`. Its bound `{Feature}/{Scenario}` specs going green **is** the node's done; empty specs derive as `unrealized`. |
 | `review` | A review of the plan's integration branch as a whole, before its PR. Done when a person has decided every finding the reviewer submitted, or signed off a review that found none; see [Deciding a review](/guide/people#deciding-a-review). |
 | `person` | A step a person does, with nothing on GitHub behind it: recording a demo, publishing by hand. No agent claims it, and it is done when a person presses **mark done** on its card. See [Nodes a person does](#nodes-a-person-does). |
@@ -110,7 +110,7 @@ Either tool by tool —
 ```
 create_plan(slug: "critter-parity", agent: "my-agent", title: "…")
 add_plan_node(slug: "critter-parity", id: "fisher-1-10", kind: "publish", agent: "my-agent", package: "Fisher", bump: "minor", …)
-link_plan_nodes(slug: "critter-parity", node: "stoat-bump", dependsOn: "fisher-1-10", agent: "my-agent")
+link_plan_nodes(slug: "critter-parity", node: "critterstack-bump", dependsOn: "fisher-1-10", agent: "my-agent")
 ```
 
 — or in bulk, as a YAML document (schema 1):
@@ -134,7 +134,7 @@ use `bind_plan_node`.
 
 ## Gate steps
 
-A test-run gate can declare its steps, so Stoat knows what the gate consists of before anyone claims
+A test-run gate can declare its steps, so critterstack knows what the gate consists of before anyone claims
 it:
 
 ```yaml
@@ -160,16 +160,16 @@ it:
 ```
 
 A gate may name its **`repo`** (a `repos` alias or `org/name`). In a plan spanning several
-repositories it is which checkout the steps run in: [`stoat gate run`](/guide/gates#stoat-gate-run-every-step)
+repositories it is which checkout the steps run in: [`critterstack gate run`](/guide/gates#critterstack-gate-run-every-step)
 runs a gate that names a repository only from a checkout of that repository, and refuses it with
 `in JasperFx/marten, not this checkout` otherwise. A gate naming none runs from any checkout.
 
 Each step may also say **`cwd`** (a directory relative to the repository root, forward slashes, never
 climbing out), **`env`** (a map of variables the command gets on top of its own environment) and **`timeout`**
-(a duration: `20m`, `90s`, `1h30m`, or `00:20:00`). `stoat gate exec` applies them when it runs the step
+(a duration: `20m`, `90s`, `1h30m`, or `00:20:00`). `critterstack gate exec` applies them when it runs the step
 — as `--cwd`, `--env NAME=VALUE` and `--timeout`, which
-[`stoat gate run`](/guide/gates#stoat-gate-run-every-step) reads from the plan — and a `dotnet test`
-step's project is checked from its `cwd`. Stoat still stamps `BOBCAT_RUN_TAG` itself, as
+[`critterstack gate run`](/guide/gates#critterstack-gate-run-every-step) reads from the plan — and a `dotnet test`
+step's project is checked from its `cwd`. critterstack still stamps `BOBCAT_RUN_TAG` itself, as
 `{plan}/{node}/{step}`, so a step whose `env` sets `BOBCAT_RUN_TAG` is refused when the plan is written.
 A step that runs past its `timeout` is killed, tree and all, and its run is recorded as timed out: the
 gate reads `step postgres timed out (limit 20m) after 20m 3s`, never a bare exit code, and is `failed`.
@@ -178,11 +178,11 @@ duration) is reported with the rest of the document's, all at once.
 
 ### How a step is decided
 
-With steps declared, `stoat gate exec` evidence proves the gate only when **every** step has a passing
+With steps declared, `critterstack gate exec` evidence proves the gate only when **every** step has a passing
 run under its own `--step <id>`. Two green steps of three is `waiting`, naming the one not run; a
 failing step fails the gate. A run under some other step id stands in for none of them. `run` is the
 step's command; the node's zoom and `get_node` give it already wrapped in
-`stoat gate exec --step <id> -- …`. That command runs under the step's own tag,
+`critterstack gate exec --step <id> -- …`. That command runs under the step's own tag,
 `BOBCAT_RUN_TAG={plan}/{node}/{step}`, so a suite that reports to Bobcat records a per-step run. A
 step's newest evidence decides it, whichever channel saw it: the Bobcat run a `gate exec --step`
 wrapper launches starts after the wrapper's own record and knows which tests ran, so it decides; a
@@ -207,7 +207,7 @@ runs the pill is back with a compact tally beside it, `4✓ 1✗ 7○`. While a 
 flight the card's small bar follows that run live, without a reload. The zoom view lists the steps: each one's state (pending, running,
 passed, failed, timed out at its declared `timeout`, or that it ran another command), what decided it,
 its latest run with its duration and a link to it on `bobcat ui`, the exact
-`stoat gate exec {plan}/{node} --step <id> [--cwd …] [--env …] [--timeout …] -- <command>` that runs it
+`critterstack gate exec {plan}/{node} --step <id> [--cwd …] [--env …] [--timeout …] -- <command>` that runs it
 again with the step's declared flags, and, while its run is going, a progress bar coloured by the verdict split Bobcat's
 supervisor sends (passed, failed, retried, workers busy) with the elapsed time. A finished step keeps
 its result. A run whose publisher reports dropping events under load says "per-test detail
@@ -215,7 +215,7 @@ incomplete" on its card: its counts are complete, the scenarios under it may not
 declares no steps shows the same bar and card for its one run.
 
 A running gate also shows how far its Bobcat run has got ("37 / 120 · 2 stalled"). That count is
-live only: Stoat stores when a run starts and finishes, not its progress.
+live only: critterstack stores when a run starts and finishes, not its progress.
 
 ### Checked when it is written, and when it runs
 
@@ -249,7 +249,7 @@ nodes:
 ```
 
 - **The publish is done when the version is on the registry**, not when the workflow that
-  published it went green. Stoat never runs `npm publish`; that stays in the owning repository's
+  published it went green. critterstack never runs `npm publish`; that stays in the owning repository's
   GitHub Actions.
 - **The consume is done when the committed `package.json` reaches it.** A range pins its
   **floor**: `^0.2.0`, `~0.2.0` and `>=0.2.0` all guarantee 0.2.0, so that is what is compared.
@@ -259,7 +259,7 @@ nodes:
 - **A manifest the repository does not have is `missing`**, the way an unconfigured feed is on a
   publish node. A typo'd path must surface, not wait forever.
 - **One read never retracts a version.** Registry metadata is CDN-fronted, so a read can be stale.
-  A version Stoat has already seen stays seen, so a publish node cannot fall back from done and
+  A version critterstack has already seen stays seen, so a publish node cannot fall back from done and
   re-block what it released.
 
 A multi-package publish is one publish node per package, and each consumer waits on exactly the
@@ -271,7 +271,7 @@ the one `.csproj` that pins it.
 ## Local packs, and the replay
 
 A release train builds and tests everything on local packs before anything reaches nuget.org. Give
-the train a folder feed (`Stoat__Feeds__local__Path=~/code/local-nuget`), run `stoat setup` once so
+the train a folder feed (`CritterStack__Feeds__local__Path=~/code/local-nuget`), run `critterstack setup` once so
 NuGet on this machine sees it, and write each package twice: the real publish, and a local pack that
 rehearses it.
 
@@ -313,7 +313,7 @@ nodes:
 A local publish without `rehearses:` is packed the same way, and its pins stay local.
 
 **A pin-bump pull request** is recorded on the consume nodes it carries
-(`POST /api/plans/{slug}/nodes/{id}/bump-pr`, with the repository, number and URL). Stoat then observes
+(`POST /api/plans/{slug}/nodes/{id}/bump-pr`, with the repository, number and URL). critterstack then observes
 it like any PR, and each node shows it as its PR line, under its own `merge:` (manual review by default):
 while it is open, the person's action is the merge, not a bump; closed without merging, the bump is back.
 
@@ -381,7 +381,7 @@ not have is `missing` on that branch, named: `src/Wolverine/Wolverine.csproj not
 JasperFx/wolverine`.
 
 **A pin is read from GitHub.** A branch that exists only in a checkout on this machine has not moved
-any pin as far as Stoat can see: push it.
+any pin as far as critterstack can see: push it.
 
 Over REST and MCP the same declaration is `repoBranches`, alias or `org/name` → branch, on
 `create_plan` / `change_plan` and the plan header routes, and `branch` on a consume node.
@@ -430,9 +430,9 @@ and when it merged. The plan card shows each as one line, the number linking to 
 
 `plan_status` and `next_ready_nodes` return the same list, so an agent reads exactly what the person
 sees. State, review, mergeability and head commit are stored. The CI counts, the failing checks'
-names and the merge state change with every finished check, so Stoat keeps them in memory only, and
-they are empty for up to a minute after Stoat restarts. While GitHub recomputes mergeability after
-the base branch moves, Stoat keeps the last answer it had. A PR turning conflicting, or a review
+names and the merge state change with every finished check, so critterstack keeps them in memory only, and
+they are empty for up to a minute after critterstack restarts. While GitHub recomputes mergeability after
+the base branch moves, critterstack keeps the last answer it had. A PR turning conflicting, or a review
 decision, is a line in the plan's Activity.
 
 ## Reading the plan page
@@ -512,7 +512,7 @@ card; `/plans/{plan}?focus={id}` focuses it without opening it.
 
 ### Repository icons
 
-A repository that has an icon of its own is shown with it, beside its name, wherever Stoat names it:
+A repository that has an icon of its own is shown with it, beside its name, wherever critterstack names it:
 band headers, cards, the needs panel's chips, the plans list's pills, the Table's repository column, the
 Repositories page and the ready board's rows. Nothing is configured per repository.
 
@@ -521,14 +521,14 @@ tree, its docs site's preferred when there are several. Icons under sample, scra
 and the stock ASP.NET and Vue template icons, are ignored, so a repository whose only favicon came with a
 template shows none. The server looks for each repository it knows (registered, or named by an active
 plan) through the GitHub sweep's token, over REST: one tree read per repository a day
-(`Stoat:RepositoryIconRefreshHours`), and the file itself only when it changed. It stands down while
+(`CritterStack:RepositoryIconRefreshHours`), and the file itself only when it changed. It stands down while
 GitHub's rate limit is spent, and with no GitHub token there are no icons. Icons are kept on disk
-(`Stoat:IconsPath`), never in the store: they are a cue, and nothing derives from them.
+(`CritterStack:IconsPath`), never in the store: they are a cue, and nothing derives from them.
 
 ## Zooming into a node
 
 A card answers "where does this node stand?" in one line. **Clicking it** (on the plan page or the ready board) zooms
-in: a modal with everything Stoat knows about the node, and the GitHub text it is about, in one place.
+in: a modal with everything critterstack knows about the node, and the GitHub text it is about, in one place.
 
 - **Header:** id, kind, status, why it is or is not ready (``waiting on `marten-takes-rc1` ``, `ready, awaiting a
   go-ahead`), and the binding as a link.
@@ -542,7 +542,7 @@ in: a modal with everything Stoat knows about the node, and the GitHub text it i
   session on it.
 - **Test runs** (a gate): its steps as a list, each with its state, its latest run, its progress bar while the run is
   going, and the command that runs it again; see [Gate steps](#gate-steps).
-- **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `stoat gate exec` runs.
+- **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `critterstack gate exec` runs.
 - **Neighbourhood:** what it depends on and what it unblocks, across plans, each a link that zooms to that node, plus
   the repository notes and memories an agent starting it would recall.
 - **Actions:** the card's own buttons, repeated: approve for agents, the merge policy pill,
@@ -592,7 +592,7 @@ release_node(…)
 - **Releasing changes no status.** Finishing the work is proven by the issue closing, the version
   appearing, the suite passing — not by saying so.
 
-A claim names who holds it, as the claimant said, and the session it passed, if any. Stoat watches no
+A claim names who holds it, as the claimant said, and the session it passed, if any. critterstack watches no
 agent session: a claim is held while its lease is live, and an agent that stops renewing it lets the
 node go when the lease runs out.
 
@@ -628,17 +628,17 @@ nodes:
 
 **A plan's own resource is a declaration.** `get_plan` gives each node's `uses` and the plan's
 capacities, for the sessions working the plan to read and honour: do not start `postgres-tests` while
-another node using `postgres` is being worked. Stoat does not refuse a claim over it.
+another node using `postgres` is being worked. critterstack does not refuse a claim over it.
 
 **A machine resource is held by the server.** A resource declared with `scope: machine` is the whole
 machine's, and `heavy` is built in: `uses: [heavy]` needs no declaration and runs **one at a time across
 every plan and repository**, while light work carries on beside it. Two plans declaring different
 capacities for one machine resource share the smaller.
 
-A node holds a machine resource while it has a live claim, or while a `stoat gate exec` of it is still
+A node holds a machine resource while it has a live claim, or while a `critterstack gate exec` of it is still
 running on this machine, claim released or not. A claim on another node using it is refused with who
 holds it ("waiting on heavy, held by polecat/pc-gate for 41 minutes"), its card reads held, its `launch`
-says `machine-resource` with `waitingOn` naming the resource, and the plan's status lists the holders. A `stoat gate exec` start waits for
+says `machine-resource` with `waitingOn` naming the resource, and the plan's status lists the holders. A `critterstack gate exec` start waits for
 room and says who holds it every five minutes; `--no-wait` records at once.
 
 ### A node that runs alone
@@ -654,7 +654,7 @@ agent's build or suite would spoil. Mark it `exclusive: machine` (the card shows
 ```
 
 - **Its claim waits for the machine to drain.** A claim on it is refused until every other live claim
-  and every running `stoat gate exec` on this machine has finished, and the refusal names what is still
+  and every running `critterstack gate exec` on this machine has finished, and the refusal names what is still
   running. Work already running is never stopped.
 - **While it holds a claim, the machine is reserved.** Every other ready node, in every plan, says
   `exclusive` ("ready, but the machine is reserved for marten-train/marten-stress-run, which is running
@@ -679,7 +679,7 @@ acceptance back, and the node reads partial again. A session that finishes the r
 A session's word can only hold a node back, never finish one.
 
 **A pull request that names no closing keyword** is invisible to GitHub's issue link, so `report_node`
-takes its number as `pr` (or `POST /api/plans/{slug}/nodes/{id}/linked-pr`): Stoat then observes it and
+takes its number as `pr` (or `POST /api/plans/{slug}/nodes/{id}/linked-pr`): critterstack then observes it and
 shows it on the node like a closing PR. A linked PR never closes the node; the issue closing does.
 
 ## Nodes a person does
@@ -690,7 +690,7 @@ review, recording a demo. Mark an issue, slice, gate or review node with `assign
 refuses it, and it needs no go-ahead. When it is ready it shows in the top bar as an action for you, with
 how many nodes it unblocks. An `assignee: person` issue is done when its issue closes, or when you press
 **mark done** on the card. A `kind: person` node is done when you press it. Nothing else can be marked
-done: every other node is done by what Stoat observed. An agent cannot take `assignee: person` off a node.
+done: every other node is done by what critterstack observed. An agent cannot take `assignee: person` off a node.
 
 ## Unbound issue nodes
 
@@ -716,7 +716,7 @@ nodes:
 
 `claim_node`, `next_ready_nodes` and `get_node` all carry the answer as `skills`, the zoom's line that
 starts a session on a node names them. It is a request, not a force: the session decides.
-`stoat setup` says which skills your plans use that are not installed.
+`critterstack setup` says which skills your plans use that are not installed.
 
 ## A merge that turned main red
 
@@ -727,13 +727,13 @@ relaying it with `propose_base_fix`) adds one fix node per repository and red co
 node on manual review, with a brief naming the failing checks and tests, the merge and its PR. Every node
 whose open PR is red only because of the default branch is linked to depend on it, so those cards name
 the fix as what they wait on. It takes a go-ahead like any issue node, and asking again answers the
-existing fix. The need clears when the branch is green or the fix node exists. Stoat never reverts a merge.
+existing fix. The need clears when the branch is green or the fix node exists. critterstack never reverts a merge.
 
 A PR whose only failing checks also fail on the red default branch says so on its PR line.
 
 ## When a repository's CI is off on purpose
 
-Turning CI off for a day, so the Actions queue gates only the release, is a decision Stoat needs to know
+Turning CI off for a day, so the Actions queue gates only the release, is a decision critterstack needs to know
 about. Otherwise everybody waits on checks that will never run. Each repository's band on the plan page
 has a CI toggle in its header: turning it off asks why, and the reason shows on hover. A plan's live lead
 can relay it with `set_repository_ci`.
@@ -749,8 +749,8 @@ While a repository's CI is off:
   never the review.
 - **A conflict resolution says it is untested.** When a PR's head changes while it conflicts (a rebase,
   or a merge made in GitHub's web editor), its PR line says *resolved at 1a2b3c4, not tested* until the
-  commit gate passes on that head: `stoat gate run <plan>/<node> --step <gate>`, or a scoped run recorded
-  under that step (`stoat gate exec <plan>/<node> --step <gate> -- <command>`).
+  commit gate passes on that head: `critterstack gate run <plan>/<node> --step <gate>`, or a scoped run recorded
+  under that step (`critterstack gate exec <plan>/<node> --step <gate> -- <command>`).
 
 Turning it back on puts it back: PRs are read by their checks again.
 
@@ -760,7 +760,7 @@ The cross-repo case that motivated all of this: a downstream agent needs an upst
 
 ```
 await_package_version(feed: "nuget.org", package: "Fisher", minVersion: "1.10.0")
-await_dependencies(plan: "critter-parity", node: "stoat-bump")
+await_dependencies(plan: "critter-parity", node: "critterstack-bump")
 ```
 
 Each blocks until the fact changes, and costs one open request. `await_package_version` queries
@@ -788,7 +788,7 @@ its nodes. Archiving takes a plan out of the active set and keeps its stream; an
 purged for good.
 
 The store is the master copy. YAML is an import and export format only: `export_plan` (the plan page's
-YAML view) writes a document that, imported back, records nothing; the `Stoat:PlansPath` directory only
+YAML view) writes a document that, imported back, records nothing; the `CritterStack:PlansPath` directory only
 ever **seeds** a plan the store has never had, so an edit made over the API is never undone by a stale
 file.
 

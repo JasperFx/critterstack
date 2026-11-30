@@ -1,34 +1,31 @@
-# Publishing Stoat to nuget.org
+# Publishing critterstack to nuget.org
 
-Stoat ships as **one package**: `Stoat`, a .NET global tool (`dotnet tool install -g Stoat`,
-invoked as `stoat`). Nothing else in the tree is packable — `Directory.Build.props` sets
+critterstack ships as **one package**: `critterstack`, a .NET global tool (`dotnet tool install -g critterstack`,
+invoked as `critterstack`). Nothing else in the tree is packable — `Directory.Build.props` sets
 `IsPackable=false` and only `src/Stoat/Stoat.csproj` opts back in.
 
-## 0.6.0
+## Not published yet
 
-0.6.0 is the second public preview: everything since 0.5.0 (stoat#100 to #276), summed up for users
-in `docs/guide/release-notes.md`, which is also what the GitHub release's notes should say.
+The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). The version in
+`Directory.Build.props` still carries on from the code critterstack started from; pick the first release's version
+before the first tag. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
+notes should say.
 
-## 0.5.0: the first public preview
+Stoat's own package (`Stoat`, 0.6.0 and earlier) is a separate package id and is not published from here.
 
-**0.5.0 is Stoat's first public preview**, released beside CritterWatch 1.1 (stoat#174). It is
-installed with `dotnet tool install -g Stoat` and wired with `stoat setup`. It is still 0.x in
-substance: the tool works and the coordination model is real.
-
-It ships against the same Critter Stack set CritterWatch 1.1 ships with (WolverineFx, JasperFx,
-Fisher, Bobcat), so the pins in `Directory.Packages.props` move to that set before the tag.
+critterstack ships against the .NET 11 release train's Critter Stack set (WolverineFx, JasperFx, Fisher, Bobcat), so
+the pins in `Directory.Packages.props` move to that set before the tag.
 
 ## Releases run in CI, never from a laptop
 
 `.github/workflows/publish.yml` is the only thing that pushes to nuget.org. Bump `<Version>` in
 `Directory.Build.props`, then either push a matching `v*` tag or run the workflow from the
 Actions tab. A local `dotnet nuget push` skips the suites, can ship a working tree nobody can
-reproduce, and puts the org's NuGet key on a developer machine — so it is not how Stoat ships.
+reproduce, and puts the org's NuGet key on a developer machine — so it is not how critterstack ships.
 
-The workflow gates the release on the full `dotnet test` run, the **spec suite** (which
-`dotnet test` silently skips — see CLAUDE.md), and the frontend tests; refuses a tag that
-disagrees with `<Version>`; fails fast when `NUGET_API_KEY` is empty
-(see below); and, after
+The workflow gates the release on the full `dotnet test` run (both spec suites included) and the frontend tests;
+refuses a tag that disagrees with `<Version>`; logs in to NuGet by trusted publishing only after the suites and the
+smoke (see below); and, after
 pushing, polls the flat container until the version is actually downloadable — because
 `--skip-duplicate` makes a swallowed push and a genuine duplicate look identical, which is how
 Bobcat.Console 0.11.0 sat invisible in validation until a consumer hit "not found"
@@ -49,12 +46,13 @@ Verify before pushing — these are the things nuget.org validates and the thing
 to get silently wrong:
 
 ```bash
-unzip -p artifacts/nupkg/Stoat.0.6.0.nupkg Stoat.nuspec | grep -E "license|icon|version"
-unzip -l artifacts/nupkg/Stoat.0.6.0.nupkg | grep -iE "LICENSE|\.png"
+unzip -p artifacts/nupkg/critterstack.0.6.0.nupkg critterstack.nuspec | grep -E "license|icon|version"
+unzip -l artifacts/nupkg/critterstack.0.6.0.nupkg | grep -iE "LICENSE|\.png"
 ```
 
-Expect `<license type="expression">MIT</license>`, `<icon>stoat-icon-128.png</icon>`, and both
-files present at the package root.
+Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`, and both
+files present at the package root. The assembly inside is still `Stoat.dll`: the package and the command are named
+critterstack, the project and its assembly are not (yet).
 
 ⚠️ Note the absence of `--no-build`, in the workflow and here. `IsPackable` is gated on
 `EmbedFrontend`, and the target that builds the SPA and adds it as `EmbeddedResource` runs
@@ -68,13 +66,13 @@ would say so.
 ./build.sh PackSmoke
 ```
 
-The tool as a stranger gets it (stoat#174). It packs with the SPA embedded into
+The tool as a stranger gets it. It packs with the SPA embedded into
 `artifacts/smoke-feed`, checks `Stoat.dll` in the package carries `wwwroot/index.html`, evicts
 that version from `~/.nuget/packages`, installs the package from the folder feed alone into a
-clean `DOTNET_CLI_HOME` and a throwaway `NUGET_PACKAGES`, runs `stoat setup --dry-run` (which
+clean `DOTNET_CLI_HOME` and a throwaway `NUGET_PACKAGES`, runs `critterstack setup --dry-run` (which
 must write nothing), boots the server on two free ports with every data path in a temp folder,
 and asks the SPA, a deep link, `GET /api/about`, the receiver's `/api/ping` and the MCP
-endpoint (`initialize`, `tools/list`) whether they answer. Then it runs `stoat setup` for real
+endpoint (`initialize`, `tools/list`) whether they answer. Then it runs `critterstack setup` for real
 into the temp folders against the running server. ~30s on a warm `node_modules`.
 
 ⚠️ **The cache eviction is the point, not tidiness.** Once a version is extracted into
@@ -100,26 +98,25 @@ repository root is packed at the package root as well.
 
 ## The NuGet key
 
-`publish.yml` reads `NUGET_API_KEY` and fails fast when it is empty. JasperFx keeps it as an
-organisation secret; on a GitHub Free organisation those reach public repositories only, which
-this one is. A repository secret of the same name takes precedence:
-
-```bash
-gh secret set NUGET_API_KEY --repo JasperFx/critterstack
-```
+`publish.yml` uses NuGet trusted publishing: the `NuGet/login` step trades the run's GitHub OIDC token for a
+short-lived key, under a trusted publishing policy on nuget.org that names this repository and `publish.yml`. ⚠️ The
+`critterstack` package id needs that policy before the first publish; one made for Stoat's package does not cover it.
 
 ## Icon
 
-`src/Stoat/stoat-icon-128.png` — a 128px PNG export of `docs/public/avatar-circle.svg`, because
+`src/Stoat/critterstack-icon-128.png` — a 128px PNG export of `docs/public/avatar-circle.svg`, because
 **NuGet does not accept SVG icons**. Regenerate it from the SVG (the brand's source of truth,
 see `docs/BRAND.md`) by rendering with `qlmanage` at 512 and downsizing with `sips` to 128; the
 csproj comment carries the exact invocation. 128px keeps the accent S legible — below the
 brand's 24px floor the badge becomes `mark.svg`, silhouette only.
 
+⚠️ The artwork is still the earlier stoat mark (the S is Stoat's). A critterstack mark replaces `avatar-circle.svg`,
+`mark.svg`, `logo.svg`, `banner.svg`, `social-card.svg` and `favicon.svg` together, and this export after them.
+
 ## Known gap: no package README
 
 `dotnet pack` warns that the package has no readme, and it currently ships without one. The
-repository `README.md` opens with `![Stoat](docs/public/banner.svg)` — a relative path that
-nuget.org cannot resolve, and the repository is private so a raw URL would 404. Shipping it
-as-is would render a broken image on the package page. Fix by adding a package-specific readme
-with no images (or with images hosted somewhere public) before the next release.
+repository `README.md` opens with `![critterstack](docs/public/banner.svg)` — a relative path that
+nuget.org cannot resolve. Shipping it as-is would render a broken image on the package page. Fix by adding a
+package-specific readme with no images (or with images at an absolute public URL, which this public repository can
+now serve) before the first release.

@@ -22,8 +22,8 @@ A plan's **Table** view gives and withdraws go-aheads in bulk: see [The table](/
 
 ## Who you are
 
-Stoat has no sign-in. Every control on this page records a name: the one in the topbar's **You**
-field, kept in this browser. Set it once; until you do, what you do is recorded as `stoat-ui`.
+critterstack has no sign-in. Every control on this page records a name: the one in the topbar's **You**
+field, kept in this browser. Set it once; until you do, what you do is recorded as `critterstack-ui` (an earlier Stoat recorded `stoat-ui`, which the page never shows as a name either).
 
 On its own machine that is all there is to it. On a server told to
 [serve other machines](/guide/configuration#who-can-reach-the-server), **anyone who can open the page can use every control here**: there
@@ -59,7 +59,7 @@ moves you off the one in front of you.
 
 **Merges are listed in the order they should land**: a PR comes after every open PR upstream of it, in
 any plan, and one that depends on an open PR says so (`after #790 (weasel-tfm): this depends on it`)
-on the plan's needs, its card, its table row and the strip. Stoat cannot stop a merge out of order on
+on the plan's needs, its card, its table row and the strip. critterstack cannot stop a merge out of order on
 GitHub; it says the order instead.
 
 ## Answering an agent
@@ -81,7 +81,7 @@ The card's **? answer** answers a parked question in place, and so does the node
 
 ## A lead agent
 
-A plan is usually worked through a supervising session. Stoat makes that role explicit: an agent takes
+A plan is usually worked through a supervising session. critterstack makes that role explicit: an agent takes
 the lead of a plan with `lead_plan`, and is then the **first responder** for its workers' questions
 marked `needs: agent`. It parks on them with `await_questions`, answers with `answer_question`, or
 hands one to you with `escalate_question`, after which it is yours for good. A question left unmarked
@@ -92,12 +92,12 @@ goes to the lead while one is alive, else to a person.
   decide (`approve_for_agents`, `set_merge_policy`, `accept_partial` and the rest), recorded as yours
   with its name beside them, and only while it is alive.
 - **A lead is alive while it keeps calling**: `lead_plan`, `await_questions`, an answer, an escalation
-  or a relay, within ten minutes. Stoat watches no session itself. A lead not heard from for ten
+  or a relay, within ten minutes. critterstack watches no session itself. A lead not heard from for ten
   minutes leaves no question unrouted: everything it held is a person's until it calls again.
 - The plan header shows the lead, and its **×** clears it (`DELETE /api/plans/{slug}/lead`), alive or
   not. Only one lead at a time, and taking the lead is refused while another lead is alive.
 
-Stoat routes to the lead and never depends on it, and never starts one. How to run one is on
+critterstack routes to the lead and never depends on it, and never starts one. How to run one is on
 [Working a plan with a supervising agent](/guide/lead-work-queue).
 
 ## The controls on a card
@@ -151,10 +151,10 @@ GitHub observes the issue closed. Each issue, pr and consume node carries a **me
 
 - `manual-review` (the default, **🔎** on the card): a person reviews and merges. The open PR is a
   **merge** need of yours, listed in the order merges should land.
-- `merge-on-green` (**🤖** on the card): the PR may be merged with no review once Stoat observes its
+- `merge-on-green` (**🤖** on the card): the PR may be merged with no review once critterstack observes its
   checks green. It is your statement that no review is needed; the open PR is no need of yours.
 
-**Stoat merges nothing.** The policy is read by whoever does: you, or a session you told to. Only a
+**critterstack merges nothing.** The policy is read by whoever does: you, or a session you told to. Only a
 person turns `merge-on-green` on (the card's pill, `POST /api/plans/{slug}/nodes/{id}/merge`, or the
 lead relaying your word with `set_merge_policy`); plan authoring by an agent is refused for any node
 moving to it. Changing the policy keeps the go-ahead.
@@ -168,7 +168,7 @@ another repository, or anything that would compete for the box's databases. The 
 - **Not for a session on this machine.** The node's status carries `cloud`, its card reads held ("kept
   for a cloud agent"), and it is given no `launch`. A person or the lead starts the cloud agent.
 - **Tracked like any claim.** The cloud agent claims with `where: "cloud"` and its session's page as
-  `link`, and the card says `☁ cloud` beside the holder and links the session. Nothing on the Stoat
+  `link`, and the card says `☁ cloud` beside the holder and links the session. Nothing on the critterstack
   machine can see it, so it renews its own lease with `report_node` (up to 240 minutes), and its claim's
   health reads `unlinked`, which says why.
 
@@ -201,8 +201,8 @@ them. A red gate's findings are decided in the same dialog; see
 
 Archiving takes a plan out of the active set and keeps its stream: its history, and everything it
 ever said. **Purging** (the plans page's archived list) deletes an archived plan for good, with its
-claims and publish baselines, after writing its YAML to `Stoat:PurgedPath`
-(`~/.stoat/purged/{slug}-{timestamp}.yaml`); importing that file is the only way back. It is refused
+claims and publish baselines, after writing its YAML to `CritterStack:PurgedPath`
+(`~/.critterstack/purged/{slug}-{timestamp}.yaml`); importing that file is the only way back. It is refused
 while an active plan depends on one of its nodes, and the plans directory never brings a purged plan
 back from its file. See [`POST /api/plans/{slug}/purge`](/reference/rest-api#post-api-plans-slug-purge).
 

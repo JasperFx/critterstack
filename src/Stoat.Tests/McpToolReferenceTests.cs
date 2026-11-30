@@ -34,6 +34,6 @@ public class McpToolReferenceTests
     [Fact]
     public void the_reference_states_the_real_count()
     {
-        Regex.Match(reference(), @"Stoat serves \*\*(\d+) tools\*\*").Groups[1].Value.ShouldBe(tools().Count.ToString());
+        Regex.Match(reference(), @"critterstack serves \*\*(\d+) tools\*\*").Groups[1].Value.ShouldBe(tools().Count.ToString());
     }
 }

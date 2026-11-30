@@ -1,29 +1,29 @@
 # Gates
 
-A test-run gate is a node that is done when a suite passes and Stoat observes it. What a gate *is* in a
+A test-run gate is a node that is done when a suite passes and critterstack observes it. What a gate *is* in a
 plan (its steps, and how a step is decided) is on [Plans and nodes](/guide/plans#gate-steps); this page is
-how a session or a person **runs** one, and what Stoat records while it runs.
+how a session or a person **runs** one, and what critterstack records while it runs.
 
 ## What proves a gate
 
-A gate is done when a run under its tag, `{plan}/{node}`, finishes green and Stoat observes it. Three kinds
+A gate is done when a run under its tag, `{plan}/{node}`, finishes green and critterstack observes it. Three kinds
 of evidence count, in this order:
 
-1. **A Bobcat run** under the tag. The suite's own Bobcat publisher sends it to Stoat's run receiver.
-2. **A command run through `stoat gate exec`**, which records the start, the exit code and the commit.
+1. **A Bobcat run** under the tag. The suite's own Bobcat publisher sends it to critterstack's run receiver.
+2. **A command run through `critterstack gate exec`**, which records the start, the exit code and the commit.
 3. **An asserted result** (`report_gate_result`), only where a person pressed **allow asserted** on the
    gate's card.
 
 A suite that reports nowhere leaves the gate waiting however green it is. A gate takes no go-ahead: what
 proves it is fixed by the plan.
 
-## `stoat gate exec`
+## `critterstack gate exec`
 
 ```bash
-stoat gate exec my-plan/providers -- dotnet test --project src/Persistence/PostgresqlTests
+critterstack gate exec my-plan/providers -- dotnet test --project src/Persistence/PostgresqlTests
 ```
 
-It runs the command, tells Stoat it started and how it exited (with the commit, and whether the tree was
+It runs the command, tells critterstack it started and how it exited (with the commit, and whether the tree was
 dirty), and exits with the command's own code.
 
 - **The gate** is the first argument, `<plan>/<node>`. With none it is read from `BOBCAT_RUN_TAG`; with
@@ -32,21 +32,21 @@ dirty), and exits with the command's own code.
   step passed.
 - **`--cwd`**, **`--env NAME=VALUE`** and **`--timeout`** are a step's declared `cwd`, `env` and `timeout`
   ([Gate steps](/guide/plans#gate-steps)). A run killed at its timeout exits 124.
-- **`--url`** names the Stoat server, then `STOAT_URL`, then `http://localhost:5526`.
+- **`--url`** names the critterstack server, then `CRITTERSTACK_URL`, then `http://localhost:5526`.
 
-**The tag is Stoat's to stamp.** Exec sets `BOBCAT_RUN_TAG` on the command, `{plan}/{node}` or
+**The tag is critterstack's to stamp.** Exec sets `BOBCAT_RUN_TAG` on the command, `{plan}/{node}` or
 `{plan}/{node}/{step}`, so a suite that publishes to Bobcat is matched to the gate with no configuration. A
 command that sets its own, as `--env BOBCAT_RUN_TAG=…` or as `BOBCAT_RUN_TAG=… command` the way a shell
-writes it (a Nuke target that sets one, say), still runs, under Stoat's tag, and exec says so in one line:
-`stoat gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with my-plan/providers/core, the tag Stoat stamps`.
+writes it (a Nuke target that sets one, say), still runs, under critterstack's tag, and exec says so in one line:
+`critterstack gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with my-plan/providers/core, the tag critterstack stamps`.
 
-**The run reaches Stoat's receiver.** Exec adds the run receiver (`STOAT_RUN_RECEIVER_URL`, default
+**The run reaches critterstack's receiver.** Exec adds the run receiver (`CRITTERSTACK_RUN_RECEIVER_URL`, default
 `http://localhost:5527`) to the command's `BOBCAT_MONITOR_URL`: whatever it inherited, or `bobcat ui`'s 5525
 when nothing. A Bobcat publisher sends to every URL in the list, so the run reaches the gate and `bobcat ui`
 alike, and nobody has to start the UI for a gate to resolve. A checkout that pins Bobcat 0.60.4 or earlier,
 which reads one URL, gets the receiver alone.
 
-**Stoat never fails the command.** An unreachable Stoat, or one that refuses the evidence, is said on
+**critterstack never fails the command.** An unreachable critterstack, or one that refuses the evidence, is said on
 standard error and the exit code stands.
 
 ### What it says
@@ -54,15 +54,15 @@ standard error and the exit code stands.
 On standard error:
 
 ```
-stoat: step http for my-plan/providers is running (run 7f3a…) — it has no result until this prints its exit code
-stoat: step http for my-plan/providers finished: failed (exit 1) after 7s, exit code 1 — recorded
+critterstack: step http for my-plan/providers is running (run 7f3a…) — it has no result until this prints its exit code
+critterstack: step http for my-plan/providers finished: failed (exit 1) after 7s, exit code 1 — recorded
 ```
 
 or `NOT recorded` after the reason. **The first line is never a result**: the gate has none until the
 second. Wait for the exit code in the foreground. A `report_node` or `release_node` while a gate run of the
 node is still going answers `gateRunning`.
 
-Exec records its own process id. If the session running it is killed mid-run, Stoat sees that process gone
+Exec records its own process id. If the session running it is killed mid-run, critterstack sees that process gone
 and the run reads failed straight away, which leaves the gate ready to run again.
 
 The finish carries how long the command ran and the last 1 KB of its output, both streams, since MSBuild
@@ -76,22 +76,22 @@ A node that uses a machine resource (`uses: [heavy]`, or a resource declared wit
 [Shared resources](/guide/plans#shared-resources)) waits for room before it starts, asking again every 15 seconds and saying who holds it:
 
 ```
-stoat: step http for my-plan/providers has not started: waiting on heavy, held by polecat/pc-gate for 41 minutes
+critterstack: step http for my-plan/providers has not started: waiting on heavy, held by polecat/pc-gate for 41 minutes
 ```
 
 `--no-wait` runs it at once. While the machine is reserved for an
 [exclusive node](/guide/plans#a-node-that-runs-alone), exec says so and goes ahead: a gate run by hand is
 never refused, and the exclusive node waits for it to finish.
 
-## `stoat gate run`: every step
+## `critterstack gate run`: every step
 
 A gate that declares several steps can be run whole:
 
 ```bash
-stoat gate run <plan>/<node> [--parallel N] [--step <id>]... [--no-wait] [--url <stoat>]
+critterstack gate run <plan>/<node> [--parallel N] [--step <id>]... [--no-wait] [--url <critterstack>]
 ```
 
-It reads the gate's declared steps from Stoat and runs each one exactly as `stoat gate exec --step <id>`
+It reads the gate's declared steps from critterstack and runs each one exactly as `critterstack gate exec --step <id>`
 runs it, with the step's `run`, `cwd`, `env` and `timeout`, so every step's start and finish is recorded on
 the gate as it happens and the card's step chips move while the rest are still running. Steps start in the
 order the plan declares them, at most `--parallel` at once; the default is 1, one after another. Every
@@ -100,7 +100,7 @@ selected step runs whatever an earlier one did, since the gate needs each step's
 
 A step's `cwd` is relative to the root of the checkout `gate run` is started in. A gate that names its
 `repo:` runs only from a checkout of that repository; from any other it is refused
-(`in JasperFx/marten, not this checkout (JasperFx/stoat) — run it from a checkout of that repository`), exit
+(`in JasperFx/marten, not this checkout (JasperFx/critterstack) — run it from a checkout of that repository`), exit
 code 2. A step with no `run:` is said and skipped: run it by hand with `gate exec --step`.
 
 With steps side by side, every line of their output starts with `[step]`, so two suites never split each
@@ -108,15 +108,15 @@ other's lines. At the end it prints a line per step, and exits with the worst st
 every step that ran passed):
 
 ```bash
-stoat gate run wolverine-providers/providers-green --parallel 4
+critterstack gate run wolverine-providers/providers-green --parallel 4
 ```
 
 ```
-stoat: running 5 steps of wolverine-providers/providers-green, up to 4 at once: core, http, postgres, sqlserver, rabbitmq
-[core] stoat: step core for wolverine-providers/providers-green is running (run 7f3a09c1) — it has no result until this prints its exit code
-[http] stoat: step http for wolverine-providers/providers-green is running (run 2be1d4f0) — it has no result until this prints its exit code
+critterstack: running 5 steps of wolverine-providers/providers-green, up to 4 at once: core, http, postgres, sqlserver, rabbitmq
+[core] critterstack: step core for wolverine-providers/providers-green is running (run 7f3a09c1) — it has no result until this prints its exit code
+[http] critterstack: step http for wolverine-providers/providers-green is running (run 2be1d4f0) — it has no result until this prints its exit code
 ...
-stoat: gate run wolverine-providers/providers-green
+critterstack: gate run wolverine-providers/providers-green
   core       passed           2m 41s
   http       passed           1m 12s
   postgres   failed (exit 1)  4m 3s
@@ -131,7 +131,7 @@ A red step says what kind of red it is, on its chip: `build ✕` (hatched) when 
 `tests ✕ 12` when tests failed, `timeout ✕` when it was killed at its timeout and `gone ✕` when its process
 vanished; a pass under another command keeps its dashed outline. The chip's tooltip names up to five failing
 tests with the first line of each message, and the node's zoom lists every one, each linked to its
-specification page. The names come from the runs Stoat's receiver holds in memory, so a run it no longer
+specification page. The names come from the runs critterstack's receiver holds in memory, so a run it no longer
 holds still says the kind and the count, without the names. A gate with no steps says the same on its card.
 None of it decides anything: the step is red because of its exit code and its runs.
 
@@ -173,7 +173,7 @@ waits. On a gate with steps, every step reads **pending** until it is run again,
 after the request but started before it; the older runs stay in the node's zoom and its Activity as history.
 
 `reverify: on-branch-change` on a gate says it verifies a whole branch, so its pass stands only for the tree
-it ran on. It is the plan's statement, exported with it. Stoat watches no branch: whoever works the plan
+it ran on. It is the plan's statement, exported with it. critterstack watches no branch: whoever works the plan
 runs the gate again when the branch has moved, or a person asks with ⟲.
 
 ## A pass on a dirty tree
@@ -183,7 +183,7 @@ proved something no commit carries, so the gate reads **stale** rather than done
 (`proven at 96b9202 · dirty`), ready again while what depends on it waits. Its passed steps read **stale**
 too, so whoever runs it next runs them again.
 
-A Bobcat run carries no commit, so a run-backed pass says the commit of the `stoat gate exec` run that
+A Bobcat run carries no commit, so a run-backed pass says the commit of the `critterstack gate exec` run that
 launched it; one nothing launched says no commit.
 
 A person may **accept it as it stands** (the card's button,
@@ -204,10 +204,10 @@ targets (`./build.sh CommitGate`) can declare them with a role, and they are the
 node's work:
 
 - `declare_repository_gate` with `role: commit` is a gate run on the work's final commit:
-  `stoat gate run <plan>/<node>` from the checkout runs it and records the commit it ran on.
+  `critterstack gate run <plan>/<node>` from the checkout runs it and records the commit it ran on.
 - `role: push` is a gate that runs before work reaches the default branch.
 - `checkout: primary` is for a gate that cannot run from a worktree, such as one that resets docker.
-  `stoat gate run` refuses to run it from a worktree; name it with `--step` from the primary checkout.
+  `critterstack gate run` refuses to run it from a worktree; name it with `--step` from the primary checkout.
 - `timeout: 90m` kills the gate past that time.
 - `scope` is Markdown saying which part of a long gate covers which code, for running only what a change
   needs.
@@ -215,7 +215,7 @@ node's work:
 The node's zoom lists each gate with where it stands and the command that runs it again. **A pass proves a
 commit, never a node**: it counts only on the commit it ran on, with a clean tree, under the declared
 command, so a rebase makes it `stale` and another command a `mismatch`. A session's word moves nothing.
-Stoat never runs a gate itself.
+critterstack never runs a gate itself.
 
 On the Repositories page, **stand in for CI** on a gate says its passes are read in place of CI's checks for
 a merge-on-green PR in that repository. Only a person can turn it on (or the plan's lead relaying it with
@@ -227,7 +227,7 @@ Changing the gate's command or checkout takes it back.
 A suite run from a checkout reports on every specification it ran. Without a tag, a gate could not tell its
 own run from anyone else's run of the same suite.
 
-`stoat gate exec` and `stoat gate run` stamp the tag themselves. A session that starts a Bobcat suite
+`critterstack gate exec` and `critterstack gate run` stamp the tag themselves. A session that starts a Bobcat suite
 directly sets it: `BOBCAT_RUN_TAG=<plan>/<node>` (or `<plan>/<node>/<step>` for a step).
 
 > [!WARNING]

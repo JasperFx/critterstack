@@ -1,9 +1,9 @@
 # Working a plan with a supervising agent
 
-A plan is a **work queue**. Stoat says what is ready, who holds what, what waits on a person and what the
+A plan is a **work queue**. critterstack says what is ready, who holds what, what waits on a person and what the
 evidence says; it starts no agent. The sessions that do the work are yours: a person at a keyboard, a Claude
 Code session you are talking to, sessions that one supervises, a cloud agent. Each one reads the queue,
-claims a node, does the work, reports, and Stoat observes GitHub, the feeds, the test runs and the sessions
+claims a node, does the work, reports, and critterstack observes GitHub, the feeds, the test runs and the sessions
 themselves to say what is done.
 
 The usual way to work a plan is with a **lead**: one agent session you work with, which takes the lead of
@@ -21,7 +21,7 @@ answers its workers' questions, and asks you when a decision is yours. This page
   page shows it at once.
 - **What was learned is kept.** The lead records decisions and gotchas (`record_memory`,
   `add_repository_note`) and your notes on the plan, so the next session, lead or worker, recalls them.
-- **Stoat stays the shared record.** What is ready, what is claimed and by whom, what waits on you, every
+- **critterstack stays the shared record.** What is ready, what is claimed and by whom, what waits on you, every
   decision with who made it and when, the gates' evidence: all of it is on the plan page and the needs
   panel, whoever is doing the work.
 
@@ -31,22 +31,22 @@ Two things to plan for:
   notes as it goes, so a fresh lead session (`/clear`, or a new session that takes the lead) can pick up
   from `plan_status`, `get_node` and `recall`.
 - **Parallelism is the sessions you run.** One lead does one thing at a time, plus whatever it hands to
-  sessions it supervises. Stoat keeps any number of sessions out of each other's way (a claim is refused
+  sessions it supervises. critterstack keeps any number of sessions out of each other's way (a claim is refused
   with its holder's name, a heavy node waits for the machine), and adds none of its own.
 
 ## Starting one
 
-1. **Wire the repository** with [`stoat setup`](/guide/installation#install) and start the server (`stoat`).
+1. **Wire the repository** with [`critterstack setup`](/guide/installation#install) and start the server (`critterstack`).
    Start the lead's Claude Code session in the plan's main repository, the one most of the work is in, so its
-   `.mcp.json` names the Stoat server. Approve the `stoat` server when Claude Code asks.
+   `.mcp.json` names the critterstack server. Approve the `critterstack` server when Claude Code asks.
 2. **Have a plan.** Author it with the lead (see [Plans and nodes](/guide/plans)), or import one.
 3. **Tell the session to take the lead.** In plain words:
 
    ```text
-   Take the lead on plan net11-train in Stoat (lead_plan, with your session id from
+   Take the lead on plan net11-train in critterstack (lead_plan, with your session id from
    $CLAUDE_CODE_SESSION_ID). Work it as its lead: read plan_status, tell me what is ready and
    what waits on me, then take the ready nodes one at a time. Claim each with your session,
-   do it, prove gates with stoat gate run, report the PR, and release. Ask me before anything
+   do it, prove gates with critterstack gate run, report the PR, and release. Ask me before anything
    that is a decision: scope, a public API, a trade-off. When I say "go ahead" or "merge-on-green"
    on a node, relay it with the relay tools, naming me as "Jeremy D. Miller". Record what the
    next session should know as memories. Never merge a PR yourself.
@@ -59,7 +59,7 @@ The plan header then shows the lead (gone when it has not been heard from for te
 show on the cards like any agent's. The header's **×** clears the lead.
 
 The lead is alive while it keeps calling: `lead_plan`, `await_questions` (which parks for up to four minutes
-at a time), an answer, an escalation or a relay. Stoat watches no session itself, so a lead that stops
+at a time), an answer, an escalation or a relay. critterstack watches no session itself, so a lead that stops
 calling for ten minutes is treated as gone: its questions are yours until it calls again.
 
 ## The loop the lead runs
@@ -120,11 +120,11 @@ release_node(plan: "net11-train", node: "wolverine-tfm", agent: "net11-lead")
   reads **partial**, and its dependents wait until you accept it.
 - **Releasing changes no status.** The node is done when the issue closes, the version is published, the gate
   passes.
-- **Gates are proven, never claimed.** From the checkout, `stoat gate run net11-train/wolverine-gate` runs
+- **Gates are proven, never claimed.** From the checkout, `critterstack gate run net11-train/wolverine-gate` runs
   each declared step and records it. See [Gates](/guide/gates).
 - **A refused claim says why.** Another holder is named; a node waiting on a machine resource says who
   holds it; while the machine is reserved for an exclusive node, the refusal names that node.
-- **The lead never merges.** Merges stay yours, on GitHub; Stoat merges nothing. The needs panel lists the
+- **The lead never merges.** Merges stay yours, on GitHub; critterstack merges nothing. The needs panel lists the
   merges in the order they should land. A node you put on `merge-on-green` says its PR may be merged with no
   review once its checks are green.
 
@@ -162,7 +162,7 @@ on the plan or a node go through the lead with `add_person_note`, recorded as yo
 ## Relaying your decisions {#relaying}
 
 Every control on the plan page that is a person's has an MCP twin that only the plan's live lead may call. The
-lead uses one when you have said the decision in the conversation, names you in `relayFor`, and Stoat records
+lead uses one when you have said the decision in the conversation, names you in `relayFor`, and critterstack records
 it as yours with the lead beside it: the Activity reads "approved for agents, relayed by net11-lead · Jeremy D.
 Miller".
 
@@ -187,7 +187,7 @@ Those twelve are the whole list; each is described in the [MCP reference](/refer
 
 Each of these is refused, with a test named for it:
 
-- **Only the plan's live lead relays.** Any other agent is refused, and so is a lead Stoat has not heard
+- **Only the plan's live lead relays.** Any other agent is refused, and so is a lead critterstack has not heard
   from for ten minutes. A gone lead's questions are yours at once.
 - **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green or accept
   it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
@@ -201,7 +201,7 @@ The decision is still yours. The relay is a record of what you said, not a way f
 
 ## Working a plan without a lead
 
-Nothing above needs a lead. Any session wired with `stoat setup` can read `next_ready_nodes`, claim a node
+Nothing above needs a lead. Any session wired with `critterstack setup` can read `next_ready_nodes`, claim a node
 and work it; [An agent's first session](/guide/first-agent) is that loop on its own. Without a lead every
 question is a person's, answered from the plan page, and every control on a card is used there.
 

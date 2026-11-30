@@ -1,29 +1,29 @@
 # An agent's first session
 
-Stoat does not write code. Your agent does — in your editor, in a worktree — and Stoat is what it
+critterstack does not write code. Your agent does — in your editor, in a worktree — and critterstack is what it
 asks *what to work on*, and what it tells *when it is done*.
 
 This page is the shape of one session, end to end. Step 1 is yours. Steps 2 to 8 are what your
-**agent** does once it has Stoat's MCP server: the calls below are its tool calls, not commands you
+**agent** does once it has critterstack's MCP server: the calls below are its tool calls, not commands you
 type. In practice you ask in plain words ("find ready work in critter-parity, claim it and work
 it"), and the agent makes the calls.
 
-## 1. Wire the repository: `stoat setup`
+## 1. Wire the repository: `critterstack setup`
 
 From the repository the agent works in, once:
 
 ```bash
-stoat setup
+critterstack setup
 ```
 
-That writes the Stoat MCP server into the repository's `.mcp.json`, merged into what is there, and
+That writes the critterstack MCP server into the repository's `.mcp.json`, merged into what is there, and
 tells you whether a server answers. It installs no Claude Code hooks, and takes out any an earlier
 setup wrote. See
-[Installation](/guide/installation#what-stoat-setup-writes) for what it changes and the flags, and
+[Installation](/guide/installation#what-critterstack-setup-writes) for what it changes and the flags, and
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-Stoat serves one streamable-HTTP MCP endpoint, stateless, carrying all 79 tools:
+critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 79 tools:
 
 ```
 http://localhost:5526/api/mcp
@@ -46,7 +46,7 @@ the pin they discovered, the reason a thing is the way it is.
 
 ```
 recall(query: "nuget local feed")
-get_repository(slug: "JasperFx/stoat")
+get_repository(slug: "JasperFx/critterstack")
 ```
 
 `recall` searches memories by full text, best match first. On a new server it finds nothing yet;
@@ -56,7 +56,7 @@ notes along with its declared packages, CI workflows and dependencies. Repositor
 
 ## 3. Start a plan
 
-A **plan** is the work, as a graph of nodes Stoat can tell are done by observing them: GitHub issues
+A **plan** is the work, as a graph of nodes critterstack can tell are done by observing them: GitHub issues
 and pull requests, NuGet publishes and the pins that take them, test-run gates, Event Model slices.
 A new server has none, and nothing below has anything to work on until there is one.
 
@@ -119,10 +119,10 @@ ask_person(plan: "critter-parity", node: "fisher-1-10", agent: "my-agent",
 ```
 
 The call **parks** until a person answers and returns the answer, for at most about four minutes per
-call (`Stoat:AskPersonParkSeconds`, under the timeout an MCP client puts on a tool call); your lease is
+call (`CritterStack:AskPersonParkSeconds`, under the timeout an MCP client puts on a tool call); your lease is
 renewed while you wait. Past that it answers `pending: true` with the question's `questionId`, and the
 question stays open: call again with that `questionId` to keep waiting, and do not carry on with your
-recommendation meanwhile unless your question said you would. The question shows in Stoat's top bar
+recommendation meanwhile unless your question said you would. The question shows in critterstack's top bar
 on every page, and the person answers it in a chat. See
 [Answering an agent](/guide/people#answering-an-agent).
 
@@ -132,16 +132,16 @@ lead may answer it; `needs: "person"` keeps it a person's.
 ## 6. Run what closes it
 
 A `test-run-gate` node is done on real runs, never on somebody's word. For a gate that declares
-steps, like the one above, run them through Stoat from the checkout:
+steps, like the one above, run them through critterstack from the checkout:
 
 ```bash
-stoat gate run critter-parity/fisher-1-10
+critterstack gate run critter-parity/fisher-1-10
 ```
 
 It runs each step's declared command, records when it started and how it finished, and the node
 goes done once every step has passed. `--parallel <n>` runs steps side by side, and `--step <id>`
 runs only that one. With `BOBCAT_RUN_TAG` already set to the gate in the session's environment,
-`stoat gate run` needs no argument. See [Gates](/guide/gates).
+`critterstack gate run` needs no argument. See [Gates](/guide/gates).
 
 A suite that reports to Bobcat can be the evidence directly. The correlation is `BOBCAT_RUN_TAG`,
 an opaque string Bobcat stamps on a run and never interprets: `<plan>/<node>/<step>` for a step,
@@ -151,8 +151,8 @@ or `<plan>/<node>` for a gate that declares no steps.
 BOBCAT_RUN_TAG=critter-parity/fisher-1-10/unit dotnet test --project src/Fisher.Tests
 ```
 
-The run publishes to Stoat's receiver on 5527 (list it in `BOBCAT_MONITOR_URL` beside 5525, or run
-it through `stoat gate exec`, which does). `bobcat ui` is where you watch it; see
+The run publishes to critterstack's receiver on 5527 (list it in `BOBCAT_MONITOR_URL` beside 5525, or run
+it through `critterstack gate exec`, which does). `bobcat ui` is where you watch it; see
 [Runs and evidence](/guide/run-board).
 
 Only committed work proves anything: a run on a checkout with uncommitted changes passes its step
@@ -180,14 +180,14 @@ flight — which may be another session's worker. Pass the `runId` from `list_ru
 ## 8. Record what the next session should know
 
 ```
-record_memory(title: "…", body: "…", agent: "my-agent", scope: "repository", scopeKey: "JasperFx/stoat")
+record_memory(title: "…", body: "…", agent: "my-agent", scope: "repository", scopeKey: "JasperFx/critterstack")
 ```
 
 A repository's own notes, packages and CI live on the repository, which is registered once:
 
 ```
-register_repository(slug: "JasperFx/stoat", agent: "my-agent")
-add_repository_note(slug: "JasperFx/stoat", markdown: "…", agent: "my-agent")
+register_repository(slug: "JasperFx/critterstack", agent: "my-agent")
+add_repository_note(slug: "JasperFx/critterstack", markdown: "…", agent: "my-agent")
 ```
 
 A memory is scoped (to this session, a plan, a repository, or everything) and can be revised,
@@ -204,7 +204,7 @@ as you said it.
 
 ## The configuration setup writes
 
-`stoat setup` writes exactly this, and it is here for reference: to read what setup did, or to
+`critterstack setup` writes exactly this, and it is here for reference: to read what setup did, or to
 write it by hand on a machine where you would rather not run it. Setup recognizes a hand-written
 copy that matches, leaves it in place, and never removes it.
 
@@ -213,7 +213,7 @@ The MCP server, in `.mcp.json` at the repository root:
 ```json
 {
   "mcpServers": {
-    "stoat": {
+    "critterstack": {
       "type": "http",
       "url": "http://localhost:5526/api/mcp"
     }
