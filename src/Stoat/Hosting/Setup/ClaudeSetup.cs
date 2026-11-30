@@ -11,8 +11,9 @@ public record ManagedHook(string Event, string? Matcher, string Command, string 
         => Event == other.Event && Matcher == other.Matcher && Command == other.Command;
 }
 
-/// <summary>What <c>critterstack setup</c> wrote, kept at <c>{claude config}/stoat/setup.json</c> so a later run can upgrade
-/// it and <c>--uninstall</c> can take back exactly that and nothing else.</summary>
+/// <summary>What <c>critterstack setup</c> wrote, kept at <c>{claude config}/critterstack/setup.json</c> (an earlier
+/// Stoat's setup kept it under <c>{claude config}/stoat</c>) so a later run can upgrade it and <c>--uninstall</c> can take
+/// back exactly that and nothing else.</summary>
 public class SetupManifest
 {
     public string Version { get; set; } = "";
@@ -41,6 +42,10 @@ public class SetupManifest
         public bool CreatedFile { get; set; }
         public bool CreatedServersObject { get; set; }
         public string Url { get; set; } = "";
+
+        /// <summary>The server name the entry was written under; none in a record an earlier Stoat's setup wrote, which
+        /// used <see cref="ClaudeSetup.EarlierServerName"/>.</summary>
+        public string? Name { get; set; }
     }
 }
 
@@ -72,9 +77,10 @@ public class SetupReport
 }
 
 /// <summary>
-/// The file half of <c>critterstack setup</c> (stoat#174): the Stoat MCP server in a repository's <c>.mcp.json</c>, merged into
+/// The file half of <c>critterstack setup</c>: the critterstack MCP server in a repository's <c>.mcp.json</c>, merged into
 /// whatever is there and never clobbering it. It installs no hooks: the Claude Code hooks an earlier setup wrote into
-/// <c>settings.json</c> are taken back out, by its record.
+/// <c>settings.json</c> are taken back out, by its record. An entry an earlier Stoat's setup wrote under the name
+/// <c>stoat</c> is replaced by the <c>critterstack</c> one, by the same record.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -91,9 +97,19 @@ public class SetupReport
 /// </remarks>
 public static class ClaudeSetup
 {
-    public const string ServerName = "stoat";
+    public const string ServerName = "critterstack";
+
+    /// <summary>The name an earlier Stoat's setup wrote its server under.</summary>
+    public const string EarlierServerName = "stoat";
+
     public const string McpPath = "/api/mcp";
     public const string ManifestFile = "setup.json";
+
+    /// <summary>Setup's own folder in the Claude config folder: its records and backups.</summary>
+    public const string DirectoryName = "critterstack";
+
+    /// <summary>Where an earlier Stoat's setup kept the same records; moved to <see cref="DirectoryName"/> once.</summary>
+    public const string EarlierDirectoryName = "stoat";
 
     private static readonly JsonSerializerOptions _manifestJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -104,9 +120,20 @@ public static class ClaudeSetup
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string StoatDirectory(string claudeRoot) => Path.Combine(claudeRoot, "stoat");
+    /// <summary>Setup's folder, written to. Read from <see cref="RecordDirectory"/>, which is the same once any run has
+    /// moved an earlier folder.</summary>
+    public static string SetupDirectory(string claudeRoot) => Path.Combine(claudeRoot, DirectoryName);
 
-    public static string ManifestPath(string claudeRoot) => Path.Combine(StoatDirectory(claudeRoot), ManifestFile);
+    public static string EarlierSetupDirectory(string claudeRoot) => Path.Combine(claudeRoot, EarlierDirectoryName);
+
+    /// <summary>Where setup's records are read from: its own folder, or an earlier Stoat's while that has not moved yet
+    /// (a dry run moves nothing, so it reads the earlier one).</summary>
+    public static string RecordDirectory(string claudeRoot)
+        => !Directory.Exists(SetupDirectory(claudeRoot)) && Directory.Exists(EarlierSetupDirectory(claudeRoot))
+            ? EarlierSetupDirectory(claudeRoot)
+            : SetupDirectory(claudeRoot);
+
+    public static string ManifestPath(string claudeRoot) => Path.Combine(RecordDirectory(claudeRoot), ManifestFile);
 
     public static string SettingsPath(string claudeRoot) => Path.Combine(claudeRoot, "settings.json");
 
@@ -121,6 +148,8 @@ public static class ClaudeSetup
     public static SetupReport Run(SetupOptions options)
     {
         var report = new SetupReport();
+        if (!moveEarlierDirectory(options, report)) return report;
+
         var manifest = readManifest(options.ClaudeRoot, report);
         if (manifest is null) return report;
 
@@ -281,6 +310,29 @@ public static class ClaudeSetup
             return;
         }
 
+        // An entry an earlier Stoat's setup wrote under its old name gives way to the new one, while it is still as that
+        // setup wrote it. Edited since, it is a person's, and stays.
+        var renamed = false;
+        var recordOwnsServer = record is not null && (record.Name ?? EarlierServerName) == ServerName;
+        if (record is not null && !recordOwnsServer && servers is not null)
+        {
+            var earlierName = record.Name ?? EarlierServerName;
+            if (servers[earlierName] is JsonObject earlierEntry && urlOf(earlierEntry) == record.Url)
+            {
+                servers.Remove(earlierName);
+                report.Changes.Add(new SetupChange(path, $"- mcpServers.{earlierName} (the entry an earlier setup wrote, now named {ServerName})"));
+                renamed = true;
+            }
+            else if (servers[earlierName] is not null)
+            {
+                report.Notes.Add($"{path}: the \"{earlierName}\" server an earlier setup wrote was edited since; left it alone.");
+            }
+        }
+        else if (servers?[EarlierServerName] is not null)
+        {
+            report.Notes.Add($"{path} also names a \"{EarlierServerName}\" server setup did not write; left it alone.");
+        }
+
         var createdServers = false;
         if (servers is null)
         {
@@ -294,13 +346,20 @@ public static class ClaudeSetup
             var existingUrl = urlOf(existing);
             if (existingUrl == url)
             {
-                if (record is null) report.Notes.Add($"{path} already names the {ServerName} server at {url}; left as yours.");
+                if (!recordOwnsServer) report.Notes.Add($"{path} already names the {ServerName} server at {url}; left as yours.");
+                if (renamed)
+                {
+                    // Only the earlier entry was setup's; the one under the new name is the person's.
+                    manifest.Repositories.Remove(record!);
+                    save(options, path, exists, root, report);
+                }
+
                 return;
             }
 
             // Setup's own entry from an earlier run, pointing somewhere else now: an upgrade. Anything else is a
             // person's choice of server under the same name, and is left alone.
-            if (record is null || existingUrl != record.Url)
+            if (!recordOwnsServer || existingUrl != record!.Url)
             {
                 report.Problems.Add($"{path} already has a \"{ServerName}\" server ({existingUrl ?? "no url"}) that setup did not write; left it alone. Remove or rename it and run setup again.");
                 return;
@@ -324,12 +383,13 @@ public static class ClaudeSetup
         {
             manifest.Repositories.Add(new SetupManifest.RepositoryRecord
             {
-                Path = path, CreatedFile = !exists, CreatedServersObject = createdServers, Url = url,
+                Path = path, CreatedFile = !exists, CreatedServersObject = createdServers, Url = url, Name = ServerName,
             });
         }
         else
         {
             record.Url = url;
+            record.Name = ServerName;
         }
 
         report.Changes.Add(new SetupChange(path, $"+ mcpServers.{ServerName} -> {url}"));
@@ -353,16 +413,17 @@ public static class ClaudeSetup
             return;
         }
 
-        if (root["mcpServers"] is not JsonObject servers || servers[ServerName] is not JsonObject entry || urlOf(entry) != record.Url)
+        var name = record.Name ?? EarlierServerName;
+        if (root["mcpServers"] is not JsonObject servers || servers[name] is not JsonObject entry || urlOf(entry) != record.Url)
         {
-            report.Notes.Add($"{path} no longer has the {ServerName} server setup wrote (edited or removed since); left alone.");
+            report.Notes.Add($"{path} no longer has the {name} server setup wrote (edited or removed since); left alone.");
             return;
         }
 
-        servers.Remove(ServerName);
+        servers.Remove(name);
         if (record.CreatedServersObject && servers.Count == 0) root.Remove("mcpServers");
 
-        report.Changes.Add(new SetupChange(path, $"- mcpServers.{ServerName}"));
+        report.Changes.Add(new SetupChange(path, $"- mcpServers.{name}"));
 
         if (record.CreatedFile && root.Count == 0)
         {
@@ -444,7 +505,7 @@ public static class ClaudeSetup
         // Never twice for one file in one run: an uninstall touching settings.json once is one backup.
         if (report.Backups.Any(b => b.StartsWith(backupStem(options, path), StringComparison.Ordinal))) return;
 
-        var directory = Path.Combine(StoatDirectory(options.ClaudeRoot), "backups");
+        var directory = Path.Combine(SetupDirectory(options.ClaudeRoot), "backups");
         Directory.CreateDirectory(directory);
 
         var target = backupStem(options, path) + options.Now.ToUniversalTime().ToString("yyyyMMdd-HHmmss");
@@ -461,7 +522,7 @@ public static class ClaudeSetup
     {
         var name = Path.GetFileName(path);
         if (name == ".mcp.json") name = Path.GetFileName(Path.GetDirectoryName(path)) + ".mcp.json";
-        return Path.Combine(StoatDirectory(options.ClaudeRoot), "backups", name + ".");
+        return Path.Combine(SetupDirectory(options.ClaudeRoot), "backups", name + ".");
     }
 
     private static SetupManifest? readManifest(string claudeRoot, SetupReport report)
@@ -484,8 +545,43 @@ public static class ClaudeSetup
     {
         manifest.Version = options.Version;
         manifest.WrittenAt = options.Now;
-        Directory.CreateDirectory(StoatDirectory(options.ClaudeRoot));
+        Directory.CreateDirectory(SetupDirectory(options.ClaudeRoot));
         File.WriteAllText(ManifestPath(options.ClaudeRoot), JsonSerializer.Serialize(manifest, _manifestJson) + Environment.NewLine);
+    }
+
+    // An earlier Stoat's setup kept its records in {claude}/stoat. The first run that is not a dry run moves the folder,
+    // whole, to {claude}/critterstack, and says so; a dry run says it would and reads the earlier folder. With both
+    // folders there, the earlier one is left alone. A failed move changes nothing at all.
+    private static bool moveEarlierDirectory(SetupOptions options, SetupReport report)
+    {
+        var earlier = EarlierSetupDirectory(options.ClaudeRoot);
+        var current = SetupDirectory(options.ClaudeRoot);
+        if (!Directory.Exists(earlier)) return true;
+
+        if (Directory.Exists(current))
+        {
+            report.Notes.Add($"{earlier} (an earlier Stoat setup's records) was left alone: setup's records are in {current}.");
+            return true;
+        }
+
+        if (options.DryRun)
+        {
+            report.Notes.Add($"Would move {earlier} (an earlier Stoat setup's records and backups) to {current}.");
+            return true;
+        }
+
+        try
+        {
+            Directory.Move(earlier, current);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            report.Problems.Add($"{earlier} could not be moved to {current} ({e.Message}); nothing was changed. Move it by hand and run setup again.");
+            return false;
+        }
+
+        report.Notes.Add($"Moved {earlier} to {current}: setup's records of what it wrote, and its backups, are kept there now.");
+        return true;
     }
 
     /// <summary>The repository a run wires: the git root above <paramref name="start"/>, a worktree's own root

@@ -29,7 +29,7 @@ public class RepositoryTools
 
     [McpServerTool(Name = "list_repositories")]
     [Description(
-        "Every repository Stoat knows: slug (owner/name), what it publishes and consumes, its " +
+        "Every repository critterstack knows: slug (owner/name), what it publishes and consumes, its " +
         "CI workflows, repo-level dependencies, and how many notes it carries. The cross-plan " +
         "knowledge base — check here before asking GitHub what a repo is.")]
     public static async Task<string> ListRepositories(
@@ -137,7 +137,7 @@ public class RepositoryTools
     [Description(
         "Assert a repository-specific GATE — a build target an agent runs before committing or " +
         "pushing, like CritterWatch's './build.sh CommitGate', with what it is made of. Not a test " +
-        "run and not a CI workflow: it is local, repo-specific, and Stoat never runs it. An agent " +
+        "run and not a CI workflow: it is local, repo-specific, and critterstack never runs it. An agent " +
         "working a node reports running one through report_node_step's gate field, which is how " +
         "the agent view shows what is and is not complete. With a role, it is run on a node's work: a " +
         "commit gate through `critterstack gate run`, proved on the commit it ran on. Only a person lets a gate " +
@@ -153,7 +153,7 @@ public class RepositoryTools
         [Description("What it is for: 'commit' (a worker runs it on its final commit) or 'push' (it runs before work reaches the default branch). Leave out for a gate that is only on the record.")] string? role = null,
         [Description("Where it may run: 'worktree' (the default) or 'primary', for a gate that can't run from a worktree, such as one that resets docker.")] string? checkout = null,
         [Description("How long it may run, such as 90m. Past it the gate is killed and fails.")] string? timeout = null,
-        [Description("How to run only the part of this gate a change needs, markdown (stoat#224): which suite or project covers which area, e.g. \"src/Http → dotnet test src/Http/Wolverine.Http.Tests\". Workers are shown it with the gate when the repository's CI is off, so a one-file fix never runs a suite that takes hours.")] string? scope = null,
+        [Description("How to run only the part of this gate a change needs, markdown: which suite or project covers which area, e.g. \"src/Http → dotnet test src/Http/Wolverine.Http.Tests\". Workers are shown it with the gate when the repository's CI is off, so a one-file fix never runs a suite that takes hours.")] string? scope = null,
         CancellationToken cancellationToken = default)
     {
         var limit = Gates.Durations.Parse(timeout);
@@ -165,7 +165,7 @@ public class RepositoryTools
 
     [McpServerTool(Name = "declare_repository_pack")]
     [Description(
-        "Record how this repository packs its NuGet packages to a local folder feed (stoat#217), so the next pack of a " +
+        "Record how this repository packs its NuGet packages to a local folder feed, so the next pack of a " +
         "publish node is one command. The command must carry {version} and {feed}, filled with the " +
         "-local.N version and the feed folder, e.g. './build.sh Pack --version {version} --feed {feed}' or " +
         "'dotnet pack -c Release -p:Version={version} -o {feed}'. Prefer the repository's own script over a bare dotnet pack. " +

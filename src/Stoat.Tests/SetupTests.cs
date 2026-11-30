@@ -66,7 +66,7 @@ public class SetupTests : IDisposable
 
     private string settingsPath => Path.Combine(_claude, "settings.json");
     private string mcpPath => Path.Combine(_repo, ".mcp.json");
-    private string backups => Path.Combine(_claude, "stoat", "backups");
+    private string backups => Path.Combine(_claude, "critterstack", "backups");
 
     private SetupReport run(bool dryRun = false, bool uninstall = false, string url = Url, bool withRepo = true)
     {
@@ -110,8 +110,10 @@ public class SetupTests : IDisposable
                 Hooks = EarlierHooks.Select(h => new SetupManifest.HookRecord { Event = h.Event, Matcher = h.Matcher, Command = h.Command }).ToList()
             }
         };
-        Directory.CreateDirectory(Path.GetDirectoryName(ClaudeSetup.ManifestPath(_claude))!);
-        File.WriteAllText(ClaudeSetup.ManifestPath(_claude), JsonSerializer.Serialize(manifest, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        // Where an earlier Stoat's setup kept its record.
+        Directory.CreateDirectory(ClaudeSetup.EarlierSetupDirectory(_claude));
+        File.WriteAllText(Path.Combine(ClaudeSetup.EarlierSetupDirectory(_claude), ClaudeSetup.ManifestFile),
+            JsonSerializer.Serialize(manifest, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
     }
 
     [Fact]
@@ -194,8 +196,8 @@ public class SetupTests : IDisposable
 
         var mcp = read(mcpPath);
         mcp["mcpServers"]!["github"]!["command"]!.GetValue<string>().ShouldBe("github-mcp");
-        mcp["mcpServers"]!["stoat"]!["type"]!.GetValue<string>().ShouldBe("http");
-        mcp["mcpServers"]!["stoat"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
+        mcp["mcpServers"]!["critterstack"]!["type"]!.GetValue<string>().ShouldBe("http");
+        mcp["mcpServers"]!["critterstack"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
     }
 
     [Fact]
@@ -203,7 +205,7 @@ public class SetupTests : IDisposable
     {
         run();
 
-        read(mcpPath)["mcpServers"]!["stoat"].ShouldNotBeNull();
+        read(mcpPath)["mcpServers"]!["critterstack"].ShouldNotBeNull();
         File.Exists(settingsPath).ShouldBeFalse();
         Directory.Exists(backups).ShouldBeFalse(); // nothing existed, so there was nothing to back up
     }
@@ -320,7 +322,7 @@ public class SetupTests : IDisposable
         var report = run(url: Url);
 
         report.Problems.ShouldBeEmpty();
-        read(mcpPath)["mcpServers"]!["stoat"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
+        read(mcpPath)["mcpServers"]!["critterstack"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
 
         // ...and what the upgrade wrote is what uninstall then takes back.
         run(uninstall: true);
@@ -328,9 +330,9 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void a_stoat_server_somebody_else_wrote_is_left_alone()
+    public void a_critterstack_server_somebody_else_wrote_is_left_alone()
     {
-        File.WriteAllText(mcpPath, """{ "mcpServers": { "stoat": { "type": "http", "url": "http://devbox:5526/api/mcp" } } }""");
+        File.WriteAllText(mcpPath, """{ "mcpServers": { "critterstack": { "type": "http", "url": "http://devbox:5526/api/mcp" } } }""");
         var before = File.ReadAllText(mcpPath);
 
         var report = run();
@@ -396,6 +398,103 @@ public class SetupTests : IDisposable
 
         File.Exists(mcpPath).ShouldBeFalse();
         File.Exists(Path.Combine(second, ".mcp.json")).ShouldBeFalse();
+    }
+
+    /// <summary>What an earlier Stoat's setup left in a repository: its <c>stoat</c> server beside the person's own, and
+    /// its record of it under <c>{claude}/stoat</c>, with no server name (it only ever wrote <c>stoat</c>).</summary>
+    private void earlierStoatServer(string url = "http://localhost:5526/api/mcp")
+    {
+        var mcp = JsonNode.Parse(TheirMcp)!.AsObject();
+        mcp["mcpServers"]!["stoat"] = new JsonObject { ["type"] = "http", ["url"] = url };
+        File.WriteAllText(mcpPath, mcp.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var manifest = new SetupManifest
+        {
+            Version = "0.6.0",
+            WrittenAt = _now,
+            Repositories = [new SetupManifest.RepositoryRecord { Path = mcpPath, Url = "http://localhost:5526/api/mcp" }],
+        };
+        Directory.CreateDirectory(ClaudeSetup.EarlierSetupDirectory(_claude));
+        File.WriteAllText(Path.Combine(ClaudeSetup.EarlierSetupDirectory(_claude), ClaudeSetup.ManifestFile),
+            JsonSerializer.Serialize(manifest, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    }
+
+    [Fact]
+    public void the_stoat_server_an_earlier_setup_wrote_is_replaced_by_the_critterstack_one()
+    {
+        earlierStoatServer();
+
+        var report = run();
+
+        report.Problems.ShouldBeEmpty();
+        var servers = read(mcpPath)["mcpServers"]!.AsObject();
+        servers.ContainsKey("stoat").ShouldBeFalse();
+        servers["critterstack"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
+        servers["github"]!["command"]!.GetValue<string>().ShouldBe("github-mcp");
+        report.Changes.ShouldContain(c => c.Description.StartsWith("- mcpServers.stoat"));
+        report.Changes.ShouldContain(c => c.Description.StartsWith("+ mcpServers.critterstack"));
+
+        // The record moved with its folder, and now says what it wrote under the new name...
+        Directory.Exists(ClaudeSetup.EarlierSetupDirectory(_claude)).ShouldBeFalse();
+        File.ReadAllText(ClaudeSetup.ManifestPath(_claude)).ShouldContain("\"name\": \"critterstack\"");
+        report.Notes.ShouldContain(n => n.StartsWith("Moved " + ClaudeSetup.EarlierSetupDirectory(_claude)));
+
+        // ...so uninstall takes back exactly that, leaving the person's servers as they were.
+        run(uninstall: true);
+        JsonNode.DeepEquals(read(mcpPath), JsonNode.Parse(TheirMcp)).ShouldBeTrue(File.ReadAllText(mcpPath));
+    }
+
+    [Fact]
+    public void an_earlier_stoat_entry_a_person_edited_since_is_left_alone()
+    {
+        earlierStoatServer(url: "http://devbox:5526/api/mcp");
+
+        var report = run();
+
+        var servers = read(mcpPath)["mcpServers"]!.AsObject();
+        servers["stoat"]!["url"]!.GetValue<string>().ShouldBe("http://devbox:5526/api/mcp");
+        servers["critterstack"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
+        report.Notes.ShouldContain(n => n.Contains("\"stoat\" server an earlier setup wrote was edited since"));
+    }
+
+    [Fact]
+    public void a_stoat_server_setup_never_wrote_is_left_alone()
+    {
+        File.WriteAllText(mcpPath, """{ "mcpServers": { "stoat": { "type": "http", "url": "http://localhost:5526/api/mcp" } } }""");
+
+        var report = run();
+
+        var servers = read(mcpPath)["mcpServers"]!.AsObject();
+        servers["stoat"]!["url"]!.GetValue<string>().ShouldBe("http://localhost:5526/api/mcp");
+        servers["critterstack"].ShouldNotBeNull();
+        report.Notes.ShouldContain(n => n.Contains("\"stoat\" server setup did not write"));
+    }
+
+    [Fact]
+    public void a_dry_run_moves_no_earlier_records_and_reads_them_where_they_are()
+    {
+        earlierStoatServer();
+        var before = File.ReadAllText(mcpPath);
+
+        var report = run(dryRun: true);
+
+        report.Notes.ShouldContain(n => n.StartsWith("Would move " + ClaudeSetup.EarlierSetupDirectory(_claude)));
+        report.Changes.ShouldContain(c => c.Description.StartsWith("- mcpServers.stoat"));
+        Directory.Exists(ClaudeSetup.EarlierSetupDirectory(_claude)).ShouldBeTrue();
+        Directory.Exists(ClaudeSetup.SetupDirectory(_claude)).ShouldBeFalse();
+        File.ReadAllText(mcpPath).ShouldBe(before);
+    }
+
+    [Fact]
+    public void with_both_record_folders_the_earlier_one_is_left_alone()
+    {
+        earlierStoatServer();
+        Directory.CreateDirectory(ClaudeSetup.SetupDirectory(_claude));
+
+        var report = run();
+
+        report.Notes.ShouldContain(n => n.Contains("was left alone: setup's records are in"));
+        Directory.Exists(ClaudeSetup.EarlierSetupDirectory(_claude)).ShouldBeTrue();
     }
 }
 

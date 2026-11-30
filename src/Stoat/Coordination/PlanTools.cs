@@ -98,7 +98,7 @@ public class PlanTools
 
     [McpServerTool(Name = "get_node")]
     [Description(
-        "One node, zoomed in: everything Stoat knows about it in one read, the same view a person gets by clicking its " +
+        "One node, zoomed in: everything critterstack knows about it in one read, the same view a person gets by clicking its " +
         "card. Its plan_status entry (status, PRs with CI and review, who holds it), why it is or is not ready, its brief, " +
         "its claim (who, since when, session, steps), the questions asked on it, people's notes, a gate's runs, " +
         "its Activity lines, what it depends " +
@@ -197,9 +197,9 @@ public class PlanTools
         [Description("Repo aliases, alias -> 'org/name', so node repos can stay terse.")] Dictionary<string, string>? repos = null,
         [Description("Plan colour on the board, #rrggbb; the server assigns a distinct one when omitted.")] string? color = null,
         [Description("The plan's integration branch: where its finished work is gathered before one PR to the default branch (never main); omit for none.")] string? branch = null,
-        [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch (stoat#156); omit for the default branch.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model a session working this plan's nodes is asked to use (stoat#178), e.g. claude-sonnet-5-5; omit to leave it to the session.")] string? model = null,
-        [Description("The skills this plan's work uses, by name, for a node that names none (stoat#178, #185).")] List<string>? skills = null,
+        [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch; omit for the default branch.")] Dictionary<string, string>? repoBranches = null,
+        [Description("The model a session working this plan's nodes is asked to use, e.g. claude-sonnet-5-5; omit to leave it to the session.")] string? model = null,
+        [Description("The skills this plan's work uses, by name, for a node that names none.")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(
@@ -217,8 +217,8 @@ public class PlanTools
         Dictionary<string, string>? repos = null,
         [Description("Plan colour on the board, #rrggbb.")] string? color = null,
         [Description("Integration branch (never main); \"\" clears it, omit to leave it.")] string? branch = null,
-        [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch (stoat#156), replacing what the plan had; {} clears them, omit to leave them.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model a session working this plan's nodes is asked to use (stoat#178), e.g. claude-sonnet-5-5; \"\" clears it, omit to leave it.")] string? model = null,
+        [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch, replacing what the plan had; {} clears them, omit to leave them.")] Dictionary<string, string>? repoBranches = null,
+        [Description("The model a session working this plan's nodes is asked to use, e.g. claude-sonnet-5-5; \"\" clears it, omit to leave it.")] string? model = null,
         [Description("The skills this plan's work uses, by name, replacing what the plan had; [] clears them.")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
@@ -232,14 +232,14 @@ public class PlanTools
         "{ \"postgres\": 1, \"sqlserver\": 1 } for databases two parallel agents would both reset (more than 1 when each " +
         "worktree gets its own schema). Nodes then name what they hold with 'uses', for the sessions working the plan to read " +
         "and honour. A resource a node still uses cannot be removed. Name some in 'machine' for infrastructure " +
-        "every plan on this machine shares (a docker fleet, fixed ports): Stoat itself then holds it across every plan and repository, " +
+        "every plan on this machine shares (a docker fleet, fixed ports): critterstack itself then holds it across every plan and repository, " +
         "refusing a claim while it is full, a running `critterstack gate exec` included. 'heavy' needs no declaration: a node with uses: [heavy] runs one at a time on the machine.")]
     public static async Task<string> DeclarePlanResources(
         IMessageBus bus,
         [Description("Plan slug.")] string slug,
         [Description("Resource name (lower-case kebab) to capacity (at least 1). An empty map declares none.")] Dictionary<string, int> resources,
         [Description("Your agent identity.")] string agent,
-        [Description("The declared resources every plan on this machine shares (stoat#191), e.g. ['docker-fleet'].")] string[]? machine = null,
+        [Description("The declared resources every plan on this machine shares, e.g. ['docker-fleet'].")] string[]? machine = null,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(new Plans.DeclarePlanResources(slug, resources, agent, machine), cancellationToken));
@@ -267,7 +267,7 @@ public class PlanTools
         [Description("issue | pr | publish | consume | test-run-gate | slice | review | person")] string kind,
         [Description("Your agent identity.")] string agent,
         string? title = null,
-        [Description("'org/name' or a declared alias — issue, pr and consume nodes; optional on a test-run-gate, where it names the checkout its steps run in (stoat#154), and on a publish, where it names the checkout that packs it (stoat#217).")] string? repo = null,
+        [Description("'org/name' or a declared alias — issue, pr and consume nodes; optional on a test-run-gate, where it names the checkout its steps run in, and on a publish, where it names the checkout that packs it.")] string? repo = null,
         int? issue = null,
         int? pr = null,
         [Description("manual-review (the default) for issue/pr nodes. merge-on-green is refused here: only a person sets it, from the plan page; a node a person already set keeps it.")] string? merge = null,
@@ -281,18 +281,18 @@ public class PlanTools
         [Description("Domain / bounded context — slice nodes.")] string? domain = null,
         [Description("Bound specification identities ({Feature}/{Scenario}) — slice nodes.")] string[]? specs = null,
         [Description("Repo-relative pin file — consume nodes: a package.json for npm, a csproj/props for NuGet; default Directory.Packages.props.")] string? manifest = null,
-        [Description("Declared steps — test-run-gate nodes: [{ id, title?, run?, cwd?, env?, timeout? }], run being the command for that step, cwd a directory relative to the repository root, env a map of variables (never BOBCAT_RUN_TAG, which Stoat stamps itself), timeout a duration such as 20m or 00:20:00. With steps declared, the gate is done only when every step has a passing `critterstack gate exec --step <id>` run.")] GateStepSpec[]? steps = null,
+        [Description("Declared steps — test-run-gate nodes: [{ id, title?, run?, cwd?, env?, timeout? }], run being the command for that step, cwd a directory relative to the repository root, env a map of variables (never BOBCAT_RUN_TAG, which critterstack stamps itself), timeout a duration such as 20m or 00:20:00. With steps declared, the gate is done only when every step has a passing `critterstack gate exec --step <id>` run.")] GateStepSpec[]? steps = null,
         [Description("The author's instructions for the node, markdown, any kind: what a session that takes the node reads with get_node. Use it instead of filing an issue only to hold a brief.")] string? brief = null,
-        [Description("test-run-gate nodes: 'on-branch-change' says the gate verifies the whole branch, so its pass stands only for the tree it ran on and it is due again when the branch moves. Stoat watches no branch: whoever works the plan runs it again, or a person asks with re-verify. Leave it out for a gate that verifies its own slice.")] string? reverify = null,
-        [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan (stoat#191).")] string[]? uses = null,
-        [Description("'cloud' for work that suits a cloud agent (long-running, self-contained, in another repository): no session on this machine should take it (stoat#140). Leave it out otherwise.")] string? placement = null,
-        [Description("The branch this node's pin is read from — consume nodes (stoat#156); over the repo's declared branch, default the remote's default branch.")] string? branch = null,
-        [Description("The model a session working this node is asked to use (stoat#178) — issue, slice, test-run-gate and review nodes; over the plan's model. For a hard node that needs a bigger one.")] string? model = null,
-        [Description("The skills this node's work uses, by name (stoat#185) — issue, slice, test-run-gate and review nodes; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
-        [Description("'person' keeps the node for a person (stoat#199): no agent claims it, and it needs no go-ahead.")] string? assignee = null,
-        [Description("Publish nodes on a local folder feed (stoat#220): the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships their pins are due to move to it. Leave it out for a local pack that stays local.")] string? rehearses = null,
-        [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test (stoat#221): its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
-        [Description("Consume nodes (stoat#226): the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The card names that node, and no person is asked to bump the pin.")] string? bumpedBy = null,
+        [Description("test-run-gate nodes: 'on-branch-change' says the gate verifies the whole branch, so its pass stands only for the tree it ran on and it is due again when the branch moves. critterstack watches no branch: whoever works the plan runs it again, or a person asks with re-verify. Leave it out for a gate that verifies its own slice.")] string? reverify = null,
+        [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan.")] string[]? uses = null,
+        [Description("'cloud' for work that suits a cloud agent (long-running, self-contained, in another repository): no session on this machine should take it. Leave it out otherwise.")] string? placement = null,
+        [Description("The branch this node's pin is read from — consume nodes; over the repo's declared branch, default the remote's default branch.")] string? branch = null,
+        [Description("The model a session working this node is asked to use — issue, slice, test-run-gate and review nodes; over the plan's model. For a hard node that needs a bigger one.")] string? model = null,
+        [Description("The skills this node's work uses, by name — issue, slice, test-run-gate and review nodes; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
+        [Description("'person' keeps the node for a person: no agent claims it, and it needs no go-ahead.")] string? assignee = null,
+        [Description("Publish nodes on a local folder feed: the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships their pins are due to move to it. Leave it out for a local pack that stays local.")] string? rehearses = null,
+        [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test: its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
+        [Description("Consume nodes: the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The card names that node, and no person is asked to bump the pin.")] string? bumpedBy = null,
         [Description(CheckoutDescription)] string? checkout = null,
         CancellationToken cancellationToken = default)
     {
@@ -332,14 +332,14 @@ public class PlanTools
         [Description("The author's instructions for the node, markdown; omitted clears it, like every field here.")] string? brief = null,
         [Description("test-run-gate nodes: 'on-branch-change', or omitted for none.")] string? reverify = null,
         [Description("The plan's declared resources this node holds while it runs; omitted clears them. 'heavy' needs no declaration (one at a time on the machine).")] string[]? uses = null,
-        [Description("'cloud' to keep the node for a cloud agent (stoat#140); omitted clears it.")] string? placement = null,
-        [Description("The branch a consume node's pin is read from (stoat#156); omitted clears it, back to the repo's declared branch or the default.")] string? branch = null,
-        [Description("The model this node's worker asks for (stoat#178); omitted clears it, back to the run's or the plan's.")] string? model = null,
-        [Description("The skills this node's work uses (stoat#185); omitted clears them, back to the plan's.")] string[]? skills = null,
-        [Description("'person' keeps the node for a person (stoat#199). An agent cannot take it off once it is set: pass it back when editing such a node.")] string? assignee = null,
-        [Description("The real publish a local publish rehearses (stoat#220); omitted clears it.")] string? rehearses = null,
-        [Description("'machine' when the node runs alone on the machine (stoat#221); omitted clears it.")] string? exclusive = null,
-        [Description("The node that moves a consume node's pin (stoat#226); omitted clears it.")] string? bumpedBy = null,
+        [Description("'cloud' to keep the node for a cloud agent; omitted clears it.")] string? placement = null,
+        [Description("The branch a consume node's pin is read from; omitted clears it, back to the repo's declared branch or the default.")] string? branch = null,
+        [Description("The model this node's worker asks for; omitted clears it, back to the run's or the plan's.")] string? model = null,
+        [Description("The skills this node's work uses; omitted clears them, back to the plan's.")] string[]? skills = null,
+        [Description("'person' keeps the node for a person. An agent cannot take it off once it is set: pass it back when editing such a node.")] string? assignee = null,
+        [Description("The real publish a local publish rehearses; omitted clears it.")] string? rehearses = null,
+        [Description("'machine' when the node runs alone on the machine; omitted clears it.")] string? exclusive = null,
+        [Description("The node that moves a consume node's pin; omitted clears it.")] string? bumpedBy = null,
         [Description(CheckoutDescription)] string? checkout = null,
         CancellationToken cancellationToken = default)
     {
@@ -448,7 +448,7 @@ public class PlanTools
         "claim simply expires. Claiming does not touch GitHub. Pass your CLAUDE_CODE_SESSION_ID " +
         "as 'session' if you have one: the claim keeps it as you said it. " +
         "A cloud agent passes where='cloud' and its session's page as 'link', and renews with " +
-        "report_node at least once a lease (up to 240 minutes): no probe on the Stoat machine can see it.")]
+        "report_node at least once a lease (up to 240 minutes): no probe on the critterstack machine can see it.")]
     public static async Task<string> ClaimNode(
         IPlanReader plans,
         IObservationReader observations,
@@ -460,7 +460,7 @@ public class PlanTools
         double leaseMinutes = 30,
         [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID), kept on the claim as you say it. Optional.")]
         string? session = null,
-        [Description("'cloud' when you are a cloud agent (stoat#140); leave it out on a local machine.")] string? where = null,
+        [Description("'cloud' when you are a cloud agent; leave it out on a local machine.")] string? where = null,
         [Description("Your session's page, where a person can watch you (a cloud agent's URL). Shown on the card.")] string? link = null,
         CancellationToken cancellationToken = default)
     {
@@ -525,11 +525,11 @@ public class PlanTools
         [Description("Lease minutes to renew for (default 30, max 240).")] double leaseMinutes = 30,
         [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID) — kept on the claim if it did not name one.")]
         string? session = null,
-        [Description("Your session's page, once you know it (a cloud agent's URL, stoat#140).")] string? link = null,
-        [Description("What you left out of the node (stoat#200). The node then waits for a person even once its issue closes, so say it honestly. [] clears an earlier report once the rest is done.")] string[]? leftOut = null,
+        [Description("Your session's page, once you know it (a cloud agent's URL).")] string? link = null,
+        [Description("What you left out of the node. The node then waits for a person even once its issue closes, so say it honestly. [] clears an earlier report once the rest is done.")] string[]? leftOut = null,
         [Description("How many of the issue's items are done, with leftOut.")] int? scopeDone = null,
         [Description("How many items the issue has, with leftOut.")] int? scopeTotal = null,
-        [Description("The number of the pull request you opened for this issue node, in the node's repository (stoat#265): attaches it " +
+        [Description("The number of the pull request you opened for this issue node, in the node's repository: attaches it " +
                      "to the node however its body is worded, so its CI, review and merge policy are read. It never closes the node.")]
         int? pr = null,
         CancellationToken cancellationToken = default)
@@ -550,11 +550,11 @@ public class PlanTools
 
     [McpServerTool(Name = "report_gate_result")]
     [Description(
-        "State a test-run gate's result in your own words (stoat#98), when its suite reports to no Bobcat " +
+        "State a test-run gate's result in your own words, when its suite reports to no Bobcat " +
         "monitor and could not be run through `critterstack gate exec` either. ASSERTED, not observed: it is " +
         "recorded and shown as yours, and it decides the gate only where a person allowed asserted results " +
         "on it. The answer says whether it counts. Prefer `critterstack gate exec <plan>/<node> -- <command>`, " +
-        "which Stoat observes.")]
+        "which critterstack observes.")]
     public static async Task<string> ReportGateResult(
         IMessageBus bus,
         [Description("Plan slug.")] string plan,
@@ -586,7 +586,7 @@ public class PlanTools
         "a wrong gate step, whether to retry), 'person' when only a person can decide (scope, a trade-off with a cost, " +
         "anything a go-ahead or review guards). Left out, it goes to the plan's lead while one is alive, else a person. " +
         "The question shows on the plan page, and a person's on the 'needs a human' strip; this call parks (no tokens " +
-        "spent) for at most about four minutes per call (stoat#264), renewing your claim. Say what you would do if nobody " +
+        "spent) for at most about four minutes per call, renewing your claim. Say what you would do if nobody " +
         "answers as 'recommended': the person sees it as the default. Returns 'answered' with the answer and who gave it, or " +
         "'pending' (pending: true, with its questionId) when nobody has answered yet: call ask_person again with that questionId " +
         "to keep waiting, as often as it takes (a person may be away for hours). While it is pending, do not carry on with your " +
@@ -715,7 +715,7 @@ public class PlanTools
 
     [McpServerTool(Name = "declare_node_steps")]
     [Description(
-        "Tell Stoat the steps you mean to take on a node you claimed, so the agent view can show " +
+        "Tell critterstack the steps you mean to take on a node you claimed, so the agent view can show " +
         "what is and is not complete. Each step is { id, title, gate?, runTag? }: 'gate' names a " +
         "repository gate the step runs (declare_repository_gate), and 'runTag' names the " +
         "BOBCAT_RUN_TAG of the run that proves it — the one way a step's completion is OBSERVED " +

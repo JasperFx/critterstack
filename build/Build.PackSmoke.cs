@@ -121,9 +121,9 @@ partial class Build
 
             // setup --dry-run: says what it would write, writes nothing, and knows no server answers at this address.
             var setup = run(tool, $"setup --dry-run --claude-dir \"{claude}\" --repo \"{repo}\" --url {coordination} --receiver-url {receiver}", repo, environment);
-            Assert.True(setup.Contains($"Stoat setup {version}"), "setup did not print its version");
+            Assert.True(setup.Contains($"critterstack setup {version}"), "setup did not print its version");
             Assert.True(setup.Contains("Dry run: nothing was written."), "setup --dry-run did not say it wrote nothing");
-            Assert.True(setup.Contains("+ mcpServers.stoat"), "setup --dry-run did not offer the MCP server entry");
+            Assert.True(setup.Contains("+ mcpServers.critterstack"), "setup --dry-run did not offer the MCP server entry");
             Assert.True(setup.Contains($"Server    {coordination}  not answering") && setup.Contains($"Receiver  {receiver}  not answering"),
                 "setup reported a server where none runs");
             Assert.True(!Directory.EnumerateFileSystemEntries(claude).Any() && !File.Exists(repo / ".mcp.json"),
@@ -164,7 +164,7 @@ partial class Build
             Assert.True(ping.IsSuccessStatusCode, $"the run receiver's /api/ping answered {(int)ping.StatusCode}");
 
             var initialize = mcp(http, coordination, """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"pack-smoke","version":"1"}}}""");
-            Assert.True(initialize.Contains("serverInfo"), $"MCP initialize answered {initialize}");
+            Assert.True(initialize.Contains("\"serverInfo\":{\"name\":\"critterstack\""), $"MCP initialize answered {initialize}");
             var toolsList = mcp(http, coordination, """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}""");
             Assert.True(toolsList.Contains("claim_node") && toolsList.Contains("next_ready_nodes"), "MCP tools/list did not list the coordination tools");
 
@@ -173,7 +173,8 @@ partial class Build
             Assert.True(wired.Contains($"Server    {coordination}  answering") && wired.Contains($"Receiver  {receiver}  answering"),
                 "setup did not see the running server");
             Assert.FileExists(repo / ".mcp.json");
-            Assert.FileExists(claude / "settings.json");
+            Assert.True(File.ReadAllText(repo / ".mcp.json").Contains("\"critterstack\""), "setup did not write the critterstack MCP server");
+            Assert.FileExists(claude / "critterstack" / "setup.json");
 
             Log.Information("Smoke: critterstack {Version} installed from {Source}, set up, booted, and answered on SPA, API, receiver and MCP", version, source);
         }

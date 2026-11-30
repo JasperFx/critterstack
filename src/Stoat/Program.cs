@@ -310,7 +310,12 @@ builder.Services.AddHostedService<PlanStatusBroadcaster>();
 // self-contained request. One endpoint for every tool an agent needs, coordination and run
 // evidence alike — finding ready work and reading the evidence that closes it were two servers
 // before the fold.
-builder.Services.AddMcpServer()
+builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Protocol.Implementation
+    {
+        // What an agent's client shows for this server. The server's name in .mcp.json is setup's (ClaudeSetup.ServerName).
+        Name = Stoat.Hosting.Setup.ClaudeSetup.ServerName,
+        Version = Stoat.Hosting.Setup.SetupCommand.ToolVersion(),
+    })
     .WithHttpTransport(o => o.Stateless = true)
     .WithTools<PlanTools>()
     .WithTools<RepositoryTools>()

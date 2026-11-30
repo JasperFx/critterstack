@@ -13,7 +13,7 @@ public class SetupInput
     [Description("Remove exactly what setup added: its server in every .mcp.json it wrote, and any hooks an earlier setup wrote")]
     public bool UninstallFlag { get; set; }
 
-    [Description("The repository whose .mcp.json gets the Stoat server; defaults to the git root above the current folder")]
+    [Description("The repository whose .mcp.json gets the critterstack server; defaults to the git root above the current folder")]
     public string? RepoFlag { get; set; }
 
     [Description("Leave every .mcp.json alone: only the machine's NuGet feeds, and taking out hooks an earlier setup wrote")]
@@ -22,23 +22,23 @@ public class SetupInput
     [Description("Claude Code's config folder; defaults to CLAUDE_CONFIG_DIR, else ~/.claude")]
     public string? ClaudeDirFlag { get; set; }
 
-    [Description("Stoat's coordination address, for the MCP entry and the server check; default http://localhost:5526")]
+    [Description("critterstack's coordination address, for the MCP entry and the server check; default http://localhost:5526")]
     public string UrlFlag { get; set; } = StoatHostUrls.Coordination;
 
-    [Description("Stoat's run receiver, for the server check; defaults to CRITTERSTACK_RUN_RECEIVER_URL, else http://localhost:5527")]
+    [Description("critterstack's run receiver, for the server check; defaults to CRITTERSTACK_RUN_RECEIVER_URL, else http://localhost:5527")]
     public string? ReceiverUrlFlag { get; set; }
 }
 
 /// <summary>
-/// <c>critterstack setup</c> (stoat#174): after <c>dotnet tool install -g critterstack</c>, one command wires a machine and a
-/// repository. The Stoat MCP server goes into the repository's <c>.mcp.json</c> (see <see cref="ClaudeSetup"/>), and then
+/// <c>critterstack setup</c>: after <c>dotnet tool install -g critterstack</c>, one command wires a machine and a
+/// repository. The critterstack MCP server goes into the repository's <c>.mcp.json</c> (see <see cref="ClaudeSetup"/>), and then
 /// it says whether a server answers and what to do next. It installs no Claude Code hooks, and takes out the ones an earlier
 /// setup wrote.
 /// </summary>
 /// <remarks>
 /// It never starts a server. Starting one is a person's choice of where it runs.
 /// </remarks>
-[Description("Wire this machine and repository for Stoat: the MCP server in .mcp.json (--dry-run, --uninstall)", Name = "setup")]
+[Description("Wire this machine and repository for critterstack: the MCP server in .mcp.json (--dry-run, --uninstall)", Name = "setup")]
 public class SetupCommand : JasperFxAsyncCommand<SetupInput>
 {
     public SetupCommand()
@@ -61,7 +61,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             input.DryRunFlag, input.UninstallFlag, ToolVersion(), DateTimeOffset.Now);
 
         var output = System.Console.Out;
-        output.WriteLine($"Stoat setup {options.Version} (preview){(options.DryRun ? " — dry run" : "")}");
+        output.WriteLine($"critterstack setup {options.Version} (preview){(options.DryRun ? " — dry run" : "")}");
         output.WriteLine();
 
         var report = ClaudeSetup.Run(options);
@@ -207,7 +207,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         if (!probe.Coordination)
         {
             output.WriteLine();
-            output.WriteLine("Stoat is not running. Start it in its own terminal with:");
+            output.WriteLine("critterstack is not running. Start it in its own terminal with:");
             output.WriteLine();
             output.WriteLine("    critterstack");
             output.WriteLine();

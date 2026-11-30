@@ -277,7 +277,7 @@ public class PackageTrainTests
 
             NuGetSetup.Uninstall(options, new SetupReport());
             var after = File.ReadAllText(config);
-            after.ShouldNotContain("stoat-local");
+            after.ShouldNotContain("critterstack-local");
             after.ShouldContain("key=\"mine\"");
             // The mapping setup added for the hand-written source goes too; the source itself is the person's.
             after.ShouldNotContain("<packageSource key=\"mine\">");

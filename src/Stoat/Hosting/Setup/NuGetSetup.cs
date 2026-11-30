@@ -4,9 +4,10 @@ using System.Xml.Linq;
 namespace Stoat.Hosting.Setup;
 
 /// <summary>
-/// The NuGet half of <c>critterstack setup</c> (stoat#218): each folder feed Stoat watches registered as a source in the user's NuGet config, so a
+/// The NuGet half of <c>critterstack setup</c>: each folder feed critterstack watches registered as a source in the user's NuGet config, so a
 /// local pack restores in every checkout on this machine without a committed <c>nuget.config</c> naming a path on it. Ownership is by
-/// record, exactly like the hooks: <c>{claude}/stoat/nuget-setup.json</c> lists every entry setup added, a source a person added by hand is
+/// record, exactly like the MCP entry: <c>{claude}/critterstack/nuget-setup.json</c> lists every entry setup added (an entry an earlier
+/// Stoat's setup added keeps the <c>stoat-</c> key it was given), a source a person added by hand is
 /// left as it is, and <c>--uninstall</c> takes back only what the record says setup wrote.
 /// </summary>
 /// <remarks>
@@ -17,7 +18,7 @@ namespace Stoat.Hosting.Setup;
 public static class NuGetSetup
 {
     public const string RecordFile = "nuget-setup.json";
-    public const string KeyPrefix = "stoat-";
+    public const string KeyPrefix = "critterstack-";
 
     public sealed class Record
     {
@@ -160,7 +161,7 @@ public static class NuGetSetup
         return string.Equals(full, Path.TrimEndingDirectorySeparator(path), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    private static string recordPath(SetupOptions options) => Path.Combine(ClaudeSetup.StoatDirectory(options.ClaudeRoot), RecordFile);
+    private static string recordPath(SetupOptions options) => Path.Combine(ClaudeSetup.RecordDirectory(options.ClaudeRoot), RecordFile);
 
     private static Record? read(SetupOptions options, SetupReport report)
     {
@@ -179,7 +180,7 @@ public static class NuGetSetup
 
     private static void write(SetupOptions options, Record record)
     {
-        Directory.CreateDirectory(ClaudeSetup.StoatDirectory(options.ClaudeRoot));
+        Directory.CreateDirectory(ClaudeSetup.SetupDirectory(options.ClaudeRoot));
         File.WriteAllText(recordPath(options), JsonSerializer.Serialize(record, json) + Environment.NewLine);
     }
 }

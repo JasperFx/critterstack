@@ -93,7 +93,7 @@ public class LeadRelayTools
     [McpServerTool(Name = "set_merge_policy")]
     [Description(
         "Set how an issue, pr or consume node's PR lands: manual-review (a person merges) or merge-on-green (it may be merged with " +
-        "no review once Stoat observes its CI green). Keeps the node's go-ahead." + LeadOnly)]
+        "no review once critterstack observes its CI green). Keeps the node's go-ahead." + LeadOnly)]
     public static async Task<string> SetMergePolicy(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,
@@ -268,7 +268,7 @@ public class LeadRelayTools
     [Description(
         "Decide a review node's findings: 'accept' a finding (its fix node, a test-run gate briefed by the finding, is added and the " +
         "review depends on it), 'reject' one (say why in reason), or 'sign-off' a review that found nothing. The review agent never " +
-        "decides its own findings. A red test-run gate's findings (stoat#270) are decided the same way: an accepted one becomes an " +
+        "decides its own findings. A red test-run gate's findings are decided the same way: an accepted one becomes an " +
         "unbound issue in its suggested repository (or a person node for an environment), and the gate waits on it." + LeadOnly)]
     public static async Task<string> DecideReview(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
