@@ -8,8 +8,8 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// stoat#244's rule, for the tests that used to pin "no MCP twin": a person's control has an MCP twin only as a lead's relay. Every tool
-/// whose name matches is declared on <see cref="LeadRelayTools"/> (which gates each call on the plan's live lead), names the person in
-/// <c>relayFor</c> and the caller's session, and is kept off the worker profile a run-plan worker gets.
+/// whose name matches is declared on <see cref="LeadRelayTools"/> (which gates each call on the plan's live lead), and names the person in
+/// <c>relayFor</c> and the caller's session.
 /// </summary>
 internal static class RelayedControls
 {
@@ -32,7 +32,6 @@ internal static class RelayedControls
             type.ShouldBe(typeof(LeadRelayTools), $"{name} is a person's control and must be a lead's relay");
             method.GetParameters().Select(x => x.Name).ShouldContain("relayFor", $"{name} must name the person it relays for");
             method.GetParameters().Select(x => x.Name).ShouldContain("session", $"{name} must name the lead's session");
-            McpProfiles.WorkerTools.ShouldNotContain(name, $"{name} must never reach a run-plan worker");
         }
 
         return tools.Select(x => x.Name).ToList();

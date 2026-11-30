@@ -31,7 +31,6 @@ if (Stoat.Coordination.Gates.GateRunCommand.Matches(args)) return await Stoat.Co
 
 // `stoat warnings push` (stoat#91) hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
 if (Stoat.Hosting.WarningsPush.Matches(args)) return await Stoat.Hosting.WarningsPush.RunAsync(args);
-if (Stoat.Hosting.LimitCommand.Matches(args)) return await Stoat.Hosting.LimitCommand.RunAsync(args);
 
 // `stoat setup` (stoat#174) writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
@@ -321,15 +320,8 @@ builder.Services.AddHostedService<PlanStatusBroadcaster>();
 // self-contained request. One endpoint for every tool an agent needs, coordination and run
 // evidence alike — finding ready work and reading the evidence that closes it were two servers
 // before the fold.
-//
-// Profiles (stoat#178): `/api/mcp?profile=worker` narrows a request's tools to what a run-plan worker uses (McpProfiles).
-// Stateless, so the callback runs on every request; no profile is the full surface, an unknown one a 400.
 builder.Services.AddMcpServer()
-    .WithHttpTransport(o =>
-    {
-        o.Stateless = true;
-        o.ConfigureSessionOptions = Stoat.Coordination.McpProfiles.Configure;
-    })
+    .WithHttpTransport(o => o.Stateless = true)
     .WithTools<PlanTools>()
     .WithTools<RepositoryTools>()
     .WithTools<MemoryTools>()
@@ -360,9 +352,6 @@ app.UseStoatConsoleActivity();
 // claimed the root with a 404-to-index.html fallback, and a sub-path was no shortcut either,
 // since each was built with base `/` and its asset URLs would 404.
 app.UseStoatSpa();
-
-// An MCP profile Stoat does not have is refused, never served as the full surface (stoat#178).
-app.Use(Stoat.Coordination.McpProfiles.RefuseUnknown);
 
 // An unparseable query value is a 400, as MVC and minimal APIs answer it and Wolverine 7 will by default. Left false, a
 // '?limit=abc' ran with 0, and Wolverine said so in a warning that was the first line a new operator saw at startup.

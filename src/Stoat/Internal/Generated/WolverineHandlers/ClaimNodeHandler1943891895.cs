@@ -36,16 +36,12 @@ namespace Internal.Generated.WolverineHandlers
             System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).NodeClaimId);
             System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.NodeClaim");
             // Loading Fisher aggregate as part of the aggregate handler workflow
-            var stream_slots = await documentSession.Events.FetchForWriting<Stoat.Coordination.Claims.PlanAgentSlots>(((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).PlanAgentSlotsId, cancellation);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).PlanAgentSlotsId);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.PlanAgentSlots");
-            // Loading Fisher aggregate as part of the aggregate handler workflow
             var stream_machine = await documentSession.Events.FetchForWriting<Stoat.Coordination.Claims.MachineSlots>(((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).MachineSlotsId, cancellation);
             System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).MachineSlotsId);
             System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.MachineSlots");
             
             // The actual message execution
-            var outgoing1 = await Stoat.Coordination.Claims.ClaimHandler.Handle(claimNode, stream_stream, stream_slots, stream_machine, _planReader, _observationReader, now, cancellation).ConfigureAwait(false);
+            var outgoing1 = await Stoat.Coordination.Claims.ClaimHandler.Handle(claimNode, stream_stream, stream_machine, _planReader, _observationReader, now, cancellation).ConfigureAwait(false);
 
             
             // Outgoing, cascaded message

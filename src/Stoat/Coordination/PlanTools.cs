@@ -507,20 +507,7 @@ public class PlanTools
             cancellationToken);
 
         if (result.Held is { } held)
-            return toJson(new { claimed = false, held = true, reason = held, hint = "wait: a person set this, and work starts again when they release it" });
-
-        if (result.Capped is { } capped)
-        {
-            return toJson(new
-            {
-                claimed = false,
-                capped = true,
-                reason = capped.Reason,
-                capped.Cap,
-                capped.Holders,
-                hint = "await_dependencies or try later: a slot frees when one of those claims is released or lapses. A person sets the cap"
-            });
-        }
+            return toJson(new { claimed = false, held = true, reason = held, hint = "wait: it frees itself when that work finishes" });
 
         if (!result.Succeeded)
         {

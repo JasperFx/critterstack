@@ -84,7 +84,7 @@ public class EventModelSpecs(SpecHost spec) : HostedSpec(spec)
     // generator's emitted-events manifest keyed by method NAME (jasperfx#1021), crediting every Handle overload of
     // ClaimHandler with the events of all of them; this spec was a tripwire for that until JasperFx 2.91.0 fixed it.
     // Now the chains and the specs agree again: ClaimNode derives NodeClaimed, ClaimRenewed and ClaimStepsDeclared
-    // (a gate claim seeds its steps, stoat#99) and PlanAgentSlotTaken (a capped plan, stoat#181), and NodeClaimSpecs has a spec for each.
+    // (a gate claim seeds its steps, stoat#99) and PlanAgentSlotTaken (a machine resource, stoat#191), and NodeClaimSpecs has a spec for each.
     [Fact]
     public async Task The_claim_slices_agree_on_their_emitted_events_now_that_jasperfx_1021_has_shipped()
     {

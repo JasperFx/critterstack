@@ -120,7 +120,6 @@ public sealed class StoatObservationReader : IObservationReader
 
         return new ObservationStores(gitHub, pins, nuGet, baselines, runs, specs, claims, merged)
         {
-            SessionLimits = new SessionLimitCache(await session.Query<SessionLimit>().ToListAsync(ct)),
             Declarations = declarations,
             Repositories = repositories,
             Gates = gates,

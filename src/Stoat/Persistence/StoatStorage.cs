@@ -235,9 +235,7 @@ public static class StoatStorage
         store.Projections.Snapshot<PlanRecord>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<RepositoryRecord>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<NodeClaim>(SnapshotLifecycle.Inline);
-        store.Projections.Snapshot<PlanAgentSlots>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<MachineSlots>(SnapshotLifecycle.Inline);
-        store.Projections.Snapshot<SessionLimit>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<GitHubIssueState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<PackageFeedState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<PackagePinState>(SnapshotLifecycle.Inline);

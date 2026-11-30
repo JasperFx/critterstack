@@ -24,17 +24,11 @@ public record LinkPrRequest(int Number, string? Repo = null, string? Url = null,
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>stoat#197: a session limit. No repository means the machine.</summary>
-public record SessionLimitRequest(string? Repository = null, int? Limit = null, bool Release = false, string? Reason = null, string? By = null);
-
 /// <summary>stoat#193: whether the plan's runners may create issues, and who said.</summary>
 public record RealizeIssuesRequest(bool On, string? By = null);
 
 /// <summary>stoat#193: the issue a runner created for a node.</summary>
 public record RealizeRequest(int Issue, string? By = null);
-
-/// <summary>stoat#181: the plan's agent cap, or null to clear it, and who set it.</summary>
-public record AgentCapRequest(int? Cap, string? By = null);
 
 /// <summary>stoat#68: who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
 public record NodeApprovalRequest(string? By);
@@ -142,11 +136,8 @@ public static class ClaimEndpoints
         }
         catch (Exception e) when (Gates.GateAppendRetry.IsConflict(e))
         {
-            return Results.Conflict(new { claimed = false, capped = true, reason = "the plan's agent slots kept moving under this claim: try again" });
+            return Results.Conflict(new { claimed = false, held = true, reason = "the machine's slots kept moving under this claim: try again" });
         }
-
-        if (result.Capped is { } capped)
-            return Results.Conflict(new { claimed = false, capped = true, reason = capped.Reason, capped.Cap, capped.Holders });
 
         if (result.Held is { } held) return Results.Conflict(new { claimed = false, held = true, reason = held });
 
@@ -352,18 +343,6 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person sets a session limit for a repository, or for the machine with no repository (stoat#197). Zero is the hold; a null limit clears it, and release restores
-    /// the limit from before a hold. A person's; over MCP only a plan's live lead relays it (stoat#244). An agent reads one on <c>plan_status</c> and waits.
-    /// </summary>
-    [WolverinePut("/api/plans/limits")]
-    public static async Task<IResult> SetLimit(SessionLimitRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        var result = await bus.InvokeAsync<SessionLimitResult>(
-            new SetSessionLimit(request.Repository ?? SessionLimit.Machine, request.Limit, request.Reason, request.By ?? "stoat-ui", request.Release), ct);
-        return result.Error is null ? Results.Ok(new { changed = result.Changed }) : Results.BadRequest(new { errors = new[] { result.Error } });
-    }
-
-    /// <summary>
     /// A person lets the plan's runners create the issue for an approved unbound node, or stops them (stoat#193). A person's, relayed over MCP only by the
     /// plan's live lead (stoat#244): creating an issue is an action in what may be a public repository.
     /// </summary>
@@ -414,16 +393,6 @@ public static class ClaimEndpoints
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new MarkNodeDone(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui", Done: false), request.HttpContext.RequestAborted));
-    }
-
-    /// <summary>
-    /// A person caps how many agents may hold claims on a plan at once (stoat#181); a null cap clears it. A person's, relayed over MCP
-    /// only by the plan's live lead (stoat#244): an agent able to raise the cap could let itself in, and like the go-ahead it is never exported.
-    /// </summary>
-    [WolverinePut("/api/plans/{slug}/agent-cap")]
-    public static async Task<IResult> SetAgentCap(string slug, AgentCapRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new SetPlanAgentCap(slug, request.Cap, request.By ?? "stoat-ui"), ct));
     }
 
     /// <summary>

@@ -45,7 +45,7 @@ public static class NodeStances
 
     private static readonly HashSet<string> heldLaunches = new(StringComparer.Ordinal)
     {
-        LaunchReasons.SessionLimit, LaunchReasons.Exclusive, LaunchReasons.AgentCap, LaunchReasons.MachineResource
+        LaunchReasons.Exclusive, LaunchReasons.MachineResource
     };
 
     /// <summary>
@@ -128,9 +128,7 @@ public static class NodeStances
         return node.Launch?.Reason is { } reason && heldLaunches.Contains(reason)
             ? reason switch
             {
-                LaunchReasons.SessionLimit => "session limit",
                 LaunchReasons.Exclusive => "machine reserved",
-                LaunchReasons.AgentCap => "agent cap",
                 _ => "heavy work elsewhere on the machine"
             }
             : null;

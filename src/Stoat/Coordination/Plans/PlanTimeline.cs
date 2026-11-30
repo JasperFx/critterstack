@@ -129,7 +129,6 @@ public static class PlanTimeline
             BaseFixProposed x => (x.NodeId, $"proposed to fix {x.Branch} in {x.Repo}, red since {x.Commit[..Math.Min(7, x.Commit.Length)]} after {x.BrokenBy}'s merge"),
             PlanRealizeIssuesSet x => (null, x.On ? "runners may create issues for approved nodes" : "runners no longer create issues"),
             NodeMarkedDoneWithdrawn x => (x.NodeId, "no longer marked done"),
-            PlanAgentCapSet x => (null, x.Cap is { } cap ? $"agent cap set to {cap}" : "agent cap cleared"),
             NodeExpediteWithdrawn x => (x.NodeId, "no longer expedited"),
             NodeMarkedForCloud x => (x.NodeId, "marked for a cloud agent"),
             NodeCloudMarkWithdrawn x => (x.NodeId, "no longer marked for a cloud agent"),

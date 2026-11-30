@@ -1,6 +1,6 @@
 # MCP tool reference
 
-Stoat serves **90 tools** over one streamable-HTTP MCP endpoint:
+Stoat serves **88 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5526/api/mcp
@@ -23,20 +23,6 @@ several agents share one server with no sessions to keep straight.
   next call can be right.
 - **Refusals are results, not errors.** A tool that will not do something says why in a JSON object
   with an `error` (`{"error": "no repository 'JasperFx/x' — register it with register_repository first; …"}`).
-
-## Profiles {#profiles}
-
-`/api/mcp` serves every tool, for supervising sessions and people's own agents. **`/api/mcp?profile=worker`**
-serves the 16 a `run-plan` worker uses, and is what the runner hands every agent it launches:
-`claim_node`, `report_node`, `release_node`, `report_node_step`, `ask_person`, `await_dependencies`,
-`await_package_version`, `await_run_completion`, `report_activity`, `submit_review`, `failing_tests`, `failing_spec`,
-`flaky_ledger` (a red gate's worker diagnoses with them before it retries, stoat#270), `recall`, `record_memory` and
-`declare_repository_pack` (a worker that worked out how its repository packs records it, stoat#217). Its
-`tools/list` is under a quarter of the full surface's (about 15.7K characters against 69K, measured when the profile had 12 tools and the full surface 71), and every byte of it rides every call
-a worker makes. A tool outside the profile is not listed and cannot be called; an unknown profile name is a
-400, never the full surface. `declare_agent` and `get_node` are left out on purpose: the runner declares its
-workers itself, and `get_node` is a supervisor's read (the prompt carries the node). `record_memory` stays in,
-so workers, the sessions that hit the gotchas, keep the learning loop.
 
 The endpoint has no authentication. By default it answers this machine only; see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
@@ -151,7 +137,7 @@ liveness is the session probe's answer: a lead whose session is gone never leave
 question it held is the person's at once, and no relay is accepted from it.
 :::
 
-## Relaying a person's decision — 18 tools {#relay}
+## Relaying a person's decision — 16 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call
 (stoat#244): the session that took `lead_plan`, while the session probe sees it running, idle or awaiting input.
@@ -163,7 +149,7 @@ Activity names both ("approved for agents, relayed by net11-lead · Jeremy D. Mi
 Refused, each with a test named for it: an agent that is not the plan's lead, a lead whose session is gone, a
 `relayFor` that is missing or names the lead itself, and a decision about a node the lead holds a claim on (a
 worker still cannot approve or merge its own node). A repository's controls are relayed only for a repository
-the plan works in. None of these is in the [worker profile](#profiles).
+the plan works in.
 
 | Tool | What it does |
 |---|---|
@@ -177,14 +163,12 @@ the plan works in. None of these is in the [worker profile](#profiles).
 | `reverify_gate` | Ask for a done test-run gate to be verified again. |
 | `accept_stale_gate_pass` | Accept a gate's stale pass (dirty tree, or behind its release branch) as it stands, or `withdraw` that. A newer run replaces it. |
 | `allow_asserted_results` | Let a test-run gate be decided by an asserted result, or `withdraw` that. |
-| `set_agent_cap` | Cap the agents holding claims on the plan at once; no `cap` clears it. |
 | `set_realize_issues` | Let the plan's runners create the issue for an approved unbound node, or stop them. |
 | `propose_base_fix` | Add the fix node for a default branch a node's merge turned red, as a person (stoat#260); answers the existing fix if there is one. |
 | `add_person_note` | A person's note on the plan or a node. |
 | `decide_review` | `accept` or `reject` a review finding, or `sign-off` a review that found nothing. |
 | `set_repository_ci` | Turn a repository's CI off on purpose, or back on. |
 | `set_gate_stand_in` | Let a repository's commit or push gate stand in for CI, or take that back. |
-| `set_session_limit` | Set a repository's or the machine's session limit; `0` is the hold, `release` restores the limit before it. |
 
 ## Repositories — 15 tools {#repositories}
 

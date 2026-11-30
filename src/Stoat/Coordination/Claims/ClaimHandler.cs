@@ -16,10 +16,7 @@ namespace Stoat.Coordination.Claims;
 public record ClaimNode(string NodeClaimId, string Plan, string NodeId, string Agent, TimeSpan Lease, string? Session = null,
     string? Where = null, string? Link = null, string? Repository = null)
 {
-    /// <summary>The stream a fresh claim on a capped plan collides on (stoat#181).</summary>
-    public string PlanAgentSlotsId => PlanAgentSlots.KeyFor(Plan);
-
-    /// <summary>The stream a fresh claim under a session limit collides on (stoat#197).</summary>
+    /// <summary>The stream a fresh claim that needs the machine's word collides on (stoat#191, #221).</summary>
     public string MachineSlotsId => MachineSlots.Key;
 }
 
@@ -50,7 +47,7 @@ public record ReleaseNode(string NodeClaimId, string Agent)
     public string GateEvidenceId => "gate/" + NodeClaimId;
 }
 
-public record ClaimResult(NodeClaim? Claim, NodeClaim? Conflict, ClaimCapRefusal? Capped = null, string? Held = null)
+public record ClaimResult(NodeClaim? Claim, NodeClaim? Conflict, string? Held = null)
 {
     public bool Succeeded => Claim is not null;
 }
@@ -131,7 +128,6 @@ public static class ClaimHandler
     public static async Task<ClaimResult> Handle(
         ClaimNode command,
         [WriteModel(Required = false)] IEventStream<NodeClaim> stream,
-        [WriteModel(Required = false)] IEventStream<PlanAgentSlots> slots,
         [WriteModel(Required = false)] IEventStream<MachineSlots> machine,
         IPlanReader plans,
         IObservationReader observations,
@@ -159,20 +155,18 @@ public static class ClaimHandler
 
         var registry = await plans.LoadAsync(ct);
 
-        // A plan with an agent cap (stoat#181). Counted AFTER the slots stream was fetched, so a claim that landed since then is
-        // either in this count or makes the append below a conflict: the store refuses it, and ClaimSender counts again.
+        // What the machine says, read AFTER the slots stream was fetched, so a claim that landed since then is either in this
+        // reading or makes the append below a conflict: the store refuses it, and ClaimSender reads again.
         var document = registry.Find(command.Plan)?.Document;
-        var stores = await observations.LoadAsync(ct);
         var active = registry.All().Where(x => x.IsValid).ToList();
         var exclusive = MachineReservation.Any(active);
-        var claimedNode = document?.FindNode(command.NodeId);
-        var machineUsed = document is not null && claimedNode is not null ? MachineResources.UsedBy(document, claimedNode) : [];
-        if (document?.AgentCap is not null || stores.SessionLimits.Any || exclusive || machineUsed.Count > 0)
+        var node = document?.FindNode(command.NodeId);
+        var machineUsed = document is not null && node is not null ? MachineResources.UsedBy(document, node) : [];
+        if (exclusive || machineUsed.Count > 0)
         {
+            var stores = await observations.LoadAsync(ct);
             var statuses = PlanStatus.ForAll(registry, stores);
             var status = statuses.GetValueOrDefault(command.Plan);
-            if (status?.AgentCap is { Full: true } cap) return new ClaimResult(null, null, new ClaimCapRefusal(cap.Cap, cap.Holders));
-            var node = document?.FindNode(command.NodeId);
 
             // An exclusive node keeps the machine (stoat#221): every other claim waits for the one that holds it, and its own claim waits for
             // the machine to drain.
@@ -190,20 +184,13 @@ public static class ClaimHandler
                 }
             }
 
-            // A session limit (stoat#197), which needs room as well as the plan's cap. The same race, so the same answer: a stream every such claim appends to.
-            var repository = (node is null ? null : Repositories.RepositoryAttribution.For(node, stores.Repositories) ?? node.Repo) ?? command.Repository;
-            var applying = (status?.Limits ?? []).Where(x => PlanStatus.LimitApplies(x, repository)).ToList();
-            if (applying.FirstOrDefault(x => x.Full) is { } full) return new ClaimResult(null, null, Held: full.Sentence);
-
             // A resource the whole machine shares (stoat#191), held by another node of any plan, a running gate included: the claim waits for it.
             if (machineUsed.Count > 0
                 && MachineResources.Blocking(status?.MachineResources ?? [], machineUsed, command.Plan, command.NodeId) is { Count: > 0 } blocking)
                 return new ClaimResult(null, null, Held: MachineResources.Waiting(blocking, now));
 
-            if (document?.AgentCap is not null) slots.AppendOne(new PlanAgentSlotTaken(command.NodeId, command.Agent, now));
-            // The same stream an exclusive node's claim collides on (stoat#221), and two claims on one machine resource (stoat#191): two claims at once
-            // cannot both count an empty machine.
-            if (applying.Count > 0 || exclusive || machineUsed.Count > 0) machine.AppendOne(new PlanAgentSlotTaken(command.NodeId, command.Agent, now));
+            // Two claims at once cannot both read an empty machine.
+            machine.AppendOne(new PlanAgentSlotTaken(command.NodeId, command.Agent, now));
         }
 
         var claimed = new NodeClaimed(command.Plan, command.NodeId, command.Agent, now, expiresAt, command.Session, command.Where, command.Link, command.Repository);

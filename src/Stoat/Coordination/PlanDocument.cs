@@ -82,9 +82,6 @@ public record PlanDocument
     /// only the skill the runner's own prompt names. Ignored without <c>--lean</c>, where every skill loads anyway.</summary>
     public IReadOnlyList<string> Skills { get; init; } = [];
 
-    /// <summary>How many agents may hold claims at once (stoat#181), or null. A person's control: never part of an export.</summary>
-    public int? AgentCap { get; init; }
-
     /// <summary>Nodes in document order. Every Repo value is already alias-resolved.</summary>
     public required IReadOnlyList<PlanNode> Nodes { get; init; }
 

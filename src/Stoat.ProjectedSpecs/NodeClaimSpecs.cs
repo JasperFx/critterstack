@@ -87,50 +87,31 @@ public class NodeClaimSpecs(SpecHost spec) : StoatSpec(spec)
         ThenEmitted<ClaimScopeReported>();
     }
 
-    // stoat#197: a session limit's stream, the machine-wide twin of a capped plan's. Set straight in the store, as the plan is above: it is context.
+    // stoat#191: the machine's slots stream is what makes two claims on one machine resource collide. The plan is context, set straight in
+    // the store as above.
     [BobcatSpec(typeof(ClaimNode), Domain = "Claims")]
-    public async Task A_fresh_claim_under_a_session_limit_takes_a_machine_slot()
+    public async Task A_fresh_claim_on_a_node_that_uses_a_machine_resource_takes_a_machine_slot()
     {
         await using (var session = Host.Services.GetRequiredService<IDocumentSessionFactory>().LightweightSession())
         {
-            session.Events.StartStream<Stoat.Coordination.Plans.PlanRecord>(Stoat.Coordination.Plans.PlanRecord.KeyFor("limited"),
-                new Stoat.Coordination.Plans.PlanCreated("limited", "Limited", null, new Dictionary<string, string>(), "jeremy", Claimed),
-                new Stoat.Coordination.Plans.NodeAdded(new Stoat.Coordination.PlanNode { Id = "suite-green", Kind = Stoat.Coordination.PlanNodeKind.TestRunGate, Title = "Suite green", DependsOn = [] }, "jeremy", Claimed));
-            session.Events.StartStream<SessionLimit>(SessionLimit.KeyFor(SessionLimit.Machine), new SessionLimitSet(SessionLimit.Machine, 4, null, "jeremy", Claimed));
+            session.Events.StartStream<Stoat.Coordination.Plans.PlanRecord>(Stoat.Coordination.Plans.PlanRecord.KeyFor("heavy-work"),
+                new Stoat.Coordination.Plans.PlanCreated("heavy-work", "Heavy work", null, new Dictionary<string, string>(), "jeremy", Claimed),
+                new Stoat.Coordination.Plans.NodeAdded(new Stoat.Coordination.PlanNode
+                {
+                    Id = "suite-green", Kind = Stoat.Coordination.PlanNodeKind.TestRunGate, Title = "Suite green", DependsOn = [],
+                    Uses = [MachineResources.Heavy]
+                }, "jeremy", Claimed));
             await session.SaveChangesAsync();
         }
 
-        await GivenNoEventsFor<NodeClaim>("limited/suite-green");
+        await GivenNoEventsFor<NodeClaim>("heavy-work/suite-green");
         await GivenNoEventsFor<MachineSlots>(MachineSlots.Key);
 
-        await WhenReceived(new ClaimNode("limited/suite-green", "limited", "suite-green", "claude", Lease));
+        await WhenReceived(new ClaimNode("heavy-work/suite-green", "heavy-work", "suite-green", "claude", Lease));
 
         ThenEmitted<NodeClaimed>();
         ThenEmitted<PlanAgentSlotTaken>();
         await ThenReadModel<MachineSlots>(MachineSlots.Key, Specify<MachineSlots>().With(x => x.Taken, 1));
-    }
-
-    // stoat#181: a capped plan's slots stream is what makes two claims on two nodes collide. The plan is context here too.
-    [BobcatSpec(typeof(ClaimNode), Domain = "Claims")]
-    public async Task A_fresh_claim_on_a_plan_with_an_agent_cap_takes_a_slot()
-    {
-        await using (var session = Host.Services.GetRequiredService<IDocumentSessionFactory>().LightweightSession())
-        {
-            session.Events.StartStream<Stoat.Coordination.Plans.PlanRecord>(Stoat.Coordination.Plans.PlanRecord.KeyFor("capped"),
-                new Stoat.Coordination.Plans.PlanCreated("capped", "Capped", null, new Dictionary<string, string>(), "jeremy", Claimed),
-                new Stoat.Coordination.Plans.NodeAdded(new Stoat.Coordination.PlanNode { Id = "suite-green", Kind = Stoat.Coordination.PlanNodeKind.TestRunGate, Title = "Suite green", DependsOn = [] }, "jeremy", Claimed),
-                new Stoat.Coordination.Plans.PlanAgentCapSet(2, "jeremy", Claimed));
-            await session.SaveChangesAsync();
-        }
-
-        await GivenNoEventsFor<NodeClaim>("capped/suite-green");
-        await GivenNoEventsFor<PlanAgentSlots>("slots/capped");
-
-        await WhenReceived(new ClaimNode("capped/suite-green", "capped", "suite-green", "claude", Lease));
-
-        ThenEmitted<NodeClaimed>();
-        ThenEmitted<PlanAgentSlotTaken>();
-        await ThenReadModel<PlanAgentSlots>("slots/capped", Specify<PlanAgentSlots>().With(x => x.Taken, 1));
     }
 
     // A method name cannot spell the dash, so Name keeps the scenario title verbatim. The same goes for

@@ -15,33 +15,6 @@ public static class PersonNode
     public const string MarkRefusal = "only a person's node is marked done: anything else is done by its evidence";
 }
 
-/// <summary>One live claim taking a slot under a plan's agent cap (stoat#181).</summary>
-public record AgentCapHolder(string Node, string Agent);
-
-/// <summary>A plan's agent cap and what is using it (stoat#181).</summary>
-public record AgentCapView(int Cap, int InUse, IReadOnlyList<AgentCapHolder> Holders)
-{
-    public bool Full => InUse >= Cap;
-}
-
-/// <summary>
-/// How many agents may hold claims on a plan at once (stoat#181): a person's control, read in one place. A live claim takes a
-/// slot, a stalled one and one parked on <c>ask_person</c> included, since that agent may still be alive. An orphaned claim
-/// does not: its session is gone, and holding a slot for it would stall the plan until its lease lapsed.
-/// </summary>
-public static class AgentCap
-{
-    public static AgentCapView? Of(int? cap, IEnumerable<NodeStatusView> nodes)
-    {
-        if (cap is not { } limit) return null;
-
-        var holders = nodes.Where(x => x.ClaimedBy is not null && x.ClaimHealth != Sessions.ClaimHealth.Orphaned)
-            .Select(x => new AgentCapHolder(x.Id, x.ClaimedBy!))
-            .ToList();
-        return new AgentCapView(limit, holders.Count, holders);
-    }
-}
-
 /// <summary>
 /// A person's go-ahead (stoat#68), as every read model and every decision reads it: ONE place. The status derivation
 /// stamps <see cref="NodeStatusView.ApprovedForAgents"/> and <see cref="NodeStatusView.Approvable"/> from here, and

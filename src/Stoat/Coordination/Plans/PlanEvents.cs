@@ -165,7 +165,8 @@ public record NodeMarkedDone(string NodeId, string By, DateTimeOffset At, string
 /// <summary>A person took that back (stoat#199).</summary>
 public record NodeMarkedDoneWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person set a plan's agent cap, or cleared it with null (stoat#181). People only, and never exported.</summary>
+/// <summary>A setting earlier versions recorded on a plan. Nothing appends it now and it changes nothing: it stays so a stream that
+/// carries one still loads.</summary>
 public record PlanAgentCapSet(int? Cap, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A person took an expedite back (stoat#131): the node goes back to leverage order.</summary>
@@ -314,9 +315,6 @@ public class PlanRecord
 
     /// <summary>The PRs linked to each issue node (stoat#265), oldest first. Never exported; removed with the node and when it is rebound.</summary>
     public Dictionary<string, List<LinkedPr>> LinkedPrs { get; set; } = new();
-
-    /// <summary>How many agents may hold claims on this plan at once (stoat#181), or null for no cap.</summary>
-    public int? AgentCap { get; set; }
 
     /// <summary>The fix nodes proposed for a red default branch (stoat#260), by node id. Never exported; removed with the node.</summary>
     public Dictionary<string, BaseFixProposal> BaseFixes { get; set; } = new();
@@ -523,8 +521,6 @@ public class PlanRecord
 
     public void Apply(PlanAgentCapSet e)
     {
-        AgentCap = e.Cap;
-        touch(e.By, e.At);
     }
 
     public void Apply(PlanWorkersDeclared e)
@@ -684,7 +680,6 @@ public class PlanRecord
         MachineResources = new List<string>(MachineResources),
         Model = Model,
         Skills = new List<string>(Skills),
-        AgentCap = AgentCap,
         MarkedDone = new Dictionary<string, AgentApproval>(MarkedDone),
         PartialAccepted = new Dictionary<string, AgentApproval>(PartialAccepted),
         BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),
@@ -727,8 +722,7 @@ public class PlanRecord
             MachineResources = new SortedSet<string>(MachineResources.Concat(Resources.Keys.Where(x => x == Claims.MachineResources.Heavy)), StringComparer.Ordinal),
             Model = Model,
             Skills = Skills.ToArray(),
-            AgentCap = AgentCap,
-            MarkedDone = new Dictionary<string, AgentApproval>(MarkedDone),
+                MarkedDone = new Dictionary<string, AgentApproval>(MarkedDone),
             PartialAccepted = new Dictionary<string, AgentApproval>(PartialAccepted),
             BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),
             LinkedPrs = LinkedPrs.ToDictionary(x => x.Key, x => (IReadOnlyList<LinkedPr>)x.Value.ToList()),

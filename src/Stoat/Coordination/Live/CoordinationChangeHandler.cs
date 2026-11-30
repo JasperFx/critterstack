@@ -53,7 +53,6 @@ public static class CoordinationEvents
         typeof(NodePartialAcceptWithdrawn),
         typeof(NodeBumpPrRecorded),
         typeof(NodePrLinked),
-        typeof(SessionLimitSet),
         typeof(Repositories.RepositoryGateDeclared),
         typeof(Repositories.RepositoryGateRetracted),
         typeof(Repositories.RepositoryGateStandIn),
@@ -62,7 +61,6 @@ public static class CoordinationEvents
         typeof(PlanRealizeIssuesSet),
         typeof(ClaimScopeReported),
         typeof(NodeMarkedDoneWithdrawn),
-        typeof(PlanAgentCapSet),
         typeof(NodeExpediteWithdrawn),
         typeof(NodeMarkedForCloud),
         typeof(NodeCloudMarkWithdrawn),
@@ -155,7 +153,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<NodePartialAcceptWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeBumpPrRecorded> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePrLinked> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<SessionLimitSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateDeclared> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateRetracted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateStandIn> e, CoordinationChangeSignal signal) => signal.Pulse();
@@ -164,7 +161,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<PlanRealizeIssuesSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<ClaimScopeReported> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedDoneWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<PlanAgentCapSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeExpediteWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedForCloud> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeCloudMarkWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();

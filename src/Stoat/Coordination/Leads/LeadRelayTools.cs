@@ -286,22 +286,6 @@ public class LeadRelayTools
 
     // ------------------------------------------------------------------- the plan
 
-    [McpServerTool(Name = "set_agent_cap")]
-    [Description("Cap how many agents may hold claims on the plan at once, across every runner and agent; leave cap out to clear it." + LeadOnly)]
-    public static async Task<string> SetAgentCap(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("At least 1; leave out to clear the cap.")] int? cap = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, [], cancellationToken) is { } why) return refused(why);
-
-        return answer(await bus.InvokeAsync<PlanCommandResult>(new SetPlanAgentCap(plan, cap, relayFor.Trim(), agent.Trim()), cancellationToken));
-    }
-
     [McpServerTool(Name = "set_realize_issues")]
     [Description(
         "Let the plan's runners create the GitHub issue for an approved unbound issue node from its title and brief, or stop them. " +
@@ -449,31 +433,6 @@ public class LeadRelayTools
 
         return repositoryAnswer(await bus.InvokeAsync<RepositoryCommandResult>(
             new SetRepositoryGateStandIn(repository, gate, standsIn, relayFor.Trim(), agent.Trim()), cancellationToken));
-    }
-
-    [McpServerTool(Name = "set_session_limit")]
-    [Description(
-        "Set how many sessions may work in a repository, or on the whole machine with repository left out, across every plan and " +
-        "runner. 0 is the hold; release restores the limit from before a hold; leave limit out (and release false) to clear it. It " +
-        "stops new claims, never running work. A repository must be one the plan works in." + LeadOnly)]
-    public static async Task<string> SetSessionLimit(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug: the plan you lead.")] string plan,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("owner/name; leave out for the machine.")] string? repository = null,
-        [Description("How many sessions; 0 holds.")] int? limit = null,
-        [Description("True to release a hold, restoring the limit before it.")] bool release = false,
-        [Description("Why, shown on held cards.")] string? reason = null,
-        CancellationToken cancellationToken = default)
-    {
-        var scope = string.IsNullOrWhiteSpace(repository) ? null : repository.Trim();
-        if (await repositoryGate(plans, observations, plan, agent, session, relayFor, scope, cancellationToken) is { } why) return refused(why);
-
-        var result = await bus.InvokeAsync<SessionLimitResult>(
-            new Claims.SetSessionLimit(scope ?? SessionLimit.Machine, limit, reason, relayFor.Trim(), release, agent.Trim()), cancellationToken);
-        return result.Error is null ? toJson(new { changed = result.Changed }) : refused(result.Error);
     }
 
     private static string repositoryAnswer(RepositoryCommandResult result)

@@ -97,8 +97,7 @@ public class NodeStanceTests
     {
         foreach (var (reason, why) in new[]
                  {
-                     (LaunchReasons.SessionLimit, "session limit"), (LaunchReasons.Exclusive, "machine reserved"),
-                     (LaunchReasons.AgentCap, "agent cap"),
+                     (LaunchReasons.Exclusive, "machine reserved"),
                      (LaunchReasons.MachineResource, "heavy work elsewhere on the machine")
                  })
         {

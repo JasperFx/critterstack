@@ -7,14 +7,8 @@ public record NodeLaunch(string Reason, string Detail);
 
 public static class LaunchReasons
 {
-    /// <summary>A session limit for its repository or the machine is full, or holding at zero (stoat#197).</summary>
-    public const string SessionLimit = "session-limit";
-
     /// <summary>An exclusive node elsewhere keeps the machine to itself (stoat#221): nothing else is claimed until it has run.</summary>
     public const string Exclusive = "exclusive";
-
-    /// <summary>The plan's agent cap is full (stoat#181).</summary>
-    public const string AgentCap = "agent-cap";
 
     /// <summary>A resource the whole machine shares is full (stoat#191): another plan's or repository's node holds it, a running gate included.</summary>
     public const string MachineResource = "machine-resource";

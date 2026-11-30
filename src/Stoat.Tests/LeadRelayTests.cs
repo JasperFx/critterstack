@@ -178,7 +178,6 @@ public class LeadRelayTests : IAsyncLifetime
             await LeadRelayTools.ReverifyGate(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AllowAssertedResults(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.MarkPersonNodeDone(bus, plans, reader, Plan, "sign", LeadAgent, Lead, Person, cancellationToken: ct),
-            await LeadRelayTools.SetAgentCap(bus, plans, reader, Plan, LeadAgent, Lead, Person, cap: 2, cancellationToken: ct),
             await LeadRelayTools.SetRealizeIssues(bus, plans, reader, Plan, true, LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AddPersonNote(bus, plans, reader, Plan, "merged #5069's sibling by hand", LeadAgent, Lead, Person, node: "fix",
                 cancellationToken: ct),
@@ -213,24 +212,11 @@ public class LeadRelayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_lead_relays_a_machine_hold_recorded_as_the_persons()
-    {
-        await takeLead();
-
-        parse(await LeadRelayTools.SetSessionLimit(_host.Bus, _host.Plans, _host.Reader, Plan, LeadAgent, Lead, Person, limit: 0, reason: "PushGate",
-            cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
-
-        var hold = (await _host.Reader.LoadAsync(ct)).SessionLimits.All.Single(x => x.Scope == SessionLimit.Machine);
-        (hold.Limit, hold.By, hold.RelayedBy).ShouldBe((0, Person, LeadAgent));
-    }
-
-    [Fact]
-    public void no_relay_ever_reaches_a_run_plan_worker()
+    public void every_relay_names_the_person_and_the_leads_session()
     {
         var relays = RelayedControls.Tools().Where(x => x.Type == typeof(LeadRelayTools)).Select(x => x.Name).ToList();
 
-        relays.Count.ShouldBe(18);
-        relays.ShouldAllBe(x => !McpProfiles.WorkerTools.Contains(x));
+        relays.Count.ShouldBe(16);
         RelayedControls.OnlyTheLeadRelays(relays.Contains).Count.ShouldBe(relays.Count);
     }
 

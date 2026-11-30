@@ -212,12 +212,6 @@ public record MarkNodeDone(string Slug, string NodeId, string By, bool Done = tr
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person sets a plan's agent cap, or clears it with null (stoat#181). A person's, or the lead relaying one (stoat#244).</summary>
-public record SetPlanAgentCap(string Slug, int? Cap, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
 /// <summary>A person takes an expedite back (stoat#131).</summary>
 public record WithdrawExpedite(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
@@ -715,16 +709,6 @@ public static class PlanHandler
         return commit(stream, command.Done
             ? [new NodeMarkedDone(node.Id, command.By, now, command.RelayedBy)]
             : [new NodeMarkedDoneWithdrawn(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        SetPlanAgentCap command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (command.Cap is < 1) return PlanCommandResult.Refused("a plan's agent cap is at least 1; clear it to have none");
-
-        if (plan.AgentCap == command.Cap) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new PlanAgentCapSet(command.Cap, command.By, now, command.RelayedBy)], plan);
     }
 
     public static PlanCommandResult Handle(

@@ -152,27 +152,6 @@ public class NodeNeedsTests
     }
 
     [Fact]
-    public void a_full_agent_cap_never_takes_a_go_ahead_off_the_card_or_the_panel()
-    {
-        var capped = plan(issues("capped", 2), x => x with { AgentCap = 1 });
-        var held = new NodeClaim
-        {
-            Id = NodeClaim.KeyFor("capped", "issue-1"),
-            Plan = "capped",
-            NodeId = "issue-1",
-            Agent = "agent-a",
-            ClaimedAt = Now,
-            ExpiresAt = Now.AddMinutes(25)
-        };
-
-        var status = PlanStatus.ForAll(new PlanRegistry([capped]), ObservationStores.Empty() with { Claims = new ClaimSnapshot([held]) })["capped"];
-
-        status.AgentCap!.Full.ShouldBeTrue();
-        status.Nodes.Single(x => x.Id == "issue-2").Needs.ShouldBe([NodeNeeds.GoAhead]);
-        status.Needs!.Actions.Single(x => x.Kind == NodeNeeds.GoAhead).Items.Single().Node.ShouldBe("issue-2");
-    }
-
-    [Fact]
     public void a_borrowed_node_carries_its_repository_and_its_home_plans_needs()
     {
         const string upstream =

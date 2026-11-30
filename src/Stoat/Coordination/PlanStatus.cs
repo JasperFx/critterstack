@@ -61,9 +61,6 @@ public record ObservationStores(
     /// <summary>Review nodes' findings and the decisions on them (stoat#125).</summary>
     public Reviews.ReviewCache Reviews { get; init; } = new();
 
-    /// <summary>The session limits in force (stoat#197).</summary>
-    public Claims.SessionLimitCache SessionLimits { get; init; } = new();
-
     /// <summary>The configured folder feeds by name (stoat#217): where a local pack is written and read. Configuration, not an
     /// observation; empty when none is configured, and then no publish node is a local pack.</summary>
     public IReadOnlyDictionary<string, string> FolderFeeds { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -401,9 +398,6 @@ public record PlanStatusView(
     /// <summary>The agent session leading the plan's run, and whether the probe sees it alive (stoat#120), or null.</summary>
     public Leads.PlanLeadView? Lead { get; init; }
 
-    /// <summary>The session limits that apply to this plan (stoat#197): the machine's, and each of its repositories'.</summary>
-    public IReadOnlyList<Claims.SessionLimitView> Limits { get; init; } = [];
-
     /// <summary>The machine kept for the exclusive node that holds a claim (stoat#221), in whichever plan it is: the same on every plan,
     /// since it holds them all.</summary>
     public Claims.MachineReservationView? Reservation { get; init; }
@@ -425,9 +419,6 @@ public record PlanStatusView(
     /// or a sweep failing and since when. Only on a plan with issue, pr or consume nodes, whose states are then what
     /// Stoat last saw. Null when the sweep is healthy.</summary>
     public string? GitHubProblem { get; init; }
-
-    /// <summary>The plan's agent cap and what is using it (stoat#181), or null for none.</summary>
-    public Plans.AgentCapView? AgentCap { get; init; }
 }
 
 /// <summary>
@@ -700,18 +691,17 @@ public static class PlanStatus
             // Read last, over everything stamped above: the claim, the go-ahead and the cloud mark (stoat#176).
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a go-ahead is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
-            // rewrites of a launch (the cap, a session limit) only ever touch one that was free to go, so they can never change a need (stoat#210).
+            // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need (stoat#210).
             views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched, plan.Document!.RealizeIssues) };
         }
 
         foreach (var plan in plans) versionSkew(plan, views, stores);
 
-        var limits = limitViews(plans, views, stores);
         var reservation = Claims.MachineReservation.For(plans, views, stores.Gates);
         var machineResources = Claims.MachineResources.For(plans, views, stores.Claims, stores.Gates);
 
-        // Every plan's own nodes with what this loop stamps (the cap, local gates, a session limit, a reservation), before the stances read them.
-        var stampedPlans = new List<(RegisteredPlan Plan, NodeStatusView[] Own, Plans.AgentCapView? AgentCap)>();
+        // Every plan's own nodes with what this loop stamps (local gates, a machine resource, a reservation), before the stances read them.
+        var stampedPlans = new List<(RegisteredPlan Plan, NodeStatusView[] Own)>();
         foreach (var plan in plans)
         {
             var document = plan.Document!;
@@ -719,16 +709,6 @@ public static class PlanStatus
             // Present in document order — dependency order is a computation detail, and the
             // document's order is the author's narrative.
             var own = document.Nodes.Select(n => views[PlanRefs.Qualify(plan.Slug, n.Id)]).ToArray();
-
-            // Stamped here because it needs every node's claim, and says who is in the way (stoat#181).
-            var agentCap = Plans.AgentCap.Of(document.AgentCap, own);
-            if (agentCap is { Full: true })
-            {
-                var refusal = new Claims.ClaimCapRefusal(agentCap.Cap, agentCap.Holders);
-                own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next }
-                    ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.AgentCap, $"ready, and {refusal.Reason}") }
-                    : x).ToArray();
-            }
 
             // The repository's own gates on this node's work (stoat#189): against the open PR's head, once per load.
             // A landing node's PR is still open (stoat#261), and merge-on-green may read a stand-in gate on it.
@@ -740,12 +720,6 @@ public static class PlanStatus
                 }
                 : x).ToArray();
 
-            // Stamped like the cap, needing every plan's claims, and says who set it (stoat#197).
-            own = own.Select(x => x.Launch is { Reason: Plans.LaunchReasons.Next or Plans.LaunchReasons.AgentCap }
-                    && limits.FirstOrDefault(l => l.Full && LimitApplies(l, ownerOf(document.FindNode(x.Id), stores.Repositories))) is { } full
-                ? x with { Launch = new Plans.NodeLaunch(Plans.LaunchReasons.SessionLimit, full.Sentence) }
-                : x).ToArray();
-
             // A resource every plan on the machine shares (stoat#191): held by another plan's or repository's node, a running gate included.
             if (machineResources.Count > 0)
                 own = own.Select(x => document.FindNode(x.Id) is { } node && Claims.MachineResources.UsedBy(document, node) is { Count: > 0 } used
@@ -755,12 +729,12 @@ public static class PlanStatus
             // Last: an exclusive node holds every plan's ready nodes, whatever else had room for them (stoat#221).
             if (reservation is not null) own = own.Select(x => Claims.MachineReservation.Stamp(x, plan.Slug, reservation)).ToArray();
 
-            stampedPlans.Add((plan, own, agentCap));
+            stampedPlans.Add((plan, own));
         }
 
         // Last, over everything above (stoat#233): each card's class, what a stopping node holds, and a waiting card's root blockers, across plans.
         var finals = new Dictionary<string, NodeStatusView>(views);
-        foreach (var (plan, own, _) in stampedPlans)
+        foreach (var (plan, own) in stampedPlans)
         {
             foreach (var node in own) finals[PlanRefs.Qualify(plan.Slug, node.Id)] = node;
         }
@@ -785,7 +759,7 @@ public static class PlanStatus
             .ToList());
 
         var result = new Dictionary<string, PlanStatusView>();
-        foreach (var (plan, stampedOwn, agentCap) in stampedPlans)
+        foreach (var (plan, stampedOwn) in stampedPlans)
         {
             var document = plan.Document!;
             var own = stampedOwn.Select(x => finals[PlanRefs.Qualify(plan.Slug, x.Id)]).ToArray();
@@ -808,11 +782,9 @@ public static class PlanStatus
                 RepositoryOrder = repositoryOrder,
                 Needs = Plans.PlanNeeds.For(own, document.RealizeIssues),
                 RealizeIssues = document.RealizeIssues,
-                Limits = limits.Where(x => x.Scope == Claims.SessionLimit.Machine || document.Repos.Values.Concat(repositoryOrder).Contains(x.Scope, StringComparer.OrdinalIgnoreCase)).ToList(),
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
                     ? stores.GitHubProblem
                     : null,
-                AgentCap = agentCap,
                 Reservation = reservation,
                 MachineResources = machineResources.Count > 0 ? machineResources : null
             };
@@ -890,31 +862,6 @@ public static class PlanStatus
 
     private static string? ownerOf(PlanNode? node, Repositories.RepositoryRegistry repositories)
         => node is null ? null : Repositories.RepositoryAttribution.For(node, repositories) ?? node.Repo;
-
-    /// <summary>Does this session limit bind work in this repository? The machine's binds everything.</summary>
-    public static bool LimitApplies(Claims.SessionLimitView limit, string? repository)
-        => limit.Scope == Claims.SessionLimit.Machine || string.Equals(limit.Scope, repository, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Each limit with what is using it (stoat#197): live claims across every plan, an orphaned one not counting, the same rule as the agent cap. A node naming no
-    /// repository counts against the checkout its claim was made from.
-    /// </summary>
-    private static IReadOnlyList<Claims.SessionLimitView> limitViews(IEnumerable<RegisteredPlan> plans, IReadOnlyDictionary<string, NodeStatusView> views, ObservationStores stores)
-    {
-        if (!stores.SessionLimits.Any) return [];
-
-        var holding = plans
-            .SelectMany(plan => plan.Document!.Nodes.Select(node => (Plan: plan.Slug, Node: node, View: views[PlanRefs.Qualify(plan.Slug, node.Id)])))
-            .Where(x => x.View.ClaimedBy is not null && x.View.ClaimHealth != Sessions.ClaimHealth.Orphaned)
-            .Select(x => ownerOf(x.Node, stores.Repositories) ?? stores.Claims.Find(x.Plan, x.Node.Id)?.Repository)
-            .ToList();
-
-        return stores.SessionLimits.All.Select(x => new Claims.SessionLimitView(x.Scope, x.Limit!.Value,
-                x.Scope == Claims.SessionLimit.Machine ? holding.Count : holding.Count(h => string.Equals(h, x.Scope, StringComparison.OrdinalIgnoreCase)),
-                x.Reason, x.By, x.At, x.Previous))
-            .OrderBy(x => x.Scope != Claims.SessionLimit.Machine).ThenBy(x => x.Scope, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
 
     private static NodeStatusView statusOf(
         string plan,
