@@ -23,6 +23,10 @@ public static class LocalRequestGuard
     /// <summary>The setting that lets requests from other machines in: <c>Stoat__AllowRemoteRequests</c> in the environment. Off by default.</summary>
     public const string AllowRemoteKey = "Stoat:AllowRemoteRequests";
 
+    /// <summary>The same setting by its critterstack name, which messages give (<c>CritterStack__AllowRemoteRequests</c>);
+    /// either name works, and this one wins.</summary>
+    public const string AllowRemoteSetting = "CritterStack:AllowRemoteRequests";
+
     /// <summary>Is this caller this machine: a loopback address (or none, in process) with no forwarding header? A
     /// reverse proxy on the box forwards for someone else, so its requests are not local.</summary>
     public static bool IsLocal(HttpContext context)
@@ -42,7 +46,7 @@ public static class LocalRequestGuard
     public static string? Refusal(HttpContext context, bool allowRemote)
         => allowRemote || IsLocal(context)
             ? null
-            : $"this server has no authentication and serves its own machine only, so a request from another machine (or through a proxy) is refused: set {AllowRemoteKey} to true where the server starts to serve other machines";
+            : $"this server has no authentication and serves its own machine only, so a request from another machine (or through a proxy) is refused: set {AllowRemoteSetting} to true where the server starts to serve other machines";
 
     /// <summary>Refuse every request that is not local, unless the server opted in. First in the pipeline, so it covers the
     /// API, the MCP endpoint, the SignalR hub and the page alike.</summary>

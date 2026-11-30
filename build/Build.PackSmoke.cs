@@ -132,14 +132,14 @@ partial class Build
             var serverEnvironment = new Dictionary<string, string>(environment)
             {
                 ["ASPNETCORE_URLS"] = $"{coordination};{receiver}",
-                ["STOAT_RUN_RECEIVER_URL"] = receiver,
-                ["Stoat__DataPath"] = scratch / "data",
-                ["Stoat__PlansPath"] = scratch / "plans",
-                ["Stoat__PurgedPath"] = scratch / "purged",
-                ["Stoat__IconsPath"] = scratch / "icons",
+                ["CRITTERSTACK_RUN_RECEIVER_URL"] = receiver,
+                ["CritterStack__DataPath"] = scratch / "data",
+                ["CritterStack__PlansPath"] = scratch / "plans",
+                ["CritterStack__PurgedPath"] = scratch / "purged",
+                ["CritterStack__IconsPath"] = scratch / "icons",
                 ["CritterStack__Home"] = scratch / "home",
-                ["Stoat__Pollers"] = "false",
-                ["Stoat__GitHubTokenFromGh"] = "false",
+                ["CritterStack__Pollers"] = "false",
+                ["CritterStack__GitHubTokenFromGh"] = "false",
                 ["Monitor__DataPath"] = scratch / "monitor",
                 ["BOBCAT_MONITOR_DATA"] = scratch / "monitor",
             };

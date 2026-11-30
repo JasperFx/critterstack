@@ -94,7 +94,7 @@ public static class GateRunCommand
         if (errors.Count > 0) return null;
 
         return new Options(parts[0], parts[1], parallel, steps.Distinct(StringComparer.Ordinal).ToList(),
-            url ?? environment(GateExec.UrlVariable) ?? StoatHostUrls.Coordination, RunReceiver.Resolve(environment), noWait);
+            url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? StoatHostUrls.Coordination, RunReceiver.Resolve(environment), noWait);
     }
 
     /// <summary>The entry point <c>Program.cs</c> calls.</summary>

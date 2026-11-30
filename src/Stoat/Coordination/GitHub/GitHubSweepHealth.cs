@@ -13,7 +13,7 @@ namespace Stoat.Coordination.GitHub;
 public sealed class GitHubSweepHealth
 {
     public const string NoToken =
-        "no GitHub token: set Stoat:GitHubToken, GITHUB_TOKEN or GH_TOKEN, or sign in with `gh auth login`, and restart Stoat";
+        "no GitHub token: set CritterStack:GitHubToken, GITHUB_TOKEN or GH_TOKEN, or sign in with `gh auth login`, and restart critterstack";
 
     private readonly Lock _gate = new();
     private bool _unconfigured;

@@ -1,3 +1,4 @@
+using Stoat.Console.Hosting;
 using System.Text;
 using Stoat.Console.EventModel;
 using Stoat.Coordination.Gates;
@@ -33,7 +34,7 @@ public static class WarningsPush
             }
         }
 
-        return errors.Count > 0 ? null : new Options(source, url ?? environment(GateExec.UrlVariable) ?? StoatHostUrls.Coordination, file);
+        return errors.Count > 0 ? null : new Options(source, url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? StoatHostUrls.Coordination, file);
     }
 
     /// <summary>The entry point <c>Program.cs</c> calls.</summary>

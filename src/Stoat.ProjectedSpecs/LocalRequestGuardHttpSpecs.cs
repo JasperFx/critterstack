@@ -65,7 +65,7 @@ public class LocalRequestGuardHttpSpecs(SpecHost spec) : HostedSpec(spec)
             // Then it is refused, and told which setting serves other machines
             response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, $"{method} {path}");
             var errors = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["errors"]!.AsArray();
-            errors.ShouldHaveSingleItem()!.GetValue<string>().ShouldContain(LocalRequestGuard.AllowRemoteKey);
+            errors.ShouldHaveSingleItem()!.GetValue<string>().ShouldContain(LocalRequestGuard.AllowRemoteSetting);
         }
     }
 

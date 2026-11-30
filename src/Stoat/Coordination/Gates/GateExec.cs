@@ -36,7 +36,7 @@ namespace Stoat.Coordination.Gates;
 /// </remarks>
 public static class GateExec
 {
-    public const string UrlVariable = "STOAT_URL";
+    public const string UrlVariable = "CRITTERSTACK_URL";
 
     /// <summary>The exit code of a command killed at its timeout (stoat#154): <c>timeout(1)</c>'s, so a script reads it the same way.</summary>
     public const int TimeoutExitCode = 124;
@@ -121,7 +121,7 @@ public static class GateExec
         if (errors.Count > 0) return null;
 
         return new Options(target[..slash], target[(slash + 1)..], step,
-            url ?? environment(UrlVariable) ?? StoatHostUrls.Coordination, args.Skip(separator + 1).ToList(),
+            url ?? ProductSettings.Variable(environment, UrlVariable) ?? StoatHostUrls.Coordination, args.Skip(separator + 1).ToList(),
             RunReceiver.Resolve(environment),
             string.IsNullOrWhiteSpace(cwd) ? null : cwd, env.Count > 0 ? env : null, timeout, noWait);
     }

@@ -860,7 +860,7 @@ public class PlanTools
         if (target is null) return error($"'{minVersion}' is not a parseable package version");
 
         var resolved = feeds.Resolve(feed);
-        if (resolved is null) return error($"feed '{feed}' is not configured (Stoat:Feeds:{feed})");
+        if (resolved is null) return error($"feed '{feed}' is not configured (CritterStack:Feeds:{feed})");
 
         var deadline = DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(timeoutSeconds, 1, 3600));
         string[] lastVersions = [];

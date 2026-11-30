@@ -1,3 +1,4 @@
+using Stoat.Console.Hosting;
 using Stoat.Coordination.Plans;
 using Stoat.Persistence;
 
@@ -66,7 +67,7 @@ public static class CritterStackHome
         var store = configuration[StoatStorage.ConnectionStringKey] is not { Length: > 0 }
                     && configuration[StoatStorage.DataPathKey] is not { Length: > 0 };
         var plans = configuration[PlanImporter.PlansPathKey] is not { Length: > 0 }
-                    && environment(PlanImporter.PlansPathVariable) is not { Length: > 0 };
+                    && ProductSettings.Variable(environment, PlanImporter.PlansPathVariable) is null;
         var icons = configuration[Coordination.Repositories.RepositoryIconStore.IconsPathKey] is not { Length: > 0 };
         var purged = configuration[PlanPurger.PurgedPathKey] is not { Length: > 0 };
         return store || plans || icons || purged;

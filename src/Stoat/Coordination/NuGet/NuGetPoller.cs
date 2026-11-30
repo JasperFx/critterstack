@@ -90,7 +90,7 @@ public class NuGetPoller
             // status view must surface.
             return new NuGetObservation(
                 feedName, package, [],
-                $"feed '{feedName}' is not configured (Stoat:Feeds:{feedName})",
+                $"feed '{feedName}' is not configured (CritterStack:Feeds:{feedName})",
                 DateTimeOffset.UtcNow);
         }
 

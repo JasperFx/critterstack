@@ -1,3 +1,4 @@
+using Stoat.Console.Hosting;
 using Stoat.Hosting;
 using Wolverine;
 using Wolverine.Runtime;
@@ -84,7 +85,7 @@ public record ImportReport(
 /// <summary>
 /// The directory feeder: every <c>*.yaml</c>/<c>*.yml</c> in the plans directory goes through
 /// <see cref="ImportPlan"/>, so a file is a way to author a plan in bulk, never the record. Kept because it is how dogfood starts; the
-/// directory is <c>Stoat:PlansPath</c>, then <c>STOAT_PLANS</c>, then <c>~/.critterstack/plans</c>.
+/// directory is <c>Stoat:PlansPath</c> (or <c>CritterStack:PlansPath</c>), then <c>CRITTERSTACK_PLANS</c> (or <c>STOAT_PLANS</c>), then <c>~/.critterstack/plans</c>.
 /// <para>
 /// The feeder imports <see cref="ImportPlan.SeedOnly"/>: <b>the store is the master copy</b>, so a
 /// file creates a plan the store has never had and is otherwise ignored — whatever it says, and
@@ -99,7 +100,7 @@ public record ImportReport(
 public sealed class PlanImporter
 {
     public const string PlansPathKey = "Stoat:PlansPath";
-    public const string PlansPathVariable = "STOAT_PLANS";
+    public const string PlansPathVariable = "CRITTERSTACK_PLANS";
 
     private readonly IWolverineRuntime _runtime;
     private readonly ILogger<PlanImporter> _logger;
@@ -112,7 +113,7 @@ public sealed class PlanImporter
 
     public static string ResolvePlansPath(IConfiguration configuration)
         => configuration[PlansPathKey]
-           ?? Environment.GetEnvironmentVariable(PlansPathVariable)
+           ?? ProductSettings.Variable(Environment.GetEnvironmentVariable, PlansPathVariable)
            ?? CritterStackHome.PathTo(configuration, "plans");
 
     public async Task<ImportReport> ImportDirectoryAsync(string plansPath, CancellationToken ct)

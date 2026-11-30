@@ -64,7 +64,7 @@ public class ListenAddressesTests
         notice.ShouldContain("http://0.0.0.0:5526");
         notice.ShouldNotContain("http://localhost:5527");
         notice.ShouldContain("their requests are refused");
-        notice.ShouldContain(LocalRequestGuard.AllowRemoteKey);
+        notice.ShouldContain(LocalRequestGuard.AllowRemoteSetting);
     }
 
     [Fact]

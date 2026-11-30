@@ -64,7 +64,7 @@ public class LocalRequestGuardTests
 
     [Fact]
     public void the_refusal_names_the_setting_that_serves_other_machines()
-        => LocalRequestGuard.Refusal(caller("10.0.0.5"), allowRemote: false)!.ShouldContain(LocalRequestGuard.AllowRemoteKey);
+        => LocalRequestGuard.Refusal(caller("10.0.0.5"), allowRemote: false)!.ShouldContain(LocalRequestGuard.AllowRemoteSetting);
 
     [Fact]
     public void serving_other_machines_is_off_unless_configured()

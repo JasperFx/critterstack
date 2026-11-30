@@ -167,8 +167,8 @@ public class GitHubPollingService : BackgroundService
             // Said on every node that has never been observed, not only here, where nobody reads it (stoat#168).
             _health?.Unconfigured();
             _logger.LogWarning(
-                "No GitHub token found ({Config}, {Env}, {GhEnv}, or a signed-in `gh auth login`) — issue and PR nodes will read unknown until one is set and Stoat restarts",
-                "Stoat:GitHubToken", GitHubQueryClient.TokenVariable, GitHubQueryClient.GhCliTokenVariable);
+                "No GitHub token found ({Config}, {Env}, {GhEnv}, or a signed-in `gh auth login`) — issue and PR nodes will read unknown until one is set and critterstack restarts",
+                "CritterStack:GitHubToken", GitHubQueryClient.TokenVariable, GitHubQueryClient.GhCliTokenVariable);
             return;
         }
 

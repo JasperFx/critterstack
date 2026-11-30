@@ -292,7 +292,7 @@ public sealed class NodeGitHubReader
     public static readonly TimeSpan FailureCacheFor = TimeSpan.FromSeconds(10);
 
     public const string NoToken =
-        "no GitHub token (Stoat:GitHubToken, GITHUB_TOKEN or GH_TOKEN), so Stoat cannot read the issue or PR text";
+        "no GitHub token (CritterStack:GitHubToken, GITHUB_TOKEN or GH_TOKEN), so critterstack cannot read the issue or PR text";
 
     private readonly Func<IGitHubQueryClient?> _client;
     private readonly TimeProvider _time;

@@ -38,6 +38,10 @@ if (args is ["setup", ..]) return await JasperFx.CommandLine.CommandExecutor.Exe
 
 var builder = WebApplication.CreateBuilder(args);
 
+// critterstack's names for every setting: the CritterStack section (CritterStack__X) answers for the Stoat one an
+// earlier Stoat read, and wins where both are set. Added last, so it sits over the environment and the command line.
+builder.Configuration.AddCritterStackSettings();
+
 // The per-user folder is ~/.critterstack (CritterStackHome). An earlier Stoat kept the same data in ~/.stoat: the first
 // server start (or db-compact) that finds it and no ~/.critterstack moves it, and says so. Only those starts, and only
 // when some path defaults into the folder, so `codegen`, `describe` and every spec host (all paths set) never touch the

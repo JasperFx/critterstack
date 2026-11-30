@@ -25,7 +25,7 @@ public class SetupInput
     [Description("Stoat's coordination address, for the MCP entry and the server check; default http://localhost:5526")]
     public string UrlFlag { get; set; } = StoatHostUrls.Coordination;
 
-    [Description("Stoat's run receiver, for the server check; defaults to STOAT_RUN_RECEIVER_URL, else http://localhost:5527")]
+    [Description("Stoat's run receiver, for the server check; defaults to CRITTERSTACK_RUN_RECEIVER_URL, else http://localhost:5527")]
     public string? ReceiverUrlFlag { get; set; }
 }
 
@@ -215,7 +215,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             if (!sameAddress(probe.CoordinationUrl, StoatHostUrls.Coordination) || !sameAddress(probe.ReceiverUrl, RunReceiver.DefaultUrl))
             {
                 output.WriteLine($"This setup points at {probe.CoordinationUrl} (receiver {probe.ReceiverUrl}), so start it there: list both in ASPNETCORE_URLS,");
-                output.WriteLine("and set STOAT_RUN_RECEIVER_URL to the receiver's. See https://stoat.jasperfx.net/guide/configuration#ports");
+                output.WriteLine($"and set {RunReceiver.UrlVariable} to the receiver's. See https://stoat.jasperfx.net/guide/configuration#ports");
             }
             output.WriteLine("Until it answers, the MCP server shows as failed in Claude Code.");
         }

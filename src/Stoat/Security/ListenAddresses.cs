@@ -43,13 +43,13 @@ public static class ListenAddresses
         var reachable = addresses.Where(x => !IsLoopback(x)).ToList();
 
         if (reachable.Count > 0 && !allowRemote)
-            return $"Listening on {string.Join(", ", reachable)}, which other machines can reach, but their requests are refused: this server has no authentication and serves its own machine only. Set {LocalRequestGuard.AllowRemoteKey} to true to serve them.";
+            return $"Listening on {string.Join(", ", reachable)}, which other machines can reach, but their requests are refused: this server has no authentication and serves its own machine only. Set {LocalRequestGuard.AllowRemoteSetting} to true to serve them.";
 
         if (reachable.Count > 0)
-            return $"Serving other machines on {string.Join(", ", reachable)} with NO authentication ({LocalRequestGuard.AllowRemoteKey} is on): anyone who can reach that address can read and change every plan, claim and memory.";
+            return $"Serving other machines on {string.Join(", ", reachable)} with NO authentication ({LocalRequestGuard.AllowRemoteSetting} is on): anyone who can reach that address can read and change every plan, claim and memory.";
 
         return allowRemote
-            ? $"{LocalRequestGuard.AllowRemoteKey} is on: requests a proxy on this machine forwards for other machines are served, with NO authentication."
+            ? $"{LocalRequestGuard.AllowRemoteSetting} is on: requests a proxy on this machine forwards for other machines are served, with NO authentication."
             : null;
     }
 

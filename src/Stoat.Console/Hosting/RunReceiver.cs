@@ -32,8 +32,8 @@ public static class RunReceiver
     /// <summary>The server's setting, <c>Stoat__RunReceiverUrl</c> in the environment.</summary>
     public const string ConfigurationKey = "Stoat:RunReceiverUrl";
 
-    /// <summary>The one variable both the server and the gate commands read.</summary>
-    public const string UrlVariable = "STOAT_RUN_RECEIVER_URL";
+    /// <summary>The one variable both the server and the gate commands read (<c>STOAT_RUN_RECEIVER_URL</c> still works).</summary>
+    public const string UrlVariable = "CRITTERSTACK_RUN_RECEIVER_URL";
 
     /// <summary>
     /// <c>bobcat ui</c>'s address, and the default of every Bobcat publisher
@@ -47,12 +47,12 @@ public static class RunReceiver
     /// <summary>The URL the server binds for runs, reading the environment through <paramref name="environment"/>.</summary>
     public static string Resolve(IConfiguration configuration, Func<string, string?> environment)
         => normalize(configuration[ConfigurationKey])
-           ?? normalize(environment(UrlVariable))
+           ?? normalize(ProductSettings.Variable(environment, UrlVariable))
            ?? DefaultUrl;
 
     /// <summary>The URL a gate command adds to <c>BOBCAT_MONITOR_URL</c>.</summary>
     public static string Resolve(Func<string, string?> environment)
-        => normalize(environment(UrlVariable)) ?? DefaultUrl;
+        => normalize(ProductSettings.Variable(environment, UrlVariable)) ?? DefaultUrl;
 
     private static string? normalize(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim().TrimEnd('/');
