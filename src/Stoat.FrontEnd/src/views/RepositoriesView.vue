@@ -4,14 +4,14 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import { externalLink } from '@/lib/nodeLinks'
 import { currentActor } from '@/lib/actor'
-import { loadLanes, setGateStandIn, stepProgress, type RepositoryGate, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
+import { loadLanes, setGateStandIn, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
 import { usePlansStore } from '@/stores/plans-store'
 import { formatRelative, useNow } from '@/composables/time'
 
 /**
- * Where work stands, one lane per repository: what every plan wants of it — being worked,
- * ready, waiting — and what it last ran. Derived on the server from the same snapshots as the plan
- * pages, so a lane never disagrees with them.
+ * Where work stands, one lane per repository: who is in it and doing what, what every
+ * plan wants of it — being worked, ready, waiting — and what it last ran. Derived on the server
+ * from the same snapshots as the plan pages and the roster, so a lane never disagrees with them.
  */
 const plans = usePlansStore()
 const now = useNow()
@@ -27,8 +27,8 @@ async function refresh(): Promise<void> {
 }
 
 // A plan-status push means a claim, an observation or the plan itself moved — refetch, debounced
-// because one change can push several plans. A run arriving pushes nothing a plan sees, so a slow
-// poll covers it.
+// because one change can push several plans. Sessions coming and going push nothing a plan sees,
+// so a slow poll covers them.
 let debounce: ReturnType<typeof setTimeout> | null = null
 watch(() => plans.statuses, () => {
   if (debounce !== null) clearTimeout(debounce)
@@ -73,6 +73,10 @@ function columnsOf(lane: RepositoryLane): { key: string; title: string; items: L
   ]
 }
 
+function agentName(agent: LaneAgent): string {
+  return agent.name || agent.sessionId.slice(0, 8)
+}
+
 function ago(iso: string | null): string {
   return formatRelative(iso, now.value) ?? ''
 }
@@ -87,13 +91,13 @@ function githubUrl(slug: string): string {
     <h2>Repositories</h2>
     <el-empty
       v-if="lanes && lanes.lanes.length === 0"
-      description="No repositories yet: none registered, none named by a plan, no run from one"
+      description="No repositories yet: none registered, none named by a plan, no agent in one, no run from one"
     />
 
     <section v-for="lane in lanes?.lanes ?? []" :key="lane.slug" class="bm-lane" :data-slug="lane.slug">
       <header class="bm-lane-head">
         <a :href="githubUrl(lane.slug)" target="_blank" rel="noopener" class="bm-lane-slug"><RepoIcon :repository="lane.slug" :size="16" />{{ lane.slug }}</a>
-        <span v-if="!lane.registered" class="bm-lane-unregistered" title="Named by a plan or a run, but never registered">unregistered</span>
+        <span v-if="!lane.registered" class="bm-lane-unregistered" title="Named by a plan, a session or a run, but never registered">unregistered</span>
         <span class="bm-lane-counts">
           <span v-if="lane.working.length">{{ lane.working.length }} in progress</span>
           <span v-if="lane.ready.length">{{ lane.ready.length }} ready</span>
@@ -111,6 +115,29 @@ function githubUrl(slug: string): string {
       </div>
 
       <div class="bm-lane-grid">
+        <div class="bm-lane-col">
+          <h4>Agents</h4>
+          <p v-if="lane.agents.length === 0" class="bm-lane-none">nobody here</p>
+          <router-link
+            v-for="agent in lane.agents"
+            :key="agent.sessionId"
+            :to="{ name: 'agent', params: { sessionId: agent.sessionId } }"
+            class="bm-lane-agent"
+            :data-state="agent.state"
+          >
+            <span class="bm-lane-agent-head">
+              <span class="bm-state-dot" />
+              <span class="bm-lane-agent-name">{{ agentName(agent) }}</span>
+              <span class="bm-lane-muted">{{ agent.state }}<span v-if="agent.provenance === 'declared'"> · declared</span></span>
+            </span>
+            <span v-if="agent.activity || agent.intent" class="bm-lane-agent-doing">{{ agent.activity ?? agent.intent }}</span>
+            <span class="bm-lane-muted">
+              <span v-if="agent.branch">{{ agent.branch }} · </span>{{ ago(agent.lastActivityAt) }}
+              <span v-if="agent.claims.length"> · holds {{ agent.claims.map((c) => c.node).join(', ') }}</span>
+            </span>
+          </router-link>
+        </div>
+
         <div v-for="column in columnsOf(lane)" :key="column.key" class="bm-lane-col" :data-column="column.key">
           <h4>{{ column.title }}</h4>
           <p v-if="column.items.length === 0" class="bm-lane-none">nothing</p>
@@ -127,8 +154,11 @@ function githubUrl(slug: string): string {
             <span class="bm-lane-muted">
               <span class="bm-lane-plan">{{ item.plan }}</span> · {{ item.status }}
             </span>
-            <span v-if="item.claimedBy" class="bm-lane-claim">
-              <span>⚑ {{ item.claimedBy }}</span>
+            <span v-if="item.claimedBy" class="bm-lane-claim" :data-health="item.claimHealth ?? 'unlinked'">
+              <span class="bm-state-dot" />
+              <router-link v-if="item.claimSession" :to="{ name: 'agent', params: { sessionId: item.claimSession } }">{{ item.claimedBy }}</router-link>
+              <span v-else>{{ item.claimedBy }}</span>
+              <span class="bm-lane-muted"> · {{ item.claimHealth ?? 'unlinked' }}</span>
               <span v-if="stepProgress(item.steps)" class="bm-lane-muted"> · {{ stepProgress(item.steps) }}</span>
             </span>
           </div>
@@ -162,6 +192,27 @@ function githubUrl(slug: string): string {
       </div>
     </section>
 
+    <section v-if="lanes && lanes.unplaced.length" class="bm-lane bm-lane-unplaced">
+      <header class="bm-lane-head">
+        <span class="bm-lane-slug">No repository</span>
+        <span class="bm-lane-muted">agents whose checkout names no git remote this box could read</span>
+      </header>
+      <div class="bm-lane-unplaced-list">
+        <router-link
+          v-for="agent in lanes.unplaced"
+          :key="agent.sessionId"
+          :to="{ name: 'agent', params: { sessionId: agent.sessionId } }"
+          class="bm-lane-agent"
+          :data-state="agent.state"
+        >
+          <span class="bm-lane-agent-head">
+            <span class="bm-state-dot" />
+            <span class="bm-lane-agent-name">{{ agentName(agent) }}</span>
+            <span class="bm-lane-muted">{{ agent.state }}</span>
+          </span>
+        </router-link>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -214,7 +265,7 @@ a.bm-lane-slug:hover {
 
 .bm-lane-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 @media (max-width: 1100px) {
@@ -259,6 +310,7 @@ a.bm-lane-slug:hover {
   color: var(--stoat-neutral-500);
 }
 
+.bm-lane-agent,
 .bm-lane-item,
 .bm-lane-run {
   display: flex;
@@ -278,10 +330,12 @@ a.bm-lane-slug:hover {
   border-left: 3px solid var(--plan-color, var(--stoat-neutral-700));
 }
 
+a.bm-lane-agent:hover,
 a.bm-lane-run:hover {
   background: var(--bm-menu-hover);
 }
 
+.bm-lane-agent-head,
 .bm-lane-item-head {
   display: flex;
   align-items: center;
@@ -289,6 +343,7 @@ a.bm-lane-run:hover {
   min-width: 0;
 }
 
+.bm-lane-agent-name,
 .bm-lane-item-title,
 .bm-lane-run-suite {
   overflow: hidden;
@@ -305,6 +360,11 @@ a.bm-lane-run:hover {
   color: var(--bm-link);
 }
 
+.bm-lane-agent-doing {
+  font-size: 12px;
+  color: var(--stoat-neutral-300);
+}
+
 .bm-lane-kind {
   display: inline-flex;
   flex: none;
@@ -316,6 +376,10 @@ a.bm-lane-run:hover {
   align-items: center;
   gap: 4px;
   font-size: 12px;
+}
+
+.bm-lane-claim a {
+  color: var(--bm-link);
 }
 
 .bm-lane-run {
@@ -341,10 +405,19 @@ a.bm-lane-run:hover {
   background: var(--stoat-neutral-600);
 }
 
+[data-state='running'] .bm-state-dot,
+[data-health='held'] .bm-state-dot,
 [data-verdict='passed'] .bm-state-dot {
   background: var(--bm-state-passed);
 }
 
+[data-state='awaiting-input'] .bm-state-dot,
+[data-state='idle'] .bm-state-dot,
+[data-health='stalled'] .bm-state-dot {
+  background: var(--bm-state-retrying);
+}
+
+[data-health='orphaned'] .bm-state-dot,
 [data-verdict='failed'] .bm-state-dot,
 [data-verdict='orphaned'] .bm-state-dot {
   background: var(--bm-state-failed);
@@ -352,5 +425,12 @@ a.bm-lane-run:hover {
 
 [data-verdict='running'] .bm-state-dot {
   background: var(--bm-state-running);
+}
+
+.bm-lane-unplaced-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
 }
 </style>

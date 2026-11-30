@@ -261,7 +261,15 @@ export interface NodeStatus {
   claimedBy: string | null
   /** The claim's latest report_node note — the agent's own word. */
   note: string | null
-  /** The session the claimant named, as it said it; null when it named none. */
+  /**
+   * Whether the agent holding the claim is actually there, from the session poller:
+   * held | stalled | orphaned | unknown | unlinked. Null when nothing is claiming the node.
+   * It never changes `status` or `ready` — the lease releases a claim, not this.
+   */
+  claimHealth: string | null
+  /** Why the claim is not healthy, in words — the badge's tooltip. */
+  claimHealthReason: string | null
+  /** The Claude Code session behind the claim, when one was correlated. */
   claimSession: string | null
   /** A person's go-ahead for the agent loop to claim this issue node. */
   approvedForAgents?: { by: string; at: string } | null

@@ -40,6 +40,8 @@ function node(id: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
     checks: null,
     claimedBy: null,
     note: null,
+    claimHealth: null,
+    claimHealthReason: null,
     claimSession: null,
     approvedForAgents: null,
     merge: null,
@@ -68,10 +70,10 @@ function trainStatus(overrides: Partial<PlanStatus> = {}): PlanStatus {
       node('fix-codegen', { status: 'done', ref: 'JasperFx/wolverine#2101', observedTitle: 'Codegen fix' }),
       node('bump-marten', {
         status: 'claimed', dependsOn: ['fix-codegen', 'jasperfx/publish-core'], ref: 'JasperFx/marten#3300',
-        claimedBy: 'claude',
+        claimedBy: 'claude', claimHealth: 'stalled', claimHealthReason: 'its session is alive but idle',
         claimSession: 'sess-stalled', note: 'waiting on CI', openPrs: [3301], checks: 'failure',
       }),
-      node('docs', { ready: true, dependsOn: ['fix-codegen'], ref: 'JasperFx/marten#3302', claimedBy: 'codex', claimSession: 'sess-held' }),
+      node('docs', { ready: true, dependsOn: ['fix-codegen'], ref: 'JasperFx/marten#3302', claimedBy: 'codex', claimHealth: 'held', claimSession: 'sess-held' }),
       node('gate', { kind: 'test-run-gate', status: 'running', dependsOn: ['bump-marten'], runId: 'run-77', detail: 'Marten.Specs running' }),
     ],
     ready: ['docs'],
@@ -244,7 +246,7 @@ describe('PlanView', () => {
       expect(page.get('[data-test="band-ready"]').text()).toBe('0 ready')
       expect(card(page, 'Title of docs').find('.bm-node-ready').exists()).toBe(false)
 
-      status = trainStatus({ nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, claimedBy: null } : n)) })
+      status = trainStatus({ nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, claimedBy: null, claimHealth: null } : n)) })
       page = await render()
       expect(page.get('[data-test="band-ready"]').text()).toBe('1 ready')
       expect(card(page, 'Title of docs').find('.bm-node-ready').exists()).toBe(true)
@@ -335,7 +337,7 @@ describe('PlanView', () => {
             detail: 'step http exited 1 after 7s: error NETSDK1005 (critterstack gate exec)',
             steps: [{ id: 'http', title: null, run: null, state: 'failed', exitCode: 1, at: null, evidence: 'exec', reason: 'exited 1 after 7s: error NETSDK1005' }],
           }),
-          node('dead', { kind: 'test-run-gate', status: 'failed', ready: true, claimedBy: null, detail: 'core exited 2' }),
+          node('dead', { kind: 'test-run-gate', status: 'failed', ready: true, claimedBy: 'gemini', claimHealth: 'orphaned', detail: 'core exited 2' }),
         ],
         ready: ['pass-safety', 'dead'],
       })
@@ -348,11 +350,12 @@ describe('PlanView', () => {
       expect(failing.find('.bm-node-detail').text()).toBe('agent still on it — step http exited 1 after 7s: error NETSDK1005 (critterstack gate exec)')
       expect(failing.find('.bm-node-step').attributes('title')).toContain('exited 1 after 7s: error NETSDK1005')
 
-      // Nobody holds it: the failure is the verdict, and the node is up for grabs.
+      // An orphaned claim's agent is gone: the failure is the verdict, never softened. Its lease still holds the node until
+      // it runs out (a claim would be refused), so it is not offered as ready either.
       const dead = card(page, 'Title of dead')
       expect(dead.find('.bm-node-status').text()).toBe('failed')
-      expect(dead.find('.bm-node-ready').exists()).toBe(true)
-      expect(page.get('[data-test="band-ready"]').text()).toBe('1 ready')
+      expect(dead.find('.bm-node-detail').text()).toBe('core exited 2')
+      expect(dead.find('.bm-node-ready').exists()).toBe(false)
     })
 
     it('marks a node a person left a note on, with the note as the tooltip, and its status unchanged', async () => {
@@ -414,13 +417,48 @@ describe('PlanView', () => {
       expect(sent.url).toContain('/api/plans/train/nodes/docs/accept-partial?by=')
     })
 
-    it('names who holds a claim, as text, with the session it named in the tooltip', async () => {
+    it('badges only a stalled or orphaned claim, with the reason as its tooltip', async () => {
+      status = trainStatus({
+        nodes: [
+          ...trainStatus().nodes,
+          node('orphan', { status: 'claimed', claimedBy: 'gemini', claimHealth: 'orphaned', claimHealthReason: 'its session is gone (killed-mid-turn)' }),
+          node('unlinked', { status: 'claimed', claimedBy: 'someone', claimHealth: 'unlinked' }),
+        ],
+      })
       const page = await render()
 
-      const held = card(page, 'Title of docs').find('.bm-node-agent')
-      expect(held.element.tagName).toBe('SPAN')
+      const stalled = card(page, 'Title of bump-marten').find('.bm-claim-health')
+      expect(stalled.text()).toBe('stalled')
+      expect(stalled.classes()).toContain('is-stalled')
+      expect(stalled.attributes('title')).toBe('its session is alive but idle')
+
+      expect(card(page, 'Title of orphan').find('.bm-claim-health').classes()).toContain('is-orphaned')
+      // A held claim is the normal case, and an unlinked one is what every claim looked like before
+      // sessions were observed: neither is news.
+      expect(card(page, 'Title of docs').find('.bm-node-claim').text()).toContain('codex')
+      expect(card(page, 'Title of docs').find('.bm-claim-health').exists()).toBe(false)
+      expect(card(page, 'Title of unlinked').find('.bm-claim-health').exists()).toBe(false)
+    })
+
+    it('links a claim to its agent’s page when the session is known, and leaves an unlinked one as text', async () => {
+      status = trainStatus({
+        nodes: [...trainStatus().nodes, node('unlinked', { status: 'claimed', claimedBy: 'someone', claimHealth: 'unlinked' })],
+      })
+      const page = await render()
+
+      const held = card(page, 'Title of docs').find('a.bm-node-agent')
+      expect(held.attributes('href')).toBe('/agents/sess-held')
       expect(held.text()).toBe('⚑ codex')
-      expect(held.attributes('title')).toBe('codex, session sess-held')
+      // A stalled agent's page is exactly where a person goes next, so it links too.
+      expect(card(page, 'Title of bump-marten').find('a.bm-node-agent').attributes('href')).toBe('/agents/sess-stalled')
+
+      const unlinked = card(page, 'Title of unlinked')
+      expect(unlinked.find('a.bm-node-agent').exists()).toBe(false)
+      expect(unlinked.find('.bm-node-agent').text()).toBe('⚑ someone')
+
+      await held.trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe('/agents/sess-held')
     })
 
     it('makes a row one line taller for a claimed card, and leaves the other rows alone', async () => {
@@ -440,24 +478,23 @@ describe('PlanView', () => {
       }
 
       // With nothing claimed, every row is the plain height.
-      status = trainStatus({ nodes: trainStatus().nodes.map((n) => ({ ...n, claimedBy: null, claimSession: null })) })
+      status = trainStatus({ nodes: trainStatus().nodes.map((n) => ({ ...n, claimedBy: null, claimHealth: null, claimSession: null })) })
       const unclaimed = await render()
       expect(unclaimed.findAll('.bm-node').every((c) => c.attributes('style')?.includes('height: 118px'))).toBe(true)
     })
 
-    it('spins on a node with a live claim or that is observed running, and no other', async () => {
+    it('spins on a node an agent is on right now or that is observed running, and no other', async () => {
       const page = await render()
 
       expect(card(page, 'Title of docs').find('.bm-spinner').exists()).toBe(true)
       expect(card(page, 'Title of gate').find('.bm-spinner').attributes('title')).toBe('running now')
+      // A stalled claim's agent is not there: no spinner, no glow.
+      expect(card(page, 'Title of bump-marten').find('.bm-spinner').exists()).toBe(false)
       expect(card(page, 'Title of docs').attributes('data-worked')).toBe('true')
-      // Done and nobody on it: no spinner, no glow.
-      expect(card(page, 'Title of fix-codegen').find('.bm-spinner').exists()).toBe(false)
-      expect(card(page, 'Title of fix-codegen').attributes('data-worked')).toBe('false')
+      expect(card(page, 'Title of bump-marten').attributes('data-worked')).toBe('false')
     })
 
     it('brings the cards agents are on into view one after another', async () => {
-      status = trainStatus({ nodes: trainStatus().nodes.map((n) => (n.id === 'bump-marten' ? { ...n, claimedBy: null, claimSession: null } : n)) })
       const page = await render()
       const go = page.find('.bm-go-worked')
       expect(go.text()).toContain('go to running (2)')
@@ -475,7 +512,7 @@ describe('PlanView', () => {
       expect(page.findAll('.bm-node[data-flash="true"]')).toHaveLength(0)
 
       usePlansStore().applyStatus('train', trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, status: 'done' } : n)),
+        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, status: 'done', claimHealth: null } : n)),
       }))
       await flushPromises()
 
@@ -551,11 +588,11 @@ describe('PlanView', () => {
       expect(rows[0].classes()).toContain('is-observed')
     })
 
-    it('names who did it, with the session in the tooltip, and links an issue or PR to GitHub', async () => {
+    it('links an agent to its page, and an issue or PR to GitHub', async () => {
       const page = await render({ view: 'activity' })
       const rows = page.findAll('.bm-activity-row')
 
-      expect(rows[1].find('.bm-activity-by').attributes('title')).toBe('session sess-held')
+      expect(rows[1].find('a.bm-activity-by').attributes('href')).toBe('/agents/sess-held')
       expect(rows[2].find('a.bm-activity-summary').attributes('href')).toBe('https://github.com/JasperFx/wolverine/pull/2102')
     })
 
@@ -638,11 +675,14 @@ describe('PlanView', () => {
       expect(requestsTo('/api/plans/jasperfx/status')).toHaveLength(1)
     })
 
-    it('shows who holds the plan’s nodes above the graph, by name', async () => {
+    it('shows the agents working the plan above the graph, worst health first', async () => {
       const page = await render()
 
       const agents = page.findAll('.bm-plan-agent')
-      expect(agents.map((a) => a.text())).toEqual(['⚑ claude on bump-marten', '⚑ codex on docs'])
+      expect(agents.map((a) => a.attributes('data-health'))).toEqual(['stalled', 'held'])
+      expect(agents[0].text()).toContain('claude')
+      expect(agents[0].text()).toContain('on bump-marten')
+      expect(agents[0].attributes('href')).toBe('/agents/sess-stalled')
     })
   })
 
@@ -1628,7 +1668,7 @@ describe('PlanView', () => {
       return trainStatus({
         needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [] },
         nodes: trainStatus().nodes.map((n) => {
-          if (n.id === 'docs') return { ...n, claimedBy: null, stance: 'you', stanceWhy: 'your go-ahead' }
+          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', stanceWhy: 'your go-ahead' }
           if (n.id === 'bump-marten') return { ...n, stance: 'broken', stanceWhy: 'its agent stalled' }
           if (n.id === 'gate') {
             return {
@@ -1756,7 +1796,7 @@ describe('PlanView', () => {
     function tableStatus(): PlanStatus {
       return trainStatus({
         nodes: trainStatus().nodes.map((n) => {
-          if (n.id === 'docs') return { ...n, claimedBy: null, stance: 'you', approvable: true, needs: ['go-ahead'] }
+          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', approvable: true, needs: ['go-ahead'] }
           if (n.id === 'bump-marten') return { ...n, stance: 'broken', approvedForAgents: { by: 'jeremy', at: '2026-10-14T09:00:00Z' } }
           if (n.id === 'gate') return { ...n, stance: 'moving' }
           return n

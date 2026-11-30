@@ -3,6 +3,7 @@ using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Observations;
 
@@ -32,17 +33,22 @@ public sealed class StoatObservationReader : IObservationReader
     private readonly GitHubSweepHealth? _gitHubHealth;
     private readonly NuGet.NuGetFeeds? _feeds;
     private readonly Leads.LeadPresence? _leads;
+    private readonly SessionActivityCache? _sessionActivity;
 
     /// <param name="runs">The run console's registry, when it is composed into this host: the source of
     /// a running gate's live progress. Absent, gates simply carry none.</param>
     /// <param name="checkCounts">Open PRs' CI counts from the GitHub sweep, in memory. Absent, a PR
     /// carries its verdict and no counts.</param>
     /// <param name="gitHubHealth">Why the GitHub sweep cannot see GitHub. Absent, a never-observed node says nothing.</param>
-    /// <param name="leads">The plans' leads heard from lately, in memory. Absent, no lead is alive.</param>
+    /// <param name="leads">The plans' leads heard from lately, in memory. Absent, no lead is heard from.</param>
+    /// <param name="sessionActivity">Each session's latest activity from the session sweep, in memory. Absent, a
+    /// session's activity is its last stored transition.</param>
     public StoatObservationReader(IDocumentSessionFactory store, global::Bobcat.Ui.Runs.MonitorRunRegistry? runs = null,
-        CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null)
+        CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null,
+        Sessions.SessionActivityCache? sessionActivity = null)
     {
         _leads = leads;
+        _sessionActivity = sessionActivity;
         _feeds = feeds;
         _gitHubHealth = gitHubHealth;
         _store = store;
@@ -90,7 +96,21 @@ public sealed class StoatObservationReader : IObservationReader
             specs.Upsert(evidence.Latest);
         }
 
+        var sessions = new AgentSessionCache();
+        // A snapshot written while these events folded to nothing (critterstack before #17) holds no observation: skipped, and the
+        // session's next observation fills it.
+        foreach (var state in await session.Query<AgentSessionState>().ToListAsync(ct))
+        {
+            if (state.Latest?.SessionId is not null) sessions.Upsert(state.Latest);
+        }
+
         var claims = new ClaimSnapshot(await session.Query<NodeClaim>().ToListAsync(ct));
+
+        // Declarations join the observed sessions HERE, once, so the roster, a plan's
+        // claim health and claim correlation all read the same list — and the merge's one rule (a
+        // declaration never overrules the probe) cannot be applied in one place and missed in another.
+        var declarations = new AgentDeclarationCache((await session.Query<AgentDeclaration>().ToListAsync(ct)).Where(x => x.SessionId is not null));
+        var merged = AgentDeclarations.Merge(sessions, declarations, DateTimeOffset.UtcNow, Environment.MachineName);
 
         var repositories = new RepositoryRegistry(
             (await session.Query<RepositoryRecord>().ToListAsync(ct)).Where(x => !x.Archived));
@@ -104,9 +124,10 @@ public sealed class StoatObservationReader : IObservationReader
             .Select(Gates.LiveRunProgress.From)
             .ToList()));
 
-        return new ObservationStores(gitHub, pins, nuGet, baselines, runs, specs, claims)
+        return new ObservationStores(gitHub, pins, nuGet, baselines, runs, specs, claims, merged)
         {
             Leads = _leads ?? new Leads.LeadPresence(),
+            Declarations = declarations,
             Repositories = repositories,
             Gates = gates,
             LiveRuns = live,
@@ -115,6 +136,7 @@ public sealed class StoatObservationReader : IObservationReader
                 ? new Gates.FailingTestCache(runId => registry.Read(runId, Gates.GateFailures.From))
                 : new Gates.FailingTestCache(),
             CheckCounts = _checkCounts ?? new CheckCountsCache(),
+            SessionActivity = _sessionActivity ?? new SessionActivityCache(),
             Reviews = new Reviews.ReviewCache(await session.Query<Reviews.ReviewRecord>().ToListAsync(ct)),
             GitHubProblem = _gitHubHealth?.Problem(DateTimeOffset.UtcNow),
             FolderFeeds = _feeds?.FolderFeeds() ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

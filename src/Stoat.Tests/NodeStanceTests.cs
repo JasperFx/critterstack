@@ -4,6 +4,7 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -69,6 +70,8 @@ public class NodeStanceTests
                 Prs = [pr(checks: "failure", failing: ["build"], baseRed: new BaseRedView("main", ["build"], [], null, null, Now))]
             })!.Value
             .ShouldBe((Stances.Broken, "the base branch is red"));
+        stanceOf(node("gone", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Orphaned })!.Value.ShouldBe((Stances.Broken, "its agent is gone"));
+        stanceOf(node("idle", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Stalled })!.Value.ShouldBe((Stances.Broken, "its agent stalled"));
         stanceOf(node("blind", "unknown"), gitHubUnreadable: true)!.Value.ShouldBe((Stances.Broken, "GitHub cannot be read"));
         stanceOf(node("pr-closed", "abandoned", kind: "pr"))!.Value.Stance.ShouldBe(Stances.Broken);
     }
@@ -107,7 +110,7 @@ public class NodeStanceTests
     [Fact]
     public void work_under_way_reads_moving()
     {
-        stanceOf(node("claimed", "claimed") with { ClaimedBy = "claude" })!.Value.Stance.ShouldBe(Stances.Moving);
+        stanceOf(node("claimed", "claimed") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Held })!.Value.Stance.ShouldBe(Stances.Moving);
         stanceOf(node("gate", "running", kind: "test-run-gate", merge: null))!.Value.ShouldBe((Stances.Moving, "running"));
         stanceOf(node("ci", merge: "merge-on-green") with { Prs = [pr(checks: "pending")] })!.Value.ShouldBe((Stances.Moving, "CI running"));
     }
@@ -115,7 +118,7 @@ public class NodeStanceTests
     [Fact]
     public void an_agent_still_on_a_red_pr_reads_moving_not_broken()
     {
-        stanceOf(node("fixing", merge: "merge-on-green") with { ClaimedBy = "claude", Prs = [pr(checks: "failure")] })!.Value.Stance
+        stanceOf(node("fixing", merge: "merge-on-green") with { ClaimedBy = "claude", ClaimHealth = ClaimHealth.Held, Prs = [pr(checks: "failure")] })!.Value.Stance
             .ShouldBe(Stances.Moving);
     }
 

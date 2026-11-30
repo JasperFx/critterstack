@@ -1,13 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Shouldly;
+using Stoat.Coordination.Sessions;
 using Stoat.Hosting.Setup;
 
 namespace Stoat.Tests;
 
 /// <summary>
-/// <c>critterstack setup</c> merges the MCP server into what is there, owns only what it wrote, and takes back exactly that.
-/// It installs no hooks; the hooks an earlier setup wrote are taken out by its record, and nothing else in settings.json.
+/// <c>critterstack setup</c> merges the MCP server and the session hooks into what is there, owns only what it wrote, and takes
+/// back exactly that. The hooks only report (critterstack#17): none prints into a session. An earlier setup's hooks that no longer
+/// match are replaced by its record, its session-context hook among them. Every test runs against a temporary home folder.
 /// </summary>
 public class SetupTests : IDisposable
 {
@@ -15,6 +17,7 @@ public class SetupTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "stoat-setup-" + Guid.NewGuid().ToString("N"));
     private readonly string _claude;
+    private readonly string _home;
     private readonly string _repo;
     private DateTimeOffset _now = new(2026, 10, 25, 12, 0, 0, TimeSpan.Zero);
 
@@ -38,22 +41,30 @@ public class SetupTests : IDisposable
         }
         """;
 
-    // Hooks an earlier setup wrote, as it wrote them.
+    // Hooks an earlier Stoat's setup wrote, as it wrote them: its sidecars under stoat/, its journal, and the session context
+    // it printed into a starting session.
     private const string Sidecar = "mkdir -p ~/.claude/stoat/hooks && cat > ~/.claude/stoat/hooks/$CLAUDE_CODE_SESSION_ID.json";
     private const string Journal = "curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://localhost:5526/api/agents/hooks || true";
+    private const string Context = "curl -s -f -m 2 -H 'Content-Type: application/json' --data-binary @- http://localhost:5526/api/agents/session-context || true";
 
     private static readonly ManagedHook[] EarlierHooks =
     [
         new("Notification", null, Sidecar, ""),
         new("SessionEnd", null, Sidecar, ""),
         new("SessionStart", null, Journal, ""),
+        new("SessionStart", "startup|clear|compact", Context, ""),
         new("SessionEnd", null, Journal, ""),
         new("PostToolUse", "Bash", Journal, ""),
     ];
 
+    // What this setup writes.
+    private string sidecar => ClaudeSetup.HooksFor(_claude, Url, _home)[0].Command;
+    private string journal => ClaudeSetup.HooksFor(_claude, Url, _home)[2].Command;
+
     public SetupTests()
     {
-        _claude = Path.Combine(_root, "home", ".claude");
+        _home = Path.Combine(_root, "home");
+        _claude = Path.Combine(_home, ".claude");
         _repo = Path.Combine(_root, "repo");
         Directory.CreateDirectory(_claude);
         Directory.CreateDirectory(Path.Combine(_repo, ".git"));
@@ -71,7 +82,7 @@ public class SetupTests : IDisposable
     private SetupReport run(bool dryRun = false, bool uninstall = false, string url = Url, bool withRepo = true)
     {
         _now = _now.AddMinutes(1);
-        return ClaudeSetup.Run(new SetupOptions(_claude, withRepo && !uninstall ? _repo : null, url, dryRun, uninstall, "0.5.0", _now));
+        return ClaudeSetup.Run(new SetupOptions(_claude, withRepo && !uninstall ? _repo : null, url, dryRun, uninstall, "0.5.0", _now), _home);
     }
 
     private static JsonObject read(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
@@ -117,40 +128,77 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void setup_installs_no_hooks_and_leaves_settings_it_never_wrote_alone()
+    public void the_hooks_are_the_events_the_sidecar_source_and_the_journal_understand()
+    {
+        var hooks = ClaudeSetup.HooksFor(_claude, Url, _home);
+
+        hooks.Select(h => h.Event).Distinct().ShouldBe(
+            [HookEvents.Notification, HookEvents.SessionEnd, "SessionStart", "PostToolUse"], ignoreOrder: true);
+        hooks.Single(h => h.Event == "PostToolUse").Matcher.ShouldBe("Bash");
+
+        // The default config root writes the short form a person would write by hand, under critterstack's own folder.
+        sidecar.ShouldBe("mkdir -p ~/.claude/critterstack/hooks && cat > ~/.claude/critterstack/hooks/$CLAUDE_CODE_SESSION_ID.json");
+        journal.ShouldBe("curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://localhost:5526/api/agents/hooks || true");
+    }
+
+    [Fact]
+    public void a_hook_never_tells_a_session_anything()
+    {
+        // The rule of thumb (critterstack#1): critterstack watches sessions and never steers one, so no hook prints into it.
+        foreach (var hook in ClaudeSetup.HooksFor(_claude, Url, _home))
+        {
+            (hook.Command.Contains("-o /dev/null") || hook.Command.Contains(" cat > ")).ShouldBeTrue(hook.Command);
+            hook.Command.ShouldNotContain("session-context");
+        }
+    }
+
+    [Fact]
+    public void a_custom_config_root_puts_the_sidecars_where_the_server_reads_them()
+    {
+        var elsewhere = Path.Combine(_root, "it's elsewhere");
+
+        var command = ClaudeSetup.HooksFor(elsewhere, Url, _home)[0].Command;
+
+        var directory = Path.Combine(elsewhere, "critterstack", "hooks").Replace("'", "'\\''");
+        command.ShouldBe($"mkdir -p '{directory}' && cat > '{directory}'/$CLAUDE_CODE_SESSION_ID.json");
+    }
+
+    [Fact]
+    public void it_merges_into_settings_with_hooks_of_their_own_and_keeps_every_one()
     {
         File.WriteAllText(settingsPath, TheirSettings);
 
         var report = run();
 
         report.Problems.ShouldBeEmpty();
-        File.ReadAllText(settingsPath).ShouldBe(TheirSettings);
-        report.Changes.ShouldNotContain(c => c.File == settingsPath);
+        var settings = read(settingsPath);
+        ((string)settings["model"]!).ShouldBe("opus");
+        settings["permissions"]!["allow"]![0]!.GetValue<string>().ShouldBe("Bash(git status)");
+        commands(settings, "Stop").ShouldBe(["say done"]);
+        commands(settings, HookEvents.SessionEnd).ShouldBe(["say goodbye", sidecar, journal]);
+        commands(settings, HookEvents.Notification).ShouldBe([sidecar]);
+        commands(settings, "SessionStart").ShouldBe([journal]);
+        commands(settings, "PostToolUse").ShouldBe([journal]);
+        settings["hooks"]!["PostToolUse"]![0]!["matcher"]!.GetValue<string>().ShouldBe("Bash");
     }
 
     [Fact]
-    public void it_takes_out_the_hooks_an_earlier_setup_wrote_and_keeps_every_one_of_theirs()
+    public void an_earlier_setups_hooks_are_upgraded_by_record_and_its_session_context_hook_taken_out()
     {
         earlierSetup(TheirSettings);
-        commands(read(settingsPath), "SessionEnd").ShouldBe(["say goodbye", Sidecar, Journal]);
+        commands(read(settingsPath), "SessionStart").ShouldBe([Journal, Context]);
 
         var report = run();
 
         report.Problems.ShouldBeEmpty();
-        report.Notes.ShouldContain(n => n.Contains("hooks an earlier setup wrote"));
-        JsonNode.DeepEquals(read(settingsPath), JsonNode.Parse(TheirSettings)).ShouldBeTrue(File.ReadAllText(settingsPath));
-        File.ReadAllText(ClaudeSetup.ManifestPath(_claude)).ShouldNotContain("hooks/");
-    }
-
-    [Fact]
-    public void a_settings_file_an_earlier_setup_created_goes_once_its_hooks_are_out()
-    {
-        earlierSetup("{}", createdFile: true);
-
-        run(withRepo: false);
-
-        File.Exists(settingsPath).ShouldBeFalse();
-        File.Exists(ClaudeSetup.ManifestPath(_claude)).ShouldBeFalse();
+        var settings = read(settingsPath);
+        // The journal is the same command and stays; the sidecar moved to critterstack's folder; the context hook is gone.
+        commands(settings, "SessionStart").ShouldBe([journal]);
+        commands(settings, HookEvents.SessionEnd).ShouldBe(["say goodbye", journal, sidecar]);
+        commands(settings, HookEvents.Notification).ShouldBe([sidecar]);
+        commands(settings, "Stop").ShouldBe(["say done"]);
+        File.ReadAllText(ClaudeSetup.ManifestPath(_claude)).ShouldNotContain("session-context");
+        File.ReadAllText(ClaudeSetup.ManifestPath(_claude)).ShouldNotContain("stoat/hooks");
     }
 
     [Fact]
@@ -160,31 +208,36 @@ public class SetupTests : IDisposable
         {
             ["hooks"] = new JsonObject
             {
-                ["Notification"] = new JsonArray(new JsonObject
+                [HookEvents.Notification] = new JsonArray(new JsonObject
                 {
-                    ["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = Sidecar }),
+                    ["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = sidecar }),
                 }),
             },
         };
         File.WriteAllText(settingsPath, byHand.ToJsonString());
 
-        run();
+        var install = run();
+        install.Notes.ShouldContain(n => n.Contains("already in") && n.Contains(HookEvents.Notification));
+        commands(read(settingsPath), HookEvents.Notification).ShouldBe([sidecar]); // not added twice
+
         run(uninstall: true);
 
-        commands(read(settingsPath), "Notification").ShouldBe([Sidecar]);
+        commands(read(settingsPath), HookEvents.Notification).ShouldBe([sidecar]);
+        commands(read(settingsPath), "SessionStart").ShouldBeEmpty();
     }
 
     [Fact]
-    public void a_hook_edited_since_an_earlier_setup_wrote_it_is_left_alone()
+    public void a_hook_edited_since_setup_wrote_it_is_left_alone_by_uninstall()
     {
-        earlierSetup(TheirSettings);
-        File.WriteAllText(settingsPath, File.ReadAllText(settingsPath).Replace("5526/api/agents/hooks", "7000/api/agents/hooks"));
+        run();
+        var edited = File.ReadAllText(settingsPath).Replace("http://localhost:5526/api/agents/hooks || true\"", "http://localhost:7000/api/agents/hooks || true\"");
+        File.WriteAllText(settingsPath, edited);
 
-        var report = run();
+        var report = run(uninstall: true);
 
         report.Notes.ShouldContain(n => n.Contains("edited or removed since"));
-        commands(read(settingsPath), "SessionStart").ShouldBe([Journal.Replace("5526", "7000")]);
-        commands(read(settingsPath), "Notification").ShouldBeEmpty();
+        commands(read(settingsPath), "SessionStart").ShouldBe([journal.Replace("5526", "7000")]);
+        commands(read(settingsPath), HookEvents.Notification).ShouldBeEmpty();
     }
 
     [Fact]
@@ -201,12 +254,12 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void it_creates_the_mcp_json_when_none_exists_and_no_settings_file()
+    public void it_creates_both_files_when_neither_exists()
     {
         run();
 
         read(mcpPath)["mcpServers"]!["critterstack"].ShouldNotBeNull();
-        File.Exists(settingsPath).ShouldBeFalse();
+        File.Exists(settingsPath).ShouldBeTrue();
         Directory.Exists(backups).ShouldBeFalse(); // nothing existed, so there was nothing to back up
     }
 
@@ -247,7 +300,7 @@ public class SetupTests : IDisposable
     }
 
     [Fact]
-    public void uninstall_takes_out_an_earlier_setups_hooks_too()
+    public void uninstall_takes_out_an_earlier_setups_hooks_too_and_nothing_of_theirs()
     {
         earlierSetup(TheirSettings);
 
@@ -264,6 +317,7 @@ public class SetupTests : IDisposable
 
         run(uninstall: true);
 
+        File.Exists(settingsPath).ShouldBeFalse();
         File.Exists(mcpPath).ShouldBeFalse();
     }
 

@@ -36,7 +36,7 @@ public class PlanNeedsTests
         var needs = PlanNeeds.For(
         [
             node("a", "open") with { Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
-            node("b", "claimed") with { ClaimedBy = "claude" },
+            node("b", "claimed") with { ClaimedBy = "claude", ClaimHealth = Stoat.Coordination.Sessions.ClaimHealth.Held },
         ])!;
 
         needs.Stalled.ShouldBeFalse();

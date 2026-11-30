@@ -4,7 +4,7 @@ import { stillSelected, tableGroupOf, tableRows, toggled, toggledAll } from '@/l
 type Row = Parameters<typeof tableGroupOf>[0]
 
 function row(overrides: Partial<Row> = {}): Row {
-  return { stance: 'waiting', needs: [], question: null, status: 'open', claimedBy: null, prs: null, openPrs: null, kind: 'issue', checks: null, ...overrides } as Row
+  return { stance: 'waiting', needs: [], question: null, status: 'open', claimedBy: null, prs: null, openPrs: null, claimHealth: null, kind: 'issue', checks: null, ...overrides } as Row
 }
 
 describe('the plan as a table', () => {
@@ -18,7 +18,7 @@ describe('the plan as a table', () => {
 
   it('then what is being worked: a live claim, a running gate, an open PR', () => {
     expect(tableGroupOf(row({ stance: 'moving' }))).toBe('active')
-    expect(tableGroupOf(row({ claimedBy: 'claude' }))).toBe('active')
+    expect(tableGroupOf(row({ claimHealth: 'held', claimedBy: 'claude' }))).toBe('active')
     expect(tableGroupOf(row({ stance: null, status: 'running', kind: 'test-run-gate' }))).toBe('active')
     expect(tableGroupOf(row({ prs: [{ state: 'open' }] as never }))).toBe('active')
   })

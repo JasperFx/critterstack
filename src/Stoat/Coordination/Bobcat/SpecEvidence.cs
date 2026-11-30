@@ -54,8 +54,8 @@ public record SpecEvidenceObservation(
 {
     /// <summary>
     /// Change detection compares identity + outcome only. A re-run re-proving the same verdict
-    /// moves RunId/FinishedAt but is not news — recording it would make every sweep an event.
-    /// A changed OUTCOME is exactly the news.
+    /// moves RunId/FinishedAt but is not news — recording it would make every sweep an event
+    /// (the AgentSessionObservation lesson). A changed OUTCOME is exactly the news.
     /// </summary>
     /// <summary>
     /// This observation folded over an earlier one: the newest verdict per identity AND tag, with

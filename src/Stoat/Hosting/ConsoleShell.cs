@@ -60,7 +60,11 @@ public static partial class ConsoleShell
                 buffer.Position = 0;
                 if (context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
                 {
-                    var html = Encoding.UTF8.GetBytes(Reshape(Encoding.UTF8.GetString(buffer.ToArray()), context.Request.Path));
+                    // A run's page links back to the agent session that started it (critterstack#17), when Bobcat stamped one.
+                    var session = RunIdOf(context.Request.Path) is { } runId
+                        ? context.RequestServices.GetService<global::Bobcat.Ui.Runs.MonitorRunRegistry>()?.Read(runId, run => run.Session)
+                        : null;
+                    var html = Encoding.UTF8.GetBytes(Reshape(Encoding.UTF8.GetString(buffer.ToArray()), context.Request.Path, session));
                     context.Response.ContentLength = html.Length;
                     await original.WriteAsync(html, context.RequestAborted);
                 }
@@ -88,22 +92,29 @@ public static partial class ConsoleShell
     /// The console's <c>index.html</c> as critterstack serves it: light, critterstack's stylesheet last in the head, its icon
     /// and title, and critterstack's bar as the first thing in the body.
     /// </summary>
-    public static string Reshape(string html, PathString path)
+    public static string Reshape(string html, PathString path, string? session = null)
     {
         html = DarkClass().Replace(html, "$1");
         html = BobcatIcon().Replace(html, """<link rel="icon" href="/jasperfx-avatar.png" type="image/png" />""");
         html = Title().Replace(html, "<title>critterstack · runs</title>");
         html = HeadEnd().Replace(html, $"""<link rel="stylesheet" href="{ThemeStylesheet}" /></head>""", 1);
-        return BodyStart().Replace(html, match => match.Value + Bar(path), 1);
+        return BodyStart().Replace(html, match => match.Value + Bar(path, session), 1);
     }
 
-    /// <summary>critterstack's top bar, as plain links: a move to critterstack's own pages loads critterstack's SPA.</summary>
-    public static string Bar(PathString path)
+    /// <summary>The run a console page is about: <c>/runs/{id}</c> and every page under it (a spec), else null.</summary>
+    public static Guid? RunIdOf(PathString path)
+        => path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) is ["runs", var id, ..] && Guid.TryParse(id, out var runId)
+            ? runId
+            : null;
+
+    /// <summary>critterstack's top bar, as plain links: a move to critterstack's own pages loads critterstack's SPA. On a run's page
+    /// started by an agent session, a link back to that session's page (critterstack#17).</summary>
+    public static string Bar(PathString path, string? session = null)
     {
         var tabs = new (string Href, string Label)[]
         {
-            ("/", "Ready"), ("/plans", "Plans"), ("/repositories", "Repositories"), ("/runs", "Runs"), ("/memories", "Memories"),
-            ("/event-model", "Event Model"),
+            ("/", "Ready"), ("/plans", "Plans"), ("/agents", "Agents"), ("/repositories", "Repositories"), ("/runs", "Runs"),
+            ("/memories", "Memories"), ("/event-model", "Event Model"),
         };
 
         var links = string.Concat(tabs.Select(tab =>
@@ -112,7 +123,11 @@ public static partial class ConsoleShell
             return $"""<a class="cs-shell-tab{active}" href="{tab.Href}">{WebUtility.HtmlEncode(tab.Label)}</a>""";
         }));
 
-        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav><a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a></header>""";
+        var back = session is { Length: > 0 }
+            ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" title="the agent session that started this run">↩ session {WebUtility.HtmlEncode(session.Length > 8 ? session[..8] : session)}</a>"""
+            : "";
+
+        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav>{back}<a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a></header>""";
     }
 
     [GeneratedRegex("""(<html\b[^>]*?)\s+class="dark"(?=[^>]*>)""", RegexOptions.IgnoreCase)]

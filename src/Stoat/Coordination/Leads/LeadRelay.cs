@@ -5,7 +5,7 @@ namespace Stoat.Coordination.Leads;
 
 /// <summary>
 /// Who may relay a person's decision over MCP (decided 2026-11-09, reversing the earlier "a lead holds no checkpoint"
-/// on purpose): the plan's declared lead (<c>lead_plan</c>), while it is heard from (<see cref="LeadPresence"/>), the same liveness
+/// on purpose): the plan's declared lead (<c>lead_plan</c>), while it is alive (the session probe's word when it sees the session, else heard from lately), the same liveness
 /// <see cref="QuestionRouting.IsLive"/> routes questions by. Nobody else: an undeclared agent, a worker, another plan's lead and a
 /// lead whose session is gone are all refused, so a person's checkpoint is still a person's, applied by the one agent they are
 /// talking to. The decision is recorded as the person's (<c>By</c>) with the lead beside it (<see cref="IRelayedDecision.RelayedBy"/>).
@@ -33,8 +33,8 @@ public static class LeadRelay
             return $"plan '{plan}' has no lead: only the plan's live lead (lead_plan) relays a person's decision; anyone else asks the person to use the plan page";
         if (lead.Session != session.Trim())
             return $"plan '{plan}' is led by {lead.Agent} (session {lead.Session}), not you: only the plan's live lead relays a person's decision";
-        if (!QuestionRouting.IsLive(lead, stores.Leads))
-            return $"critterstack has not heard from session {lead.Session} lately, so it cannot act as the plan's lead: a person does this from the plan page";
+        if (!QuestionRouting.IsLive(lead, stores.Leads, stores.Sessions, now))
+            return $"critterstack neither sees session {lead.Session} alive nor has heard from it lately, so it cannot act as the plan's lead: a person does this from the plan page";
 
         foreach (var node in nodes)
         {

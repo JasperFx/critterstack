@@ -25,7 +25,7 @@ function node(id: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id, kind: 'issue', title: `Title of ${id}`, status: 'open', ready: false, ref: null, detail: null,
     observedTitle: null, assignees: null, openPrs: null, observedAt: null, dependsOn: [], runId: null,
-    checks: null, claimedBy: null, note: null, claimSession: null,
+    checks: null, claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null,
     plan: 'train', color: '#0ea5e9', unblocks: 0, unblocksPlans: [], ...overrides,
   }
 }
@@ -103,8 +103,8 @@ describe('PlansView', () => {
         slug: 'train', title: 'Release train', color: '#0ea5e9',
         nodes: [
           node('fix', { status: 'done' }),
-          node('bump', { status: 'claimed', claimedBy: 'claude', claimSession: 'sess-a' }),
-          node('gate', { kind: 'test-run-gate', status: 'claimed', claimedBy: 'claude', claimSession: 'sess-a' }),
+          node('bump', { status: 'claimed', claimedBy: 'claude', claimHealth: 'held', claimSession: 'sess-a' }),
+          node('gate', { kind: 'test-run-gate', status: 'claimed', claimedBy: 'claude', claimHealth: 'orphaned', claimSession: 'sess-a' }),
         ],
         ready: [],
         borrowed: [],
@@ -119,7 +119,7 @@ describe('PlansView', () => {
         slug: 'docs-refresh', title: 'Docs refresh', color: '#22c55e',
         nodes: [
           node('write', { plan: 'docs-refresh', status: 'done' }),
-          node('review', { plan: 'docs-refresh', ready: true, claimedBy: 'codex' }),
+          node('review', { plan: 'docs-refresh', ready: true, claimedBy: 'codex', claimHealth: 'unlinked' }),
         ],
         ready: ['review'],
         borrowed: [],
@@ -176,16 +176,21 @@ describe('PlansView', () => {
       expect(done.classes()).toContain('is-done')
     })
 
-    it('groups a plan’s claims by who holds them', async () => {
+    it('groups a plan’s claims into agents, worst health first, linking those with a session', async () => {
       const page = await render()
 
       const [train, docs] = page.findAll('.bm-plan-card')
       const claude = train.findAll('.bm-plan-agent')
+      // One agent holding two nodes, one of them orphaned, is an orphaning agent.
       expect(claude).toHaveLength(1)
+      expect(claude[0].attributes('data-health')).toBe('orphaned')
       expect(claude[0].text()).toContain('on bump, gate')
-      expect(claude[0].attributes('title')).toBe('claude holds bump, gate')
+      expect(claude[0].attributes('href')).toBe('/agents/sess-a')
+      expect(claude[0].attributes('title')).toBe('claude: orphaned — its session is gone')
 
-      expect(docs.find('.bm-plan-agent').text()).toContain('codex')
+      const codex = docs.find('.bm-plan-agent')
+      expect(codex.element.tagName).toBe('SPAN')
+      expect(codex.attributes('data-health')).toBe('unlinked')
     })
 
     it('archives a plan once the popconfirm is confirmed, and drops it from the page', async () => {

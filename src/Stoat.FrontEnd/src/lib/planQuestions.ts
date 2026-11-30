@@ -28,8 +28,10 @@ export interface PlanLead {
   agent: string
   since: string
   live: boolean
-  /** When the lead last called: it is alive while it keeps calling. Null when it has not since the server started. */
-  heardAt: string | null
+  /** When the lead last called: it is alive while it keeps calling, unless the session probe sees it gone. Null when it has not since the server started. */
+  heardAt?: string | null
+  /** What the session probe sees of the lead's session (running, idle, awaiting-input, stopped), or null when it sees nothing. */
+  state?: string | null
 }
 
 /** The card's words for where a question waits. */

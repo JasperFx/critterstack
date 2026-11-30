@@ -22,7 +22,7 @@ function node(id: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id, kind: 'issue', title: `Title of ${id}`, status: 'open', ready: false, ref: null, detail: null, observedTitle: null,
     assignees: null, openPrs: null, observedAt: '2026-11-12T09:00:00Z', dependsOn: [], runId: null, checks: null,
-    claimedBy: null, note: null, claimSession: null, approvedForAgents: null,
+    claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null, approvedForAgents: null,
     merge: null, plan: 'train', color: '#0ea5e9', unblocks: 0, unblocksPlans: [],
     ...overrides,
   }
@@ -56,7 +56,8 @@ const NODES: NodeStatus[] = [
     ],
   }),
   node('stalled', {
-    status: 'claimed', ref: 'JasperFx/marten#3500', claimedBy: 'codex', claimSession: 'sess-stalled', stance: 'broken', stanceWhy: 'the agent stalled',
+    status: 'claimed', ref: 'JasperFx/marten#3500', claimedBy: 'codex', claimHealth: 'stalled',
+    claimHealthReason: 'its session is alive but idle', claimSession: 'sess-stalled', stance: 'broken', stanceWhy: 'the agent stalled',
     question: { id: 'q1', text: 'Which schema?', options: ['public', 'stoat'], agent: 'codex', session: 'sess-stalled', askedAt: '2026-11-12T08:40:00Z', recommended: 'public' },
     questionRoute: 'person', claimWhere: 'cloud', claimLink: 'https://claude.ai/code/session-1',
   }),
@@ -196,6 +197,7 @@ describe('the plan board card', () => {
     expect(gate.find('.bm-node-detail').classes()).toContain('is-short')
 
     const stalled = all.get('stalled')!
+    expect(stalled.find('.bm-claim-health').text()).toBe('stalled')
     expect(stalled.find('.bm-node-question').text()).toBe('? answer')
     expect(stalled.find('[data-testid="cloud-claim"]').attributes('href')).toBe('https://claude.ai/code/session-1')
     expect(stalled.find('[data-test="node-stance"]').classes()).toContain('is-broken')

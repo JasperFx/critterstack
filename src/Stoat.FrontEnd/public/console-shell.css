@@ -153,6 +153,25 @@ a {
   color: var(--bc-coat);
 }
 
+/* A run's page started by an agent session links back to it (critterstack#17), just before Docs. */
+.cs-shell-session {
+  margin-left: auto;
+  align-self: center;
+  white-space: nowrap;
+  color: var(--bm-menu-text);
+  text-decoration: none;
+  font-family: var(--bc-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.cs-shell-session:hover {
+  color: var(--bc-coat);
+}
+
+.cs-shell-session + .cs-shell-docs {
+  margin-left: 16px;
+}
+
 @media (max-width: 1279px) {
   .cs-shell {
     gap: 10px;

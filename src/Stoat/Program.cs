@@ -12,6 +12,7 @@ using Stoat.Coordination.Memories;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 using Stoat.Hosting;
 using Stoat.Persistence;
 using Stoat.Security;
@@ -138,6 +139,7 @@ builder.Services.AddEventModel("Stoat", model =>
     model.Slice("RecordPackagePinObservation").TriggeredBy("The GitHub pin sweep");
     model.Slice("RecordBobcatRunsObservation").TriggeredBy("The Bobcat runs sweep");
     model.Slice("RecordSpecEvidenceObservation").TriggeredBy("The Bobcat runs sweep");
+    model.Slice("RecordAgentSessionObservation").TriggeredBy("The Claude session sweep");
 
     model.InDomain("Memories");
     model.Slice("RecordMemory").TriggeredBy("An agent records what it learned");
@@ -248,8 +250,35 @@ else
 
 builder.Services.AddSingleton<BobcatPoller>();
 
-// The plans' leads heard from lately: whether a lead is there to answer, from its own calls. Memory only.
+// The plans' leads heard from lately: whether a lead is there to answer, from its own calls. Memory only. The session probe
+// below answers first when it sees the lead's session; this covers a lead it cannot see (critterstack#17).
 builder.Services.AddSingleton<Stoat.Coordination.Leads.LeadPresence>();
+
+// Claude Code session observation (critterstack#17, restored read-only): the fourth observed source, and the only one that
+// is a filesystem rather than a wire. ~/.claude tells us which agents are alive, which died and how — the two supervision
+// failures a GitHub, NuGet or Bobcat poll can never see. It needs no cooperation from the agent, which is the point: a
+// crashed agent cannot report its own death. It only reads: nothing here starts, stops or steers a session.
+builder.Services.AddSingleton<IProcessProbe, ProcessProbe>();
+builder.Services.AddSingleton<IHookSidecarSource>(sp => new HookSidecarDirectory(
+    ClaudeFileSessionSource.ResolveRoot(sp.GetRequiredService<IConfiguration>()),
+    sp.GetRequiredService<ILogger<HookSidecarDirectory>>()));
+
+// The hook-fed half wraps the file half rather than sitting beside it: what a hook knows is a
+// REFINEMENT of a session, not a second view of one. Files cannot see a permission prompt because
+// nothing writes one down, so awaiting-input was in the vocabulary with nothing to emit it. With no
+// hooks installed the directory is absent, the decorator is a pass-through, and the roster is
+// exactly what it was.
+builder.Services.AddSingleton<IClaudeSessionSource>(sp => new HookAwareSessionSource(
+    new ClaudeFileSessionSource(
+        ClaudeFileSessionSource.ResolveRoot(sp.GetRequiredService<IConfiguration>()),
+        sp.GetRequiredService<IProcessProbe>(),
+        ClaudeFileSessionSource.ResolveActivityWindow(sp.GetRequiredService<IConfiguration>()),
+        sp.GetRequiredService<ILogger<ClaudeFileSessionSource>>(),
+        sp.GetRequiredService<Bobcat.Ui.Repositories.IRepositoryIdentity>()),
+    sp.GetRequiredService<IHookSidecarSource>()));
+builder.Services.AddSingleton<SessionActivityCache>();
+builder.Services.AddSingleton<SessionPoller>();
+if (pollersEnabled) builder.Services.AddHostedService<SessionPollingService>();
 
 // Leased agent claims — the asserted side — are event streams in the coordination store now,
 // decided by Coordination/Claims/ClaimHandler.cs; the MCP tools send the commands. The read
@@ -296,6 +325,7 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     .WithTools<PlanTools>()
     .WithTools<RepositoryTools>()
     .WithTools<MemoryTools>()
+    .WithTools<AgentTools>()
     .WithTools<Stoat.Coordination.Leads.LeadTools>()
     // The lead's relays of a person's decisions. McpProfileHttpSpecs fails for any tool class left off this list.
     .WithTools<Stoat.Coordination.Leads.LeadRelayTools>()

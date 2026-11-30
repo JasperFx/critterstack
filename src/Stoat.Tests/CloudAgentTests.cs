@@ -80,7 +80,7 @@ public class CloudAgentTests : IAsyncLifetime
     // ------------------------------------------------------------------- the claim
 
     [Fact]
-    public async Task a_cloud_claim_says_where_its_holder_runs_and_its_link()
+    public async Task a_cloud_claim_says_where_its_holder_runs_and_its_link_and_is_unlinked_by_construction()
     {
         await seed();
 
@@ -91,6 +91,8 @@ public class CloudAgentTests : IAsyncLifetime
         var view = await node("weasel-tests");
         view.ClaimWhere.ShouldBe("cloud");
         view.ClaimLink.ShouldBeNull();
+        view.ClaimHealth.ShouldBe("unlinked");
+        view.ClaimHealthReason.ShouldNotBeNull().ShouldContain("a cloud agent");
 
         // The session's page arrives on a renewal, once the cloud agent knows it.
         (await _host.Bus.InvokeAsync<ReportResult>(new ReportNode(NodeClaim.KeyFor("fanout", "weasel-tests"), "worker", "cloning",

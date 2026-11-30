@@ -29,12 +29,13 @@ onMounted(() => {
 })
 
 const onPlans = computed(() => route.path.startsWith('/plans'))
+const onAgents = computed(() => route.path.startsWith('/agents'))
 const onEventModel = computed(() => route.path.startsWith('/event-model'))
 const onMemories = computed(() => route.path.startsWith('/memories'))
 const onRepositories = computed(() => route.path.startsWith('/repositories'))
 const onBoard = computed(
   () =>
-    !onPlans.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
+    !onPlans.value && !onAgents.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
 )
 </script>
 
@@ -48,6 +49,7 @@ const onBoard = computed(
       <nav class="bm-tabs">
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
         <router-link to="/plans" class="bm-tab" :class="{ 'is-active': onPlans }">Plans</router-link>
+        <router-link to="/agents" class="bm-tab" :class="{ 'is-active': onAgents }">Agents</router-link>
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
         <!-- The run console's pages are Bobcat.Ui's own SPA on this origin: a page load, not a route. -->
         <a href="/runs" class="bm-tab" data-testid="runs-tab">Runs</a>

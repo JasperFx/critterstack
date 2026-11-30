@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { buildNeedsHuman, type NeedsHumanItem } from '@/lib/needsHuman'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { buildNeedsHuman, type NeedsHumanItem, type RosterSession } from '@/lib/needsHuman'
 import { alertCount, alertItems, alertTone } from '@/lib/personAlerts'
 import { usePlansStore } from '@/stores/plans-store'
 import PersonQueue from '@/components/PersonQueue.vue'
@@ -8,23 +8,42 @@ import { PersonIcon } from '@/lib/cardIcons'
 
 /**
  * "Waiting on you", in the top bar on every page: a count of what waits on a person, questions first, and a
- * dropdown of them, live with the pushed statuses. Clicking an item, or "Work through them", opens the queue: one item at a
+ * dropdown of them. The plan half is live with the pushed statuses; the roster is not pushed, so it is polled, as the
+ * ready board polls it. Clicking an item, or "Work through them", opens the queue: one item at a
  * time, each ready to act on, moving on by itself as each clears.
  */
 const plans = usePlansStore()
 
+const sessions = ref<RosterSession[]>([])
 const open = ref(false)
 const queueOpen = ref(false)
 const queueStart = ref<string | null>(null)
+
+const POLL_MS = 15_000
+let timer: ReturnType<typeof setInterval> | null = null
+
+async function poll(): Promise<void> {
+  try {
+    const response = await fetch('/api/agents')
+    if (response.ok) sessions.value = ((await response.json()) as { sessions?: RosterSession[] }).sessions ?? []
+  } catch {
+    // Keep the last roster.
+  }
+}
 
 onMounted(() => {
   // The statuses arrive with the socket's hydration; a direct load fetches them for pages that do not.
   if (Object.keys(plans.statuses).length === 0) {
     void plans.fetchPlans().then(() => Promise.all(plans.summaries.filter((p) => p.valid).map((p) => plans.fetchStatus(p.slug))))
   }
+  void poll()
+  timer = setInterval(() => void poll(), POLL_MS)
+})
+onUnmounted(() => {
+  if (timer !== null) clearInterval(timer)
 })
 
-const items = computed(() => alertItems(buildNeedsHuman(plans.statuses)))
+const items = computed(() => alertItems(buildNeedsHuman(plans.statuses, sessions.value)))
 const tone = computed(() => alertTone(items.value))
 const count = computed(() => alertCount(items.value))
 

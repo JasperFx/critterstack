@@ -15,9 +15,11 @@ namespace Stoat.Coordination.Plans;
 /// <param name="State"><c>running</c>, <c>passed</c>, <c>failed</c> or <c>orphaned</c> (its publisher stopped without finishing).</param>
 /// <param name="Progress">How far a run still in flight has got, from the run console's memory: never stored.</param>
 /// <param name="Href">The run on the composed console, on this origin.</param>
+/// <param name="Session">The agent session that started the run (bobcat#389), whose page the run links back to (critterstack#17).</param>
 public record NodeRunView(
     Guid RunId, string Tag, string? Step, string? Unit, string Suite, string State, int? ExitCode, DateTimeOffset? StartedAt,
-    int? Total, int Finished, int? Passed, int? Failed, int? AcceptanceFailing, LiveRunProgress? Progress, string Href);
+    int? Total, int Finished, int? Passed, int? Failed, int? AcceptanceFailing, LiveRunProgress? Progress, string Href,
+    string? Session = null);
 
 /// <summary>
 /// Which of the runs the console holds speak for one node, and where each stands: the node's own tag, a declared gate step's tag,
@@ -47,7 +49,7 @@ public static class NodeRuns
     public static NodeRunView View(BobcatRun run, string? step, string? unit, LiveRunCache live)
         => new(run.RunId, run.Tag ?? "", step, unit, run.Suite, StateOf(run), run.ExitCode, run.StartedAt,
             run.TotalScenarios, run.ScenariosFinished, run.Passed, run.Failed, run.AcceptanceFailing,
-            run.Finished || run.Orphaned ? null : live.For(run.RunId), Href(run.RunId));
+            run.Finished || run.Orphaned ? null : live.For(run.RunId), Href(run.RunId), run.Session);
 
     /// <summary><c>running</c>, <c>passed</c>, <c>failed</c> or <c>orphaned</c>.</summary>
     public static string StateOf(BobcatRun run)

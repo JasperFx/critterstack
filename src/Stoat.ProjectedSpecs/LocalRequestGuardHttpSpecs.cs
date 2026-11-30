@@ -22,7 +22,7 @@ public class LocalRequestGuardHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [
         ("GET", "/api/plans"),
         ("POST", "/api/plans"),
-        ("GET", "/api/repositories"),
+        ("GET", "/api/agents"),
         ("GET", "/api/memories"),
         ("GET", "/api/about"),
         ("GET", "/api/runs"),

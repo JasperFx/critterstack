@@ -2,6 +2,7 @@ using JasperFx.Events;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Live;
 
@@ -16,6 +17,11 @@ public static class CoordinationEvents
         typeof(PackagePinObserved),
         typeof(BobcatRunsChanged),
         typeof(SpecEvidenceChanged),
+        typeof(AgentSessionObserved),
+        // A declaration is a claim-health change for any node its session holds.
+        typeof(AgentDeclared),
+        typeof(AgentActivityReported),
+        typeof(AgentDeparted),
         typeof(PublishBaselineCaptured),
         typeof(NodeClaimed),
         // A question asked and answered: the card and the strip show it, and ask_person wakes on the answer.
@@ -91,6 +97,13 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<BobcatRunsChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<SpecEvidenceChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
 
+    // A session going quiet is a coordination change like any other: it is the moment a node
+    // someone was waiting on stops actually being worked. Change detection keeps this to a handful
+    // a minute rather than one per sweep — see AgentSessionObservation.SameAs.
+    public static void Handle(IEvent<AgentSessionObserved> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<AgentDeclared> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<AgentActivityReported> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<AgentDeparted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<PublishBaselineCaptured> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeClaimed> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<QuestionAsked> e, CoordinationChangeSignal signal) => signal.Pulse();

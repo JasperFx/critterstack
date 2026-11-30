@@ -141,4 +141,14 @@ public class NodeRunsTests
             x => x.Node.ShouldBe("gate"),
             x => x.Run.Step.ShouldBe("http"));
     }
+
+    [Fact]
+    public void a_nodes_run_names_the_agent_session_that_started_it()
+    {
+        // critterstack#17: Bobcat stamps the session (CLAUDE_CODE_SESSION_ID) on the run, and the node's run links back to it.
+        var stamped = run("p/core", 1) with { Session = "sess-7" };
+
+        NodeRuns.For("p", slice("core"), null, window(stamped, run("p/core", 0)), new LiveRunCache())
+            .Select(x => x.Session).ShouldBe(["sess-7", null]);
+    }
 }

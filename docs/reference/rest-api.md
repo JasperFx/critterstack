@@ -22,6 +22,80 @@ not local (an address that is not loopback, or one a proxy forwarded) gets **403
 |---|---|
 | `GET /api/about` | `{ version, docs, releaseNotes }`: the server's version, and where the docs and the release notes are. The web UI's **About critterstack** dialog reads it, and `critterstack setup` asks it to see whether a server answers. |
 
+## The agent roster
+
+critterstack reads Claude Code's own files under `~/.claude` to see the sessions on this machine, and joins
+them to claims and to the Bobcat runs they started (critterstack#17). It only reads: nothing here starts, stops or steers a
+session.
+
+| Route | |
+|---|---|
+| `GET /api/agents` | The whole board: every session, every working tree, and the claims nothing could be linked to. |
+| `GET /api/agents/{sessionId}` | One session, or **404**. |
+| `GET /api/agents/{sessionId}/runs` | The test runs tied to the session, newest first, each with its `link`: `session` (the run says this session started it), `claim` (tagged for a node it holds) or `inferred` (from its checkout — a guess, and labelled as one), its live `progress` while it is in flight, its `tag` and its `href` on the run console. **404** for a session the roster does not know. |
+| `GET /api/agents/{sessionId}/journal` | What the session did, oldest first: its hook-captured starts, ends, commits and pull requests, joined with its claims, the memories it recorded in Session scope, and its runs. Each line has a `source` — `hook`, `claim`, `memory` or `run` — so the agent's own words read apart from what was observed. **404** when nothing is recorded. |
+| `POST /api/agents/hooks` | Session capture: a Claude Code hook's own payload, posted verbatim (`curl --data-binary @-`). Records `SessionStart`, `SessionEnd`, and a Bash `PostToolUse` whose output shows a commit or a new pull request; everything else records nothing. Always **202** — a hook never waits on critterstack. See [the hook setup](/guide/first-agent#_9-let-claude-code-keep-the-journal). |
+| `POST /api/agents/{sessionId}/declare` | Declare yourself: `{ agent, host, cwd?, repository?, branch?, intent?, activity?, leaseMinutes? }`. **409** naming the holder when another agent has a live declaration for the id. |
+| `POST /api/agents/{sessionId}/activity` | `{ agent, activity?, leaseMinutes? }`: say what you are doing and renew. **400** without a live declaration. |
+| `POST /api/agents/{sessionId}/depart` | `{ agent, reason? }`: leave as `departed` rather than `lapsed`. |
+
+critterstack *observes* sessions, it
+does not own them, so there is no "kill this agent" route. The session id is the key, so
+`/api/agents/{sessionId}` is a stable link to one agent.
+
+A session's `lastActivityAt` is its last state *transition* (a tool call is not news to the store);
+`activeAt` is when it last did anything, its latest tool call as the 5-second session sweep read it,
+never older than `lastActivityAt`. It is held in memory only, so after a restart it equals
+`lastActivityAt` until the first sweep. The board lists sessions by it, newest first.
+
+The declarations are the
+REST twins of [`declare_agent` / `report_activity` / `depart_agent`](/reference/mcp-tools#agents),
+and the way onto the roster for an agent this box cannot observe, because one on another machine
+can always reach HTTP. Each answers `{ recorded, declaration }`, where `recorded: false` means the
+command was accepted but was not news.
+
+### What it answers that a lease cannot
+
+The lease answers *"will this eventually let go"*. The roster answers *"is anyone working it right
+now"*, by joining each claim to the session holding it: a claim on its own cannot be stalled, and a
+session on its own cannot be orphaning anything.
+
+#### Claim health
+
+| | |
+|---|---|
+| `held` | The session holding it is running. |
+| `stalled` | **The wait-trap.** The session is alive but idle — it said it was working and then stopped between turns. The lease still stands, so the node looks taken and nothing is happening to it. |
+| `orphaned` | The session is gone. The claim outlives it until the lease expires — this is what makes that expiry *explainable* instead of mysterious, and it carries the stop cause as the reason. |
+| `unknown` | A session was correlated, but we cannot tell what it is doing. |
+| `unlinked` | No session correlated. critterstack knows the claim and nothing about who is working it, and **says so** rather than implying health it has not got. |
+
+**critterstack marks, it never releases.** A stalled claim is still a claim: the lease is the mechanism,
+and quietly freeing a node because a session looked idle would be critterstack deciding something it
+merely observed. Marking is the whole intervention. A stalled or orphaned claim does not make its plan or repository
+pill read live, and does not soften a failed card; it still holds its node, and any machine resource the node uses, until
+its lease runs out.
+
+Claim health also rides on each node's status view, so the DAG shows it without a second request.
+
+#### Tree ownership
+
+Sessions grouped by the git root above their cwd. A worktree is its own root, so two agents in two
+worktrees of one repository are correctly **not** sharing.
+
+- `contested` — more than one live session in a tree.
+- `needsCleanup` — a `.claude/worktrees` tree whose sessions are all gone and which is still on
+  disk: a worktree an agent died inside.
+
+#### Correlation says how strong it is
+
+`claim` and `report` take an optional `session` (agents pass `$CLAUDE_CODE_SESSION_ID`) — that is
+the strong link. Without it, a claim is matched to the single live session whose repository matches
+the node's, and reported as **inferred**.
+
+**Ambiguity refuses to guess:** two live sessions on one repository leaves the claim `unlinked` —
+and that ambiguity is itself a contested tree the roster surfaces.
+
 ## The work loop
 
 The REST twin of `next_ready_nodes` / `claim_node` / `report_node` / `release_node`, for an agent

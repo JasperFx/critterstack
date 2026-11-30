@@ -82,6 +82,9 @@ what it sees differs from what it last saw.
 |---|---|---|
 | `CritterStack:PlansPath` (`CRITTERSTACK_PLANS`) | `~/.critterstack/plans` | A directory of plan YAML, imported at startup and on `POST /api/plans/rescan`. It only **seeds**: a file creates a plan the store has never had, and is otherwise ignored, because the store is the master copy. |
 | `CritterStack:PurgedPath` | `~/.critterstack/purged` | Where a purged plan's YAML is written before it is deleted. |
+| `CritterStack:ClaudeConfigPath` | `CLAUDE_CONFIG_DIR`, else `~/.claude` | Claude Code's directory, read for session observation (and where the hooks leave their sidecars, under `critterstack/hooks`). |
+| `CritterStack:SessionPollSeconds` | `5` | How often sessions are read. |
+| `CritterStack:SessionActivitySeconds` | `90` | How recently a transcript must have changed to read as activity. |
 | `CritterStack:AskPersonParkSeconds` | `240` | The longest one `ask_person` call parks before it answers `pending` with the question's id. Kept under the 300 seconds an MCP client commonly allows a tool call, so the client never cuts the call off; the question stays open either way. |
 
 

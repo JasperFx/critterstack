@@ -2,9 +2,9 @@
 import PrActionLink from '@/components/PrActionLink.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { buildReadyBoard, leverageLabel, type BoardRow } from '@/lib/readyBoard'
-import { buildNeedsHuman, type NeedsHumanReason } from '@/lib/needsHuman'
+import { buildNeedsHuman, type NeedsHumanReason, type RosterSession } from '@/lib/needsHuman'
 import { externalLink } from '@/lib/nodeLinks'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -32,14 +32,41 @@ onMounted(() => {
 
 const board = computed(() => buildReadyBoard(plans.statuses))
 
-/** The "needs a human" strip, live with the pushed statuses. */
-const needsHuman = computed(() => buildNeedsHuman(plans.statuses))
+/**
+ * The "needs a human" strip. The plan half is live with the pushed statuses; the
+ * roster is not pushed, so it is polled while the board is open — a prompt that has waited 15
+ * seconds longer than it had to is the price of not adding a push for it.
+ */
+const sessions = ref<RosterSession[]>([])
+const ROSTER_POLL_MS = 15_000
+
+async function loadRoster(): Promise<void> {
+  try {
+    const response = await fetch('/api/agents')
+    if (response.ok) sessions.value = ((await response.json()) as { sessions?: RosterSession[] }).sessions ?? []
+  } catch {
+    // Keep the last roster; the plan half still shows.
+  }
+}
+
+let rosterTimer: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  void loadRoster()
+  rosterTimer = setInterval(() => void loadRoster(), ROSTER_POLL_MS)
+})
+onUnmounted(() => {
+  if (rosterTimer !== null) clearInterval(rosterTimer)
+})
+
+const needsHuman = computed(() => buildNeedsHuman(plans.statuses, sessions.value))
 
 // A plan that stopped and says what it needs: on the landing page too, because nobody opens a plan that looks calm.
 const stalledPlans = computed(() => Object.values(plans.statuses).filter((x) => x.needs?.stalled))
 
 const REASON_LABEL: Record<NeedsHumanReason, string> = {
+  prompt: 'prompt',
   question: 'question',
+  stalled: 'stalled',
   'go-ahead': 'go-ahead',
   review: 'review',
   person: 'yours',
@@ -59,7 +86,10 @@ function zoom(event: { target: unknown }, row: BoardRow): void {
 function who(row: BoardRow): string | null {
   if (!row.node.claimedBy) return null
 
-  return row.node.note ? `${row.node.claimedBy} — ${row.node.note}` : row.node.claimedBy
+  // A stalled or orphaned claim is the whole reason to look twice at a node that reads "taken".
+  const held = row.node.note ? `${row.node.claimedBy} — ${row.node.note}` : row.node.claimedBy
+  const alarm = row.node.claimHealth
+  return alarm === 'stalled' || alarm === 'orphaned' ? `${held} (${alarm})` : held
 }
 </script>
 
@@ -134,7 +164,13 @@ function who(row: BoardRow): string | null {
             :title="`open ${row.node.ref}`"
           >{{ row.node.ref }} ↗</a>
           <PrActionLink :prs="row.node.prs" :merge="row.node.merge" :gates="row.node.localGates" compact />
-          <span v-if="who(row)" class="bm-row-claim" :title="who(row)!">⚑ {{ who(row) }}</span>
+          <router-link
+            v-if="who(row) && row.node.claimSession"
+            class="bm-row-claim"
+            :to="{ name: 'agent', params: { sessionId: row.node.claimSession } }"
+            :title="`${who(row)} — open the agent page`"
+          >⚑ {{ who(row) }}</router-link>
+          <span v-else-if="who(row)" class="bm-row-claim" :title="who(row)!">⚑ {{ who(row) }}</span>
           <span v-if="leverageLabel(row.node)" class="bm-row-leverage">{{ leverageLabel(row.node) }}</span>
           <span v-if="row.node.status !== 'open'" class="bm-row-status">{{ row.node.status }}</span>
         </div>

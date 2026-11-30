@@ -66,4 +66,26 @@ public class ConsoleShellTests
 
         ConsoleShell.Reshape(bare, "/runs").ShouldBe(bare);
     }
+
+    [Fact]
+    public void a_runs_page_links_back_to_the_agent_session_that_started_it()
+    {
+        // critterstack#17: Bobcat stamps the session on the run; the console's own page says nothing of critterstack's agents.
+        var html = ConsoleShell.Reshape(Page, "/runs/7f3a", "sess-1234567890");
+
+        html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" title="the agent session that started this run">↩ session sess-123</a>""");
+        ConsoleShell.Reshape(Page, "/runs").ShouldNotContain("cs-shell-session");
+        html.ShouldContain("""<a class="cs-shell-tab" href="/agents">Agents</a>""");
+    }
+
+    [Fact]
+    public void the_run_a_console_page_is_about_is_read_off_its_path()
+    {
+        var id = Guid.NewGuid();
+        ConsoleShell.RunIdOf($"/runs/{id}").ShouldBe(id);
+        ConsoleShell.RunIdOf($"/runs/{id}/specs/Orders%2Fa").ShouldBe(id);
+        ConsoleShell.RunIdOf("/runs").ShouldBeNull();
+        ConsoleShell.RunIdOf("/runners/abc").ShouldBeNull();
+        ConsoleShell.RunIdOf("/runs/not-a-run").ShouldBeNull();
+    }
 }

@@ -14,7 +14,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'fix', kind: 'issue', title: 'Fix the codegen', status: 'open', ready: false, ref: 'JasperFx/marten#3400', detail: null,
     observedTitle: null, assignees: null, openPrs: null, observedAt: null, dependsOn: [], runId: null, checks: null,
-    claimedBy: null, note: null, claimSession: null, approvedForAgents: null,
+    claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null, approvedForAgents: null,
     merge: null, plan: 'train', color: '#0ea5e9', unblocks: 0, unblocksPlans: [],
     ...overrides,
   }

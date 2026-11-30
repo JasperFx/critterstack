@@ -61,6 +61,10 @@ function stanceTitle(n: NodeStatus): string | undefined {
   return n.stanceWhy ?? undefined
 }
 
+function claimAlarm(n: NodeStatus): string | null {
+  return n.claimHealth === 'stalled' || n.claimHealth === 'orphaned' ? n.claimHealth : null
+}
+
 function rowClick(event: MouseEvent, id: string): void {
   const target = event.target as HTMLElement | null
   if (target?.closest('a, button, input, label')) return
@@ -202,7 +206,13 @@ const clearTitle = 'Clear the selection'
             </td>
             <td class="bm-col-agent">
               <template v-if="node(id).claimedBy">
-                <span>⚑ {{ node(id).claimedBy }}</span>
+                <router-link
+                  v-if="node(id).claimSession"
+                  :to="{ name: 'agent', params: { sessionId: node(id).claimSession } }"
+                  :title="`open the agent page for ${node(id).claimedBy}`"
+                >⚑ {{ node(id).claimedBy }}</router-link>
+                <span v-else>⚑ {{ node(id).claimedBy }}</span>
+                <span v-if="claimAlarm(node(id))" class="bm-table-health" :class="`is-${claimAlarm(node(id))}`" :title="node(id).claimHealthReason ?? ''">{{ claimAlarm(node(id)) }}</span>
               </template>
               <span v-if="node(id).question" class="bm-table-question" :title="node(id).question!.text">? {{ node(id).questionRoute === 'lead' ? 'with lead' : 'asks' }}</span>
             </td>
@@ -403,6 +413,11 @@ td {
 
 .bm-col-agent {
   white-space: nowrap;
+}
+
+.bm-table-health {
+  margin-left: 4px;
+  color: var(--bm-state-failed);
 }
 
 .bm-table-question {

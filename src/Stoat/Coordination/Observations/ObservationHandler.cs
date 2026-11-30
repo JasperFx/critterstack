@@ -1,6 +1,7 @@
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
+using Stoat.Coordination.Sessions;
 using Wolverine.Persistence;
 
 namespace Stoat.Coordination.Observations;
@@ -34,6 +35,11 @@ public record RecordBobcatRunsObservation(BobcatObservation Observation)
 public record RecordSpecEvidenceObservation(SpecEvidenceObservation Observation)
 {
     public string Id => SpecEvidenceState.Key;
+}
+
+public record RecordAgentSessionObservation(AgentSessionObservation Observation)
+{
+    public string Id => AgentSessionState.KeyFor(Observation.SessionId);
 }
 
 /// <summary>First capture wins — a baseline is a fact about when watching began, and re-capturing
@@ -127,6 +133,19 @@ public static class ObservationHandler
         return (new ObservationOutcome(true),
             Storage.AppendEvents(command.Id, new SpecEvidenceChanged(
                 merged.VerdictsChangedFrom(earlier), command.Observation.Error, command.Observation.ObservedAt)));
+    }
+
+    public static (ObservationOutcome, AppendEvents?) Handle(
+        RecordAgentSessionObservation command,
+        [Entity(Required = false)] AgentSessionState? current)
+    {
+        if (current is not null && current.Latest.SameAs(command.Observation))
+        {
+            return (new ObservationOutcome(false), null);
+        }
+
+        return (new ObservationOutcome(true),
+            Storage.AppendEvents(command.Id, new AgentSessionObserved(command.Observation)));
     }
 
     public static (ObservationOutcome, AppendEvents?) Handle(

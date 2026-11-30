@@ -1065,9 +1065,9 @@ watch([view, status], () => {
           :class="{ 'is-gone': !status.lead.live }"
           :title="status.lead.live
             ? `Questions marked for an agent go to ${status.lead.agent} first (session ${status.lead.session}). It holds none of your checkpoints.`
-            : `critterstack has not heard from ${status.lead.agent} lately, so every question comes to you.`"
+            : `critterstack neither sees ${status.lead.agent}'s session alive nor has heard from it lately, so every question comes to you.`"
         >
-          <span>{{ leadLabel(status.lead) }}</span>
+          <router-link :to="{ name: 'agent', params: { sessionId: status.lead.session } }">{{ leadLabel(status.lead) }}</router-link>
           <button type="button" class="bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
         </span>
       </div>
@@ -1531,7 +1531,12 @@ watch([view, status], () => {
             <span v-else class="bm-activity-summary">{{ entry.summary }}</span>
             <span v-if="activityCount(entry)" class="bm-activity-live" data-test="activity-count">{{ activityCount(entry) }}</span>
           </span>
-          <span class="bm-activity-by" :title="entry.session ? `session ${entry.session}` : undefined">{{ entry.by ?? '' }}</span>
+          <router-link
+            v-if="entry.session"
+            :to="{ name: 'agent', params: { sessionId: entry.session } }"
+            class="bm-activity-by"
+          >{{ entry.by }}</router-link>
+          <span v-else class="bm-activity-by">{{ entry.by ?? '' }}</span>
         </div>
       </div>
     </section>

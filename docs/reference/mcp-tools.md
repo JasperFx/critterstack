@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **79 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **84 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -16,8 +16,9 @@ several agents share one server with no sessions to keep straight.
   `report_node`, `release_node`, `ask_person`, the `await_*` tools) name them `plan` and `node`.
 - **`agent`** is your identity, and every write takes it: it is recorded on what you assert, so pick
   one name and keep it.
-- **`session`** is your Claude Code session id (`$CLAUDE_CODE_SESSION_ID`). A claim keeps it as you pass
-  it; a lead names itself by it, and its calls under it are what say it is alive.
+- **`session`** is your Claude Code session id (`$CLAUDE_CODE_SESSION_ID`). Pass it when you claim:
+  it is what links your claim to your session on the [agent roster](#agents), and a claim keeps it as you pass it.
+  A lead names itself by it.
 - **Every tool's full schema** comes from `tools/list`. A call that misses a required argument, or
   names one the tool does not take, is answered with what is missing and what the tool takes, so the
   next call can be right.
@@ -27,7 +28,7 @@ several agents share one server with no sessions to keep straight.
 The endpoint has no authentication. By default it answers this machine only; see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
-## Plans — 28 tools {#plans}
+## Plans — 29 tools {#plans}
 
 A plan is a cross-repository DAG. Nodes are GitHub issues, PRs, NuGet and npm publishes and consumes,
 test-run gates, Event Modeling slices and reviews; edges are dependencies; status is **derived from
@@ -65,6 +66,7 @@ observation**, never asserted.
 
 | Tool | What it does |
 |---|---|
+| `agent_roster` | Every Claude Code session on the box, and every agent that [declared itself](#agents) on any box: running / idle / stopped (with cause), what each holds, and whether anyone is actually working. Each entry's `provenance` says whether its liveness was observed or only declared, and `activeAt` when it last did anything (its latest tool call, from memory). Same derivation as [`GET /api/agents`](/reference/rest-api#the-agent-roster). |
 | `claim_node` | Claim or renew. A **lease** (default 30 minutes), so a dead session does not hold a node forever. Refused with the holder's name when taken, outright for a done node or a person's, and with the reason while a machine resource it uses is full or the machine is reserved for an exclusive node. The answer carries the node's `skills`. A cloud agent passes `where: cloud` and its session's `link`. |
 | `report_node` | Attach or replace your note and renew the lease. For decisions worth surfacing, not a transcript. A cloud agent says its session's `link` here once it knows it. On an issue node, `pr` (a number in the node's repository) links the pull request you opened, however its description is worded: GitHub attaches a PR to its issue only through a closing keyword, so a `Part of #n` PR is otherwise invisible to the plan. A linked PR is observed and shown on the card like a closing PR, and never closes the node (the issue does). The scope report (`leftOut`, `scopeDone`, `scopeTotal`) says what an issue asks for that you did not do: the node reads `partial` until a person accepts it. The answer says `prLinked`, or `prErrors` when it was refused. The REST twin takes `pr` in the same body. |
 | `ask_person` | Ask a question about the node you hold, with optional short `options` and `needs` (`agent`: the plan's lead agent may answer; `person`: only a person may; left out, the lead while one is alive, else a person), and **park** until it is answered, at most about four minutes per call (`CritterStack:AskPersonParkSeconds`, default 240, under a client's tool timeout; your lease is renewed). `recommended` says what you go with if nobody answers, shown as your default. Returns `answered` with the answer, who gave it and `byLead`, or `pending` (`pending: true` with its `questionId`) when nobody has answered yet: call again with that `questionId` to keep waiting, and do not carry on with your recommendation meanwhile unless your question said you would. `unanswered` (recorded on the question, which stays open) only when you passed a `timeoutSeconds` shorter than the park limit. If you cannot wait, report where you stopped with `report_node` and end your run: the question stays open while your claim's lease holds. One open question at a time; it never changes the node's status. |
@@ -75,7 +77,7 @@ observation**, never asserted.
 | `report_gate_result` | A test-run gate's result **in your own words**, for a suite that reports to no Bobcat monitor and could not be run through `critterstack gate exec`. Asserted, not observed: recorded and shown as yours, and it decides the gate only where a person allowed asserted results on it from the plan page. The answer says whether it `counts`. Prefer `critterstack gate exec`, which critterstack observes. |
 
 ::: warning Steps never move a node's status
-A checklist is the agent's own word. It shows a person how far along the work is (the repository lanes),
+A checklist is the agent's own word. It shows a person watching the roster how far along the work is,
 and it is never a second, softer definition of done. A node is done when its evidence says so (the
 issue closed, the version published, the specs green), even if every step reads `done` before then.
 Where a step names a `runTag`, the run's verdict is shown **beside** the agent's state, never in
@@ -93,6 +95,26 @@ Every `await_*` tool (these two, `await_memories`, `await_run_completion` and th
 waits 240 seconds by default, under the time an MCP client commonly allows a tool call, and answers a
 timeout rather than being cut off. On a timeout, call again.
 
+## Agents — 4 tools {#agents}
+
+How an agent gets onto the roster when critterstack cannot see it: an agent on **another machine**, or a
+non-Claude agent on this one. The session files are local by construction, so for those a push
+is the only way in. A declaration is **asserted** and labelled as such, and it is a **lease**, so
+an agent that stops declaring ages off the roster as `lapsed` rather than lingering.
+
+| Tool | What it does |
+|---|---|
+| `declare_agent` | Put yourself on the roster: session id (`$CLAUDE_CODE_SESSION_ID` for Claude Code, so it joins the session and its claims), host, cwd, repository, intent and activity. Lease default 10 minutes, max 60. A live session id another agent declared is refused with the holder's name. |
+| `report_activity` | Say what you are doing now, and renew. An unchanged report in the first half of the lease records nothing, so heartbeating is cheap. |
+| `depart_agent` | Leave in an orderly way: reads as `departed`, not `lapsed`. Does not release your claims. |
+| `session_journal` | What a session did, oldest first: starts and ends (and why), commits and pull requests (from hooks), the nodes it claimed with its notes, the decisions it recorded, its runs — each saying where it came from. Read it before picking up a node another session held. |
+
+::: warning A declaration never overrides an observation
+Where the box also observes the session, the observation wins on liveness, both ways: a
+declaration can't keep a session the probe found stopped alive, and a lapsed declaration can't
+stop one the probe sees running. The declaration adds only intent and activity.
+:::
+
 ## Leading a plan — 5 tools {#leads}
 
 A plan is usually worked through a supervising agent session, together with a person. These make that role
@@ -102,31 +124,33 @@ the rest. critterstack records the lead and routes to it; it never depends on it
 
 | Tool | What it does |
 |---|---|
-| `lead_plan` | Take the lead of a plan with your session id. Workers' questions marked for an agent then come to you first, and you may relay a decision the person made in your conversation. Refused while another lead is alive (heard from within ten minutes); a person can clear a lead from the plan page. The answer says what to do next: park on `await_questions`. |
+| `lead_plan` | Take the lead of a plan with your session id. Workers' questions marked for an agent then come to you first, and you may relay a decision the person made in your conversation. Refused while another lead is alive (seen alive by the session probe, or heard from within ten minutes); a person can clear a lead from the plan page. The answer says what to do next: park on `await_questions`. |
 | `release_plan_lead` | Step down. The plan's questions go to the person from then on. |
-| `await_questions` | As the lead, **park** until a worker's question you may answer is open, and return them all. Parking here is what keeps you alive: a lead not heard from for ten minutes is routed nothing, and its questions go to the person. |
+| `await_questions` | As the lead, **park** until a worker's question you may answer is open, and return them all. Parking here is what keeps you alive: a lead neither seen alive by the session probe nor heard from for ten minutes is routed nothing, and its questions go to the person. |
 | `answer_question` | As the plan's live lead, answer a question marked `agent`, by its `questionId`. The parked worker wakes with your answer, recorded as the lead's. A question marked `person` is refused: only a person answers it. |
 | `escalate_question` | As the lead, hand a question to the person, with why: it is theirs from then on, on the strip and the needs panel. |
 
 ::: warning The lead is an agent, and holds none of a person's checkpoints of its own
 A question marked `person` is never answerable over MCP, by the lead or anyone. The go-ahead, merge policy and the
 person's other controls are the person's: the lead may only [relay](#relay) a decision the person made, recorded as
-theirs. Clearing the lead and purging a plan have no MCP twin at all. And the lead is alive only while it keeps
-calling (`lead_plan`, `await_questions`, an answer, an escalation, a relay): a lead not heard from for ten minutes
-never leaves a question unrouted, since every question it held is the person's at once, and no relay is accepted
-until it calls again.
+theirs. Clearing the lead and purging a plan have no MCP twin at all. And the lead is alive while the session probe
+sees its session alive (running, idle, or waiting on a prompt), or, where no probe here sees it (another machine, the
+cloud), while it keeps calling (`lead_plan`, `await_questions`, an answer, an escalation, a relay) within ten minutes. A
+lead that is not alive never leaves a question unrouted, since every question it held is the person's at once, and no
+relay is accepted from it.
 :::
 
 ## Relaying a person's decision — 12 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
-the session that took `lead_plan`, while it is alive: heard from within ten minutes.
+the session that took `lead_plan`, while it is alive: the session probe sees it running, idle or awaiting input, or,
+where no probe here sees it, it was heard from within ten minutes.
 The lead relays what the person decided in its conversation; it holds no checkpoint of its own. Each takes
 `agent` and `session` (the lead's) and `relayFor` (the person, as they would sign it), sends the very command the
 REST endpoint sends, and records the person as `by` and the lead as `relayedBy` on the event. The plan's
 Activity names both ("approved for agents, relayed by net11-lead · Jeremy D. Miller").
 
-Refused, each with a test named for it: an agent that is not the plan's lead, a lead not heard from lately, a
+Refused, each with a test named for it: an agent that is not the plan's lead, a lead not heard from lately (or whose session the probe sees gone), a
 `relayFor` that is missing or names the lead itself, and a decision about a node the lead holds a claim on (a
 worker still cannot approve its own node). A repository's controls are relayed only for a repository
 the plan works in.

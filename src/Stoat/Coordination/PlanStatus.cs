@@ -3,6 +3,7 @@ using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination;
 
@@ -20,14 +21,22 @@ public record ObservationStores(
     PublishBaselines Baselines,
     BobcatStatusCache Runs,
     SpecEvidenceCache Specs,
-    ClaimSnapshot Claims)
+    ClaimSnapshot Claims,
+    AgentSessionCache Sessions)
 {
-    /// <summary>The plans' leads heard from lately, from memory: whether a lead is there to answer. Never stored.</summary>
+    /// <summary>The plans' leads heard from lately, from memory: whether a lead is there to answer, beside what the session probe
+    /// sees (<see cref="Sessions"/>). Never stored.</summary>
     public Leads.LeadPresence Leads { get; init; } = new();
 
     /// <summary>
+    /// What agents declared about themselves. <see cref="Sessions"/> already has them
+    /// merged in — this is the asserted detail the roster shows beside each one.
+    /// </summary>
+    public AgentDeclarationCache Declarations { get; init; } = new();
+
+    /// <summary>
     /// The active repositories — what a publish node needs to be attributed to the one
-    /// repository whose <c>publishes</c> names its package. Asserted;
+    /// repository whose <c>publishes</c> names its package. Asserted, like the declarations above;
     /// here so a plan's per-repository pills ride the same derivation and the same pushes as its
     /// status.
     /// </summary>
@@ -49,6 +58,10 @@ public record ObservationStores(
     /// sweep, or with no GitHub token.</summary>
     public CheckCountsCache CheckCounts { get; init; } = new();
 
+    /// <summary>When each session last did anything, from the session sweep's memory. Never stored; empty until the first
+    /// sweep, and then the roster's <c>ActiveAt</c> is the stored last transition.</summary>
+    public Sessions.SessionActivityCache SessionActivity { get; init; } = new();
+
     /// <summary>Review nodes' findings and the decisions on them.</summary>
     public Reviews.ReviewCache Reviews { get; init; } = new();
 
@@ -63,7 +76,8 @@ public record ObservationStores(
     /// <summary>An empty snapshot — nothing observed, nothing claimed.</summary>
     public static ObservationStores Empty() => new(
         new GitHubStatusCache(), new PackagePinCache(), new NuGetStatusCache(),
-        new PublishBaselines(), new BobcatStatusCache(), new SpecEvidenceCache(), new ClaimSnapshot());
+        new PublishBaselines(), new BobcatStatusCache(), new SpecEvidenceCache(), new ClaimSnapshot(),
+        new AgentSessionCache());
 }
 
 public record NodeStatusView(
@@ -147,7 +161,25 @@ public record NodeStatusView(
     /// <summary>The claim's latest report_node note — the agent's own word, clearly asserted.</summary>
     public string? Note { get; init; }
 
-    /// <summary>The session the claimant named when it claimed or reported, as it said it; null when it named none.</summary>
+    /// <summary>
+    /// Whether the agent holding the claim is actually there — <c>held</c> / <c>stalled</c> /
+    /// <c>orphaned</c> / <c>unknown</c> / <c>unlinked</c> (<see cref="Sessions.ClaimHealth"/>), from the
+    /// session poller. Null when nothing is claiming the node.
+    ///
+    /// <para>
+    /// It never changes <see cref="Status"/> or <see cref="Ready"/>. A stalled claim is still a
+    /// claim: the lease is the mechanism that releases it, and quietly making a node claimable
+    /// because a session looked idle for a moment would be critterstack deciding something it observed.
+    /// Marking is the whole intervention.
+    /// </para>
+    /// </summary>
+    public string? ClaimHealth { get; init; }
+
+    /// <summary>Why the claim is not healthy, in words — the tooltip on the badge.</summary>
+    public string? ClaimHealthReason { get; init; }
+
+    /// <summary>The Claude Code session behind the claim: the one the roster correlated, else the one the claimant named, as it
+    /// said it. The key the agent page links on.</summary>
     public string? ClaimSession { get; init; }
 
     /// <summary>What the holder asked a person and is waiting on, or null. Shown, and read by nothing that
@@ -349,10 +381,14 @@ public record PlanStatusView(
     /// </summary>
     public IReadOnlyList<RepositoryPillView> Repositories { get; init; } = [];
 
-    /// <summary>Someone is working this plan right now: one of its nodes has a live claim, whose lease its holder renews.</summary>
+    /// <summary>
+    /// Someone is working this plan right now: one of its nodes has a live claim that the roster does not see stalled or orphaned
+    /// (<see cref="Sessions.ClaimHealth.IsWorking"/>). A claim the probe cannot see (unlinked, a cloud agent) counts by its lease;
+    /// a stalled or orphaned one is a claim nobody is working, and spinning for it would say the opposite of the truth.
+    /// </summary>
     public bool Live { get; init; }
 
-    /// <summary>The agent session leading the plan's run, and whether it is heard from, or null.</summary>
+    /// <summary>The agent session leading the plan's run, whether it is alive (the probe's word, else heard from lately), or null.</summary>
     public Leads.PlanLeadView? Lead { get; init; }
 
     /// <summary>The machine kept for the exclusive node that holds a claim, in whichever plan it is: the same on every plan,
@@ -528,18 +564,30 @@ public static class PlanStatus
             // evidence of what exists.
             if (stores.Claims.Find(plan.Slug, node.Id) is { } claim)
             {
+                // The session behind the claim, if the poller can see one — same correlation the
+                // agent roster uses, deliberately not a second copy of the rule.
+                var linked = stores.Sessions.FindFor(claim, node.Repo);
+                var (health, reason) = linked is { } correlated
+                    ? AgentRoster.Assess(correlated.Session)
+                    : (Sessions.ClaimHealth.Unlinked,
+                        // A cloud agent is unlinked by construction: no probe here can see it, so its lease is
+                        // the only sign of life, and saying so beats an unexplained "unlinked".
+                        claim.Where == AgentPlacement.Cloud ? $"a cloud agent: nothing on this machine can see it, so its lease (until {claim.ExpiresAt:u}) is its sign of life" : null);
+
                 view = view with
                 {
                     ClaimedBy = claim.Agent,
                     Note = claim.Note,
-                    ClaimSession = claim.Session,
+                    ClaimHealth = health,
+                    ClaimHealthReason = reason,
+                    ClaimSession = linked?.Session.SessionId ?? claim.Session,
                     ClaimWhere = claim.Where,
                     ClaimLink = claim.Link,
                     Question = claim.Questions.LastOrDefault(x => x.Open)
                 };
                 if (view.Question is { } question)
                 {
-                    view = view with { QuestionRoute = Leads.QuestionRouting.RouteFor(question, plan.Document.Lead, stores.Leads) };
+                    view = view with { QuestionRoute = Leads.QuestionRouting.RouteFor(question, plan.Document.Lead, stores) };
                 }
                 if (node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && view.Status == "open")
                 {
@@ -716,8 +764,8 @@ public static class PlanStatus
                 Borrowed = borrowed,
                 LastActivityAt = lastActivity(plan, own, stores),
                 Repositories = pills(own),
-                Live = own.Any(x => x.ClaimedBy is not null),
-                Lead = Leads.QuestionRouting.View(document.Lead, stores.Leads),
+                Live = own.Any(x => x.ClaimedBy is not null && Sessions.ClaimHealth.IsWorking(x.ClaimHealth)),
+                Lead = Leads.QuestionRouting.View(document.Lead, stores),
                 RepositoryOrder = repositoryOrder,
                 Needs = Plans.PlanNeeds.For(own),
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
@@ -764,7 +812,7 @@ public static class PlanStatus
                 g.Key,
                 g.Count(node => node.Status == "done"),
                 g.Count(),
-                g.Any(node => node.ClaimedBy is not null)))
+                g.Any(node => node.ClaimedBy is not null && Sessions.ClaimHealth.IsWorking(node.ClaimHealth))))
             .ToArray();
     }
 

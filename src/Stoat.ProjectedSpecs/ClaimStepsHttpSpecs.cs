@@ -8,7 +8,7 @@ namespace Stoat.ProjectedSpecs;
 
 /// <summary>
 /// Over REST alone: an agent that claimed a node says the steps it means to take, reports
-/// them as it goes, and the node's detail shows what is and is not complete. The rules — holder-only, no
+/// them as it goes, and the roster and the node's detail show what is and is not complete. The rules — holder-only, no
 /// status ever moved by a checklist, a fresh claim starts empty — are pinned in
 /// <c>ClaimStepsHandlerTests</c>; this pins the wire.
 /// </summary>
@@ -17,8 +17,8 @@ public class ClaimStepsHttpSpecs(SpecHost spec) : HostedSpec(spec)
 {
     private record StepWire(string Id, string State);
     private record StepsBody(bool Recorded, List<StepWire> Steps);
-    private record DetailClaim(List<StepWire> Steps);
-    private record DetailBody(DetailClaim? Claim);
+    private record RosterClaim(string Node, List<StepWire>? Steps);
+    private record RosterBody(List<RosterClaim> UnlinkedClaims);
 
     private async Task claimedGate(string slug)
     {
@@ -51,7 +51,7 @@ public class ClaimStepsHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     [Fact]
-    public async Task An_agent_declares_its_steps_over_REST_reports_one_done_and_the_node_shows_the_checklist()
+    public async Task An_agent_declares_its_steps_over_REST_reports_one_done_and_the_roster_shows_the_checklist()
     {
         // Given agent-a has claimed a gate node over REST
         await claimedGate("stepped");
@@ -71,11 +71,14 @@ public class ClaimStepsHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // Then that was recorded
         reported.Recorded.ShouldBeTrue();
 
-        // When anyone reads the node
-        var detail = await Host.GetAsJson<DetailBody>("/api/plans/stepped/nodes/gate");
+        // agent-a declared no session and no session on this box matches, so its claim is unlinked —
+        // and an unlinked claim still carries its checklist.
+
+        // When anyone reads the roster
+        var roster = await Host.GetAsJson<RosterBody>("/api/agents");
 
         // Then the claim's checklist reads done, pending
-        string.Join(",", detail!.Claim!.Steps.Select(s => s.State)).ShouldBe("done,pending");
+        string.Join(",", roster!.UnlinkedClaims.Single(c => c.Node == "gate").Steps!.Select(s => s.State)).ShouldBe("done,pending");
     }
 
     [Fact]

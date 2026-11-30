@@ -7,6 +7,7 @@ using Stoat.Coordination.Live;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 using Wolverine;
 
 namespace Stoat.Coordination;
@@ -99,7 +100,7 @@ public class PlanTools
     [McpServerTool(Name = "get_node")]
     [Description(
         "One node, zoomed in: everything critterstack knows about it in one read, the same view a person gets by clicking its " +
-        "card. Its plan_status entry (status, PRs with CI and review, who holds it), why it is or is not ready, its brief, " +
+        "card. Its plan_status entry (status, PRs with CI and review, claim health), why it is or is not ready, its brief, " +
         "its claim (who, since when, session, steps), the questions asked on it, people's notes, a gate's runs, " +
         "its Activity lines, what it depends " +
         "on and what it unblocks, and the repository notes and memories worth reading before starting it. " +
@@ -436,6 +437,32 @@ public class PlanTools
         return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)));
     }
 
+    [McpServerTool(Name = "agent_roster")]
+    [Description(
+        "Every Claude Code session on this box — and every agent that declared itself with " +
+        "declare_agent, on this box or any other — and what it holds: running / idle / stopped " +
+        "(with the cause a stopped one stopped for), the claims each session is holding and " +
+        "whether anyone is actually working them, sub-agents in flight, and which session owns " +
+        "which working tree. Observed from the session files — it works when the agent is dead, " +
+        "which is when it matters; each entry's 'provenance' says whether its liveness was " +
+        "observed or only declared. Use it to find work that LOOKS taken but is not: a claim on " +
+        "an idle session is stalled, one on a stopped session is orphaned and will free on its " +
+        "lease.")]
+    public static async Task<string> AgentRosterFor(
+        IPlanReader plans,
+        IObservationReader observations,
+        [Description("Only this session — omit for the whole board.")] string? session = null,
+        CancellationToken cancellationToken = default)
+    {
+        var registry = await plans.LoadAsync(cancellationToken);
+        var stores = await observations.LoadAsync(cancellationToken);
+
+        if (session is not { Length: > 0 }) return toJson(AgentRoster.For(registry, stores));
+
+        var view = AgentRoster.Find(registry, stores, session);
+        return view is null ? error($"no session '{session}' has been observed") : toJson(view);
+    }
+
     // ------------------------------------------------------------------------------------------
     // Claims
     // ------------------------------------------------------------------------------------------
@@ -446,7 +473,7 @@ public class PlanTools
         "holder's name when someone else has it, and refused outright for done nodes. The " +
         "claim is a LEASE (default 30 minutes) — report_node renews it; a crashed agent's " +
         "claim simply expires. Claiming does not touch GitHub. Pass your CLAUDE_CODE_SESSION_ID " +
-        "as 'session' if you have one: the claim keeps it as you said it. " +
+        "as 'session' so the board can say WHY your claim went quiet if you die holding it. " +
         "A cloud agent passes where='cloud' and its session's page as 'link', and renews with " +
         "report_node at least once a lease (up to 240 minutes): no probe on the critterstack machine can see it.")]
     public static async Task<string> ClaimNode(
@@ -458,7 +485,10 @@ public class PlanTools
         [Description("Your agent identity — shown on the dashboard and to other agents.")] string agent,
         [Description("Lease minutes before the claim expires unrenewed (default 30, max 240).")]
         double leaseMinutes = 30,
-        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID), kept on the claim as you say it. Optional.")]
+        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID) — links the claim to " +
+                     "your session so a stop or a stall is explainable rather than just a lease " +
+                     "running out. Optional; without it the board falls back to matching the " +
+                     "repository you are working in.")]
         string? session = null,
         [Description("'cloud' when you are a cloud agent; leave it out on a local machine.")] string? where = null,
         [Description("Your session's page, where a person can watch you (a cloud agent's URL). Shown on the card.")] string? link = null,
@@ -523,7 +553,8 @@ public class PlanTools
         [Description("Your agent identity — must match the claim.")] string agent,
         [Description("The note to attach (replaces the previous one).")] string note,
         [Description("Lease minutes to renew for (default 30, max 240).")] double leaseMinutes = 30,
-        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID) — kept on the claim if it did not name one.")]
+        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID) — fills in the link " +
+                     "if the claim did not name one.")]
         string? session = null,
         [Description("Your session's page, once you know it (a cloud agent's URL).")] string? link = null,
         [Description("What you left out of the node. The node then waits for a person even once its issue closes, so say it honestly. [] clears an earlier report once the rest is done.")] string[]? leftOut = null,

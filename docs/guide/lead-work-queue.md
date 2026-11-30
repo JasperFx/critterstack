@@ -22,8 +22,8 @@ answers its workers' questions, and asks you when a decision is yours. This page
 - **What was learned is kept.** The lead records decisions and gotchas (`record_memory`,
   `add_repository_note`) and your notes on the plan, so the next session, lead or worker, recalls them.
 - **critterstack stays the shared record.** What is ready, what is claimed and by whom, what waits on you, every
-  decision with who made it and when, the gates' evidence: all of it is on the plan page and the needs
-  panel, whoever is doing the work.
+  decision with who made it and when, the gates' evidence: all of it is on the plan page, the Agents page
+  and the needs panel, whoever is doing the work.
 
 Two things to plan for:
 
@@ -55,12 +55,14 @@ Two things to plan for:
 The [`stoat-coordination-agent-workflow`](https://jasperfx.net/our-products/#ai-skills) skill teaches an
 agent this loop; with it installed, a shorter prompt does.
 
-The plan header then shows the lead (gone when it has not been heard from for ten minutes), and its claims
-show on the cards like any agent's. The header's **×** clears the lead.
+The plan header then shows the lead, the Agents page shows it as a **lead** row (alive or not, the questions
+with it, how many it escalated, and the plan's needs), and its claims show on the cards like any agent's.
+The header's **×** clears the lead.
 
-The lead is alive while it keeps calling: `lead_plan`, `await_questions` (which parks for up to four minutes
-at a time), an answer, an escalation or a relay. critterstack watches no session itself, so a lead that stops
-calling for ten minutes is treated as gone: its questions are yours until it calls again.
+The lead is alive while critterstack sees its session alive (running, idle, or waiting on a prompt), and, for a
+lead no probe here can see (another machine, the cloud), while it keeps calling: `lead_plan`, `await_questions`
+(which parks for up to four minutes at a time), an answer, an escalation or a relay, within ten minutes. A lead that
+is not alive has its questions sent to you until it is again.
 
 ## The loop the lead runs
 
@@ -73,7 +75,8 @@ next_ready_nodes(plan: "net11-train")
 get_node(slug: "net11-train", id: "wolverine-tfm", includeGitHub: true)
 ```
 
-`lead_plan` is refused while another lead is alive, that is, heard from within ten minutes.
+`lead_plan` is refused while another lead's session is alive. Stoat decides whether the lead is alive from
+the session it observes on the machine, never from what the lead says.
 
 `plan_status` gives the lead what the plan page gives you: each node's `stance` (`you`, `broken`, `held`,
 `moving`, `waiting`) with `stanceWhy`, a waiting node's root `blockedBy`, its `needs` from a person, a
@@ -187,8 +190,8 @@ Those twelve are the whole list; each is described in the [MCP reference](/refer
 
 Each of these is refused, with a test named for it:
 
-- **Only the plan's live lead relays.** Any other agent is refused, and so is a lead critterstack has not heard
-  from for ten minutes. A gone lead's questions are yours at once.
+- **Only the plan's live lead relays.** Any other agent is refused, and so is a lead critterstack neither sees alive
+  nor has heard from lately. A gone lead's questions are yours at once.
 - **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green or accept
   it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
   first, or release the node before relaying.

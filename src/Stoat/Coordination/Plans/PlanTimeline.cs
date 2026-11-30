@@ -365,7 +365,8 @@ public static class PlanTimeline
 
                 var what = $"{run.Suite}{(at.Step is { } step ? $" (step {step}{(at.Unit is { } unit ? $", {unit}" : "")})" : at.Unit is { } part ? $" ({part})" : "")}";
                 TimelineEntry line(DateTimeOffset when, string summary, string? tone, long sequence)
-                    => new(when, "run", "observed", at.Node, summary, Link: NodeRuns.Href(run.RunId), Tone: tone, Sequence: sequence, Run: run.RunId);
+                    => new(when, "run", "observed", at.Node, summary, Session: run.Session, Link: NodeRuns.Href(run.RunId), Tone: tone,
+                        Sequence: sequence, Run: run.RunId);
 
                 // First seen: it started, whenever it is first observed. Its own start stamp places the line. No tone: the line stays
                 // on the record after the run is over, and the page lays the live count beside it while the run is in flight.

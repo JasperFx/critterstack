@@ -36,10 +36,10 @@ critterstack
 ```
 
 `critterstack setup` is run from your repository. It writes the critterstack MCP server into the repository's
-`.mcp.json`, checks whether a critterstack server answers, and says what to do next. With a server answering, it also
-registers the server's local folder feeds with NuGet on this machine and says which skills your plans use that are not
-installed. Restart Claude Code in that repository afterwards so it reads `.mcp.json`, and approve the `critterstack`
-MCP server when it asks.
+`.mcp.json`, installs the session hooks into Claude Code's `~/.claude/settings.json`, checks whether a critterstack
+server answers, and says what to do next. With a server answering, it also registers the server's local folder feeds
+with NuGet on this machine and says which skills your plans use that are not installed. Restart Claude Code in that
+repository afterwards so it reads both files, and approve the `critterstack` MCP server when it asks.
 
 **Commit `.mcp.json`.** It gives everyone who clones the repository the critterstack server, and until it is committed,
 a gate run in that checkout reads "with uncommitted changes in the tree" and proves no commit.
@@ -52,7 +52,7 @@ critterstack  http://localhost:5525
 MCP           http://localhost:5525/api/mcp
 ```
 
-Open <http://localhost:5525> for the ready board, the plans, repositories, memories, runs and the Event Model canvas.
+Open <http://localhost:5525> for the ready board, the plans, the agent roster, repositories, memories, runs and the Event Model canvas.
 
 ::: tip 5525, and `bobcat ui`
 5525 is the address every Bobcat publisher sends to by default, so runs arrive with no configuration. It is `bobcat ui`'s
@@ -67,8 +67,15 @@ does not start (it never stops it). See [Ports and wire contracts](/reference/po
 $ critterstack setup
 critterstack setup 0.5.0 (preview)
 
+Changed /Users/you/.claude/settings.json
+  + Notification hook: session sidecar: an agent blocked on a person
+  + SessionEnd hook: session sidecar: how a session ended
+  + SessionStart hook: session journal: why a session started
+  + SessionEnd hook: session journal: why a session ended
+  + PostToolUse (Bash) hook: session journal: commits and pull requests
 Changed /Users/you/code/my-repo/.mcp.json
   + mcpServers.critterstack -> http://localhost:5525/api/mcp
+Backed up the previous file to /Users/you/.claude/critterstack/backups/settings.json.20261025-120000
 Recorded what was written in /Users/you/.claude/critterstack/setup.json, so setup can upgrade it and --uninstall can take it back.
 
 Server    http://localhost:5525  answering
@@ -77,48 +84,50 @@ Server    http://localhost:5525  answering
 | | |
 |---|---|
 | **`.mcp.json`** | One `critterstack` entry under `mcpServers`, merged into whatever servers the file already names. The file is created if the repository has none. |
+| **`settings.json`** | Five hooks, merged into the hooks already there: the two **sidecars** (`Notification`, `SessionEnd`) that tell the agent roster when an agent is blocked on a person and how a session ended, written under `~/.claude/critterstack/hooks`, and the three **journal** hooks (`SessionStart`, `SessionEnd`, Bash `PostToolUse`) that record why a session started and ended and what it committed and opened. Every one only reports: none prints anything into the session. They are exactly the hooks in [the configuration setup writes](/guide/first-agent#the-configuration-setup-writes). |
 | **NuGet's user config** | With a server answering that has [local folder feeds](/guide/plans#local-packs-and-the-replay) configured: each folder registered as a package source (with a `*` source mapping where the config maps packages), so a local pack restores in every checkout on this machine. Recorded in `~/.claude/critterstack/nuget-setup.json`, and taken back by `--uninstall`. |
 | **A backup** | Each file it changes is copied to `~/.claude/critterstack/backups/` first. |
 | **A record** | `~/.claude/critterstack/setup.json` lists what setup wrote, so it can change it later and take it back. |
 
-Setup installs no Claude Code hooks. Earlier versions wrote session hooks into `~/.claude/settings.json`; the next
-`critterstack setup` takes out exactly the ones its record says it wrote, and leaves every other hook alone, including
-one it wrote that you have since edited.
+An earlier setup's hooks are replaced by its record: the sidecars an earlier Stoat wrote under `~/.claude/stoat/hooks`
+move to `critterstack/hooks`, and the session-context hook it installed (which printed a repository's ready work into a
+starting session) is taken out. Every hook you wrote, and one it wrote that you have since edited, is left alone.
 
 It is built to be re-run:
 
 - **Re-running is safe.** Nothing that is already in place is written again, so a second run changes nothing and backs
   nothing up.
-- **It owns only what it wrote.** A server entry you wrote by hand, even one identical to setup's, is left alone and
-  never removed. So is an entry setup wrote that you have since edited.
-- **Upgrades change only setup's own entries.** Run `critterstack setup` again after an upgrade; it replaces what it
-  recorded and leaves the rest.
+- **It owns only what it wrote.** A hook or server entry you wrote by hand, even one identical to setup's, is left alone
+  and never removed. So is an entry setup wrote that you have since edited.
+- **Upgrades change only setup's own entries.** Run `critterstack setup` again after an upgrade; it replaces the hooks and
+  the entry it recorded and leaves the rest.
 - **It refuses rather than guesses.** A file with comments (rewriting it would lose them), a file that does not parse,
   or a `critterstack` server that setup did not write: each is reported and left exactly as it was.
 
 | Flag | |
 |---|---|
 | `--dry-run` | Print what would change, and write nothing |
-| `--uninstall` | Remove exactly what setup added: its entry in every `.mcp.json` it wrote to, and any hooks an earlier setup wrote. A file setup created and that is empty again is deleted |
+| `--uninstall` | Remove exactly what setup added: its hooks, and its `critterstack` entry in every `.mcp.json` it wrote to. A file setup created and that is empty again is deleted |
 | `--repo <folder>` | The repository to wire, when not the git root above the current folder |
-| `--no-repo` | Leave every `.mcp.json` alone |
+| `--no-repo` | Wire the machine's hooks only |
 | `--claude-dir <folder>` | Claude Code's config folder, when not `CLAUDE_CONFIG_DIR` or `~/.claude` |
-| `--url <url>` | critterstack's address, when it is not `http://localhost:5525`. The MCP entry points at it |
+| `--url <url>` | critterstack's address, when it is not `http://localhost:5525`. The MCP entry and the journal hooks point at it |
 
-Setup never starts a server.
+Setup never starts a server. While none answers, every hook is quiet: each sidecar is a file
+write, and each journal and context hook is a `curl … || true` that fails at once.
 
-Prefer to write the configuration yourself? It is on
+Prefer to write the configuration yourself? It is all on
 [An agent's first session](/guide/first-agent#the-configuration-setup-writes).
 
 ## Where its state lives
 
 ```
-~/.critterstack/coordination/stoat.db   the coordination store (plans, claims, memories, observations)
+~/.critterstack/coordination/stoat.db   the coordination store (plans, claims, sessions, memories, observations)
 ~/.critterstack/plans/                  plan YAML that seeds plans the store has never had
 ~/.critterstack/icons/                  repositories' icons
 ~/.critterstack/purged/                 the YAML of plans a person purged
 ~/.bobcat/monitor/runs/                 the run archive and the Event Model store
-~/.claude/critterstack/                 setup's record and backups
+~/.claude/critterstack/                 setup's record and backups, and the hooks' session sidecars
 ```
 
 `CritterStack:Home` moves the whole `~/.critterstack` folder, and each path in it has its own setting:
@@ -180,8 +189,8 @@ and compact it:
 critterstack db-compact
 ```
 
-That compacts every observed stream (GitHub, feeds, pins, runs, spec evidence) to its latest state, checks that each one
-still produces the state the plans read, and runs `VACUUM` to give the space back. Plans, claims, memories and
+That compacts every observed stream (GitHub, feeds, pins, runs, spec evidence, sessions) to its latest state, checks that
+each one still produces the state the plans read, and runs `VACUUM` to give the space back. Plans, claims, memories and
 repositories are never compacted: their history is the record. It refuses to run while a critterstack server answers at
 `--url` (default `http://localhost:5525`).
 
@@ -201,7 +210,7 @@ produces, which is what a rebuild would do anyway.
 
 critterstack has **no sign-in and no authentication**, so it serves the machine it runs on and nothing else: it listens
 on `localhost`, and it refuses any request that did not come from this machine. That covers everything its own users
-do: the web UI in a browser on the same machine, Claude Code's MCP client, `critterstack gate exec` and
+do: the web UI in a browser on the same machine, Claude Code's MCP client and hooks, `critterstack gate exec` and
 `critterstack gate run`.
 
 Serving other machines is possible, and is always a deliberate step: see

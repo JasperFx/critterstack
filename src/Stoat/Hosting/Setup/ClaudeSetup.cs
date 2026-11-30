@@ -1,10 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Hosting.Setup;
 
-/// <summary>One hook an earlier <c>critterstack setup</c> installed: an event, Claude Code's own name verbatim, an optional matcher,
-/// and the shell command. A hook is identified by all three, so the same command under another event is someone else's.</summary>
+/// <summary>One hook <c>critterstack setup</c> installs: an event, Claude Code's own name verbatim, an optional matcher, and
+/// the shell command. A hook is identified by all three, so the same command under another event is someone else's.</summary>
 public record ManagedHook(string Event, string? Matcher, string Command, string Purpose)
 {
     public bool SameAs(ManagedHook other)
@@ -77,17 +78,18 @@ public class SetupReport
 }
 
 /// <summary>
-/// The file half of <c>critterstack setup</c>: the critterstack MCP server in a repository's <c>.mcp.json</c>, merged into
-/// whatever is there and never clobbering it. It installs no hooks: the Claude Code hooks an earlier setup wrote into
-/// <c>settings.json</c> are taken back out, by its record. An entry an earlier Stoat's setup wrote under the name
-/// <c>stoat</c> is replaced by the <c>critterstack</c> one, by the same record.
+/// The file half of <c>critterstack setup</c>: the critterstack MCP server in a repository's <c>.mcp.json</c> and the session
+/// hooks in Claude Code's <c>settings.json</c>, merged into whatever is there and never clobbering it. An entry or a hook an earlier
+/// setup wrote (an earlier Stoat's <c>stoat</c> server included) and that no longer matches what setup writes is replaced, by its
+/// record; one a person wrote or edited is left.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <b>Ownership is by record, not by resemblance.</b> A hook or server entry is setup's only if the manifest says setup
-/// wrote it. A hand-written hook with the very same command was never recorded, so setup cannot take away something a
-/// person wrote. An entry setup wrote and a person then edited is theirs too: it no longer matches the record, so setup
-/// never touches it.
+/// wrote it. A hand-written hook with the very same command (the form <c>docs/guide/first-agent.md</c> showed before
+/// this existed) is "already present" and never managed, so <c>--uninstall</c> cannot take away something a person
+/// wrote. An entry setup wrote and a person then edited is theirs too: it no longer matches the record, so neither an
+/// upgrade nor an uninstall touches it.
 /// </para>
 /// <para>
 /// A file that holds comments is refused rather than rewritten: Claude Code's files are JSON, and System.Text.Json
@@ -103,6 +105,7 @@ public static class ClaudeSetup
     public const string EarlierServerName = "stoat";
 
     public const string McpPath = "/api/mcp";
+    public const string HooksPath = "/api/agents/hooks";
     public const string ManifestFile = "setup.json";
 
     /// <summary>Setup's own folder in the Claude config folder: its records and backups.</summary>
@@ -139,13 +142,50 @@ public static class ClaudeSetup
 
     public static string McpUrl(string coordinationUrl) => coordinationUrl.TrimEnd('/') + McpPath;
 
+    /// <summary>
+    /// The hooks, in the order they are written. The sidecar pair is what <see cref="HookSidecarDirectory"/> reads
+    /// (<see cref="HookEvents"/>); the journal trio is what <c>POST /api/agents/hooks</c> keeps (<see cref="SessionHooks"/>). Every
+    /// one only reports: none prints into the session, so none tells a session what to do (the rule of thumb on critterstack#1;
+    /// the session-context hook an earlier Stoat installed is taken out, by its record).
+    /// </summary>
+    public static IReadOnlyList<ManagedHook> HooksFor(string claudeRoot, string coordinationUrl, string? home = null)
+    {
+        var sidecar = sidecarCommand(claudeRoot, home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        // -o /dev/null and || true: the hook prints nothing into the session and never fails it, so it tells a session nothing
+        // and a session never waits on critterstack past the timeout.
+        var journal = $"curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- {coordinationUrl.TrimEnd('/')}{HooksPath} || true";
+
+        return
+        [
+            new(HookEvents.Notification, null, sidecar, "session sidecar: an agent blocked on a person"),
+            new(HookEvents.SessionEnd, null, sidecar, "session sidecar: how a session ended"),
+            new("SessionStart", null, journal, "session journal: why a session started"),
+            new(HookEvents.SessionEnd, null, journal, "session journal: why a session ended"),
+            new("PostToolUse", "Bash", journal, "session journal: commits and pull requests"),
+        ];
+    }
+
+    // The form the docs have always shown when the config root is the default, so a box that wired it by hand already
+    // matches; a quoted absolute path otherwise, because the sidecars must land where the server reads them.
+    private static string sidecarCommand(string claudeRoot, string home)
+    {
+        var defaultRoot = Path.Combine(home, ".claude");
+        var directory = samePath(claudeRoot, defaultRoot)
+            ? "~/.claude/" + HookSidecarDirectory.DirectoryName
+            : shellQuote(Path.Combine(claudeRoot, HookSidecarDirectory.DirectoryName));
+
+        return $"mkdir -p {directory} && cat > {directory}/$CLAUDE_CODE_SESSION_ID.json";
+    }
+
+    private static string shellQuote(string value) => "'" + value.Replace("'", "'\\''") + "'";
+
     private static bool samePath(string a, string b)
         => string.Equals(Path.GetFullPath(a).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(b).TrimEnd(Path.DirectorySeparatorChar), StringComparison.Ordinal);
 
     /// <summary>Install or upgrade (or with <see cref="SetupOptions.Uninstall"/>, remove), writing nothing under
     /// <see cref="SetupOptions.DryRun"/>.</summary>
-    public static SetupReport Run(SetupOptions options)
+    public static SetupReport Run(SetupOptions options, string? home = null)
     {
         var report = new SetupReport();
         if (!moveEarlierDirectory(options, report)) return report;
@@ -176,13 +216,7 @@ public static class ClaudeSetup
             return report;
         }
 
-        // Setup installs no hooks now. The ones an earlier setup wrote are taken back out, exactly as recorded.
-        if (manifest.Settings is not null)
-        {
-            uninstallSettings(options, manifest, report);
-            if (report.Changed) report.Notes.Add("Removed the Claude Code hooks an earlier setup wrote: nothing reads them now.");
-        }
-
+        installSettings(options, manifest, report, home);
         if (options.RepositoryRoot is { } root)
         {
             installRepository(options, manifest, root, report);
@@ -194,17 +228,80 @@ public static class ClaudeSetup
             {
                 writeManifest(options, manifest);
             }
-            else if (File.Exists(ManifestPath(options.ClaudeRoot)))
-            {
-                // It recorded only the hooks just taken out.
-                File.Delete(ManifestPath(options.ClaudeRoot));
-            }
         }
 
         return report;
     }
 
     // ---- settings.json -------------------------------------------------------------------------------------------
+
+    private static void installSettings(SetupOptions options, SetupManifest manifest, SetupReport report, string? home)
+    {
+        var path = SettingsPath(options.ClaudeRoot);
+        var exists = File.Exists(path);
+        if (!tryRead(path, report, out var root)) return;
+
+        var record = manifest.Settings ??= new SetupManifest.SettingsRecord { Path = path, CreatedFile = !exists };
+        var changes = new List<string>();
+
+        var hooks = root["hooks"] as JsonObject;
+        if (root["hooks"] is not null && hooks is null)
+        {
+            report.Problems.Add($"{path}: \"hooks\" is not an object; left the file alone.");
+            if (record.Hooks.Count == 0) manifest.Settings = null;
+            return;
+        }
+
+        if (hooks is null)
+        {
+            hooks = new JsonObject();
+            root["hooks"] = hooks;
+            record.CreatedHooksObject = true;
+        }
+
+        var desired = HooksFor(options.ClaudeRoot, options.CoordinationUrl, home);
+        var previously = record.Hooks.Select(toHook).ToList();
+
+        // An upgrade: a hook setup wrote before whose command (or URL) has since changed. Only an exact match to the
+        // record is removed, so an entry a person has edited since is theirs and stays.
+        foreach (var old in previously.Where(old => !desired.Any(old.SameAs)))
+        {
+            if (removeHook(hooks, old))
+            {
+                changes.Add($"- {old.Event}{matcherLabel(old)} hook from an earlier setup");
+            }
+
+            record.Hooks.RemoveAll(h => toHook(h).SameAs(old));
+        }
+
+        foreach (var hook in desired)
+        {
+            var present = containsHook(hooks, hook);
+            var managed = record.Hooks.Any(h => toHook(h).SameAs(hook));
+
+            if (present && managed) continue;
+
+            if (present)
+            {
+                report.Notes.Add($"{hook.Event}{matcherLabel(hook)} hook ({hook.Purpose}) is already in {path}; left as yours.");
+                continue;
+            }
+
+            addHook(hooks, hook);
+            if (!managed) record.Hooks.Add(new SetupManifest.HookRecord { Event = hook.Event, Matcher = hook.Matcher, Command = hook.Command });
+            changes.Add($"+ {hook.Event}{matcherLabel(hook)} hook: {hook.Purpose}");
+        }
+
+        if (changes.Count == 0)
+        {
+            // Every hook was already there by hand: setup owns nothing in this file, so it records nothing about it.
+            if (record.Hooks.Count == 0) manifest.Settings = null;
+            return;
+        }
+
+        foreach (var change in changes) report.Changes.Add(new SetupChange(path, change));
+        save(options, path, exists, root, report);
+    }
 
     private static void uninstallSettings(SetupOptions options, SetupManifest manifest, SetupReport report)
     {
@@ -261,12 +358,34 @@ public static class ClaudeSetup
 
     private static ManagedHook toHook(SetupManifest.HookRecord record) => new(record.Event, record.Matcher, record.Command, "");
 
+    private static IEnumerable<JsonObject> entries(JsonObject hooks, string @event)
+        => hooks[@event] is JsonArray array ? array.OfType<JsonObject>() : [];
+
     private static string? matcherOf(JsonObject entry)
         => entry["matcher"] is JsonValue value && value.TryGetValue<string>(out var matcher) && matcher.Length > 0 ? matcher : null;
 
     private static bool isCommand(JsonNode? node, string command)
         => node is JsonObject hook
            && hook["command"] is JsonValue value && value.TryGetValue<string>(out var text) && text == command;
+
+    private static bool containsHook(JsonObject hooks, ManagedHook hook)
+        => entries(hooks, hook.Event).Any(entry =>
+            matcherOf(entry) == hook.Matcher
+            && entry["hooks"] is JsonArray commands && commands.Any(c => isCommand(c, hook.Command)));
+
+    private static void addHook(JsonObject hooks, ManagedHook hook)
+    {
+        if (hooks[hook.Event] is not JsonArray array)
+        {
+            array = new JsonArray();
+            hooks[hook.Event] = array;
+        }
+
+        var entry = new JsonObject();
+        if (hook.Matcher is not null) entry["matcher"] = hook.Matcher;
+        entry["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = hook.Command });
+        array.Add(entry);
+    }
 
     // Takes out the one hook object; an entry is dropped only when that leaves it with no hooks (a person may have put
     // their own hook in the entry setup wrote), and an event's array only when that leaves it empty.

@@ -19,7 +19,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'fix', kind: 'issue', title: 'Send the outbox inline', status: 'claimed', ready: true, ref: 'JasperFx/wolverine#5030',
     detail: null, observedTitle: null, assignees: null, openPrs: [5044], observedAt: null, dependsOn: [], runId: null,
-    checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimSession: 'sess-1',
+    checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimHealth: 'held', claimHealthReason: null, claimSession: 'sess-1',
     approvedForAgents: null, approvable: true, merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
     unblocks: 2, unblocksPlans: ['release'], ...overrides,
   }
@@ -216,7 +216,7 @@ describe('NodeDetailDialog', () => {
 
     function gate(overrides: Partial<NodeStatus> = {}): NodeStatus {
       return node({
-        kind: 'test-run-gate', status: 'running', ready: false, ref: null, openPrs: null, claimedBy: null, claimSession: null,
+        kind: 'test-run-gate', status: 'running', ready: false, ref: null, openPrs: null, claimedBy: null, claimSession: null, claimHealth: null,
         detail: 'step postgres running in Bobcat runs — 1 of 3 steps passed',
         steps: [
           { id: 'core', title: 'CoreTests', run: 'dotnet test --project src/CoreTests', state: 'passed', exitCode: 0, at: '2026-10-16T09:00:00Z', evidence: 'run', runId: FINISHED, rerun: 'critterstack gate exec outbox/fix --step core -- dotnet test --project src/CoreTests' },
@@ -415,6 +415,15 @@ describe('NodeDetailDialog', () => {
       expect(rows[0]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(true)
       expect(rows[1]!.find('a').text()).toContain('OutboxSpecs failed')
       expect(rows[1]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(false)
+    })
+
+    it('links a run back to the agent session that started it (critterstack#17)', async () => {
+      answers = { detail: detail({ runs: [{ ...failed, session: 'sess-9' }, running] }), gitHub }
+      const modal = await render()
+
+      const rows = modal.findAll('[data-test="node-run"]')
+      expect(rows[0]!.find('[data-test="run-session"]').text()).toBe('· session sess-9')
+      expect(rows[1]!.find('[data-test="run-session"]').exists()).toBe(false)
     })
 
     it('shows no runs section for a node no run was tagged for, or a server that predates it', async () => {

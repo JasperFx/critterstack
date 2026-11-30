@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isFailingInProgress, isWorked, landingText, landingTitle, nextWorked, shownDetail, showsReady, shownStatus, statusChanges } from '@/lib/cardMotion'
+import { claimIsWorking, isFailingInProgress, isWorked, landingText, landingTitle, nextWorked, shownDetail, showsReady, shownStatus, statusChanges } from '@/lib/cardMotion'
 
 /**
  * The plan page's motion: which cards an agent is on (the spinner), which cards just changed status
@@ -77,6 +77,29 @@ describe('a failed card an agent is still on', () => {
     expect(shownStatus({ claimedBy: 'claude', status: 'waiting' })).toBe('waiting')
     expect(showsReady({ claimedBy: 'claude', ready: true })).toBe(false)
     expect(showsReady({ claimedBy: null, ready: false })).toBe(false)
+  })
+})
+
+describe('a claim the session probe sees stalled or gone (critterstack#17)', () => {
+  const failing = { claimedBy: 'claude' as string | null, status: 'failed', ready: true, detail: 'step http exited 1 after 7s' }
+
+  it('never softens a failure, and never spins, while a claim one it cannot see still does', () => {
+    for (const claimHealth of ['stalled', 'orphaned']) {
+      const node = { ...failing, claimHealth }
+      expect(shownStatus(node)).toBe('failed')
+      expect(shownDetail(node)).toBe('step http exited 1 after 7s')
+      expect(isWorked(node)).toBe(false)
+      expect(claimIsWorking(node)).toBe(false)
+    }
+    for (const claimHealth of ['held', 'unlinked', 'unknown', null]) {
+      const node = { ...failing, claimHealth }
+      expect(shownStatus(node)).toBe('failing')
+      expect(isWorked(node)).toBe(true)
+    }
+  })
+
+  it('still offers no ready badge on a node a stalled claim holds: its lease holds it until it runs out', () => {
+    expect(showsReady({ claimedBy: 'claude', ready: true })).toBe(false)
   })
 })
 

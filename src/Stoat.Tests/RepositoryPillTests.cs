@@ -3,6 +3,7 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Repositories;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -105,7 +106,7 @@ public class RepositoryPillTests
     }
 
     [Fact]
-    public void a_pill_is_live_only_while_one_of_its_nodes_has_a_live_claim()
+    public void a_pill_is_live_only_while_an_agent_is_actually_on_one_of_its_nodes()
     {
         var claim = new NodeClaim
         {
@@ -113,10 +114,18 @@ public class RepositoryPillTests
             ClaimedAt = Now.AddMinutes(-5), ExpiresAt = Now.AddMinutes(25), Session = "s-1"
         };
 
-        status(ObservationStores.Empty() with { Claims = new ClaimSnapshot([claim]) }).Repositories.First().Live.ShouldBeTrue();
+        AgentSessionObservation session(string state) =>
+            new("s-1", "a", "/code/stoat", "/code/stoat", "stoat", true, "main", 1, "2", "cli", state, null, Now, Now, [], Now);
 
-        // A released claim is nobody's, so it does not spin.
-        claim.Released = true;
-        status(ObservationStores.Empty() with { Claims = new ClaimSnapshot([claim]) }).Repositories.First().Live.ShouldBeFalse();
+        status(ObservationStores.Empty() with
+        {
+            Claims = new ClaimSnapshot([claim]), Sessions = new AgentSessionCache([session(SessionStates.Running)])
+        }).Repositories.First().Live.ShouldBeTrue();
+
+        // Stalled is a claim nobody is working, so it does not spin.
+        status(ObservationStores.Empty() with
+        {
+            Claims = new ClaimSnapshot([claim]), Sessions = new AgentSessionCache([session(SessionStates.Idle)])
+        }).Repositories.First().Live.ShouldBeFalse();
     }
 }

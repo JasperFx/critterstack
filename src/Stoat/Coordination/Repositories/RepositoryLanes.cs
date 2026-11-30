@@ -1,4 +1,4 @@
-using Stoat.Coordination.Claims;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Repositories;
 
@@ -10,20 +10,26 @@ public record LaneRunView(
 /// <summary>A run the console holds, with the repository it resolved to — the lanes' input.</summary>
 public record RunSighting(string? RepositorySlug, LaneRunView Run);
 
-/// <summary>One plan item attributed to a repository, with whoever holds it and the steps they declared.</summary>
+/// <summary>An agent in a repository: the session, what it says it is doing, and what it holds.</summary>
+public record LaneAgentView(
+    string SessionId, string? Name, string State, string Provenance, string? Branch,
+    string? Intent, string? Activity, DateTimeOffset? LastActivityAt, IReadOnlyList<SessionClaimView> Claims);
+
+/// <summary>One plan item attributed to a repository, with whoever is on it and how they are doing.</summary>
 public record LaneItemView(
     string Plan, string PlanColor, string Node, string Kind, string Title, string Status, bool Ready,
-    string? Ref, string? ClaimedBy, string? ClaimSession, string? Note,
+    string? Ref, string? ClaimedBy, string? ClaimHealth, string? ClaimSession, string? Note,
     IReadOnlyList<ClaimStepView>? Steps);
 
 /// <summary>
-/// One repository's lane: what every plan wants of it, and what it last ran.
+/// One repository's lane: who is in it, what every plan wants of it, and what it last ran.
 /// Items are split by where they stand — being worked, ready, waiting — and finished ones are only
 /// counted, because a lane is for what is still to do.
 /// </summary>
 public record RepositoryLaneView(
     string Slug,
     bool Registered,
+    IReadOnlyList<LaneAgentView> Agents,
     IReadOnlyList<LaneItemView> Working,
     IReadOnlyList<LaneItemView> Ready,
     IReadOnlyList<LaneItemView> Waiting,
@@ -31,17 +37,20 @@ public record RepositoryLaneView(
     IReadOnlyList<LaneRunView> Runs,
     IReadOnlyList<RepositoryGate>? Gates = null);
 
-/// <summary>Every lane, busiest first.</summary>
-public record RepositoryLanesView(IReadOnlyList<RepositoryLaneView> Lanes);
+/// <summary>Every lane, busiest first, plus the live agents no repository could be read for — shown
+/// rather than dropped, because an agent the board cannot place is still an agent.</summary>
+public record RepositoryLanesView(IReadOnlyList<RepositoryLaneView> Lanes, IReadOnlyList<LaneAgentView> Unplaced);
 
 /// <summary>
-/// The repository swimlanes — a pure derivation, like <see cref="PlanStatus"/>, and built FROM it rather than beside
-/// it: node status and readiness are <see cref="PlanStatus.ForAll"/>'s, steps are the claims' own, and a node belongs to a
-/// repository by <see cref="RepositoryAttribution"/> alone. So the lanes cannot disagree with the plan page or #70's pills.
+/// The repository swimlanes — a pure derivation, like <see cref="PlanStatus"/> and <see cref="AgentRoster"/>, and built FROM them
+/// rather than beside them: node status and readiness are <see cref="PlanStatus.ForAll"/>'s, steps are the claims' own, the
+/// agents are the roster's, and a node belongs to a repository by <see cref="RepositoryAttribution"/> alone. So the lanes cannot
+/// disagree with the plan page, the roster or the pills about anything.
 /// </summary>
 /// <remarks>
-/// Everything joins on the canonical <c>owner/name</c>: a node's repository and a run's. A lane exists for any
-/// repository that is registered, owns a plan item, or ran a suite. Slices and gates name no repository and appear in no lane.
+/// Everything joins on the canonical <c>owner/name</c>: a node's repository, a session's, a run's. A lane exists for any
+/// repository that is registered, owns a plan item, has an agent in it, or ran a suite. Slices and gates name no repository and
+/// appear in no lane.
 /// </remarks>
 public static class RepositoryLanes
 {
@@ -53,6 +62,12 @@ public static class RepositoryLanes
         IEnumerable<RunSighting> runs, DateTimeOffset now)
     {
         var statuses = PlanStatus.ForAll(plans, stores);
+        var roster = AgentRoster.For(plans, stores, now);
+
+        // The roster's view of every live claim, linked or not — where the steps live.
+        var claims = roster.Sessions.SelectMany(s => s.Claims).Concat(roster.UnlinkedClaims)
+            .GroupBy(c => (c.Plan, c.Node))
+            .ToDictionary(g => g.Key, g => g.First());
 
         var items = new Dictionary<string, List<LaneItemView>>(StringComparer.OrdinalIgnoreCase);
         var done = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -73,11 +88,27 @@ public static class RepositoryLanes
                     continue;
                 }
 
-                var claim = stores.Claims.Find(plan.Slug, node.Id);
+                var claim = claims.GetValueOrDefault((plan.Slug, node.Id));
                 list(items, slug).Add(new LaneItemView(
                     plan.Slug, plan.Document.Color, node.Id, view.Kind, view.Title, view.Status, view.Ready, view.Ref,
-                    view.ClaimedBy, view.ClaimSession, view.Note, claim is null ? null : ClaimStepViews.For(claim, stores, now)));
+                    view.ClaimedBy, view.ClaimHealth, view.ClaimSession, view.Note, claim?.Steps));
             }
+        }
+
+        var agents = new Dictionary<string, List<LaneAgentView>>(StringComparer.OrdinalIgnoreCase);
+        var unplaced = new List<LaneAgentView>();
+        foreach (var session in roster.Sessions)
+        {
+            // A stopped session holding nothing is history, not a presence in the repository.
+            if (session.State == SessionStates.Stopped && session.Claims.Count == 0) continue;
+
+            var agent = new LaneAgentView(
+                session.SessionId, session.Declaration?.Agent ?? session.Name, session.State, session.Provenance,
+                session.Branch, session.Declaration?.Intent, session.Declaration?.Activity, session.LastActivityAt,
+                session.Claims);
+
+            if (session.Repository is { } slug) list(agents, slug).Add(agent);
+            else unplaced.Add(agent);
         }
 
         var recentRuns = runs
@@ -92,7 +123,7 @@ public static class RepositoryLanes
                 StringComparer.OrdinalIgnoreCase);
 
         var slugs = repositories.All().Select(r => r.Slug)
-            .Concat(items.Keys).Concat(done.Keys).Concat(recentRuns.Keys)
+            .Concat(items.Keys).Concat(done.Keys).Concat(agents.Keys).Concat(recentRuns.Keys)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
         var lanes = slugs.Select(slug =>
@@ -102,6 +133,7 @@ public static class RepositoryLanes
             return new RepositoryLaneView(
                 repositories.Find(slug)?.Slug ?? slug,
                 repositories.Find(slug) is not null,
+                (agents.GetValueOrDefault(slug) ?? []).OrderBy(a => presence(a.State)).ThenByDescending(a => a.LastActivityAt).ToArray(),
                 working,
                 laneItems.Where(i => !isWorked(i) && i.Ready).ToArray(),
                 laneItems.Where(i => !isWorked(i) && !i.Ready).ToArray(),
@@ -110,19 +142,29 @@ public static class RepositoryLanes
                 repositories.Find(slug)?.Gates);
         });
 
-        // Busiest first: work in hand, then work to pick up.
+        // Busiest first: someone there, then work in hand, then work to pick up.
         var ordered = lanes
-            .OrderByDescending(l => l.Working.Count)
+            .OrderByDescending(l => l.Agents.Count(a => a.State != SessionStates.Stopped))
+            .ThenByDescending(l => l.Working.Count)
             .ThenByDescending(l => l.Ready.Count)
             .ThenByDescending(l => l.Waiting.Count)
             .ThenBy(l => l.Slug, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        return new RepositoryLanesView(ordered);
+        return new RepositoryLanesView(ordered, unplaced.OrderBy(a => presence(a.State)).ToArray());
     }
 
     /// <summary>Someone holds it, or it is observably in flight.</summary>
     private static bool isWorked(LaneItemView item) => item.ClaimedBy is not null || item.Status == "running";
+
+    private static int presence(string state) => state switch
+    {
+        SessionStates.Running => 0,
+        SessionStates.AwaitingInput => 1,
+        SessionStates.Idle => 2,
+        SessionStates.Unknown => 3,
+        _ => 4
+    };
 
     private static List<T> list<T>(Dictionary<string, List<T>> map, string key)
     {

@@ -26,6 +26,20 @@ const router = createRouter({
       component: ReadyBoardView,
     },
     {
+      path: '/agents',
+      name: 'agents',
+      component: () => import('@/views/AgentsView.vue'),
+    },
+    {
+      // The deep-link target (issue #11): a launcher — Perch, a hotkey, a chat message — opens
+      // Stoat straight on one agent by its Claude Code session id. It is reached as a HARD
+      // navigation from outside the SPA, which the embedded host's index.html fallback serves.
+      path: '/agents/:sessionId',
+      name: 'agent',
+      component: () => import('@/views/AgentView.vue'),
+      props: true,
+    },
+    {
       path: '/plans',
       name: 'plans',
       component: () => import('@/views/PlansView.vue'),

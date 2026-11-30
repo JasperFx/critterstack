@@ -21,7 +21,7 @@ Three things share this space, and the line between them is worth stating once:
 > it, and the evidence that closes it. **CritterWatch** is the running system.
 
 Bobcat is MIT and free, and its `bobcat ui` shows the run board and the Event Model canvas. critterstack
-is where coordination lives: plans, claims, memories and the MCP surface agents
+is where coordination lives: plans, claims, the agent roster, memories and the MCP surface agents
 use, and it serves Bobcat's run console too, so it is everything `bobcat ui` is and more. It is MIT and free too.
 
 ## What it actually holds
@@ -29,7 +29,7 @@ use, and it serves Bobcat's run console too, so it is everything `bobcat ui` is 
 | | |
 |---|---|
 | **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices and reviews. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
-| **Agents** | Claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; a claim is a lease, and expiry is derived at read time rather than written down. |
+| **Agents** | A roster, and claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; expiry is derived at read time rather than written down. |
 | **People** | What only a person decides — the go-ahead on an issue, the merge policy, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
 | **Runs** | Every Bobcat run on the machine, live: the run board, a page per run and per specification, and CTRF/JUnit/Cucumber/NDJSON exports (Bobcat's own console, composed in). The evidence a gate or a slice closes on, and what the run MCP tools read. |

@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Reflection;
 using JasperFx.CommandLine;
 using Stoat.Hosting;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Hosting.Setup;
 
@@ -10,32 +11,32 @@ public class SetupInput
     [Description("Print what setup would change, and write nothing")]
     public bool DryRunFlag { get; set; }
 
-    [Description("Remove exactly what setup added: its server in every .mcp.json it wrote, and any hooks an earlier setup wrote")]
+    [Description("Remove exactly what setup added: its hooks in settings.json and its server in every .mcp.json it wrote")]
     public bool UninstallFlag { get; set; }
 
     [Description("The repository whose .mcp.json gets the critterstack server; defaults to the git root above the current folder")]
     public string? RepoFlag { get; set; }
 
-    [Description("Leave every .mcp.json alone: only the machine's NuGet feeds, and taking out hooks an earlier setup wrote")]
+    [Description("Wire the machine only (its NuGet feeds and the session hooks), and leave every .mcp.json alone")]
     public bool NoRepoFlag { get; set; }
 
     [Description("Claude Code's config folder; defaults to CLAUDE_CONFIG_DIR, else ~/.claude")]
     public string? ClaudeDirFlag { get; set; }
 
-    [Description("critterstack's address, for the MCP entry and the server check; default http://localhost:5525")]
+    [Description("critterstack's address, for the MCP entry, the journal hooks and the server check; default http://localhost:5525")]
     public string UrlFlag { get; set; } = StoatHostUrls.Coordination;
 }
 
 /// <summary>
 /// <c>critterstack setup</c>: after <c>dotnet tool install -g critterstack</c>, one command wires a machine and a
-/// repository. The critterstack MCP server goes into the repository's <c>.mcp.json</c> (see <see cref="ClaudeSetup"/>), and then
-/// it says whether a server answers and what to do next. It installs no Claude Code hooks, and takes out the ones an earlier
-/// setup wrote.
+/// repository. The critterstack MCP server goes into the repository's <c>.mcp.json</c>, the session hooks into Claude Code's
+/// <c>settings.json</c> (see <see cref="ClaudeSetup"/>), and then it says whether a server answers and what to do next.
 /// </summary>
 /// <remarks>
-/// It never starts a server. Starting one is a person's choice of where it runs.
+/// It never starts a server. Starting one is a person's choice of where it runs, and the hooks
+/// are quiet while none answers (each is a <c>curl … || true</c> or a file write).
 /// </remarks>
-[Description("Wire this machine and repository for critterstack: the MCP server in .mcp.json (--dry-run, --uninstall)", Name = "setup")]
+[Description("Wire this machine and repository for critterstack: the MCP server in .mcp.json and the session hooks in Claude Code's settings (--dry-run, --uninstall)", Name = "setup")]
 public class SetupCommand : JasperFxAsyncCommand<SetupInput>
 {
     public SetupCommand()
@@ -46,7 +47,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
     public override async Task<bool> Execute(SetupInput input)
     {
         var claudeRoot = input.ClaudeDirFlag
-                         ?? Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")
+                         ?? Environment.GetEnvironmentVariable(ClaudeFileSessionSource.ConfigDirVariable)
                          ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
 
         var repository = input.NoRepoFlag || input.UninstallFlag
@@ -157,7 +158,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         if (report.Changed && !options.DryRun)
         {
             output.WriteLine(options.Uninstall
-                ? "Restart Claude Code to drop the server it already loaded."
+                ? "Restart Claude Code to drop the hooks and the server it already loaded."
                 : $"Recorded what was written in {ClaudeSetup.ManifestPath(options.ClaudeRoot)}, so setup can upgrade it and --uninstall can take it back.");
         }
 
@@ -216,7 +217,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
                 output.WriteLine($"This setup points at {probe.CoordinationUrl}, so start it there with ASPNETCORE_URLS, and name it in");
                 output.WriteLine($"BOBCAT_MONITOR_URL for runs to reach it. See {AboutEndpoints.Docs}/guide/configuration#ports");
             }
-            output.WriteLine("Until it answers, the MCP server shows as failed in Claude Code.");
+            output.WriteLine("Until it answers, the hooks are quiet (each one fails at once and says nothing) and the MCP server shows as failed in Claude Code.");
         }
 
         output.WriteLine();
@@ -229,8 +230,8 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         output.WriteLine("Next:");
         var step = 1;
         if (!probe.Coordination) output.WriteLine($"  {step++}. Start the server: critterstack");
-        output.WriteLine($"  {step++}. Restart Claude Code in this repository so it reads .mcp.json, and approve the \"{ClaudeSetup.ServerName}\" MCP server when it asks.");
-        output.WriteLine($"  {step++}. Open {options.CoordinationUrl} for the ready board, plans and memories.");
+        output.WriteLine($"  {step++}. Restart Claude Code in this repository so it reads the new hooks and .mcp.json, and approve the \"{ClaudeSetup.ServerName}\" MCP server when it asks.");
+        output.WriteLine($"  {step++}. Open {options.CoordinationUrl} for the ready board, plans, agents and memories.");
         output.WriteLine($"  {step}. Point your agent at a plan: {AboutEndpoints.Docs}/guide/first-agent");
         output.WriteLine();
         output.WriteLine("Run setup again after an upgrade; it changes only what it wrote. critterstack setup --uninstall takes it back out.");

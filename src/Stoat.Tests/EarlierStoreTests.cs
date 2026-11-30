@@ -260,7 +260,9 @@ public class EarlierStoreTests
                 new SessionOpenedPullRequest("old-session", "https://github.com/JasperFx/x/pull/1", at.AddMinutes(2)),
                 new SessionEnded("old-session", "exit", at.AddMinutes(3)));
             session.Events.StartStream<AgentSessionState>("session/old-session",
-                new AgentSessionObserved(JsonSerializer.SerializeToElement(new { sessionId = "old-session", state = "running" })));
+                // Written while this event's observation was plain JSON (between the cuts and critterstack#17); the fixture holds that.
+                new AgentSessionObserved(JsonSerializer.Deserialize<AgentSessionObservation>("""{ "sessionId": "old-session", "state": "running" }""",
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web))!));
             await session.SaveChangesAsync(ct);
         }
     }

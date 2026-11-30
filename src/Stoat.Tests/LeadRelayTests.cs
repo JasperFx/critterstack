@@ -112,7 +112,7 @@ public class LeadRelayTests : IAsyncLifetime
 
         var stores = await _host.Reader.LoadAsync(ct);
         LeadRelay.WhyNot(await document(), Plan, LeadAgent, Lead, Person, ["fix"], stores, DateTimeOffset.UtcNow)
-            .ShouldNotBeNull().ShouldContain("has not heard from session lead-session lately");
+            .ShouldNotBeNull().ShouldContain("nor has heard from it lately");
 
         // Its relay is itself a call from the lead, so it is heard and the relay stands.
         parse(await approve()).TryGetProperty("error", out _).ShouldBeFalse();

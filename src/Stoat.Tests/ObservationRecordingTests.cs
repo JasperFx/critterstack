@@ -11,6 +11,7 @@ using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 using Wolverine.Tracking;
 
 namespace Stoat.Tests;
@@ -30,6 +31,15 @@ public class ObservationRecordingTests : IAsyncLifetime
 
     private static GitHubObservation issue(string @ref, string state, string title = "t")
         => new(@ref, "issue", state, title, [], [], [], false, DateTimeOffset.UtcNow);
+
+    // StartedAt is fixed because it IS fixed: it comes from the session file, and a sweep that saw
+    // it move would be looking at a different process.
+    private static readonly DateTimeOffset SessionStart = new(2026, 8, 28, 9, 0, 0, TimeSpan.Zero);
+
+    private static AgentSessionObservation observedSession(
+        string id, string state, string? cause = null, DateTimeOffset? activity = null)
+        => new(id, "a session", "/code/bobcat", "/code/bobcat", "bobcat", true, "main", 100, "2.1.238", "cli",
+            state, cause, SessionStart, activity ?? DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow);
 
     private Task<ObservationStores> snapshot() => _host.Reader.LoadAsync(TestContext.Current.CancellationToken);
 
@@ -256,6 +266,7 @@ public class ObservationRecordingTests : IAsyncLifetime
         await _host.Recorder.RecordAsync(new NuGetObservation("nuget.org", "X", ["1.0.0"], null, DateTimeOffset.UtcNow), ct);
         await _host.Recorder.RecordAsync(new PackagePin("o/r", "X", "1.0.0", "Directory.Packages.props", DateTimeOffset.UtcNow), ct);
         await _host.Recorder.RecordAsync(new BobcatObservation([], null, DateTimeOffset.UtcNow), ct);
+        await _host.Recorder.RecordAsync(observedSession("s1", SessionStates.Running), ct);
         await _host.Recorder.CaptureBaselineAsync("p", "n", "1.0.0", ct);
         await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode("p/n", "p", "n", "a", TimeSpan.FromMinutes(1)), ct);
         await _host.Bus.InvokeAsync<ReportResult>(new ReportNode("p/n", "a", "note", TimeSpan.FromMinutes(1)), ct);
@@ -274,14 +285,20 @@ public class ObservationRecordingTests : IAsyncLifetime
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new RegisterRepository("o/gated", null, null, "a"), ct);
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new DeclareRepositoryGate("o/gated", "CommitGate", "./build.sh CommitGate", null, null, "a"), ct);
         await _host.Bus.InvokeAsync<RepositoryCommandResult>(new RetractRepositoryGate("o/gated", "CommitGate", "a"), ct);
+        // 's declarations — asserted, leased, and appended explicitly like claims.
+        await _host.Bus.InvokeAsync<DeclarationResult>(new DeclareAgent("d1", "a", "host", null, null, null, null, "x", TimeSpan.FromMinutes(1)), ct);
+        await _host.Bus.InvokeAsync<DeclarationResult>(new ReportAgentActivity("d1", "a", "y", TimeSpan.FromMinutes(1)), ct);
+        await _host.Bus.InvokeAsync<DeclarationResult>(new DepartAgent("d1", "a", null), ct);
 
         Type[] commands =
         [
             typeof(RecordGitHubObservation), typeof(RecordPackageFeedObservation),
             typeof(RecordPackagePinObservation), typeof(RecordBobcatRunsObservation),
+            typeof(RecordAgentSessionObservation),
             typeof(CapturePublishBaseline), typeof(ClaimNode), typeof(ReportNode), typeof(ReleaseNode),
             typeof(RecordMemory), typeof(ReviseMemory), typeof(RefileMemory), typeof(LinkMemories),
             typeof(ArchiveMemory), typeof(RestoreMemory),
+            typeof(DeclareAgent), typeof(ReportAgentActivity), typeof(DepartAgent),
             typeof(DeclareClaimSteps), typeof(ReportClaimStep), typeof(DeclareRepositoryGate), typeof(RetractRepositoryGate)
         ];
 
@@ -297,14 +314,48 @@ public class ObservationRecordingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_claim_keeps_the_session_its_claimant_named()
+    public async Task a_session_transition_is_news_but_the_activity_clock_ticking_is_not()
     {
         var ct = TestContext.Current.CancellationToken;
+
+        (await _host.Recorder.RecordAsync(observedSession("s1", SessionStates.Running), ct)).ShouldBeTrue();
+
+        // Same state, later activity: exactly the case that would otherwise append a row every few
+        // seconds for every open terminal on the box.
+        (await _host.Recorder.RecordAsync(
+            observedSession("s1", SessionStates.Running, activity: DateTimeOffset.UtcNow.AddMinutes(1)), ct))
+            .ShouldBeFalse();
+
+        (await _host.Recorder.RecordAsync(
+            observedSession("s1", SessionStates.Stopped, StopCauses.KilledMidTurn), ct)).ShouldBeTrue();
+
+        await using var session = _host.Store.QuerySession();
+        var events = await session.Events.FetchStreamAsync(AgentSessionState.KeyFor("s1"), token: ct);
+        events.Count.ShouldBe(2);
+
+        var latest = (await snapshot()).Sessions.Find("s1")!;
+        latest.State.ShouldBe(SessionStates.Stopped);
+        latest.StopCause.ShouldBe(StopCauses.KilledMidTurn);
+    }
+
+    [Fact]
+    public async Task a_claim_naming_a_session_survives_the_round_trip_and_reaches_the_roster()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        await _host.Recorder.RecordAsync(
+            observedSession("s1", SessionStates.Stopped, StopCauses.UserInterrupted), ct);
 
         await _host.Bus.InvokeAsync<ClaimResult>(
             new ClaimNode("work/parser", "work", "parser", "agent-a", TimeSpan.FromMinutes(30), "s1"), ct);
 
-        (await snapshot()).Claims.Find("work", "parser")!.Session.ShouldBe("s1");
+        var stores = await snapshot();
+        stores.Claims.Find("work", "parser")!.Session.ShouldBe("s1");
+
+        var view = AgentRoster.Find(new PlanRegistry([]), stores, "s1")!;
+        var held = view.Claims.ShouldHaveSingleItem();
+        held.Health.ShouldBe(ClaimHealth.Orphaned);
+        held.Reason.ShouldContain("stopped by a user");
     }
 
     [Fact]

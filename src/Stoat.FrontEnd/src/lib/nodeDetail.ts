@@ -51,6 +51,8 @@ export interface NodeRunDetail {
   progress: import('@/lib/gateProgress').LiveRunProgress | null
   /** The run on the composed console, on this origin. */
   href: string
+  /** The agent session that started the run (Bobcat stamps it), whose page it links back to (critterstack#17). */
+  session?: string | null
 }
 
 /** A node's run as a run card names it: the suite, then the step and unit it ran for. */

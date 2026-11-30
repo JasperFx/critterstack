@@ -329,4 +329,12 @@ public class PlanTimelineTests
 
         PlanTimeline.Build(withRuns([compacted, changed(6, elsewhere)])).ShouldBeEmpty();
     }
+
+    [Fact]
+    public void a_run_line_names_the_session_that_started_the_run()
+    {
+        var entries = PlanTimeline.Build(withRuns([changed(6, bobcat("p/core", false) with { Session = "sess-7" })]));
+
+        entries.ShouldHaveSingleItem().Session.ShouldBe("sess-7");
+    }
 }

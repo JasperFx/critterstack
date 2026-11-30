@@ -53,7 +53,8 @@ public sealed class LocalRunsClient : IBobcatRunsClient
             r.Failed,
             r.PassedOnRetry,
             r.Indeterminate,
-            SpecOutcomes.AcceptanceFailingCount(r));
+            SpecOutcomes.AcceptanceFailingCount(r),
+            r.Session);
 
     public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
         => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios

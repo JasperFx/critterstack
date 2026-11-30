@@ -263,8 +263,8 @@ public static class ClaimHandler
     /// </summary>
     /// <remarks>
     /// ⚠️ Nothing here moves a node's derived status, and nothing ever should: "an agent saying 'built
-    /// it' moves no status; green specs do". Steps are a progress indicator for a person reading the
-    /// repository lanes, never a second, softer definition of done competing with the evidence.
+    /// it' moves no status; green specs do". Steps are a progress indicator for a person watching the
+    /// roster, never a second, softer definition of done competing with the evidence.
     /// </remarks>
     public static ClaimStepsResult Handle(
         DeclareClaimSteps command,
@@ -354,7 +354,7 @@ public static class ClaimHandler
         }
 
         var needs = command.Needs ?? QuestionRouting.DefaultNeeds(
-            (await plans.LoadAsync(ct)).Find(claim.Plan)?.Document?.Lead, (await observations.LoadAsync(ct)).Leads);
+            (await plans.LoadAsync(ct)).Find(claim.Plan)?.Document?.Lead, await observations.LoadAsync(ct));
         var asked = new QuestionAsked(Guid.NewGuid().ToString("N")[..12], command.Text.Trim(), options.Count > 0 ? options : null,
             command.Agent, command.Session, now, needs, string.IsNullOrWhiteSpace(command.Recommended) ? null : command.Recommended.Trim());
         stream.AppendOne(asked);
@@ -453,16 +453,16 @@ public static class ClaimHandler
     }
 
     /// <summary>Why <paramref name="session"/> may not act as the plan's lead, or null when it may: it must BE the plan's
-    /// lead, and it must be heard from lately.</summary>
+    /// lead, and alive: the probe sees its session alive, or it was heard from lately.</summary>
     private static async Task<string?> leadProblem(
         string plan, string session, IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
         var lead = (await plans.LoadAsync(ct)).Find(plan)?.Document?.Lead;
         if (lead is null) return $"plan '{plan}' has no lead — only its lead answers over MCP (lead_plan)";
         if (lead.Session != session) return $"plan '{plan}' is led by {lead.Agent} (session {lead.Session}) — only its lead answers over MCP";
-        return QuestionRouting.IsLive(lead, (await observations.LoadAsync(ct)).Leads)
+        return QuestionRouting.IsLive(lead, await observations.LoadAsync(ct))
             ? null
-            : $"critterstack has not heard from the lead's session {session} lately, so its questions are a person's now";
+            : $"critterstack neither sees the lead's session {session} alive nor has heard from it lately, so its questions are a person's now";
     }
 
     private static string? holderProblem(NodeClaim? claim, string agent, DateTimeOffset now)

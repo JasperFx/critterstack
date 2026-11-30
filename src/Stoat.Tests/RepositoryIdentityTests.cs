@@ -7,6 +7,7 @@ using Stoat.Coordination.Runs;
 using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Repositories;
+using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -153,6 +154,43 @@ public class RepositoryIdentityConsumerTests : IDisposable
     private sealed class FixedIdentity(Dictionary<string, string> slugs) : IRepositoryIdentity
     {
         public string? SlugFor(string? path) => path is not null && slugs.TryGetValue(path, out var slug) ? slug : null;
+    }
+
+    private static AgentSessionObservation session(string id, string folder, string? repository) =>
+        new(id, "agent", $"/code/{folder}", $"/code/{folder}", folder, true, "main", 1, "2.1.0", "cli",
+            SessionStates.Running, null, Now.AddHours(-1), Now, [], Now, Repository: repository);
+
+    private static NodeClaim claim() => new()
+    {
+        Id = NodeClaim.KeyFor("p", "n"), Plan = "p", NodeId = "n", Agent = "a", ClaimedAt = Now, ExpiresAt = Now.AddYears(5)
+    };
+
+    [Fact]
+    public void a_session_in_a_worktree_is_found_by_its_repository_whatever_the_folder_is_called()
+    {
+        var sessions = new AgentSessionCache([session("s-1", "pkg-table", "JasperFx/bobcat")]);
+
+        var link = sessions.FindFor(claim(), "JasperFx/bobcat").ShouldNotBeNull();
+        link.Session.SessionId.ShouldBe("s-1");
+        link.Link.ShouldBe(AgentSessionCache.LinkedByTree);
+    }
+
+    [Fact]
+    public void a_known_repository_outranks_a_folder_that_merely_shares_the_name()
+    {
+        // A fork checked out as "bobcat" is not JasperFx/bobcat. The folder heuristic would have
+        // claimed it; the remote says otherwise, and the remote wins.
+        var sessions = new AgentSessionCache([session("s-fork", "bobcat", "someone/bobcat")]);
+
+        sessions.FindFor(claim(), "JasperFx/bobcat").ShouldBeNull();
+    }
+
+    [Fact]
+    public void the_folder_name_is_still_the_fallback_for_a_session_whose_remote_could_not_be_read()
+    {
+        var sessions = new AgentSessionCache([session("s-old", "bobcat", repository: null)]);
+
+        sessions.FindFor(claim(), "JasperFx/bobcat").ShouldNotBeNull().Session.SessionId.ShouldBe("s-old");
     }
 
     [Fact]

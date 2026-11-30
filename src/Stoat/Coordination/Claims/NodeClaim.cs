@@ -8,8 +8,9 @@ namespace Stoat.Coordination.Claims;
 
 /// <summary>An agent took (or re-took, after a release or expiry) the node.</summary>
 /// <param name="Session">The Claude Code session id the agent claimed from, when it said —
-/// <c>CLAUDE_CODE_SESSION_ID</c>, passed through <c>claim_node</c>. Optional, and kept as the claimant said it.</param>
-/// <param name="Where"><c>cloud</c> for an agent running in the cloud; null for a local one.</param>
+/// <c>CLAUDE_CODE_SESSION_ID</c>, passed through <c>claim_node</c>. Optional, and kept as the claimant said it; the roster also
+/// uses it to find the observed session behind the claim, and falls back to matching the session's repository, saying it inferred.</param>
+/// <param name="Where"><c>cloud</c> for an agent running in the cloud, which no session probe on this box can see; null for a local one.</param>
 /// <param name="Link">Where a person watches the agent: a cloud session's page. Asserted, shown as a link.</param>
 public record NodeClaimed(
     string Plan, string NodeId, string Agent, DateTimeOffset At, DateTimeOffset ExpiresAt, string? Session = null,
@@ -192,7 +193,8 @@ public class NodeClaim
     /// <summary>The latest report_node note — the agent's own word, clearly asserted.</summary>
     public string? Note { get; set; }
 
-    /// <summary>The Claude Code session that claimed it, when the agent named one: a plain string, as said.</summary>
+    /// <summary>The Claude Code session that claimed it, when the agent named one. What the
+    /// roster's strong correlation joins on.</summary>
     public string? Session { get; set; }
 
     public bool Released { get; set; }

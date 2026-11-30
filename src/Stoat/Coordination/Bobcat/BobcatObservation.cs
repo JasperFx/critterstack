@@ -9,7 +9,10 @@ namespace Stoat.Coordination.Bobcat;
 /// and Stoat is BSL, and the wire shape is the contract between them, exactly as it already is
 /// between Bobcat's test publisher and Bobcat's own viewer. <c>AcceptanceFailing</c> (bobcat#545)
 /// is the run's count of Acceptance specs not yet passing: never a failure and never why a
-/// run exits non-zero, so a gate reads the exit code as before and only names the count.
+/// run exits non-zero, so a gate reads the exit code as before and only names the count. <c>Session</c> is the agent session that
+/// started the run (Bobcat stamps <c>CLAUDE_CODE_SESSION_ID</c> on <c>run_started</c>, bobcat#389): an observed fact that never
+/// changes, and what ties a run to its session's page (critterstack#17). Null from a run nobody's session started, and in events
+/// recorded before it was kept.
 /// </summary>
 public record BobcatRun(
     Guid RunId,
@@ -25,7 +28,8 @@ public record BobcatRun(
     int? Failed,
     int? PassedOnRetry,
     int? Indeterminate,
-    int? AcceptanceFailing = null)
+    int? AcceptanceFailing = null,
+    string? Session = null)
 {
     /// <summary>
     /// The run as a fact Stoat records: unchanged once it has finished or been orphaned, and with

@@ -4,9 +4,17 @@
  * goes next.
  */
 
-/** An agent is ON this card right now: a live claim (its holder renews the lease) or an observed run. */
-export function isWorked(node: { claimedBy: string | null; status: string }): boolean {
-  return node.claimedBy !== null || node.status === 'running'
+/**
+ * Whether a claim is someone at work: a live claim the session probe does not see stalled or orphaned (critterstack#17). A claim
+ * the probe cannot see (unlinked, a cloud agent's) counts by its lease. The server's `ClaimHealth.IsWorking`, the same rule.
+ */
+export function claimIsWorking(node: { claimedBy: string | null; claimHealth?: string | null }): boolean {
+  return node.claimedBy !== null && node.claimHealth !== 'stalled' && node.claimHealth !== 'orphaned'
+}
+
+/** An agent is ON this card right now: a claim someone is working, or an observed run. */
+export function isWorked(node: { claimedBy: string | null; claimHealth?: string | null; status: string }): boolean {
+  return claimIsWorking(node) || node.status === 'running'
 }
 
 /**
@@ -34,15 +42,16 @@ export function nextWorked(order: readonly string[], worked: ReadonlySet<string>
 }
 
 /**
- * A failed card an agent is still on: its claim is live, so the failure is the agent's work in progress, not a
- * verdict anyone else should act on. Presentation only — the derived status stays `failed`.
+ * A failed card an agent is still on: its claim is someone at work, so the failure is the agent's work in progress, not a
+ * verdict anyone else should act on. Presentation only — the derived status stays `failed`, and a claim the probe sees stalled
+ * or orphaned never softens it.
  */
-export function isFailingInProgress(node: { claimedBy: string | null; status: string }): boolean {
-  return node.status === 'failed' && node.claimedBy !== null
+export function isFailingInProgress(node: { claimedBy: string | null; claimHealth?: string | null; status: string }): boolean {
+  return node.status === 'failed' && claimIsWorking(node)
 }
 
 /** The word on the card: `failing` while an agent is still on a failed node, else the derived status. */
-export function shownStatus(node: { claimedBy: string | null; status: string }): string {
+export function shownStatus(node: { claimedBy: string | null; claimHealth?: string | null; status: string }): string {
   return isFailingInProgress(node) ? 'failing' : node.status
 }
 
@@ -69,6 +78,7 @@ export function showsReady(node: { claimedBy: string | null; ready: boolean }): 
 /** The card's detail line, saying so while an agent is still on a failed node. */
 export function shownDetail(node: {
   claimedBy: string | null
+  claimHealth?: string | null
   status: string
   note?: string | null
   detail?: string | null

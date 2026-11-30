@@ -126,7 +126,7 @@ public static class PlanNeeds
         add(NodeNeeds.Bind, "Bind an issue", owing(NodeNeeds.Bind)
             .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
 
-        var working = own.Any(x => x.ClaimedBy is not null) || own.Any(x => x.Status == "running");
+        var working = own.Any(x => x.ClaimHealth == Sessions.ClaimHealth.Held) || own.Any(x => x.Status == "running");
         var waiting = own.Any(x => x.Ready && x.Status != "done");
 
         if (actions.Count == 0 && (working || !waiting)) return null;

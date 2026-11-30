@@ -342,7 +342,8 @@ async function answer(): Promise<void> {
             {{ detail.claim.live ? 'holds it' : detail.claim.released ? 'released it' : 'held it (lease lapsed)' }}, claimed {{ when(detail.claim.claimedAt) }}
           </span>
           <span v-if="leaseWords(detail.claim.expiresAt, detail.claim.live, now)" class="bm-nd-muted" data-test="lease" :title="exactly(detail.claim.expiresAt)">· {{ leaseWords(detail.claim.expiresAt, detail.claim.live, now) }}</span>
-          <span v-if="detail.claim.session" class="bm-nd-session">session {{ detail.claim.session }}</span>
+          <span v-if="node.claimHealth" class="bm-nd-health" :class="`is-${node.claimHealth}`" :title="node.claimHealthReason ?? ''">{{ node.claimHealth }}</span>
+          <router-link v-if="detail.claim.session" :to="{ name: 'agent', params: { sessionId: detail.claim.session } }" class="bm-nd-session">session {{ detail.claim.session }}</router-link>
           <div v-if="detail.claim.note" class="bm-nd-report" data-test="report">“{{ detail.claim.note }}”</div>
           <ul v-if="detail.claim.steps.length" class="bm-nd-list">
             <li v-for="step in detail.claim.steps" :key="step.id" :class="`is-${step.state}`" data-test="claim-step">{{ step.title }}: {{ step.state }}<span v-if="step.note"> — {{ step.note }}</span><span v-if="step.runTag" class="bm-nd-muted"> · runs tagged <code>{{ step.runTag }}</code></span></li>
@@ -437,6 +438,7 @@ async function answer(): Promise<void> {
               <a :href="nodeRun(run).href" target="_blank" rel="noopener">{{ nodeRun(run).words }}</a>
               <span v-if="run.startedAt" class="bm-nd-muted" :title="exactly(run.startedAt)"> · started {{ when(run.startedAt) }}</span>
               <span v-if="nodeRun(run).duration" class="bm-nd-muted"> · {{ nodeRun(run).duration }}</span>
+              <router-link v-if="run.session" :to="{ name: 'agent', params: { sessionId: run.session } }" class="bm-nd-session" data-test="run-session">· session {{ run.session }}</router-link>
             </div>
             <GateProgressBar v-if="nodeRunBar(run)" :progress="nodeRunBar(run)!" :now="now" />
           </li>
@@ -711,9 +713,14 @@ async function answer(): Promise<void> {
   color: var(--stoat-neutral-300);
 }
 
+.bm-nd-health.is-stalled,
+.bm-nd-health.is-orphaned {
+  color: var(--bm-state-retrying);
+}
+
 .bm-nd-session {
   font-size: 12px;
-  color: var(--stoat-neutral-400);
+  color: var(--bm-link);
 }
 
 .bm-nd-list {

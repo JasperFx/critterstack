@@ -16,14 +16,15 @@ From the repository the agent works in, once:
 critterstack setup
 ```
 
-That writes the critterstack MCP server into the repository's `.mcp.json`, merged into what is there, and
-tells you whether a server answers. It installs no Claude Code hooks, and takes out any an earlier
-setup wrote. See
+That writes the critterstack MCP server into the repository's `.mcp.json` and the session hooks into
+`~/.claude/settings.json`, merged into what is there, and tells you whether a server answers. The hooks only
+report what a session does (a prompt waiting on you, how it ended, its commits and pull requests); none prints anything
+into the session. See
 [Installation](/guide/installation#what-critterstack-setup-writes) for what it changes and the flags, and
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 79 tools:
+critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 84 tools:
 
 ```
 http://localhost:5525/api/mcp
@@ -108,8 +109,8 @@ session that dies without releasing does not hold a node forever, and nothing ha
 
 `get_node(slug: "critter-parity", id: "fisher-1-10")` is the node zoomed in: its brief, the latest claim, people's notes, what it waits on and
 unblocks, and with `includeGitHub: true` the issue's text and each PR's failing checks. Read it before
-starting, and before picking up a node another session held (its notes and the plan's Activity say
-what was done).
+starting, and before picking up a node another session held (`session_journal` says what that
+session did).
 
 **When a decision is a person's, ask instead of guessing:**
 
@@ -193,13 +194,29 @@ A memory is scoped (to this session, a plan, a repository, or everything) and ca
 refiled to a different scope once it turns out to be about something broader, or archived. The
 point is that the *next* session's `recall` finds it.
 
+## 9. Let Claude Code keep the journal
+
+A session's journal (`session_journal`, and the agent page) is what it did: when it started and
+ended and why, what it claimed, what it decided, what it ran, what it committed and which pull
+requests it opened, and the Bobcat runs it started. Most of that critterstack already has. The commits, the pull
+requests, and why a session started or ended come from Claude Code's own hooks, posted to critterstack as they are, and
+`critterstack setup` installed them in step 1. A run is the session's when Bobcat stamped it with the session
+(`CLAUDE_CODE_SESSION_ID`, which Bobcat reads on its own), when it is tagged for a node the session holds, or, said as
+a guess, when it ran in the session's checkout.
+
+Each is fire-and-forget: with critterstack down, `curl` fails at once and `|| true` keeps the hook
+quiet. A commit is read off what `git commit` *printed*, so one that commits nothing records
+nothing; a pull request is the URL `gh pr create` printed. Nothing else a hook sends is kept.
+Nothing of the transcript is captured: this is metadata, on purpose.
+
 ## No MCP client?
 
 Every step above has an HTTP twin — `GET /api/plans/ready`, then
 `POST /api/plans/{slug}/nodes/{id}/claim|report|release`. See the [REST API](/reference/rest-api).
 
-Pass `session` (your `$CLAUDE_CODE_SESSION_ID`) when you claim if you have one: the claim keeps it
-as you said it.
+Pass `session` (your `$CLAUDE_CODE_SESSION_ID`) when you claim: it is what lets the
+[agent roster](/reference/rest-api#the-agent-roster) tell a stalled claim from a held one instead
+of leaving it `unlinked`.
 
 ## The configuration setup writes
 
@@ -220,11 +237,50 @@ The MCP server, in `.mcp.json` at the repository root:
 }
 ```
 
+The hooks, in `~/.claude/settings.json`. The two **sidecars** write Claude Code's own hook payload
+to `~/.claude/critterstack/hooks/`, which is how the agent roster tells an agent waiting on a permission
+prompt from one that is thinking (on a Claude Code older than the session files that say so), and a
+person closing a session from a crash. The three **journal** hooks post the payload to critterstack, and print
+nothing into the session:
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      { "hooks": [ { "type": "command",
+          "command": "mkdir -p ~/.claude/critterstack/hooks && cat > ~/.claude/critterstack/hooks/$CLAUDE_CODE_SESSION_ID.json" } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command",
+          "command": "mkdir -p ~/.claude/critterstack/hooks && cat > ~/.claude/critterstack/hooks/$CLAUDE_CODE_SESSION_ID.json" } ] },
+      { "hooks": [ { "type": "command",
+          "command": "curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://localhost:5525/api/agents/hooks || true" } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command",
+          "command": "curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://localhost:5525/api/agents/hooks || true" } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Bash",
+        "hooks": [ { "type": "command",
+          "command": "curl -s -m 2 -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://localhost:5525/api/agents/hooks || true" } ] }
+    ]
+  }
+}
+```
+
+No hook tells a session anything: critterstack watches what sessions do and never steers one. An earlier Stoat's setup also
+installed a `SessionStart` hook that printed a repository's ready work into a starting session; `critterstack setup` takes it
+out, by its record.
+
+With `CLAUDE_CONFIG_DIR` set, setup writes the sidecar path under that folder instead, since
+that is where the server reads them.
+
 ## Next steps
 
-- [MCP tool reference](/reference/mcp-tools) — all 79, by area
+- [MCP tool reference](/reference/mcp-tools) — all 84, by area
 - [Plans and nodes](/guide/plans) — what a plan is and how to author one
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — this loop across a whole plan, with a lead
 - [Gates](/guide/gates) — running a gate, and what it records
-- [REST API](/reference/rest-api) — the work loop over HTTP
+- [REST API](/reference/rest-api) — the agent roster, and the work loop over HTTP
 - [Configuration](/guide/configuration)

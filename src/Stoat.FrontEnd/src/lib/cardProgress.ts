@@ -45,6 +45,14 @@ export function gateRow(node: NodeStatus, progress: GateProgress | null): boolea
   return node.kind === 'test-run-gate' && (!!node.steps?.length || progress !== null || failureChip(node) !== null)
 }
 
+/**
+ * Only the two claim states worth interrupting someone over get a badge. "held" is the normal case and "unlinked" is what
+ * every claim looked like before the session poller existed: neither is news.
+ */
+export function claimAlarm(node: NodeStatus): string | null {
+  return node.claimHealth === 'stalled' || node.claimHealth === 'orphaned' ? node.claimHealth : null
+}
+
 /** A moment as the page's lines say it: "Nov 12, 09:30". */
 export function historyWhen(at: string): string {
   return new Date(at).toLocaleString(undefined, {

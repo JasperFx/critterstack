@@ -8,8 +8,8 @@ using Wolverine.Http;
 namespace Stoat.Coordination;
 
 // REST bodies for the work loop. Every one carries `agent` because a claim is somebody's;
-// `session` is the Claude Code session id ($CLAUDE_CODE_SESSION_ID), kept on the claim as the
-// claimant said it; leaseMinutes defaults to the claim model's 30 and clamps to 240.
+// `session` is the Claude Code session id ($CLAUDE_CODE_SESSION_ID) that makes a dead claim
+// explainable on the roster; leaseMinutes defaults to the claim model's 30 and clamps to 240.
 
 /// <param name="Where"><c>cloud</c> for a cloud agent, whose lease it renews itself through <c>report</c>.</param>
 /// <param name="Link">A cloud agent's session page, shown on the card.</param>

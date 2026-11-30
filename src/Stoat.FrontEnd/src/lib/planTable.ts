@@ -9,12 +9,12 @@ import { isWorked } from '@/lib/cardMotion'
 export type TableGroup = 'attention' | 'active' | 'rest'
 
 export const TABLE_GROUPS: { key: TableGroup; label: string; title: string }[] = [
-  { key: 'attention', label: 'Needs you or stuck', title: 'A go-ahead, a merge, a partial, a question, a failed gate or a hold' },
+  { key: 'attention', label: 'Needs you or stuck', title: 'A go-ahead, a merge, a partial, a question, a failed gate, a stalled claim or a hold' },
   { key: 'active', label: 'Being worked', title: 'Claimed, running, or with a PR open' },
   { key: 'rest', label: 'Everything else', title: 'Waiting and done, in band order' },
 ]
 
-type Grouped = Pick<NodeStatus, 'stance' | 'needs' | 'question' | 'status' | 'claimedBy' | 'prs' | 'openPrs' | 'kind' | 'checks' | 'landing'>
+type Grouped = Pick<NodeStatus, 'stance' | 'needs' | 'question' | 'status' | 'claimedBy' | 'prs' | 'openPrs' | 'claimHealth' | 'kind' | 'checks' | 'landing'>
 
 export function tableGroupOf(node: Grouped): TableGroup {
   if (node.stance === 'you' || node.stance === 'broken' || node.stance === 'held') return 'attention'
