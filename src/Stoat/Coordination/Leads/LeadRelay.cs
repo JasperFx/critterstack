@@ -34,7 +34,7 @@ public static class LeadRelay
         if (lead.Session != session.Trim())
             return $"plan '{plan}' is led by {lead.Agent} (session {lead.Session}), not you: only the plan's live lead relays a person's decision";
         if (!QuestionRouting.IsLive(lead, stores.Leads))
-            return $"Stoat has not heard from session {lead.Session} lately, so it cannot act as the plan's lead: a person does this from the plan page";
+            return $"critterstack has not heard from session {lead.Session} lately, so it cannot act as the plan's lead: a person does this from the plan page";
 
         foreach (var node in nodes)
         {

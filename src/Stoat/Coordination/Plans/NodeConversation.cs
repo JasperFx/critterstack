@@ -99,7 +99,7 @@ public static class ConversationEndpoints
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Text)) return Results.BadRequest(new { errors = new[] { "a reply needs some text" } });
-        var by = string.IsNullOrWhiteSpace(request.By) ? "stoat-ui" : request.By.Trim();
+        var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var registered = (await plans.LoadAsync(ct)).Find(slug);
         if (registered?.Document?.FindNode(id) is null) return Results.NotFound(new { errors = new[] { $"plan '{slug}' has no node '{id}'" } });

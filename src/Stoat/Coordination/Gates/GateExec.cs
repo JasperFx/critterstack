@@ -261,7 +261,7 @@ public static class GateExec
                             ?? options.Env?.FirstOrDefault(x => isRunTag(x.Key)).Value;
                 foreach (var name in start.Environment.Keys.Where(isRunTag).ToList()) start.Environment.Remove(name);
                 if (inner is not null && inner != tag)
-                    await log.WriteLineAsync($"critterstack gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag Stoat stamps");
+                    await log.WriteLineAsync($"critterstack gate exec: {what} set {RunTag.Variable}={inner}; replaced with {tag}, the tag critterstack stamps");
                 start.Environment[RunTag.Variable] = tag;
 
                 // ...and reaches Stoat's own run receiver as well as wherever it already published (stoat#128):
@@ -402,13 +402,13 @@ public static class GateExec
 
             var said = await response.Content.ReadAsStringAsync();
             await log.WriteLineAsync(
-                $"critterstack gate exec: Stoat refused the evidence for {gate} ({(int)response.StatusCode}): {said} — the command's result stands, but this gate will not see it");
+                $"critterstack gate exec: critterstack refused the evidence for {gate} ({(int)response.StatusCode}): {said} — the command's result stands, but this gate will not see it");
             return false;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
             await log.WriteLineAsync(
-                $"critterstack gate exec: could not reach Stoat at {http.BaseAddress} ({e.Message}) — the command's result stands, but {gate} will not see it");
+                $"critterstack gate exec: could not reach critterstack at {http.BaseAddress} ({e.Message}) — the command's result stands, but {gate} will not see it");
             return false;
         }
     }

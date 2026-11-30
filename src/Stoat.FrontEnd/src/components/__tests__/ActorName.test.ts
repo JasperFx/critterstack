@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ActorName from '../ActorName.vue'
-import { currentActor } from '@/lib/actor'
+import { currentActor, isAnonymous } from '@/lib/actor'
 
 /** The docs walkthrough (2026-10-27): the name every control records is set once, in the topbar. */
 describe('ActorName', () => {
@@ -15,7 +15,7 @@ describe('ActorName', () => {
     expect(localStorage.getItem('stoat.by')).toBe('jeremy')
   })
 
-  it('shows a name the memories screen set before, and stoat-ui is never shown as a name', async () => {
+  it('shows a name the memories screen set before, and the anonymous name is never shown as a name', async () => {
     localStorage.setItem('stoat.memories.by', 'babu')
     const before = mount(ActorName)
     await flushPromises()
@@ -25,6 +25,12 @@ describe('ActorName', () => {
     const nobody = mount(ActorName)
     await flushPromises()
     expect(nobody.findComponent({ name: 'ElInput' }).props('modelValue')).toBe('')
-    expect(currentActor()).toBe('stoat-ui')
+    expect(currentActor()).toBe('critterstack-ui')
+  })
+
+  it('never shows the anonymous name an earlier Stoat recorded either', () => {
+    expect(isAnonymous('critterstack-ui')).toBe(true)
+    expect(isAnonymous('stoat-ui')).toBe(true)
+    expect(isAnonymous('jeremy')).toBe(false)
   })
 })

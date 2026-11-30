@@ -462,7 +462,7 @@ public static class ClaimHandler
         if (lead.Session != session) return $"plan '{plan}' is led by {lead.Agent} (session {lead.Session}) — only its lead answers over MCP";
         return QuestionRouting.IsLive(lead, (await observations.LoadAsync(ct)).Leads)
             ? null
-            : $"Stoat has not heard from the lead's session {session} lately, so its questions are a person's now";
+            : $"critterstack has not heard from the lead's session {session} lately, so its questions are a person's now";
     }
 
     private static string? holderProblem(NodeClaim? claim, string agent, DateTimeOffset now)

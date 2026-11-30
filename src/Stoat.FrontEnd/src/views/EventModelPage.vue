@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
       description="No Event Model has been published yet."
     >
       <p class="bm-em-hint">
-        The canvas lives in <code>bobcat ui</code> on 5525. To give Stoat a model too, push one to its
+        The canvas lives in <code>bobcat ui</code> on 5525. To give critterstack a model too, push one to its
         run receiver with
         <code>curl -X PUT --data @event-model.json http://localhost:5527/api/event-model</code>
         — the file Wolverine's <code>event-model</code> export writes — or let a Bobcat spec run whose

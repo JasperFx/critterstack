@@ -69,7 +69,7 @@ describe('ArchivedPlans', () => {
 
     const purge = requests.find((r) => r.url === '/api/plans/old-epic/purge')!
     expect(purge.init?.method).toBe('POST')
-    expect(JSON.parse(purge.init?.body as string)).toEqual({ confirm: 'old-epic', by: 'stoat-ui' })
+    expect(JSON.parse(purge.init?.body as string)).toEqual({ confirm: 'old-epic', by: 'critterstack-ui' })
     expect(view.findAll('.bm-archived-row')).toHaveLength(0)
   })
 

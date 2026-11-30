@@ -745,7 +745,7 @@ async function toggleMergePolicy(node: NodeStatus): Promise<void> {
 async function allowAsserted(node: NodeStatus): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      `An agent's own word that '${node.id}' passed will then be enough to mark it done. Stoat will show it as asserted, never as observed.`,
+      `An agent's own word that '${node.id}' passed will then be enough to mark it done. critterstack will show it as asserted, never as observed.`,
       'Allow asserted results?',
       { confirmButtonText: 'Allow', cancelButtonText: 'Keep observed only', type: 'warning', autofocus: false },
     )
@@ -1054,7 +1054,7 @@ watch([view, status], () => {
           :class="{ 'is-gone': !status.lead.live }"
           :title="status.lead.live
             ? `Questions marked for an agent go to ${status.lead.agent} first (session ${status.lead.session}). It holds none of your checkpoints.`
-            : `Stoat has not heard from ${status.lead.agent} lately, so every question comes to you.`"
+            : `critterstack has not heard from ${status.lead.agent} lately, so every question comes to you.`"
         >
           <span>{{ leadLabel(status.lead) }}</span>
           <button type="button" class="bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
@@ -1080,10 +1080,10 @@ watch([view, status], () => {
     <PlanAgents v-if="status" :status="status" class="bm-plan-page-agents" />
 
     <!-- stoat#151: a throttled or failing GitHub sweep is said on the plan, not only on nodes never observed: every issue,
-         PR and consume card shows what Stoat last saw until it can read GitHub again. -->
+         PR and consume card shows what critterstack last saw until it can read GitHub again. -->
     <el-alert v-if="status?.gitHubProblem" type="warning" :closable="false" class="bm-plan-github-problem" data-testid="github-problem"
-      title="Stoat cannot read GitHub right now">
-      {{ status.gitHubProblem }}. Issue, PR and consume cards show what Stoat last saw.
+      title="critterstack cannot read GitHub right now">
+      {{ status.gitHubProblem }}. Issue, PR and consume cards show what critterstack last saw.
     </el-alert>
 
     <el-alert v-if="errors && !status" type="error" :closable="false" title="This plan document has errors">
@@ -1379,7 +1379,7 @@ watch([view, status], () => {
                       v-else-if="nodeById.get(placed.id)!.status !== 'done'"
                       type="button"
                       class="bm-node-approve"
-                      title="Let an agent's own reported result decide this gate, for a suite Stoat cannot observe"
+                      title="Let an agent's own reported result decide this gate, for a suite critterstack cannot observe"
                       @click="allowAsserted(nodeById.get(placed.id)!)"
                     >
                       allow asserted
@@ -1434,7 +1434,7 @@ watch([view, status], () => {
                   </a>
                   <!--
                     Drill-in leaves for Bobcat's own viewer. Bobcat is a separate MIT tool that
-                    Stoat observes over HTTP, so the run card lives there — linking out to the
+                    critterstack observes over HTTP, so the run card lives there — linking out to the
                     real one beats rendering a second, staler copy of it here.
                   -->
                   <a
@@ -1504,7 +1504,7 @@ watch([view, status], () => {
           class="bm-activity-row"
           :class="[`is-${entry.provenance}`, entry.tone ? `tone-${entry.tone}` : '', { 'is-person': entry.source === 'note' }]"
           :title="entry.source === 'note' ? 'a person\'s note: their word, moving nothing'
-            : entry.provenance === 'asserted' ? 'asserted: a person or an agent said so' : 'observed: Stoat saw it'"
+            : entry.provenance === 'asserted' ? 'asserted: a person or an agent said so' : 'observed: critterstack saw it'"
         >
           <span class="bm-activity-when">{{ historyWhen(entry.at) }}</span>
           <span class="bm-activity-source">{{ sourceLabel(entry.source) }}</span>

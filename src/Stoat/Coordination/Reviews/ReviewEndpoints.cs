@@ -42,7 +42,7 @@ public static class ReviewEndpoints
         string slug, string id, string findingId, AcceptFindingRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations,
         CancellationToken ct)
     {
-        var by = string.IsNullOrWhiteSpace(request.By) ? "stoat-ui" : request.By.Trim();
+        var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var accepted = await AcceptFindingAsync(bus, plans, observations, slug, id, findingId, request.Node, by, null, ct);
         if (accepted.NotFound) return Results.NotFound(new { errors = accepted.Errors });
@@ -81,7 +81,7 @@ public static class ReviewEndpoints
     public static async Task<IResult> Reject(string slug, string id, string findingId, RejectFindingRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(
-            new RejectFinding(slug, id, findingId, request.Reason, string.IsNullOrWhiteSpace(request.By) ? "stoat-ui" : request.By.Trim()), ct));
+            new RejectFinding(slug, id, findingId, request.Reason, string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim()), ct));
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review/sign-off")]

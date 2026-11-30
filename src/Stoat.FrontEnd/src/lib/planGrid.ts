@@ -1,3 +1,4 @@
+import { ANONYMOUS } from '@/lib/actor'
 import type { PlanStatus, PlanSummary } from '@/stores/plans-store'
 
 /**
@@ -111,7 +112,7 @@ export const BULK_ACTIONS: BulkAction[] = [
     removes: true,
     async run(slug, fetchImpl) {
       try {
-        const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}?by=stoat-ui`, { method: 'DELETE' })
+        const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}?by=${ANONYMOUS}`, { method: 'DELETE' })
         return response.ok ? { slug, ok: true } : await failure(slug, response)
       } catch (e) {
         return { slug, ok: false, reason: e instanceof Error ? e.message : 'request failed' }

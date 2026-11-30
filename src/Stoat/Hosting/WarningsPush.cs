@@ -79,13 +79,13 @@ public static class WarningsPush
             if (!response.IsSuccessStatusCode)
             {
                 await log.WriteLineAsync(
-                    $"critterstack warnings push: NOT recorded — Stoat refused it ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                    $"critterstack warnings push: NOT recorded — critterstack refused it ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
                 return 1;
             }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            await log.WriteLineAsync($"critterstack warnings push: NOT recorded — could not reach Stoat at {http.BaseAddress} ({e.Message})");
+            await log.WriteLineAsync($"critterstack warnings push: NOT recorded — could not reach critterstack at {http.BaseAddress} ({e.Message})");
             return 1;
         }
 

@@ -74,13 +74,15 @@ public class LocalRequestGuardTests
             .AddInMemoryCollection(new Dictionary<string, string?> { [LocalRequestGuard.AllowRemoteKey] = "true" }).Build()).ShouldBeTrue();
     }
 
-    [Fact]
-    public void a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here()
+    [Theory]
+    [InlineData(LocalPersonRequest.Header)]
+    [InlineData(LocalPersonRequest.EarlierHeader)]
+    public void a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here(string header)
     {
         var remote = caller("10.0.0.5");
         remote.Request.Scheme = "http";
         remote.Request.Host = new HostString("localhost:5526");
-        remote.Request.Headers[LocalPersonRequest.Header] = "1";
+        remote.Request.Headers[header] = "1";
 
         LocalRequestGuard.Refusal(remote, allowRemote: true).ShouldBeNull();
         LocalPersonRequest.Refusal(remote)!.ShouldContain("another machine");

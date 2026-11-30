@@ -138,7 +138,7 @@ public class GateStepsTests
                   - id: http
                     env:
                       BOBCAT_RUN_TAG: mine/anything
-            """).Errors.ShouldContain("node 'gate': step 'http' env sets BOBCAT_RUN_TAG, which Stoat stamps itself as {plan}/{node}/{step}");
+            """).Errors.ShouldContain("node 'gate': step 'http' env sets BOBCAT_RUN_TAG, which critterstack stamps itself as {plan}/{node}/{step}");
     }
 
     [Fact]

@@ -1322,7 +1322,7 @@ public static class PlanStatus
     }
 
     // Unset, Bobcat publishes only to 5525, which is bobcat ui's: a tagged run started by hand never reaches Stoat (stoat#182).
-    private const string MonitorHint = "BOBCAT_MONITOR_URL at this Stoat's receiver (5527 by default)";
+    private const string MonitorHint = "BOBCAT_MONITOR_URL at critterstack's run receiver (5527 by default)";
 
     private static NodeStatusView gateNode(string plan, PlanNode node, ObservationStores stores, bool assertionsAllowed,
         Plans.AgentApproval? reverifyAsked = null)

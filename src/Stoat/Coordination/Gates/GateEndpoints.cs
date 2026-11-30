@@ -118,7 +118,7 @@ public static class GateEndpoints
     public static async Task<IResult> WithdrawAsserted(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
     {
         return plan(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawGateAssertions(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui"), request.HttpContext.RequestAborted));
+            new WithdrawGateAssertions(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
     }
 
     /// <summary>

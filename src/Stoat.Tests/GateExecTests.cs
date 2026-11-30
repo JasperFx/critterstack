@@ -135,7 +135,7 @@ public class GateExecTests
         var (exit, log, _, _) = await execAsync("http", "exit 1", url: "http://localhost:1/");
 
         exit.ShouldBe(1);
-        log.ShouldContain("could not reach Stoat");
+        log.ShouldContain("could not reach critterstack");
         log.ShouldNotContain("— recorded");
         log.ShouldMatch(@"critterstack: step http for epic/suite-green failed \(exit 1\) after \d+s — NOT recorded");
     }
@@ -145,7 +145,7 @@ public class GateExecTests
     {
         var (_, log, _, _) = await execAsync("http", "exit 0", new Recording(System.Net.HttpStatusCode.BadRequest));
 
-        log.ShouldContain("Stoat refused the evidence");
+        log.ShouldContain("critterstack refused the evidence");
         log.ShouldContain("passed after");
         log.ShouldContain("— NOT recorded");
     }
@@ -311,7 +311,7 @@ public class GateExecTests
             exit.ShouldBe(0);
             (await File.ReadAllTextAsync(Path.Combine(directory, "tag.txt"), TestContext.Current.CancellationToken)).ShouldBe("epic/suite-green/core|true");
             var said = log.ToString().Split('\n').Where(x => x.Contains("replaced")).ToList();
-            said.ShouldHaveSingleItem().ShouldBe("critterstack gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with epic/suite-green/core, the tag Stoat stamps");
+            said.ShouldHaveSingleItem().ShouldBe("critterstack gate exec: step core set BOBCAT_RUN_TAG=nuke/inner; replaced with epic/suite-green/core, the tag critterstack stamps");
 
             // The recorded command is the command as written, assignments and all, so it still matches the step's run:.
             var command = System.Text.Json.JsonDocument.Parse(recording.Bodies[0]).RootElement.GetProperty("command").GetString();

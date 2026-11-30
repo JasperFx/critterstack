@@ -377,7 +377,7 @@ public class GateRunCommandTests
             http, checkout.Root, log, TextWriter.Null);
 
         exit.ShouldBe(2);
-        log.ToString().ShouldContain("could not reach Stoat at http://localhost:1/");
+        log.ToString().ShouldContain("could not reach critterstack at http://localhost:1/");
     }
 
     // What a Content-Length mismatch looks like from here (stoat#184): the status arrived, and the body never finished.
@@ -411,6 +411,6 @@ public class GateRunCommandTests
 
         exit.ShouldBe(2);
         log.ToString().ShouldContain("answered, but its response broke off");
-        log.ToString().ShouldNotContain("could not reach Stoat");
+        log.ToString().ShouldNotContain("could not reach critterstack");
     }
 }

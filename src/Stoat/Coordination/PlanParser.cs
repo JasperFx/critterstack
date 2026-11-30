@@ -728,7 +728,7 @@ public static partial class PlanParser
             foreach (var (name, value) in step.Env ?? [])
             {
                 if (string.Equals(name, Bobcat.RunTag.Variable, StringComparison.OrdinalIgnoreCase))
-                    errors.Add($"{at} env sets {Bobcat.RunTag.Variable}, which Stoat stamps itself as {{plan}}/{{node}}/{{step}}");
+                    errors.Add($"{at} env sets {Bobcat.RunTag.Variable}, which critterstack stamps itself as {{plan}}/{{node}}/{{step}}");
                 else if (!EnvNameRegex().IsMatch(name))
                     errors.Add($"{at} env '{name}' is not an environment variable name (letters, digits and '_', not starting with a digit)");
                 if (value is null) errors.Add($"{at} env '{name}' has no value — write \"\" for an empty one");

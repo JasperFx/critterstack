@@ -235,8 +235,8 @@ public class LeadRelayTests : IAsyncLifetime
     [InlineData("?by=jeremy", null, "jeremy")]
     [InlineData("", """{"by":"Jeremy D. Miller"}""", "Jeremy D. Miller")]
     [InlineData("?by=jeremy", """{"by":"someone else"}""", "jeremy")]
-    [InlineData("", null, "stoat-ui")]
-    [InlineData("", "not json", "stoat-ui")]
+    [InlineData("", null, "critterstack-ui")]
+    [InlineData("", "not json", "critterstack-ui")]
     public async Task a_persons_name_is_read_from_the_query_string_or_a_json_body(string query, string? json, string by)
     {
         (await PersonWord.ReadAsync(request(query, json))).By.ShouldBe(by);

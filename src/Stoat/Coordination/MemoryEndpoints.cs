@@ -99,7 +99,7 @@ public record MemoryDetailView(
 /// </remarks>
 public static class MemoryEndpoints
 {
-    private const string DefaultBy = "stoat-ui";
+    private const string DefaultBy = "critterstack-ui";
 
     /// <summary>
     /// Browse: <c>?scope=repository/jasperfx/marten&amp;kind=gotcha&amp;tag=ci&amp;tag=codegen&amp;archived=true&amp;page=1&amp;pageSize=50</c>,

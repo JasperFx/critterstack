@@ -188,7 +188,7 @@ describe('PlanView', () => {
       status = { ...trainStatus(), gitHubProblem: "GitHub's rate limit is spent: the sweep resumes at 18:42" }
       const page = await render()
       const banner = page.find('[data-testid="github-problem"]')
-      expect(banner.text()).toContain("GitHub's rate limit is spent: the sweep resumes at 18:42. Issue, PR and consume cards show what Stoat last saw.")
+      expect(banner.text()).toContain("GitHub's rate limit is spent: the sweep resumes at 18:42. Issue, PR and consume cards show what critterstack last saw.")
     })
   })
 

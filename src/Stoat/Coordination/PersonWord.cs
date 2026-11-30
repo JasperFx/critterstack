@@ -13,7 +13,7 @@ public record PersonWordRequest(string? By = null, string? Reason = null);
 /// </summary>
 public static class PersonWord
 {
-    public const string Anonymous = "stoat-ui";
+    public const string Anonymous = "critterstack-ui";
 
     public static async Task<PersonWordRequest> ReadAsync(HttpRequest request)
     {

@@ -28,7 +28,7 @@ onMounted(async () => {
   <div class="bm-bobcat-ui" data-testid="bobcat-ui-link">
     <h2>{{ what }} is in <code>bobcat ui</code></h2>
     <p>
-      Bobcat's own UI shows runs, their specifications and the Event Model canvas. Stoat still receives every run
+      Bobcat's own UI shows runs, their specifications and the Event Model canvas. critterstack still receives every run
       its agents and gates make, so gates and the run tools work whether or not the UI is running.
     </p>
     <p>

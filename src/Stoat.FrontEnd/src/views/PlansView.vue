@@ -8,6 +8,7 @@ import PlanAgents from '@/components/PlanAgents.vue'
 import PlansTable from '@/components/PlansTable.vue'
 import ArchivedPlans from '@/components/ArchivedPlans.vue'
 import { byRecentActivity } from '@/lib/planActivity'
+import { ANONYMOUS } from '@/lib/actor'
 import { formatAbsolute, formatRelative, useNow } from '@/composables/time'
 
 const plans = usePlansStore()
@@ -54,7 +55,7 @@ function activeAgo(slug: string): string | null {
  */
 async function archive(slug: string): Promise<void> {
   try {
-    const response = await fetch(`/api/plans/${encodeURIComponent(slug)}?by=stoat-ui`, { method: 'DELETE' })
+    const response = await fetch(`/api/plans/${encodeURIComponent(slug)}?by=${ANONYMOUS}`, { method: 'DELETE' })
     if (response.ok) plans.dropPlan(slug)
   } catch {
     // The refetch below reconciles either way.

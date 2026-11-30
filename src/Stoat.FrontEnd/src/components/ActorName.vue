@@ -1,19 +1,19 @@
 <script setup lang="ts">
 /**
  * "You": the name every control records, in the topbar so it is set once for the whole app (moved from the memories
- * screen in the docs walkthrough, 2026-10-27). Stoat has no sign-in; the name is what this browser says.
+ * screen in the docs walkthrough, 2026-10-27). critterstack has no sign-in; the name is what this browser says.
  */
 import { onMounted } from 'vue'
-import { actorName, currentActor, setActorName } from '@/lib/actor'
+import { actorName, currentActor, isAnonymous, setActorName } from '@/lib/actor'
 
 onMounted(() => {
   const name = currentActor()
-  actorName.value = name === 'stoat-ui' ? '' : name
+  actorName.value = isAnonymous(name) ? '' : name
 })
 </script>
 
 <template>
-  <label class="bm-actor" title="Who your go-aheads, answers, notes and edits are recorded as. Stoat has no sign-in: this is kept in this browser.">
+  <label class="bm-actor" title="Who your go-aheads, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">
     You
     <el-input
       :model-value="actorName"

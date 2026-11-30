@@ -203,7 +203,7 @@ describe('PlansView', () => {
       await confirmButton.trigger('click')
       await flushPromises()
 
-      expect(deletes()).toEqual(['/api/plans/train?by=stoat-ui'])
+      expect(deletes()).toEqual(['/api/plans/train?by=critterstack-ui'])
       expect(page.findAll('.bm-plan-card .bm-plan-title').map((t) => t.text())).toEqual(['Docs refresh', 'Broken plan'])
     })
 
@@ -296,7 +296,7 @@ describe('PlansView', () => {
       expect(validator('2')).toBe('Type 3 to confirm')
       expect(validator(' 3 ')).toBe(true)
 
-      expect(deletes().sort()).toEqual(['/api/plans/broken?by=stoat-ui', '/api/plans/docs-refresh?by=stoat-ui', '/api/plans/train?by=stoat-ui'])
+      expect(deletes().sort()).toEqual(['/api/plans/broken?by=critterstack-ui', '/api/plans/docs-refresh?by=critterstack-ui', '/api/plans/train?by=critterstack-ui'])
       expect(page.text()).toContain('No plans yet. Ask your agent to start one (create_plan)')
     })
 
@@ -328,7 +328,7 @@ describe('PlansView', () => {
       expect(title).toBe('Archive 2 plans')
       expect(text).toContain('• Release train')
       expect(text).toContain('• Docs refresh')
-      expect(deletes()).toEqual(['/api/plans/train?by=stoat-ui', '/api/plans/docs-refresh?by=stoat-ui'])
+      expect(deletes()).toEqual(['/api/plans/train?by=critterstack-ui', '/api/plans/docs-refresh?by=critterstack-ui'])
 
       expect(rowTitles(page).sort()).toEqual(['Broken plan', 'Docs refresh'])
       expect(page.find('.bm-plans-failure').text()).toBe('⚠ Plan docs-refresh is borrowed by train.')

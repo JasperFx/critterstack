@@ -299,7 +299,7 @@ public static class GateRunCommand
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return (null, $"could not reach Stoat at {http.BaseAddress} ({e.Message}) to read {gate}'s steps");
+            return (null, $"could not reach critterstack at {http.BaseAddress} ({e.Message}) to read {gate}'s steps");
         }
 
         string yaml;
@@ -309,12 +309,12 @@ public static class GateRunCommand
             {
                 if (response.StatusCode == HttpStatusCode.NotFound) return (null, $"no active plan '{options.Plan}' at {http.BaseAddress}");
                 if (!response.IsSuccessStatusCode)
-                    return (null, $"Stoat refused to read plan '{options.Plan}' ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                    return (null, $"critterstack refused to read plan '{options.Plan}' ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
                 yaml = await response.Content.ReadAsStringAsync();
             }
             catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException)
             {
-                return (null, $"Stoat at {http.BaseAddress} answered, but its response broke off ({e.Message}), so {gate}'s steps could not be read");
+                return (null, $"critterstack at {http.BaseAddress} answered, but its response broke off ({e.Message}), so {gate}'s steps could not be read");
             }
         }
 

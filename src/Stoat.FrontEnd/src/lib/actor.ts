@@ -2,9 +2,10 @@ import { ref } from 'vue'
 
 /**
  * Who this browser's person is, for every write that records it: a go-ahead, an answer, a note, a memory revision.
- * Stoat has no sign-in, so this is the name the topbar's "You" field gave, kept in this browser only. Before the
+ * critterstack has no sign-in, so this is the name the topbar's "You" field gave, kept in this browser only. Before the
  * walkthrough of 2026-10-27 it was set only on the memories screen ("Editing as"), so most people never set it and
- * every control was recorded as `stoat-ui`.
+ * every control was recorded as `stoat-ui` (now `critterstack-ui`). The storage keys keep their earlier names, so a
+ * name this browser gave before is still found.
  */
 const KEY = 'stoat.by'
 // The memories screen's own key, read so a name set there before is not lost.
@@ -35,7 +36,15 @@ export function setActorName(value: string): void {
   }
 }
 
-/** Who a write is recorded as: the name this browser gave, else `stoat-ui`. Read at the moment of the write. */
+/** Who a write is recorded as when nobody said; the server records the same when no name comes. */
+export const ANONYMOUS = 'critterstack-ui'
+
+/** True for the anonymous name, including `stoat-ui`, which an earlier Stoat recorded for the same. Never shown as a name. */
+export function isAnonymous(name: string | null | undefined): boolean {
+  return name === ANONYMOUS || name === 'stoat-ui'
+}
+
+/** Who a write is recorded as: the name this browser gave, else `critterstack-ui`. Read at the moment of the write. */
 export function currentActor(): string {
-  return stored() || 'stoat-ui'
+  return stored() || ANONYMOUS
 }

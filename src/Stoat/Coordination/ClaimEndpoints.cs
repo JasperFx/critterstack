@@ -205,7 +205,7 @@ public static class ClaimEndpoints
         string slug, string id, string questionId, AnswerQuestionRequest request, IMessageBus bus, CancellationToken ct)
     {
         return questionRelay(await bus.InvokeAsync<ClaimQuestionResult>(
-            new AnswerQuestion(NodeClaim.KeyFor(slug, id), questionId, request.Answer, request.By ?? "stoat-ui"), ct));
+            new AnswerQuestion(NodeClaim.KeyFor(slug, id), questionId, request.Answer, request.By ?? "critterstack-ui"), ct));
     }
 
     private static IResult questionRelay(ClaimQuestionResult result)
@@ -245,7 +245,7 @@ public static class ClaimEndpoints
     public static async Task<IResult> Approve(
         string slug, string id, NodeApprovalRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(slug, id, request.By ?? "stoat-ui"), ct));
+        return approval(await bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     /// <summary>
@@ -260,7 +260,7 @@ public static class ClaimEndpoints
         string slug, NodesApprovalRequest request, IMessageBus bus,
         IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
-        var (approved, errors, status) = await ApproveManyAsync(bus, plans, observations, slug, request.Nodes, request.By ?? "stoat-ui", null, ct);
+        var (approved, errors, status) = await ApproveManyAsync(bus, plans, observations, slug, request.Nodes, request.By ?? "critterstack-ui", null, ct);
         return status switch
         {
             StatusCodes.Status404NotFound => Results.NotFound(new { errors }),
@@ -319,7 +319,7 @@ public static class ClaimEndpoints
         if (nodes.Count == 0) return Results.BadRequest(new { errors = new[] { "name the nodes to withdraw with ?node=" } });
 
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawNodeApprovals(slug, nodes, request.Query["by"].FirstOrDefault() ?? "stoat-ui"), request.HttpContext.RequestAborted));
+            new WithdrawNodeApprovals(slug, nodes, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
     }
 
     /// <summary>
@@ -329,7 +329,7 @@ public static class ClaimEndpoints
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-partial")]
     public static async Task<IResult> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "stoat-ui"), ct));
+        return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     /// <summary>A person sends accepted partial work back (stoat#229): the node reads partial again and its dependents wait. People only.</summary>
@@ -337,7 +337,7 @@ public static class ClaimEndpoints
     public static async Task<IResult> WithdrawPartialAccept(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new AcceptPartialNode(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui", Accept: false), request.HttpContext.RequestAborted));
+            new AcceptPartialNode(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui", Accept: false), request.HttpContext.RequestAborted));
     }
 
     /// <summary>
@@ -347,14 +347,14 @@ public static class ClaimEndpoints
     [WolverinePost("/api/plans/{slug}/nodes/{id}/done")]
     public static async Task<IResult> MarkDone(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone(slug, id, request.By ?? "stoat-ui"), ct));
+        return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/done")]
     public static async Task<IResult> WithdrawDone(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new MarkNodeDone(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui", Done: false), request.HttpContext.RequestAborted));
+            new MarkNodeDone(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui", Done: false), request.HttpContext.RequestAborted));
     }
 
     /// <summary>
@@ -366,7 +366,7 @@ public static class ClaimEndpoints
     public static async Task<IResult> SetMergePolicy(
         string slug, string id, NodeMergePolicyRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(slug, id, request.Merge, request.By ?? "stoat-ui"), ct));
+        return approval(await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(slug, id, request.Merge, request.By ?? "critterstack-ui"), ct));
     }
 
     /// <summary>Take the go-ahead back: the loop stops offering the node. <c>?by=</c> names who.</summary>
@@ -374,7 +374,7 @@ public static class ClaimEndpoints
     public static async Task<IResult> Withdraw(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawNodeApproval(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui"), request.HttpContext.RequestAborted));
+            new WithdrawNodeApproval(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
     }
 
     private static IResult approval(PlanCommandResult result)

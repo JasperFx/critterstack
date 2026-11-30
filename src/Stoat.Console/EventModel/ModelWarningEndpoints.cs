@@ -45,7 +45,7 @@ public static class ModelWarningEndpoints
     [WolverinePost("/api/event-model-warnings/dismissals")]
     public static async Task<IResult> Dismiss(DismissModelWarningRequest request, [NotBody] ModelWarningStore store, [NotBody] IMessageBus bus)
     {
-        var dismissal = store.Dismiss(request.Key, request.By ?? "stoat-ui", request.Reason, DateTimeOffset.UtcNow, out var error);
+        var dismissal = store.Dismiss(request.Key, request.By ?? "critterstack-ui", request.Reason, DateTimeOffset.UtcNow, out var error);
         if (dismissal is null) return Results.Conflict(new { errors = new[] { error } });
 
         await bus.PublishAsync(new ModelWarningsChanged(dismissal.Source));

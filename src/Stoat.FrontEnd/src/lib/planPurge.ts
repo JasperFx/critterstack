@@ -1,3 +1,4 @@
+import { ANONYMOUS } from '@/lib/actor'
 /**
  * Hard archive (stoat#96): the archived plans, and purging one. A purge deletes an archived plan,
  * its claims and its baselines after the server writes its YAML out, and cannot be undone except
@@ -28,7 +29,7 @@ export async function purgePlan(slug: string, confirm: string, fetchImpl: typeof
     const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}/purge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm, by: 'stoat-ui' }),
+      body: JSON.stringify({ confirm, by: ANONYMOUS }),
     })
     const body = (await response.json().catch(() => ({}))) as {
       exportPath?: string

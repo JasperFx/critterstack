@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** About Stoat: the version, and where the docs and the release notes are. */
+/** About critterstack: the version, and where the docs and the release notes are. */
 import { ref, watch } from 'vue'
 import { loadAbout, type AboutStatus } from '@/lib/about'
 
@@ -22,7 +22,7 @@ watch(
 </script>
 
 <template>
-  <el-dialog :model-value="open" title="About Stoat" width="520px" data-testid="about-dialog" @close="emit('close')">
+  <el-dialog :model-value="open" title="About critterstack" width="520px" data-testid="about-dialog" @close="emit('close')">
     <p v-if="loading && !about" class="bm-about-muted">Asking the server…</p>
     <p v-else-if="!about" class="bm-about-muted" data-testid="about-unavailable">This server does not say (it predates the About dialog).</p>
     <template v-else>

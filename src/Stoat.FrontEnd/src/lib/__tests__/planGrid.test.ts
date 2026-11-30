@@ -67,7 +67,7 @@ describe('archive in bulk', () => {
     const outcomes = await runBulk(archive, ['a', 'b/c'], fetchImpl)
 
     expect(outcomes.every((o) => o.ok)).toBe(true)
-    expect(calls).toEqual(['DELETE /api/plans/a?by=stoat-ui', 'DELETE /api/plans/b%2Fc?by=stoat-ui'])
+    expect(calls).toEqual(['DELETE /api/plans/a?by=critterstack-ui', 'DELETE /api/plans/b%2Fc?by=critterstack-ui'])
   })
 
   it('reports one plan failing without hiding the others', async () => {

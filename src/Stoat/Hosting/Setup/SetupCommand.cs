@@ -215,7 +215,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             if (!sameAddress(probe.CoordinationUrl, StoatHostUrls.Coordination) || !sameAddress(probe.ReceiverUrl, RunReceiver.DefaultUrl))
             {
                 output.WriteLine($"This setup points at {probe.CoordinationUrl} (receiver {probe.ReceiverUrl}), so start it there: list both in ASPNETCORE_URLS,");
-                output.WriteLine($"and set {RunReceiver.UrlVariable} to the receiver's. See https://stoat.jasperfx.net/guide/configuration#ports");
+                output.WriteLine($"and set {RunReceiver.UrlVariable} to the receiver's. See {AboutEndpoints.Docs}/guide/configuration#ports");
             }
             output.WriteLine("Until it answers, the MCP server shows as failed in Claude Code.");
         }
@@ -232,7 +232,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         if (!probe.Coordination) output.WriteLine($"  {step++}. Start the server: critterstack");
         output.WriteLine($"  {step++}. Restart Claude Code in this repository so it reads .mcp.json, and approve the \"{ClaudeSetup.ServerName}\" MCP server when it asks.");
         output.WriteLine($"  {step++}. Open {options.CoordinationUrl} for the ready board, plans and memories.");
-        output.WriteLine($"  {step}. Point your agent at a plan: https://stoat.jasperfx.net/guide/first-agent");
+        output.WriteLine($"  {step}. Point your agent at a plan: {AboutEndpoints.Docs}/guide/first-agent");
         output.WriteLine();
         output.WriteLine("Run setup again after an upgrade; it changes only what it wrote. critterstack setup --uninstall takes it back out.");
     }

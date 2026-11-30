@@ -18,7 +18,7 @@ public class DbCompactInput : NetCoreInput
     [Description("Where a stream no longer rebuilds to its snapshot, store what it rebuilds to (what a projection rebuild would do)")]
     public bool AdoptRebuiltFlag { get; set; }
 
-    [Description("The Stoat server to check for. db-compact refuses while one answers there")]
+    [Description("The critterstack server to check for. db-compact refuses while one answers there")]
     public string UrlFlag { get; set; } = StoatHostUrls.Coordination;
 }
 
@@ -33,7 +33,7 @@ public class DbCompactInput : NetCoreInput
 /// keeps its streams short on its own afterwards (<see cref="ObservationRetentionService"/>); this is
 /// for a store that grew before it did, and to give the space back.
 /// </remarks>
-[Description("Compact Stoat's observation streams to their snapshots and give the space back (run with the server stopped)", Name = "db-compact")]
+[Description("Compact critterstack's observation streams to their snapshots and give the space back (run with the server stopped)", Name = "db-compact")]
 public class DbCompactCommand : JasperFxAsyncCommand<DbCompactInput>
 {
     public override async Task<bool> Execute(DbCompactInput input)
@@ -41,7 +41,7 @@ public class DbCompactCommand : JasperFxAsyncCommand<DbCompactInput>
         if (await answersAsync(input.UrlFlag))
         {
             System.Console.Error.WriteLine(
-                $"A Stoat server is answering at {input.UrlFlag}. Stop it first: db-compact needs the database to itself.");
+                $"A critterstack server is answering at {input.UrlFlag}. Stop it first: db-compact needs the database to itself.");
             return false;
         }
 

@@ -45,7 +45,7 @@ const onBoard = computed(
     <header class="bm-topbar">
       <div class="bm-brand">
         <img src="/mark.svg" alt="" class="bm-brand-mark" />
-        <span class="bm-brand-word">Stoat</span>
+        <span class="bm-brand-word">critterstack</span>
       </div>
       <nav class="bm-tabs">
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
@@ -60,7 +60,7 @@ const onBoard = computed(
       <NeedsHumanAlert class="bm-topbar-alert" />
       <ActorName />
       <a :href="docs.href" target="_blank" rel="noopener" class="bm-topbar-docs" :title="`Docs: ${docs.title}`" data-testid="page-docs">Docs ↗</a>
-      <button type="button" class="bm-about-trigger" title="About Stoat" aria-label="About Stoat" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
+      <button type="button" class="bm-about-trigger" title="About critterstack" aria-label="About critterstack" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
       <!-- stoat#239: below 1280px the word gives way to its dot, and the tooltip keeps it. -->
       <div class="bm-connection" :data-status="connectionStore.status" :title="connectionStore.status" data-testid="connection">
         <span class="bm-connection-dot" aria-hidden="true"></span>
