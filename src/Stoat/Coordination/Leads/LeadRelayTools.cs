@@ -235,7 +235,7 @@ public class LeadRelayTools
 
     [McpServerTool(Name = "accept_stale_gate_pass")]
     [Description(
-        "Accept a test-run gate's stale pass as it stands: one that passed on a dirty tree, or behind the branch it releases from, which " +
+        "Accept a test-run gate's stale pass as it stands: one that passed on a dirty tree, which " +
         "otherwise reads stale and holds its dependents. It counts for that pass only; a newer run replaces it. withdraw takes it back." + LeadOnly)]
     public static async Task<string> AcceptStaleGatePass(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,

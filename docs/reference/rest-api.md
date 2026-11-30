@@ -15,11 +15,6 @@ not local (an address that is not loopback, or one a proxy forwarded) gets **403
 `{ "errors": ["…"] }` naming the setting that serves other machines. See
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
-Two routes ask for more, because they start or shape a process on the server's machine:
-`POST /api/plans/{slug}/runner-start` and `PUT /api/repositories/{owner}/{name}/runner-launch`
-are this machine's whatever is configured, and need the `X-Stoat-Person` header Stoat's own page
-sends, a loopback `Host`, and, when the browser sends one, the server's own `Origin`.
-
 ## Version
 
 | Route | |
@@ -107,7 +102,9 @@ plans yet works **unclaimed**, and the board's claims column lies by omission.
 ### `GET /api/plans/ready`
 
 Ready work across every plan, or one with `?plan=`, sorted by leverage. Each entry carries
-`claimedBy` when someone holds it. A `?plan=` naming no valid plan answers 404.
+`claimedBy` when someone holds it, and `launch` when nobody does: `next` when an agent can claim it, or
+what holds it (`go-ahead`, `machine-resource`, `exclusive`). A node kept for a person is left out. A
+`?plan=` naming no valid plan answers 404.
 
 ### `POST /api/plans/{slug}/nodes/{id}/claim`
 
@@ -118,7 +115,7 @@ Ready work across every plan, or one with `?plan=`, sorted by leverage. Each ent
 | | |
 |---|---|
 | **200** | `{ claimed: true, expiresAt, node, readyWarning }` — `readyWarning` is set when the node is not ready, rather than refusing: its dependencies may not be done, and that is worth saying but not worth blocking. |
-| **409** | `{ claimed: false, heldBy, heldUntil }` — another agent holds a live lease. |
+| **409** | `{ claimed: false, heldBy, heldUntil }` — another agent holds a live lease. Or `{ claimed: false, held: true, reason }`: a machine resource the node uses is full, the machine is reserved for an exclusive node, or this exclusive node is waiting for the machine to drain; `reason` is the sentence. |
 | **400** | The node is already `done` — there is nothing to claim. Or `agent` is missing. |
 | **404** | No such plan or node. |
 
@@ -138,7 +135,7 @@ gets 409 telling them to claim first. `link` (a cloud agent's session page) may 
 On an issue node it also takes `pr` (the number of the PR you opened, in the node's repository: linked
 however its body is worded, and never closing the node) and the scope report: `leftOut` (what the
 issue asks for that you did not do; `[]` clears it), `scopeDone` and `scopeTotal`. Anything left out
-makes the node [partial](/guide/run-plan-operations#when-a-worker-didn-t-finish) until a person accepts it.
+makes the node [partial](/guide/plans#partial-work) until a person accepts it.
 
 ### `POST /api/plans/{slug}/nodes/{id}/release`
 
@@ -149,35 +146,6 @@ makes the node [partial](/guide/run-plan-operations#when-a-worker-didn-t-finish)
 **Status stays whatever observation says.** Finishing is proven by the issue closing or the suite
 passing, never by this call. The answer carries `gateRunning` when a `stoat gate exec` of the node is
 still going: its result is not in until it prints its exit code.
-
-### `POST /api/plans/{slug}/nodes/{id}/cost`
-
-```json
-{ "agent": "stoat-runner", "costUsd": 22.46, "session": "0d7c6a3e-…", "turns": 229, "model": "claude-sonnet-5-5" }
-```
-
-What one agent attempt on the node cost, as its launcher reported it. `run-plan` posts it as each
-attempt exits, from Claude Code's `total_cost_usd`; the claim may be released by then, and it still lands, but a
-node no agent ever claimed is refused (400). It is kept on the node's claim stream across claims: the node's
-status carries `spentUsd`, the plan's `spentUsd` and `costedAttempts`. Asserted, and a floor: an attempt that
-was killed reports nothing. No MCP twin: an agent does not report its own spend.
-
-### `POST /api/plans/{slug}/nodes/{id}/fix-attempt`
-
-```json
-{ "cause": "base-moved", "attempt": 1, "max": 5, "head": "aaa1111", "pullRequest": "JasperFx/marten#5852", "baseTip": "5851aaa", "by": "stoat-runner" }
-```
-
-A resume `run-plan` spent on the node's fix budget: `own` (red CI, an owed gate, a conflict on a head the agent
-pushed) against `--max-fix-attempts`, or `base-moved` (a conflict another PR's merge made) against `--max-rebases`,
-with the base tip it was spent on. Kept on the node's claim stream across claims; the node's status carries
-`fixBudget` (`fix` and `rebase`, each `used`, `max` and the `pr` it was spent on, and the `spent` keys), which the
-card's PR line and a restarted runner read. A node no agent ever claimed is refused (400). No MCP twin.
-
-### `DELETE /api/plans/{slug}/nodes/{id}/fix-attempt?key=…&by=…`
-
-Gives one resume back by its key (a usage limit or a person's question stopped it), or with no `key` clears the
-node's fix budgets (a restart of the node). Answers `{ "changed": true|false }`.
 
 ### `POST /api/plans/{slug}/nodes/{id}/steps`
 
@@ -226,48 +194,35 @@ A person's answer, whichever way the question is routed. This is the card's **? 
 conversation endpoint below is the chat's. No MCP tool answers a question marked for a person: the
 lead's `answer_question` takes only one marked `agent`.
 
-### Resident plan runners
+### Facts recorded on a node
 
-`stoat run-plan … --watch` registers as the plan's runner. Its routes, all under `/api/plans`:
+Three routes record a fact about a node that Stoat then observes or shows. Each takes `by`, and none has
+an MCP twin of its own (`report_node`'s `pr` sends the second):
 
 | Route | |
 |---|---|
-| `POST /api/plans/runners/{runnerId}/register` | The runner: `{ runnerId, plan, projectDir, repository?, host, pid, paused }`. **404** for no active plan. |
-| `POST /api/plans/runners/{runnerId}/status` | The runner: `{ state, running[], callouts[], detail?, workers[]? }`. Each worker is an agent process it holds (stoat#271): `{ node, session, worktree, attempt, maxAttempts, kind, startedAt, model?, fixAttempt?, maxFixAttempts?, log? }`, `kind` one of `launch` / `fix-ci` / `rebase` / `fix-gate` / `test-resolution` / `answer` / `continue` / `restart` / `resolve` / `base-fix`; `fixAttempt` only on a follow-up kind. A runner that predates it sends none. **404** tells it to register again. |
-| `POST /api/plans/runners/{runnerId}/acks` | The runner: `{ commandId, accepted, reason? }`. |
-| `GET /api/plans/runners/{runnerId}/commands` | The runner's command stream (server-sent events, `command` events, `Last-Event-ID` to resume). |
-| `GET /api/plans/runners` | Every runner, with `connected` (its stream is open), state, running nodes, `workers`, callouts and recent commands. A gone or disconnected runner has no running nodes, no callouts and `workers: []`; `workers: null` is a connected runner that predates the field. |
-| `POST /api/plans/runners/{runnerId}/commands` | A person: `{ kind, node?, by, text? }`, kind `start` / `pause` / `resume` / `restart-node` / `dismiss-question` / `answer-question` (with a node of the plan; `answer-question` with the answer as `text`). **202** with the command id. |
-| `GET /api/plans/{slug}/runner-start?repository=owner/name` | What **Start…** would run for that repository on this machine: the exact command, the settings it came from, and every reason it would be refused. `checkout`, `launcher`, `parallel` and `agentArgs` in the query override the stored settings. |
-| `POST /api/plans/{slug}/runner-start` | Start it: `{ repository, checkout?, launcher?, parallel?, agentArgs?, by }`. **202** with what ran and its log; **400** with every refusal; **403** for any request that is not Stoat's own page on this machine (another machine, a proxy, a non-loopback `Host`, no `X-Stoat-Person` header, or a foreign `Origin`). Off with `Stoat:RunnerStarts=false`. |
-| `GET /api/plans/{slug}/runner-start/log?repository=owner/name` | The last runner the page started for that repository: its log's tail, and whether it has registered or exited. **404** when none. |
-| `PUT /api/repositories/{owner}/{name}/runner-launch` | `{ checkout, launcher?, parallel?, agentArgs?, by }`: how the page starts that repository's runner on this machine, without starting one. Same **403** rule. |
-
-The runner also records what only it knows, with no MCP twin: an attempt's `cost` and `fix-attempt`
-(above), the words an agent's attempt ended on (`POST …/nodes/{id}/agent-question`, and
-`…/agent-question/delivered` once it handed over the answer), the issue it created for an approved
-unbound node (`POST …/nodes/{id}/realize`, `{ issue, by }`), a PR its worker opened that does not
-close the issue (`POST …/nodes/{id}/linked-pr`, `{ number, repo?, url?, by }`), and the pin-bump PR
-a consume node rides (`POST …/nodes/{id}/bump-pr`, `{ repo, number, url, by }`).
+| `POST /api/plans/{slug}/nodes/{id}/realize` | `{ issue, by }`: the issue created for an approved unbound issue node, from its title and brief. It binds the node and keeps its go-ahead. **400** unless the plan lets agents create its issues, the node is an unbound issue node, and it has a go-ahead. |
+| `POST /api/plans/{slug}/nodes/{id}/linked-pr` | `{ number, repo?, url?, by }`: a pull request for an issue node that names no closing keyword. Observed and shown like a closing PR; it never closes the node. |
+| `POST /api/plans/{slug}/nodes/{id}/bump-pr` | `{ repo, number, url, by }`: the pin-bump PR a consume node rides. Observed like any PR and shown on the node under its `merge:`; recording the same PR again records nothing. |
 
 ### A node's conversation
 
 | Route | |
 |---|---|
-| `GET /api/plans/{slug}/nodes/{id}/conversation` | What is `waiting` on an answer (a question parked on the claim, with `options`, `recommended` and `timedOutAt`, or an exited agent's question a runner holds), the agent's `context` (holder, last report, session, link, its log `tail` while a resumed agent works), every question and answer so far as `entries`, and the runner's `answer-question` commands for the node. |
-| `POST /api/plans/{slug}/nodes/{id}/conversation` | A person's reply, `{ text, by }`: to the agent parked on the claim (**200**, `sent: claim`), else to the plan runner holding an exited agent's question, which resumes its session with it (**202**, `sent: runner`, kept on the plan's Activity), or to a runner's `fix` callout (`waiting.callout: fix`), where it resumes the agent with the reply as its brief and one more attempt, recorded as the person's (stoat#263). **409** when nothing waits. |
+| `GET /api/plans/{slug}/nodes/{id}/conversation` | What is `waiting` on an answer (the question parked on the claim, with `options`, `recommended` and `timedOutAt`), the agent's `context` (holder, last report, session, link), and every question and answer so far as `entries`. |
+| `POST /api/plans/{slug}/nodes/{id}/conversation` | A person's reply, `{ text, by }`, to the agent parked on the claim (**200**). **409** when nothing waits. |
 
 ### Test-run gate evidence
 
-A gate whose suite reports to no Bobcat monitor is proven by `stoat gate exec`, which posts these:
+A gate whose suite reports to no Bobcat monitor is proven by [`stoat gate exec`](/guide/gates), which posts these:
 
 | Route | |
 |---|---|
-| `POST /api/plans/{slug}/nodes/{id}/gate-runs` | A command started: `{ runId, step?, command, commit?, dirty, host?, pid?, processStartedAt? }`. The caller mints `runId`, so a retried POST is the same run. The pid and start time are the wrapper's own: when that process is gone from this machine, an unfinished run reads as abandoned at once. |
+| `POST /api/plans/{slug}/nodes/{id}/gate-runs` | A command started: `{ runId, step?, command, commit?, dirty, host?, pid?, processStartedAt?, wait? }`. The caller mints `runId`, so a retried POST is the same run. The pid and start time are the wrapper's own: when that process is gone from this machine, an unfinished run reads as abandoned at once. With `wait: true`, a node whose machine resource is full records nothing and answers `{ recorded: false, wait }` naming who holds it, for the caller to ask again; the answer carries `reserved` while the machine is reserved for an exclusive node. |
 | `POST /api/plans/{slug}/nodes/{id}/gate-runs/{runId}/finish` | It exited: `{ exitCode, durationSeconds?, outputTail? }`. The tail is the last 1 KB of both output streams, shown on the card and the Activity as description, never as evidence. **400** for a run the gate never saw. |
 | `POST /api/plans/{slug}/nodes/{id}/gate-result` | An agent's **asserted** result, `{ passed, by, note? }`, the twin of `report_gate_result`. The answer says whether it `counts`. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/allow-asserted?by=` | A person allows, or stops allowing, asserted results to decide this gate. Relayed over MCP only by the plan's live lead (`allow_asserted_results`). |
-| `POST /api/plans/{slug}/nodes/{id}/accept-stale?by=` | A person accepts a gate's stale pass (a dirty tree, or behind its release branch) as it stands, so what depends on it goes on; refused for a gate with no stale pass. A newer run replaces it. Relayed over MCP only by the plan's live lead (`accept_stale_gate_pass`). |
+| `POST /api/plans/{slug}/nodes/{id}/accept-stale?by=` | A person accepts a gate's stale pass (one on a dirty tree) as it stands, so what depends on it goes on; refused for a gate with no stale pass. A newer run replaces it. Relayed over MCP only by the plan's live lead (`accept_stale_gate_pass`). |
 | `DELETE /api/plans/{slug}/nodes/{id}/accept-stale?by=` | Take that acceptance back: the gate reads stale again. |
 | `POST /api/plans/{slug}/nodes/{id}/reverify?by=` | A person asks for a done gate to be verified again: every pass from before now stops counting, so the gate is ready again. Relayed over MCP only by the plan's live lead (`reverify_gate`). |
 
@@ -285,30 +240,27 @@ its `gate exec --step` run.
 ### A person's controls
 
 Each of these records a person's decision on the plan's own stream, with who and when. **No worker
-can use one**: an agent able to approve, expedite or auto-merge its own work is no checkpoint. Each has
+can use one**: an agent able to approve or expedite its own work, or take its own PR out of review, is no checkpoint. Each has
 an MCP twin that only the plan's live lead may call, relaying a person's word with `relayFor`, recorded
 as that person's with the lead as `relayedBy` (see [Relaying a person's decision](/reference/mcp-tools#relay)).
 Each takes `{ "by": "..." }` (or `?by=` on a `DELETE`), and none is ever part of an export, apart from
 heavy and exclusive, which are fields of the node. See [A person's controls](/guide/people) for what each
-one does to a run.
+one does.
 
 | Route | |
 |---|---|
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/approve` | The **go-ahead** for the agent loop to claim this **issue** node. 400 for any other kind. Shown as `approvedForAgents: { by, at }`; changing or rebinding the node clears it. |
+| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/approve` | The **go-ahead** for an agent to claim this **issue** node. 400 for any other kind. Shown as `approvedForAgents: { by, at }`; changing or rebinding the node clears it. |
 | `POST /api/plans/{slug}/approve` | **Approve all**: `{ "nodes": [...], "by": "..." }`, one go-ahead per node with the same who and when. A node that went done, lost its binding or was approved since is skipped and named. 400 for an empty list, an unknown node, or one that takes no go-ahead. |
 | `DELETE /api/plans/{slug}/approve?node=a&node=b&by=` | **Withdraw all**: those nodes' go-aheads back. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/expedite` | Run this node next. It changes the runner's order only; the go-ahead, dependencies and resources still apply. Kept through a node change, cleared by a rebind, and ignored once the node is done. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/cloud` | Keep the node for a cloud agent: the runner never takes a local slot for it. A node whose plan declares `agent: cloud` refuses the `DELETE` (edit the node). The status carries `cloud: { by, at, declared }` and `cloudMarkable`. |
-| `POST /api/plans/{slug}/nodes/{id}/merge` | `{ "merge": "manual-review" \| "merge-on-green", "by": "..." }`: the card's merge pill. Unlike a node change, it keeps the go-ahead. The only way to turn `merge-on-green` on besides a person's YAML import. |
+| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/expedite` | Ask for this node to be taken next: its status carries `expedited: { by, at }`. It changes the order only; the go-ahead, dependencies and resources still apply. Kept through a node change, cleared by a rebind, and ignored once the node is done. |
+| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/cloud` | Keep the node for a cloud agent: no session on this machine should take it, and it is given no `launch`. A node whose plan declares `agent: cloud` refuses the `DELETE` (edit the node). The status carries `cloud: { by, at, declared }` and `cloudMarkable`. |
+| `POST /api/plans/{slug}/nodes/{id}/merge` | `{ "merge": "manual-review" \| "merge-on-green", "by": "..." }`: the card's merge pill. `merge-on-green` says the PR may be merged with no review once its checks are green; the server merges nothing. Unlike a node change, it keeps the go-ahead. The only way to turn `merge-on-green` on besides a person's YAML import. |
 | `POST /api/plans/{slug}/notes` · `POST /api/plans/{slug}/nodes/{id}/notes` | A person's note on the plan or a node: `{ text, links?, by }`. Asserted, shown on the card's ✍ and in the Activity, never exported, and never changes status. An agent's notes ride its claim instead. |
-| `POST /api/plans/{slug}/nodes/{id}/machine-use` | `{ heavy?, exclusive?, by }`: mark the node heavy (one at a time on the machine) or exclusive (the machine to itself). Unlike a node change, it keeps the go-ahead. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/accept-partial` | Accept a [partial](/guide/run-plan-operations#when-a-worker-didn-t-finish) node's work as enough: it counts as done, with what was left out still said. `DELETE` sends it back. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/done` | Mark a [person's node](/guide/run-plan-operations#nodes-a-person-does) done, or undo it. 400 for any other node: every other node is done by evidence. |
-| `PUT /api/plans/{slug}/agent-cap` | `{ cap, by }`: how many agents may hold claims on the plan at once, across every runner and every agent; a null `cap` clears it. |
-| `PUT /api/plans/{slug}/realize-issues` | `{ on, by }`: let the plan's runners create the issue for an approved unbound node. |
-| `PUT /api/plans/limits` | `{ repository?, limit?, release?, reason?, by }`: a repository's session limit, or the machine's with no `repository`. `0` is the hold, a null `limit` clears it, and `release: true` restores the limit from before a hold. `stoat limit` sends the same. |
-| `POST /api/plans/{slug}/nodes/{id}/base-fix` | `{ by }`: add the fix node for the default branch this node's merge turned red, as a person, or answer the one that exists. A runner sends it with `fromRunner: true`, and takes back only its own untouched proposal with `DELETE …/base-fix?by=&why=`. |
-| `DELETE /api/plans/{slug}/nodes/{id}/agent-question?question=&by=` | Dismiss the question an agent's attempt ended on, kept on the plan: the node may run again. People only. |
+| `POST /api/plans/{slug}/nodes/{id}/machine-use` | `{ heavy?, exclusive?, by }`: mark the node heavy (one at a time on the machine) or exclusive (the machine to itself while it is claimed). Unlike a node change, it keeps the go-ahead. |
+| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/accept-partial` | Accept a [partial](/guide/plans#partial-work) node's work as enough: it counts as done, with what was left out still said. `DELETE` sends it back. |
+| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/done` | Mark a [person's node](/guide/plans#nodes-a-person-does) done, or undo it. 400 for any other node: every other node is done by evidence. |
+| `PUT /api/plans/{slug}/realize-issues` | `{ on, by }`: let agents create the GitHub issue for an approved unbound issue node, from its title and brief. |
+| `POST /api/plans/{slug}/nodes/{id}/base-fix` | `{ by }`: add the fix node for the default branch this node's merge turned red, or answer the one that exists. |
 | `DELETE /api/plans/{slug}/lead?by=&reason=` | Clear the plan's [lead agent](/guide/people#a-lead-agent), alive or not. The lead takes it with `lead_plan`. People only. |
 
 Approving a gate's asserted results and re-verifying a gate are a person's too; they are with the
@@ -318,7 +270,7 @@ Approving a gate's asserted results and re-verifying a gate are a person's too; 
 
 | Route | |
 |---|---|
-| `POST /api/plans/{slug}/nodes/{id}/review` | The reviewer (the claim holder): `{ agent, findings: [{ title, brief, severity?, steps?, cause?, repository?, fixKind?, evidence? }], summary?, session? }` (a test-run gate's holder too, stoat#270), the twin of `submit_review`. Submitting again replaces only the undecided findings. |
+| `POST /api/plans/{slug}/nodes/{id}/review` | The reviewer (the claim holder): `{ agent, findings: [{ title, brief, severity?, steps?, cause?, repository?, fixKind?, evidence? }], summary?, session? }` (a test-run gate's holder too), the twin of `submit_review`. Submitting again replaces only the undecided findings. |
 | `POST /api/plans/{slug}/nodes/{id}/findings/{findingId}/accept` | A person accepts a finding: `{ node?, by }`. Its fix node (a test-run gate by default, titled and briefed by the finding; `node` edits it first) is added, and the review is linked to depend on it. |
 | `POST /api/plans/{slug}/nodes/{id}/findings/{findingId}/reject` | A person rejects it: `{ reason?, by }`. |
 | `POST /api/plans/{slug}/nodes/{id}/review/sign-off?by=` | A person signs off a review that found nothing. An empty review is never done until then. |
@@ -334,7 +286,7 @@ Reads:
 |---|---|
 | `GET /api/plans` | Active plans. |
 | `GET /api/plans/{slug}` | One plan's full DAG. |
-| `GET /api/plans/{slug}/status` | Per-node derived status plus the ready set. `runner` is the plan's runner (`state`: `none`, `running`, `paused` with `paused.by` / `paused.at`, …; `parallel`, `slotsInUse`), and each ready node the runner would launch carries `launch` (`reason`: `paused`, `waiting-for-slot`, `no-runner`, `next`, …; `detail`). |
+| `GET /api/plans/{slug}/status` | Per-node derived status plus the ready set, the plan's grouped `needs`, its `lead`, the machine's `reservation` and `machineResources`. Each ready node nobody holds carries `launch` (`reason`: `next`, `go-ahead`, `machine-resource`, `exclusive`; `detail`). |
 | `GET /api/plans/{slug}/history` | Every event on the plan's stream, with who and when. **404** for a stream with no events — the plan never existed here. |
 | `GET /api/plans/{slug}/timeline?limit=` | The plan page's **Activity**, newest first (default 100, at most 2000): the plan's own stream joined with each node's claim, gate-run and GitHub streams, one line per change naming its node, who (with the session for a claim), and whether it was `asserted` or `observed`. Only news: a renewal is a line when its note changed, a GitHub sweep only for what moved. |
 | `GET /api/plans/{slug}/export` | The plan as a schema-1 YAML document, as text. Importing it back (`PUT`) appends nothing. |
@@ -356,14 +308,13 @@ Authoring — the same commands the MCP tools send, with `by` (in the body, or `
 | `DELETE /api/plans/{slug}/nodes/{id}?by=` | Remove; refused while anything depends on it. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/depends-on` | Link or unlink: `{ dependsOn, by }`. |
 | `POST /api/plans/{slug}/nodes/{id}/bind` | `{ repo?, issue?, pr?, by }`. |
-| `PUT /api/plans/{slug}/resources` | The plan's shared resources, replaced whole: `{ resources: { "postgres": 1 }, by }`. |
+| `PUT /api/plans/{slug}/resources` | The plan's shared resources, replaced whole: `{ resources: { "postgres": 1 }, machine?: [...], by }`; the names in `machine` are the whole machine's, which the server holds. |
 | `POST /api/plans/rescan` | Re-import the plans directory (below). |
 
 A `merge-on-green` in a person's import is honoured; the MCP tools refuse it. With `checkout` (or
 `?checkout=` on the import) naming a local clone, each `dotnet test` gate step is checked against it
 (the project exists, is a test project, targets the `-f` framework), and what is wrong comes back as
-`warnings` beside the result. Without one, this plan's runner's checkout on this machine is used, and
-with neither nothing is checked. A warning never refuses the save.
+`warnings` beside the result. Without one nothing is checked. A warning never refuses the save.
 
 ::: tip
 The depends-on endpoints take the dependency in the body or query, not the path — a cross-plan
@@ -386,14 +337,13 @@ page's node modal shows, and what the [`get_node`](/reference/mcp-tools#plans) M
 | Field | |
 |---|---|
 | `node` | The card's own view, exactly the node's entry in `/status`: status, PRs with CI and review, claim health. The zoom never disagrees with the card. |
-| `readiness` | Why it is or is not ready, in words: `ready`, ``waiting on `fix` ``, `ready, awaiting a go-ahead`, `ready, held back until postgres has room`, `running now`. Presentation over the derived status; nothing reads it back. |
+| `readiness` | Why it is or is not ready, in words: `ready`, ``waiting on `fix` ``, `ready, awaiting a go-ahead`, `ready, held back until heavy has room`, `running now`. Presentation over the derived status; nothing reads it back. |
 | `url`, `brief`, `repository` | Where its binding lives, the author's brief (Markdown), and the repository it is attributed to. |
 | `dependsOn`, `unblocks` | Its neighbours across plans, each with plan, id, title, kind, status and ready: what it waits on, and what depends on it directly. |
 | `claim` | The node's latest claim, live or not: agent, `claimedAt`, `expiresAt`, `lastActivityAt`, `live`, `released`, `session`, the holder's `note` and its steps. |
 | `questions` | Every question asked on that claim, answered and open. |
 | `notes` | Every note a person left on the node, oldest first. |
 | `gateRuns` | A test-run gate's `stoat gate exec` runs, newest first, with exit code and output tail. |
-| `runner` | The plan's resident runner, when one registered: whether it is connected, whether an agent of it is running this node now, its callouts about the node, and `resume` (`cd <worktree> && claude --resume <session>`) when a callout carries one. A runner that is not connected reports no callouts. |
 | `timeline` | This node's lines of the plan's Activity, newest first (at most 100). |
 | `recall` | The repository's notes, and the memories filed under the plan and the repository, newest first: what `recall` would give an agent starting it. |
 
@@ -442,20 +392,7 @@ relayed over MCP only by a plan's live lead:
 | Route | |
 |---|---|
 | `POST` / `DELETE /api/repositories/{owner}/{name}/ci-off` | Turn the repository's CI off on purpose, with a `reason`, or back on. See [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose). |
-| `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for merge-on-green, or take that back. See [Local gates](/guide/run-plan-operations#local-gates-in-place-of-ci). |
-
-## Runners
-
-A Bobcat suite in resident mode asks Stoat for work. The runner is always the client; see
-[Running specs from the UI](/guide/runner).
-
-| Route | |
-|---|---|
-| `POST /api/runners/events` | The wire's one inbound endpoint: a structured-mode CloudEvent (`application/cloudevents+json`) of type `bobcat.runner.registered`, `bobcat.runner.command.acknowledged` or `stoat.runner.status`. **Any other type is 400 and is never even deserialized.** |
-| `GET /api/runners/{runnerId}/commands` | The runner's command stream, `text/event-stream`, held open. Each event is a CloudEvent (`stoat.runner.command.run` or `stoat.runner.command.restart`) in `data`, with its type as the SSE `event` and its id as the SSE `id`. Send `Last-Event-ID` on reconnect. `keepalive` events arrive about every 15s. **404** for a runner that has not registered. |
-| `POST /api/runners/{runnerId}/commands` | A person asks for a run: exactly one of `{ specs: [...] }`, `{ feature }` or `{ slice: { plan, node } }`, plus `mode` (`cold` by default) — or `{ restart: true }`. **400** for a spec the runner did not register, or a mode it does not offer. |
-| `GET /api/runners/for?spec=…&spec=…` · `?feature=` | The runners that can run it: every named spec registered, or at least one in the feature. Listening runners first. Empty is an answer, not a 404. What the run buttons' picker asks. |
-| `GET /api/runners` · `GET /api/runners/{runnerId}` | The runners: repository and its canonical slug, branch, lane, modes, connected, status, and recent commands, each with the `runId` it produced once known. |
+| `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. See [A repository's own gates](/guide/gates#local-gates). |
 
 ## Memories
 
@@ -490,5 +427,5 @@ summary's `droppedEvents` (events the publisher dropped under load; null when no
 ## See also
 
 - [MCP tool reference](/reference/mcp-tools) — the same surface for agents that speak MCP
-- [The chapter runner](/guide/run-plan) — `stoat run-plan` drives the work-loop endpoints
+- [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop these routes serve
 - [Ports and wire contracts](/reference/ports) — the run receiver on 5527, and why 5525 is `bobcat ui`'s

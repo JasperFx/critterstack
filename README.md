@@ -8,16 +8,20 @@ Stoat is a planning and progress surface for AI-agent-driven development across 
 a dependency DAG spanning GitHub issues, pull requests, NuGet publishing, and test runs, with
 MCP tools that agents block on instead of polling.
 
-**Nobody else models the cross-repo release train.** Issue B in Wolverine cannot start until
+**It models the cross-repo release train.** Issue B in Wolverine cannot start until
 JasperFx merges, publishes 2.x.y, and Wolverine consumes it — and a test run is the evidence
-gate at each hop. Publish/consume/upgrade as first-class DAG nodes, with monitored test runs as
-drill-in evidence, is the differentiator.
+gate at each hop. Publish, consume and upgrade are first-class DAG nodes, with monitored test runs
+as drill-in evidence.
+
+**It coordinates and observes; it starts no agent session.** A plan is a work queue: a person or a
+supervising agent reads what is ready, claims a node, does the work and reports, and Stoat observes
+GitHub, the package feeds, test runs and the sessions on the machine to say what is done.
 
 ## Status
 
 **Public preview: 0.6.0.** Plans, GitHub, NuGet and npm observation, agent claims and the roster,
-the Agents page, memories, session journals, the chapter runner (started from the plan page or a
-terminal), a plan's lead agent, the run receiver and the MCP surface all work and are in daily use.
+the Agents page, memories, session journals, a plan's lead agent, test-run gates (`stoat gate exec`,
+`stoat gate run`), the run receiver and the MCP surface all work and are in daily use.
 It is still 0.x: surfaces can change before 1.0. What changed since 0.5.0 is in the
 [release notes](docs/guide/release-notes.md).
 

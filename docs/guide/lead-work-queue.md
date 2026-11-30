@@ -1,72 +1,38 @@
-# Stoat as a work queue for a lead agent
+# Working a plan with a supervising agent
 
-There are two ways to get a plan worked by agents.
+A plan is a **work queue**. Stoat says what is ready, who holds what, what waits on a person and what the
+evidence says; it starts no agent. The sessions that do the work are yours: a person at a keyboard, a Claude
+Code session you are talking to, sessions that one supervises, a cloud agent. Each one reads the queue,
+claims a node, does the work, reports, and Stoat observes GitHub, the feeds, the test runs and the sessions
+themselves to say what is done.
 
-- **The chapter runner** ([`stoat run-plan`](/guide/run-plan)) launches and drives the workers: it claims
-  each ready node, starts an agent in its own worktree, resumes it when its PR goes red, merges on green
-  where you allowed it, retries a failed attempt, and gives up loudly when the attempts run out. You look in
-  when something calls for you.
-- **A lead agent** is one Claude Code session you work with. It takes the lead of the plan, and Stoat is its
-  work queue and its ledger: the lead reads what is ready, claims it, does it (or hands it to sessions it
-  supervises), proves it, and asks you when a decision is yours. No runner is involved.
+The usual way to work a plan is with a **lead**: one agent session you work with, which takes the lead of
+the plan. It reads what is ready, claims it, does it (or hands it to sessions it supervises), proves it,
+answers its workers' questions, and asks you when a decision is yours. This page is how to run one.
 
-This page is the second way: what it is good for, what it costs, and how to run one.
-
-## Why a lead suits novel work
-
-The runner is built for well-specified, repeatable work: a slice whose specs say exactly what done is, a
-version bump, a known kind of fix. There, a failure is usually something an agent can fix, so retrying,
-budgeting the fixes and giving up after a bound are the right responses.
-
-Work with a lot of novelty is different. A .NET major-version train across a dozen repositories, a new
-subsystem, a design that is still settling: most of what goes wrong there is a **question**, not a bug. Which
-target framework does this package drop? Do we keep the old wire name? Is this test's expectation wrong, or
-the code? A runner answers a question with an attempt. It spends retries on work that needed a person, its
-give-ups pile up, and your context is split across a dozen worker sessions, each of which knows one node.
-
-A lead keeps the work in one conversation with you:
+## What the lead gives you
 
 - **One conversation, carried across nodes.** What you decided on the third node is still in the lead's
   context on the ninth. You do not explain the same trade-off to five workers.
-- **Questions batched and answered in place.** The lead asks you when it reaches a decision that is yours,
-  in the session you are already in, and answers its own workers' routine questions itself.
+- **Questions answered in place.** The lead asks you when it reaches a decision that is yours, in the
+  session you are already in, and answers its own workers' routine questions itself.
 - **The plan changes as you learn.** When a node turns out to be two, or a dependency was missing, the lead
   adds and rewires nodes (`add_plan_node`, `link_plan_nodes`, `change_plan_node`) as it goes, and the plan
   page shows it at once.
 - **What was learned is kept.** The lead records decisions and gotchas (`record_memory`,
   `add_repository_note`) and your notes on the plan, so the next session, lead or worker, recalls them.
 - **Stoat stays the shared record.** What is ready, what is claimed and by whom, what waits on you, every
-  decision with who made it and when, the gates' evidence: all of it is on the plan page, the Agents page and
-  in notifications, exactly as for a runner. A lead does not replace any of that; it uses it.
+  decision with who made it and when, the gates' evidence: all of it is on the plan page, the Agents page
+  and in notifications, whoever is doing the work.
 
-## The trade-offs
+Two things to plan for:
 
-- **Less parallelism.** One lead does one thing at a time, plus whatever it hands to sessions it supervises.
-  A runner with `--parallel 4` across five repositories does twenty.
-- **Less unattended throughput.** A lead works while you are there to answer it. A runner works overnight.
-- **The lead's context window.** A long train fills it. Have the lead record what matters as memories and
+- **The lead's context window.** A long plan fills it. Have the lead record what matters as memories and
   notes as it goes, so a fresh lead session (`/clear`, or a new session that takes the lead) can pick up
   from `plan_status`, `get_node` and `recall`.
-- **You must be around.** That is the point of the mode, and its cost.
-
-## When to use which
-
-| | A lead agent | `stoat run-plan` |
-|---|---|---|
-| **The work** | Novel, under-specified, likely to change as you learn | Well-specified, repeatable, with evidence that defines done |
-| **A failure is usually** | A question for a person | Something an agent can fix |
-| **Your time** | In the conversation, deciding as it goes | Looking in when a callout asks |
-| **Parallelism** | One lead, plus the sessions it supervises | `--parallel` per runner, a runner per repository |
-| **Runs unattended** | No | Yes, with `--watch` |
-| **Merges** | Yours, on GitHub, in the order the needs panel gives | Yours under manual review; the runner's under merge-on-green |
-| **Context** | One conversation across every node | One worker per node, briefed by its prompt |
-| **Changing the plan** | As it goes, in the conversation | By you, on the plan page |
-
-**They mix.** A lead can take the novel repositories of a train while a runner works the routine ones: run
-`stoat run-plan --watch` in the repositories where the work is mechanical (or press **Start…** on their
-bands), and have the lead take the plan. The runner's workers' questions marked `needs: agent` (or unmarked,
-while the lead is alive) go to the lead first, and it escalates the ones that are yours. The lead never
-claims a node a runner holds, since a claim is refused with its holder's name.
+- **Parallelism is the sessions you run.** One lead does one thing at a time, plus whatever it hands to
+  sessions it supervises. Stoat keeps any number of sessions out of each other's way (a claim is refused
+  with its holder's name, a heavy node waits for the machine), and adds none of its own.
 
 ## Starting one
 
@@ -109,14 +75,17 @@ the session it observes on the machine, never from what the lead says.
 
 `plan_status` gives the lead what the plan page gives you: each node's `stance` (`you`, `broken`, `held`,
 `moving`, `waiting`) with `stanceWhy`, a waiting node's root `blockedBy`, its `needs` from a person, a
-`mergeOrder` for a PR waiting on a merge, and the plan's grouped `needs` with its stalled flag. `get_node` is
-one node in full: why it is or is not ready, its brief, its claim and questions, people's notes, and the
-memories and repository notes that apply. Read those before claiming.
+`mergeOrder` for a PR waiting on a merge, and the plan's grouped `needs` with its stalled flag.
+`next_ready_nodes` is the queue itself, sorted by how much each node unblocks, and each entry carries its
+`launch`: `next` when nothing holds it, or what does (`go-ahead`, `machine-resource`, `exclusive`).
+`get_node` is one node in full: why it is or is not ready, its brief, the skills its work uses, its claim
+and questions, people's notes, and the memories and repository notes that apply. Read those before claiming.
 
 ### Get the go-ahead before claiming
 
-The go-ahead is the runner's checkpoint, and `claim_node` does not check it: a lead working by hand is
-trusted to ask. So ask. When you say yes, the lead records it as yours **before** it claims the node:
+An issue node waits for a person's go-ahead before an agent may claim it: its `launch` reads `go-ahead`.
+`claim_node` does not check it, so a session reads `launch` and asks. When you say yes, the lead records it
+as yours **before** it claims the node:
 
 ```
 approve_for_agents(plan: "net11-train", nodes: ["wolverine-tfm"], agent: "net11-lead",
@@ -138,8 +107,8 @@ release_node(plan: "net11-train", node: "wolverine-tfm", agent: "net11-lead")
 ```
 
 - **The claim is a lease** (30 minutes by default, up to 240 with `leaseMinutes`), and only `report_node`
-  renews it. A runner renews its workers' claims for them; a lead must report at least once a lease, or the
-  claim lapses under it.
+  renews it (a session parked in `ask_person` is renewed while it waits). Report at least once a lease, or
+  the claim lapses under the work.
 - **The work is the lead's, or a session it supervises.** Subagents the lead starts inside its own session
   work under the lead's claim. A separate session the lead starts (another terminal, a background
   `claude -p`) claims its own node with its own session id, and its `ask_person` questions marked
@@ -150,11 +119,12 @@ release_node(plan: "net11-train", node: "wolverine-tfm", agent: "net11-lead")
 - **Releasing changes no status.** The node is done when the issue closes, the version is published, the gate
   passes.
 - **Gates are proven, never claimed.** From the checkout, `stoat gate run net11-train/wolverine-gate` runs
-  each declared step and records it; a lead names the gate, since nothing has set `BOBCAT_RUN_TAG` for it.
-  See [Gates in a run](/guide/run-plan-gates).
-- **The lead never merges.** Merges stay yours, on GitHub. `merge-on-green` is carried out by a runner, so
-  without one in that repository nothing merges on its own; the needs panel lists the merges in the order
-  they should land.
+  each declared step and records it. See [Gates](/guide/gates).
+- **A refused claim says why.** Another holder is named; a node waiting on a machine resource says who
+  holds it; while the machine is reserved for an exclusive node, the refusal names that node.
+- **The lead never merges.** Merges stay yours, on GitHub; Stoat merges nothing. The needs panel lists the
+  merges in the order they should land. A node you put on `merge-on-green` says its PR may be merged with no
+  review once its checks are green.
 
 ### Park instead of polling
 
@@ -174,18 +144,18 @@ escalate_question(plan: "net11-train", node: "marten-tfm", questionId: "…",
                   reason: "a public API change", agent: "net11-lead", session: "<its session id>")
 ```
 
-A question marked `needs: "person"` never reaches the lead, and an escalated one is yours for good: it is on
-the top bar, the strip and in notifications. When you answer an exited worker's question in the conversation,
-the lead relays it with `answer_question` and no `questionId`, naming you in `relayFor`; the runner holding
-that worker resumes it with your answer.
+A worker asks with `ask_person` and parks on its claim. A question marked `needs: "agent"`, or left
+unmarked while the lead is alive, comes to the lead; `answer_question` names it by its `questionId`, and the
+worker wakes with the answer, recorded as the lead's. A question marked `needs: "person"` never reaches the
+lead, and an escalated one is yours for good: it is on the top bar, the strip and in notifications, and you
+answer it from the plan page.
 
 ### Change the plan as it learns
 
 The authoring tools are the lead's as much as anyone's: add the node a discovery calls for, link the edge
 that was missing, put a brief on a node for whoever takes it, file the issue for an unbound node and bind it
-(`bind_plan_node`). Plan authoring over MCP never turns on
-`merge-on-green`; that is yours. Your own notes on the plan or a node go through the lead with
-`add_person_note`, recorded as yours.
+(`bind_plan_node`). Plan authoring over MCP never turns on `merge-on-green`; that is yours. Your own notes
+on the plan or a node go through the lead with `add_person_note`, recorded as yours.
 
 ## Relaying your decisions {#relaying}
 
@@ -197,19 +167,23 @@ Miller".
 | You say | The lead relays |
 |---|---|
 | "Go ahead on wolverine-tfm" | `approve_for_agents` |
-| "Merge that one on green" / "back to review" | `set_merge_policy` |
+| "That one may merge on green" / "back to review" | `set_merge_policy` |
 | "That partial is enough" / "send it back" | `accept_partial` |
-| "Do that one next" | `expedite_node` |
-| "That gate's pass is fine as it is" | `accept_stale_gate_pass` |
-| "Run that gate again" | `reverify_gate` |
-| "Accept that finding" / "reject it" / "sign it off" | `decide_review` |
 | "I did the demo" (a node of yours) | `mark_person_node_done` |
-| "CI is off for marten today" | `set_repository_ci` |
-| "Hold the machine" / "one session in marten" | `set_session_limit` |
+| "Do that one next" | `expedite_node` |
+| "That gate is heavy" / "it needs the machine to itself" | `set_machine_use` |
+| "Keep that one for a cloud agent" | `mark_for_cloud` |
+| "Run that gate again" | `reverify_gate` |
+| "That gate's pass is fine as it is" | `accept_stale_gate_pass` |
+| "Take its word for that gate" | `allow_asserted_results` |
+| "Agents may file the issues for this plan" | `set_realize_issues` |
+| "Add the fix node for red main" | `propose_base_fix` |
 | "Note on the plan: …" | `add_person_note` |
+| "Accept that finding" / "reject it" / "sign it off" | `decide_review` |
+| "CI is off for marten today" | `set_repository_ci` |
+| "CommitGate stands in for CI there" | `set_gate_stand_in` |
 
-The rest are in the [MCP reference](/reference/mcp-tools#relay): `set_machine_use`, `mark_for_cloud`,
-`allow_asserted_results`, `set_agent_cap`, `set_realize_issues`, `propose_base_fix`, `set_gate_stand_in`.
+Those sixteen are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
 
 ### Guardrails
 
@@ -218,18 +192,24 @@ Each of these is refused, with a test named for it:
 - **Only the plan's live lead relays.** Any other agent is refused, and so is a lead whose session Stoat no
   longer sees alive. A gone lead's questions are yours at once.
 - **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green, accept or
-  expedite it: a worker still cannot approve or merge its own work, even when it is the lead. Get the go-ahead
+  expedite it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
   first, or release the node before relaying.
 - **`relayFor` must name a person**, and not the lead itself.
 - **Only for repositories the plan works in**, for a repository's controls.
-- **Still a person's alone**, with no MCP twin at all: clearing the lead, purging a plan, dismissing a
-  question, and every runner command (start, pause, restart).
+- **Still a person's alone**, with no MCP twin at all: clearing the lead, purging a plan, and answering a
+  question marked for a person.
 
 The decision is still yours. The relay is a record of what you said, not a way for the lead to decide.
 
+## Working a plan without a lead
+
+Nothing above needs a lead. Any session wired with `stoat setup` can read `next_ready_nodes`, claim a node
+and work it; [An agent's first session](/guide/first-agent) is that loop on its own. Without a lead every
+question is a person's, answered from the plan page, and every control on a card is used there.
+
 ## See also
 
-- [A person's controls](/guide/people) — every control a lead may relay, and the lead's role with a runner
+- [A person's controls](/guide/people) — every control a lead may relay, and what waits on you
+- [Gates](/guide/gates) — running a gate and what it records
 - [MCP tool reference](/reference/mcp-tools#leads) — the lead and relay tools
-- [The chapter runner](/guide/run-plan) — the unattended alternative
 - [An agent's first session](/guide/first-agent) — the claim, report, release loop on its own

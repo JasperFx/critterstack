@@ -4,15 +4,12 @@ A plan page on a 200-card release train is mostly "find what needs me, open it, 
 
 Press <kbd>?</kbd> on any page to see every shortcut. The list is generated from the same table the keys run from, so it is always current. The ⌨ button in the top bar opens it too, and every button on a card names its key in its tooltip.
 
-![The shortcuts overlay](/screenshots/shortcuts.jpg)
-*The <kbd>?</kbd> overlay: every shortcut, grouped as on this page.*
-
 The keys borrow from tools you already know: <kbd>j</kbd> / <kbd>k</kbd> from vim, Gmail and GitHub; <kbd>F2</kbd>, <kbd>⌥↵</kbd>, Shift Shift and "go to declaration" from JetBrains; <kbd>g</kbd> then a letter from GitHub and Gmail.
 
 ## Ground rules
 
 - **A single key never fires while you type** in a field, a text box, a select or the node editor. <kbd>Esc</kbd> always works.
-- **A key does exactly what its button does.** Where the button asks first (withdrawing a go-ahead, merge on green, restarting a node, accepting partial work), the key asks the same question. Nothing irreversible happens on one key press.
+- **A key does exactly what its button does.** Where the button asks first (withdrawing a go-ahead, merge on green, accepting partial work), the key asks the same question. Nothing irreversible happens on one key press.
 - **A key that does not apply says why** in a short message and changes nothing: <kbd>c</kbd> on a card that is not partial, <kbd>a</kbd> on a gate.
 - **The keys are the page's own buttons.** They add no new API, and a person's controls stay a person's.
 - **The browser's keys stay the browser's**: Stoat takes none of <kbd>⌘F</kbd>, <kbd>⌘O</kbd>, <kbd>⌘P</kbd>, <kbd>⌘B</kbd>, <kbd>⌘[</kbd> / <kbd>⌘]</kbd>, <kbd>⌘=</kbd> / <kbd>⌘−</kbd> or <kbd>⌘1</kbd>–<kbd>⌘9</kbd>.
@@ -53,9 +50,6 @@ The search matches as you type, on:
 
 <kbd>↑</kbd> <kbd>↓</kbd> pick a result. <kbd>↵</kbd> focuses the card and opens its detail, and <kbd>⇧↵</kbd> only focuses it. The search finds cards a lens mutes, and the result says which lens mutes it.
 
-![Find a card](/screenshots/node-picker.jpg)
-*Find a card, searching "marten": each result is a card's id and title, its issue or binding and its status, and the picker takes your typing as soon as it opens.*
-
 To link to a card from a chat message or another session, use `/plans/{plan}/nodes/{id}`, which opens the card. `/plans/{plan}?focus={id}` focuses the card without opening it.
 
 ## Act on a card
@@ -72,16 +66,12 @@ These act on the focused card, or on the card whose detail is open.
 | <kbd>e</kbd> | Expedite, or take it back |
 | <kbd>m</kbd> | Switch between manual review and merge on green (turning it on asks first) |
 | <kbd>c</kbd> | Accept partial work (asks first) |
-| <kbd>r</kbd> | Restart the node through its runner (asks first) |
 | <kbd>.</kbd> | Answer the agent's question |
 | <kbd>p</kbd> | Open its pull request on GitHub: the open one, else the newest |
 | <kbd>i</kbd> | Open its issue on GitHub |
 | <kbd>y</kbd> / <kbd>⇧Y</kbd> | Copy the node id / a link that opens the node |
 
 The <kbd>⌥↵</kbd> menu also has a few actions with no key: mark a person's node done, send accepted partial work back, edit the node, and add a note.
-
-![The actions menu on a card](/screenshots/actions-menu.jpg)
-*<kbd>⌥↵</kbd> on a card: every action with its key, and the ones that do not apply greyed out with the reason.*
 
 ## The page
 
@@ -90,7 +80,7 @@ The <kbd>⌥↵</kbd> menu also has a few actions with no key: mark a person's n
 | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | Lens: All, ✋ You, ⨯ Stuck, ⟳ Moving |
 | <kbd>t</kbd> | Switch between the board and the table |
 | <kbd>z</kbd> | Fold or open the focused card's repository band |
-| <kbd>⇧Z</kbd> | Fold every band, or open them all again. A band whose runner is calling out never folds |
+| <kbd>⇧Z</kbd> | Fold every band, or open them all again |
 | <kbd>Esc</kbd> | Close the peek, then clear the selection, then the trace, then the focus |
 
 ## The table
@@ -113,9 +103,6 @@ Select rows with their boxes, or with these keys:
 | <kbd>⇧X</kbd> | Select every row in view, or clear the selection |
 | <kbd>a</kbd> | Give the go-ahead to every selected card that can take one |
 | <kbd>⇧A</kbd> | Withdraw the go-ahead from every selected card that has one |
-
-![The Table view with three rows selected](/screenshots/plan-table.jpg)
-*Three rows selected: the bar offers approve and withdraw, says that 2 take no go-ahead and why, and has the quick selections awaiting a go-ahead and approved.*
 
 The bar above the table has the same buttons, and two quick selections: every card **awaiting a go-ahead**, and every card **approved** and not done. A bulk go-ahead names every card it covers and asks first, exactly like a band's **approve all**, and it is one request recording one go-ahead per card. A selected card that cannot take a go-ahead (not an issue, done, a person's own node, or another plan's card) is left out, and the bar says how many.
 

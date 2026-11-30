@@ -103,7 +103,7 @@ public record PlanNoteAdded(string? NodeId, string Text, IReadOnlyList<string>? 
 public record GateReverifyRequested(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person accepted a gate's stale pass as it stands (stoat#256): one on a dirty tree, or behind the branch it releases from, which
+/// A person accepted a gate's stale pass as it stands (stoat#256): one on a dirty tree, which
 /// otherwise reads <c>stale</c>. It counts for the pass it was made on, so a newer run replaces it. <paramref name="Commit"/> is the
 /// commit that pass proved, said on the Activity. People only, relayed by the plan's live lead (stoat#244); never exported.
 /// </summary>

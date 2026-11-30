@@ -57,14 +57,10 @@ export default defineConfig({
           text: 'The surfaces',
           items: [
             { text: 'Plans and nodes', link: '/guide/plans' },
-            { text: 'The chapter runner', link: '/guide/run-plan' },
-            { text: 'Issues, PRs and reviews', link: '/guide/run-plan-issues' },
-            { text: 'Gates in a run', link: '/guide/run-plan-gates' },
-            { text: 'Running it day to day', link: '/guide/run-plan-operations' },
-            { text: 'A lead agent as the worker', link: '/guide/lead-work-queue' },
+            { text: 'Working a plan with a supervising agent', link: '/guide/lead-work-queue' },
+            { text: 'Gates', link: '/guide/gates' },
             { text: "A person's controls", link: '/guide/people' },
             { text: 'Keyboard shortcuts', link: '/guide/keyboard' },
-            { text: 'Running specs from the UI', link: '/guide/runner' },
             { text: 'The Event Model', link: '/guide/event-model' },
             { text: 'Runs and evidence', link: '/guide/run-board' }
           ]

@@ -23,9 +23,8 @@ Stoat still **receives** runs, on its own port, **5527**, because coordination i
 - the plan page shows a gate's live progress while its suite runs.
 
 None of that needs `bobcat ui` running. A run reaches both because `BOBCAT_MONITOR_URL` is a list
-and a Bobcat publisher sends to every URL in it. `stoat run-plan`, `stoat gate exec`,
-`stoat gate run` and `stoat runner` add Stoat's receiver to the list for whatever they launch. For a
-suite you run yourself, list both:
+and a Bobcat publisher sends to every URL in it. `stoat gate exec` and `stoat gate run` add Stoat's
+receiver to the list for the commands they wrap. For a suite you start yourself, list both:
 
 ```bash
 export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"

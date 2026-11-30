@@ -3,6 +3,53 @@
 What changed in each release that a person or an agent using Stoat would notice. The GitHub releases at
 <https://github.com/JasperFx/stoat/releases> carry the same notes.
 
+## Unreleased
+
+Stoat coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
+supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
+package feeds, test runs and the sessions on the machine to say what is done.
+
+### What it does
+
+- **Plans**: a cross-repository DAG of issues, pull requests, publishes, package pins, test-run gates,
+  slices, reviews and a person's own steps, with status derived from what is observed.
+- **The queue**: `next_ready_nodes`, `plan_status` and `get_node` say what is ready and whether it is free
+  to take. Each ready node nobody holds carries `launch`: `next`, or what holds it (`go-ahead`,
+  `machine-resource`, `exclusive`).
+- **Claims**: `claim_node`, `report_node`, `release_node`, leased, with the roster saying whether anyone is
+  working each one.
+- **A lead agent**: one supervising session takes the lead of a plan, answers its workers' questions
+  (`answer_question`, by `questionId`), hands a person theirs (`escalate_question`), and relays the
+  decisions a person makes in conversation. See
+  [Working a plan with a supervising agent](/guide/lead-work-queue).
+- **A person's controls**: the go-ahead, the merge policy, expedite, cloud, heavy and exclusive, partial
+  work, a gate's re-verify and asserted results, review and gate findings, CI off, and one list of what
+  waits on you.
+- **Gates**: `stoat gate exec` and `stoat gate run` run a gate's commands and record what they proved. See
+  [Gates](/guide/gates).
+- **The machine**: a `heavy` node, or one using a resource declared with `scope: machine`, runs one at a
+  time across every plan, enforced on every claim and every `stoat gate exec`. An `exclusive` node waits
+  for the machine to drain, and reserves it while it holds its claim.
+- **Memory, the session journal, the Agents page, the Event Model page and notifications**, as before.
+
+### The surface
+
+- **Commands**: `stoat` (the server), `stoat setup`, `stoat gate exec`, `stoat gate run`,
+  `stoat warnings push` and `stoat db-compact`.
+- **88 MCP tools** on one endpoint, the same list for every client. Sixteen of them relay a person's
+  decision and are the plan's live lead's alone.
+- **Merge-on-green** says a pull request may be merged with no review once its checks are green. Stoat
+  merges nothing: a person does, or a session they told to.
+- **A plan's own resources** (`resources:` without `scope: machine`) are declarations the sessions working
+  the plan read and honour. Machine resources are held by the server.
+- **A gate's proof** is the commit it passed on and whether the tree was dirty: `proven at 96b9202 · dirty`.
+  A dirty pass reads stale. `reverify: on-branch-change` is the plan's statement about a gate; Stoat
+  watches no branch, so the gate is run again by whoever works the plan, or when a person asks with ⟲.
+- **Notifications** are of four kinds, all on by default: `question`, `review`, `person` and `stalled`.
+- **A question** lives on the claim it was asked under, and is answered while that claim is live.
+- **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
+  running says "Nothing is running. Ready work waits for an agent to claim it."
+
 ## 0.6.0
 
 The second public preview. Upgrade with `dotnet tool update -g Stoat`, then run `stoat setup` again in each
@@ -51,7 +98,7 @@ repository you wired: it adds the new session-context hook and changes nothing e
 
 - **Start a runner from the plan page**: a band with no runner has **Start…**, which shows the exact
   `stoat run-plan … --watch` command and runs it, detached, on the server's machine. Only Stoat's own page on
-  this machine can start one. See [Starting a runner from the page](/guide/run-plan-operations#starting-a-runner-from-the-page).
+  this machine can start one.
 - **Every worktree starts fresh**, from a fetched base, never the checkout's `HEAD`; a retried worktree with
   nothing of its own is fast-forwarded first. The launch line names the base and its commit.
 - **Fix budgets by cause**: a rebase another PR's merge forced spends `--max-rebases` (default 5); the

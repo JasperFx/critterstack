@@ -175,7 +175,7 @@ stream and stops before `VACUUM`. That mismatch was already there, not caused by
 Stoat has **no sign-in and no authentication**, so it serves the machine it runs on and nothing else: it
 listens on `localhost`, and it refuses any request that did not come from this machine. That covers
 everything its own users do: the web UI in a browser on the same machine, Claude Code's MCP client and
-hooks, `stoat run-plan`, `stoat gate exec` and `stoat gate run`.
+hooks, `stoat gate exec` and `stoat gate run`.
 
 Serving other machines is possible, and is always a deliberate step: see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).

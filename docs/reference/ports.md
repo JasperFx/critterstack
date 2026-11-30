@@ -26,18 +26,13 @@ anyone started `bobcat ui`.
 
 ### Who puts 5527 in the list
 
-Everything Stoat launches that might run a Bobcat suite:
-
-- `stoat run-plan` — each agent, its `--agent-setup` and its `--verify-command`
-- `stoat gate exec` and `stoat gate run` — the commands they wrap
-- `stoat runner` — the resident runner, with Stoat **first**, because a resident runner takes its
-  commands from the first URL and publishes to all of them
+`stoat gate exec` and `stoat gate run`, for the commands they wrap.
 
 Each keeps whatever `BOBCAT_MONITOR_URL` it inherited and appends the receiver; an unset variable
 becomes `http://localhost:5525,http://localhost:5527`, because setting the variable replaces a
 publisher's 5525 default.
 
-A suite you run yourself, outside those, publishes only to 5525 unless you list Stoat as well:
+A suite you start yourself, outside those, publishes only to 5525 unless you list Stoat as well:
 
 ```bash
 export BOBCAT_MONITOR_URL="http://localhost:5525,http://localhost:5527"
@@ -54,8 +49,8 @@ checkout either.
 ### Moving the receiver
 
 `Stoat:RunReceiverUrl` in configuration (`Stoat__RunReceiverUrl` in the environment), or
-`STOAT_RUN_RECEIVER_URL`. The launchers read `STOAT_RUN_RECEIVER_URL` too, so setting that one
-variable moves both ends; `stoat runner --url` overrides it for the runner.
+`STOAT_RUN_RECEIVER_URL`. `stoat gate exec` and `stoat gate run` read `STOAT_RUN_RECEIVER_URL` too, so
+setting that one variable moves both ends.
 
 ## The receiver's HTTP surface
 

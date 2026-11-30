@@ -621,9 +621,9 @@ public class PlanTools
         "answers as 'recommended': the person sees it as the default. Returns 'answered' with the answer and who gave it, or " +
         "'pending' (pending: true, with its questionId) when nobody has answered yet: call ask_person again with that questionId " +
         "to keep waiting, as often as it takes (a person may be away for hours). While it is pending, do not carry on with your " +
-        "recommendation unless your question said you would; if you truly cannot wait, end your run with the question in your " +
-        "final message as a paragraph starting 'Question for a person:' and the node waits for the answer without spending an " +
-        "attempt. 'unanswered' only when you asked for a shorter timeoutSeconds. One open question at a time. It never changes " +
+        "recommendation unless your question said you would; if you truly cannot wait, report where you stopped with report_node " +
+        "and end your run: the question stays open while your claim's lease holds. 'unanswered' only when you asked for a " +
+        "shorter timeoutSeconds. One open question at a time. It never changes " +
         "the node's status.")]
     public static async Task<string> AskPerson(
         IMessageBus bus,
@@ -686,8 +686,8 @@ public class PlanTools
                     outcome = "pending", pending = true, questionId = id, waitedSeconds = (int)(DateTimeOffset.UtcNow - started).TotalSeconds,
                     next = $"nobody has answered yet and the question is still open: call ask_person again with questionId '{id}' to keep waiting. "
                            + "Do not carry on with " + (said is null ? "the option you would recommend" : $"your recommended option ({said})")
-                           + " while it is pending unless your question said you would. If you cannot wait, end your run with the question in your "
-                           + "final message as a paragraph starting 'Question for a person:': the node waits for the answer and spends no attempt."
+                           + " while it is pending unless your question said you would. If you cannot wait, report where you stopped with "
+                           + "report_node and end your run: the question stays open while your claim's lease holds."
                 });
             }
             if (DateTimeOffset.UtcNow >= deadline)
@@ -699,7 +699,7 @@ public class PlanTools
                     outcome = "unanswered", questionId = id, waitedSeconds = timeoutSeconds,
                     next = $"the question is still open: call ask_person again with questionId '{id}' to keep waiting. Only if you cannot, "
                            + (said is null ? "carry on with the option you would recommend" : $"carry on with your recommended option ({said})")
-                           + " and say so in your final message as a paragraph starting 'Question for a person:'"
+                           + " and say so in a report_node note"
                 });
             }
 

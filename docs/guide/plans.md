@@ -59,50 +59,49 @@ The header:
 | `anchor` | The GitHub issue the plan belongs to, `org/repo#n`. Optional. |
 | `color` | The plan's colour on the board; one is assigned when it is left out. |
 | `repos` | Aliases for repositories, `alias: org/name`, or the mapping form with the branch a pin is read from; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
-| `branch` | The plan's [integration branch](/guide/run-plan#an-integration-branch-branch-in-the-plan): `stoat run-plan` lands finished nodes there, never on main. |
-| `resources` | Infrastructure parallel nodes take turns on, `postgres: { capacity: 1 }`, or the whole machine's with `scope: machine`; see [Shared resources](/guide/run-plan-operations#shared-resources). |
-| `model` | The model the plan's workers ask for, under `--model` and a node's own. |
-| `skills` | The skills the plan's work uses, for a node that names none. See [which skills a node's work uses](/guide/run-plan-operations#which-skills-a-node-s-work-uses). |
+| `branch` | The plan's integration branch: where its finished work is gathered before one PR to the default branch. Never `main`. Consume pins are read from it; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
+| `resources` | Infrastructure parallel nodes take turns on, `postgres: { capacity: 1 }`, or the whole machine's with `scope: machine`; see [Shared resources](#shared-resources). |
+| `model` | The model a session working the plan's nodes is asked to use, under a node's own. |
+| `skills` | The skills the plan's work uses, for a node that names none. See [Which skills a node's work uses](#which-skills-a-node-s-work-uses). |
 
 ## Node kinds
 
 | Kind | Satisfied by |
 |---|---|
 | `issue` | A GitHub issue being closed. The number is optional — a node without one is `unrealized`, and `bind_plan_node` materializes it once the issue exists. |
-| `pr` | A pull request. Merge policy is `manual-review` (default) or `merge-on-green`; see [the merge](/guide/run-plan-issues#issue-nodes-and-the-go-ahead). |
-| `publish` | A package version being genuinely downloadable. Declare a `bump` (`fix`/`minor`/`major`) or an exact version; the feed defaults to nuget.org, and `feed: npmjs.org` makes it an npm package. On a local folder feed the plan runner packs it, and `rehearses:` names the real publish it stands in for; see [Local packs](#local-packs-and-the-replay). |
+| `pr` | A pull request. Merge policy is `manual-review` (default) or `merge-on-green`; see [The merge policy](/guide/people#the-merge-policy). |
+| `publish` | A package version being genuinely downloadable. Declare a `bump` (`fix`/`minor`/`major`) or an exact version; the feed defaults to nuget.org, and `feed: npmjs.org` makes it an npm package. On a local folder feed it is done when a pack of the release is in the folder, and `rehearses:` names the real publish it stands in for; see [Local packs](#local-packs-and-the-replay). |
 | `consume` | A repository taking an upstream package version — its committed pin reaching what the publish shipped. `manifest` names the file the pin is read from; without one, Central Package Management's `Directory.Packages.props`. `branch` names the branch it is read from, over the one its repo declares, which is over the plan's integration `branch:`; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
-| `test-run-gate` | A suite passing: a Bobcat run under its `BOBCAT_RUN_TAG`, or a command run through [`stoat gate exec`](/guide/run-plan-gates#test-run-gates), or (where a person allowed it) an agent's asserted result. Optional `steps` declare what the gate consists of, and an optional `repo` says which checkout they run in; see below. |
-| `slice` | An Event Modeling slice, with a `pattern` of `command`/`view`/`automation`/`translation`/`query`. Its bound `{Feature}/{Scenario}` specs going green **is** the node's done; empty specs derive as `unrealized`. [`stoat run-plan`](/guide/run-plan) builds these unattended. |
+| `test-run-gate` | A suite passing: a Bobcat run under its `BOBCAT_RUN_TAG`, or a command run through [`stoat gate exec`](/guide/gates#stoat-gate-exec), or (where a person allowed it) an agent's asserted result. Optional `steps` declare what the gate consists of, and an optional `repo` says which checkout they run in; see below. |
+| `slice` | An Event Modeling slice, with a `pattern` of `command`/`view`/`automation`/`translation`/`query`. Its bound `{Feature}/{Scenario}` specs going green **is** the node's done; empty specs derive as `unrealized`. |
 | `review` | A review of the plan's integration branch as a whole, before its PR. Done when a person has decided every finding the reviewer submitted, or signed off a review that found none; see [Deciding a review](/guide/people#deciding-a-review). |
-| `person` | A step a person does, with nothing on GitHub behind it: recording a demo, publishing by hand. No agent claims it, and it is done when a person presses **mark done** on its card. See [Nodes a person does](/guide/run-plan-operations#nodes-a-person-does). |
+| `person` | A step a person does, with nothing on GitHub behind it: recording a demo, publishing by hand. No agent claims it, and it is done when a person presses **mark done** on its card. See [Nodes a person does](#nodes-a-person-does). |
 
 Every kind also takes:
 
-- **`brief`**: the author's Markdown instructions for whoever works the node. The runner fences it into
-  the agent's prompt under the statement of the work. It never changes status. Stored with `\n` line
-  endings and no trailing whitespace, so a YAML `|` block's last newline or a CRLF save is no change.
-- **`agent: cloud`**: keep the node for a [cloud agent](/guide/run-plan-issues#cloud-agents).
-- **`uses`**: the plan's [shared resources](/guide/run-plan-operations#shared-resources) it holds while it runs.
-- **`model`** (issue, slice, test-run-gate, review): the model this node's worker asks for, over the run's
-  `--model` and the plan's `model:`. For a hard node that needs a bigger one; see
-  [What a worker starts with](/guide/run-plan-operations#what-a-worker-starts-with).
+- **`brief`**: the author's Markdown instructions for whoever works the node: what a session that takes
+  the node reads with `get_node`. It never changes status. Stored with `\n` line endings and no trailing
+  whitespace, so a YAML `|` block's last newline or a CRLF save is no change.
+- **`agent: cloud`**: keep the node for a [cloud agent](/guide/people#cloud-agents).
+- **`uses`**: the [shared resources](#shared-resources) it holds while it is worked.
+- **`model`** (issue, slice, test-run-gate, review): the model a session working this node is asked to
+  use, over the plan's `model:`. For a hard node that needs a bigger one. `get_plan` carries it; the
+  session decides.
 - **`skills`**: the skills this node's work uses, over the plan's `skills:`.
 - **`assignee: person`** (issue, slice, test-run-gate, review): keep the node for a person. No agent
-  claims it and it needs no go-ahead; see [Nodes a person does](/guide/run-plan-operations#nodes-a-person-does).
-- **`exclusive: machine`** (the kinds the runner launches): the node keeps the machine to itself while it
-  runs; see [A node that runs alone](#a-node-that-runs-alone). `uses: [heavy]` is the lighter form:
-  [heavy work](/guide/run-plan-operations#heavy-work-one-at-a-time-on-the-machine) runs one at a time across
-  every plan, while light work carries on.
+  claims it and it needs no go-ahead; see [Nodes a person does](#nodes-a-person-does).
+- **`exclusive: machine`** (issue, slice, test-run-gate, review): the node keeps the machine to itself
+  while it is claimed; see [A node that runs alone](#a-node-that-runs-alone). `uses: [heavy]` is the
+  lighter form: heavy work runs one at a time across every plan, while light work carries on.
 
-The plan's header takes **`model:`** (its workers' model, under `--model` and a node's own) and **`skills:`**
-(the skills the plan's work uses, for a node that names none), the same through `create_plan` / `change_plan` and the plan routes.
+The plan's header takes **`model:`** and **`skills:`** the same way, through `create_plan` / `change_plan`
+and the plan routes too.
 
 An issue, pr or consume node takes **`merge`** (`manual-review` or `merge-on-green`; a consume's applies to
 the [pin-bump PR](#local-packs-and-the-replay) it rides), a consume takes **`bumped_by: <node>`** when another
-node (a release PR, say) moves its pin, so no runner opens a PR for it and no person is asked to bump it, and a test-run gate takes
-**`steps`** (below), an optional **`repo`** (the checkout its steps run in, below) and
-**`reverify: on-branch-change`** ([a gate that re-arms](/guide/run-plan-gates#a-gate-that-re-arms)).
+node (a release PR, say) moves its pin, so its card names that node and no person is asked to bump it, and a
+test-run gate takes **`steps`** (below), an optional **`repo`** (the checkout its steps run in, below) and
+**`reverify: on-branch-change`** ([Verifying again](/guide/gates#verifying-again)).
 
 ## Authoring
 
@@ -161,15 +160,15 @@ it:
 ```
 
 A gate may name its **`repo`** (a `repos` alias or `org/name`). In a plan spanning several
-repositories it is which checkout the steps run in: a [plan runner](/guide/run-plan) launches a gate that
-names a repository only from a checkout of that repository, the way it does an issue, and skips it with
+repositories it is which checkout the steps run in: [`stoat gate run`](/guide/gates#stoat-gate-run-every-step)
+runs a gate that names a repository only from a checkout of that repository, and refuses it with
 `in JasperFx/marten, not this checkout` otherwise. A gate naming none runs from any checkout.
 
 Each step may also say **`cwd`** (a directory relative to the repository root, forward slashes, never
-climbing out), **`env`** (a map of variables the command gets on top of the agent's own) and **`timeout`**
+climbing out), **`env`** (a map of variables the command gets on top of its own environment) and **`timeout`**
 (a duration: `20m`, `90s`, `1h30m`, or `00:20:00`). `stoat gate exec` applies them when it runs the step
-— the prompt's line carries them as `--cwd`, `--env NAME=VALUE` and `--timeout`, and
-[`stoat gate run`](/guide/run-plan-gates#running-every-step-stoat-gate-run) reads them from the plan — and a `dotnet test`
+— as `--cwd`, `--env NAME=VALUE` and `--timeout`, which
+[`stoat gate run`](/guide/gates#stoat-gate-run-every-step) reads from the plan — and a `dotnet test`
 step's project is checked from its `cwd`. Stoat still stamps `BOBCAT_RUN_TAG` itself, as
 `{plan}/{node}/{step}`, so a step whose `env` sets `BOBCAT_RUN_TAG` is refused when the plan is written.
 A step that runs past its `timeout` is killed, tree and all, and its run is recorded as timed out: the
@@ -182,7 +181,7 @@ duration) is reported with the rest of the document's, all at once.
 With steps declared, `stoat gate exec` evidence proves the gate only when **every** step has a passing
 run under its own `--step <id>`. Two green steps of three is `waiting`, naming the one not run; a
 failing step fails the gate. A run under some other step id stands in for none of them. `run` is the
-step's command, which the runner's prompt hands the agent already wrapped in
+step's command; the node's zoom and `get_node` give it already wrapped in
 `stoat gate exec --step <id> -- …`. That command runs under the step's own tag,
 `BOBCAT_RUN_TAG={plan}/{node}/{step}`, so a suite that reports to Bobcat records a per-step run. A
 step's newest evidence decides it, whichever channel saw it: the Bobcat run a `gate exec --step`
@@ -227,7 +226,7 @@ was declared wrong (edit it to what ran) or the agent ran something else (run th
 **A `dotnet test` step is checked when it is written**: the project exists, is a test project, and
 targets the `-f` framework, read from the project and the `Directory.Build.props` above it. That needs
 a checkout to read: the one the author names (`checkout` on the MCP tools and the REST bodies,
-`?checkout=` on an import), or else this plan's runner's on this machine. What is wrong comes back as
+`?checkout=` on an import). What is wrong comes back as
 `warnings` beside the result; a warning never refuses the save, and with no checkout nothing is checked.
 
 ## npm packages
@@ -298,27 +297,25 @@ nodes:
     depends_on: [jfx-pack]
 ```
 
-- **The pack.** The plan runner in a checkout of `JasperFx/jasperfx` packs `3.0.0-local.N` (one past
-  the highest on the feed) from the `3.0` branch into the feed folder. It runs the repository's
-  recorded way of packing (`declare_repository_pack`, a command with `{version}` and `{feed}`), and
-  with none recorded it launches an agent to work it out and record it. The node is done when the
-  package is in the folder.
-- **The promotion.** The runner in a checkout of `JasperFx/marten` moves the pin to that version and
-  commits it on `10.0`, without touching any working copy, and never pushes it. Stoat reads the pin
-  from that committed branch, so the consume is done and downstream work can start.
-- **The replay.** Once `rel-jasperfx` is published to nuget.org (a person's step, listed as a need),
-  and once every rehearsed pin in that repository has its real release, the runner moves the pins to
-  the real versions and pushes the branch. It never pushes a branch that still pins a local pack.
+- **The pack.** The publish node on the folder feed says what to pack: its status carries `pack`, with
+  the next version (`3.0.0-local.N`, one past the highest on the feed), the feed's folder and the
+  repository's recorded way of packing (`declare_repository_pack`, a command with `{version}` and
+  `{feed}`). A session in a checkout of `JasperFx/jasperfx` runs that command from the `3.0` branch; with
+  none recorded it works one out and records it. The node is done when the package is in the folder,
+  never because a command exited 0.
+- **The promotion.** The consume is done when the pin on `10.0` of `JasperFx/marten`, as GitHub has it,
+  reaches that version, so downstream work can start. A session moves the pin and pushes the branch.
+- **The replay.** `rel-jasperfx`, the real publish, is a person's step, listed as a **publish** need once
+  its rehearsal is packed. Once it is on nuget.org, each pin that took the rehearsal reads
+  `3.0.0 is published: move this pin to it` and is a **bump** need until the pin reaches the real
+  version. The node's `pin` says where it stands: `local`, `due` or `replayed`.
 
-A local publish without `rehearses:` is packed and promoted the same way, and its pins stay local.
+A local publish without `rehearses:` is packed the same way, and its pins stay local.
 
-**A real release due on the default branch** is never committed there by the runner. Every pin read from a
-repository's default branch whose real release has shipped goes into **one pin-bump pull request per
-repository**, on `stoat/bump-pins-{plan}`, cut fresh from the default branch and looked at every two
-minutes. A later poll updates the open PR rather than opening a second. The consume nodes it carries show it
-as their PR line, under their own `merge:` (manual review by default): while it is open, the person's
-action is the merge, not a bump; closed without merging, the bump is back. Merge-on-green merges it once for
-every node riding it, and only when every one of them is merge-on-green.
+**A pin-bump pull request** is recorded on the consume nodes it carries
+(`POST /api/plans/{slug}/nodes/{id}/bump-pr`, with the repository, number and URL). Stoat then observes
+it like any PR, and each node shows it as its PR line, under its own `merge:` (manual review by default):
+while it is open, the person's action is the merge, not a bump; closed without merging, the bump is back.
 
 **A consume is measured against the newest release.** Its target is the newest real release any publish of
 its package shipped, in its plan or a plan it borrows from, within the linked release's major. And when a
@@ -359,9 +356,8 @@ these that applies:
 
 1. the node's own `branch:`;
 2. its repository's `branch:` in `repos:`;
-3. the plan's integration [`branch:`](/guide/run-plan#an-integration-branch-branch-in-the-plan), in
-   **every** repository of the plan, not only the one run-plan is attached to, since one train uses
-   the same branch name in each;
+3. the plan's integration `branch:`, in **every** repository of the plan, since one train uses the
+   same branch name in each;
 4. the remote's default branch.
 
 A plan with no `branch:` anywhere reads the default branch, which is right for a plan delivered as
@@ -370,9 +366,8 @@ JasperFx/wolverine` in full reads the same branch as one using the alias. `main`
 `repos:` and on a node, since reading it by name is harmless, where the plan's own integration
 `branch:` refuses it.
 
-**An integration branch that is not cut yet falls back.** run-plan creates the integration branch in a
-repository only when it first lands work there, so for a while most repositories of a train do not
-have it. A pin read through the plan's `branch:` (step 3) then comes from the default branch, and the
+**An integration branch that is not cut yet falls back.** A repository gets the integration branch only
+when work first lands there, so for a while most repositories of a train do not have it. A pin read through the plan's `branch:` (step 3) then comes from the default branch, and the
 detail says so: `pinned 2.37.0 on main (integration branch net11 not created in JasperFx/marten yet),
 waiting for 2.38.0`. Once the branch exists, the next sweep reads it. A branch somebody *named*, on
 the node or on the repo, gets no fallback: if it does not exist, the node reads it as having nothing,
@@ -385,13 +380,8 @@ is: `2.38.0 has shipped: bump this pin (pinned 2.37.0 on net11)`. A `manifest` t
 not have is `missing` on that branch, named: `src/Wolverine/Wolverine.csproj not found on net11 of
 JasperFx/wolverine`.
 
-**A branch that only exists on this machine is read from disk.** When
-[`stoat run-plan --watch`](/guide/run-plan#an-integration-branch-branch-in-the-plan) is attached from
-a checkout of the repository, and its integration branch is the one the consume node reads (named, or
-implied by the plan's `branch:`), the pin comes from the integration worktree the runner owns rather
-than from GitHub, because that is where the branch is until somebody pushes it. The detail names the path: `pinned 2.38.0 in
-/code/wolverine-net11-integration on net11 (published 2.38.0)`. With no such runner, or on another
-machine, the branch is read from GitHub.
+**A pin is read from GitHub.** A branch that exists only in a checkout on this machine has not moved
+any pin as far as Stoat can see: push it.
 
 Over REST and MCP the same declaration is `repoBranches`, alias or `org/name` → branch, on
 `create_plan` / `change_plan` and the plan header routes, and `branch` on a consume node.
@@ -403,18 +393,17 @@ Over REST and MCP the same declaration is `repoBranches`, alias or `org/name` �
 `unrealized` · `unknown` · `missing` · `open` · `claimed` · `pr-open` · `abandoned` · `done` ·
 `waiting` · `running` · `failed` · `mismatch` · `partial` · `stale` · `findings` · `fixing`
 
-`stale` is a gate whose pass no longer counts: the integration branch moved under a `reverify` gate, a
-person asked for it to be verified again, or the pass was on a dirty tree or is behind its release
-branch while something still waits on it ([A pass that proves less](/guide/run-plan-gates#a-pass-that-proves-less-than-it-says)).
-It is ready again. `findings` and `fixing` are a review's (findings waiting on a person, then accepted fix
-nodes not yet done), and `findings` is also a red gate's whose worker diagnosed it
-([A red gate becomes findings](/guide/run-plan-gates#a-red-gate-becomes-findings-then-fix-work)). `partial`
-is an issue whose worker [reported what it left out](/guide/run-plan-operations#when-a-worker-didn-t-finish),
-closed or not. None of these is ready.
+`stale` is a gate whose pass no longer counts: a person asked for it to be verified again, or the pass
+was on a dirty tree ([A pass on a dirty tree](/guide/gates#a-pass-on-a-dirty-tree)). It is ready again.
+`findings` and `fixing` are a review's (findings waiting on a person, then accepted fix nodes not yet
+done), and `findings` is also a red gate's whose holder diagnosed it
+([A red gate becomes findings](/guide/gates#a-red-gate-becomes-findings-then-fix-work)). `partial`
+is an issue whose worker [reported what it left out](#partial-work), closed or not. Apart from a stale
+gate, none of these is ready.
 
 An issue node can also read `done` while its PR is still open (its issue was closed by hand, or a person
-accepted it as partial): the card says `done · landing #790`, and its dependents wait until the PR merges.
-See [Landing](/guide/run-plan-issues#issue-nodes-and-the-go-ahead).
+accepted it as partial): the card says `done · landing #790`, and its dependents wait until the PR merges
+or is closed.
 
 Two distinctions worth keeping straight:
 
@@ -451,19 +440,16 @@ decision, is a line in the plan's Activity.
 A plan's page is built to answer "what needs me, and what is everything else waiting on" before
 anything else.
 
-![The top of a plan page: header, the needs panel, the views row and the first band](/screenshots/plan-board.jpg)
-*The top of a plan page: the lead chip and cost pill in the header, what the plan needs from you, then the views row with the lens, Expand / Collapse all, find and the agent cap, and the first repository band.*
-
 **Every card is in one of five classes**, from the server, so the card, the needs panel and an agent
 reading `plan_status` (`stance` and `stanceWhy` on each node) agree:
 
 | | Class | Means |
 |---|---|---|
 | ✋ | `you` | A person owes it something: a go-ahead, an answer, a merge, a review, a partial to accept, a bump, a node of yours. Exactly the cards the needs panel lists. |
-| ⨯ | `broken` | A failed gate, red CI, a conflict, a give-up, a stalled or orphaned claim, or a node GitHub cannot be read for. |
-| ⏸ | `held` | Held by a control: a paused or missing runner, a limit, a reservation, a resource. |
+| ⨯ | `broken` | A failed gate, red CI, a conflict, a stalled or orphaned claim, or a node GitHub cannot be read for. |
+| ⏸ | `held` | Held by a control: kept for a cloud agent, waiting on a machine resource, or the machine reserved for an exclusive node. |
 | ⟳ | `moving` | Being worked: a live claim, a running gate, CI running. An agent still on a red PR reads moving. |
-| | `waiting` | Waiting on its dependencies. |
+| | `waiting` | Waiting on its dependencies, or ready for an agent to claim. |
 
 **A waiting card names its root blocker.** Rather than "waiting", its detail leads with what it is
 ultimately waiting on, walked upstream across plans: `waits on p0-sdk (✋ your go-ahead)`. The needs
@@ -475,33 +461,25 @@ and gives and withdraws go-aheads in bulk; see [Keyboard shortcuts](/guide/keybo
 
 **Bands per repository.** The graph keeps its dependency columns, and stacks each repository's cards
 in a band, upstream repositories first (a repository whose cards others depend on, or whose packages
-others consume, goes higher). Each band's header is that repository's: its runner (state, **Start…**
-or the command to start one, **Pause**), its CI toggle, **Hold** or its session limit, how many cards
-are ready there, and **approve all N** for the cards that can take a go-ahead. A band lays out only the
+others consume, goes higher). Each band's header is that repository's: how many of its cards are done and how many are ready, its CI
+toggle, and **approve all N** for the cards that can take a go-ahead. A band lays out only the
 columns its own cards use, so a wide plan stays narrow. ▼ / ▶ folds a band, and **Expand all** /
-**Collapse all** fold them together; a band whose runner is calling out never folds.
-
-![A repository band's header with its cards](/screenshots/band-header.jpg)
-*Wolverine's band: its CI turned off on purpose, Hold, how many cards are ready, and withdraw all for the go-aheads given in it.*
+**Collapse all** fold them together.
 
 **The lens.** All · ✋ You · ⨯ Stuck · ⟳ Moving mutes every card outside the class. Clicking a muted
 waiting card traces its path to what blocks it. A stalled plan opens in ✋ You, once per visit. A band
 with no lit card folds to its header, and the ‹ › counter steps through the lit cards.
 
-![The ✋ You lens](/screenshots/plan-lens-you.jpg)
-*The ✋ You lens: bands with nothing for you fold to "N cards, none in this lens", and the counter reads ‹ 1 of 10 ›.*
-
 **What the plan needs from you** stands at the top: every action you owe the plan, grouped, with a
-"stalled" banner when work is waiting and nothing is running. It stays reachable as a one-line bar as
+"stalled" banner when work is ready and nothing is running. It stays reachable as a one-line bar as
 you scroll. Merges are listed in the order they should land (see
 [What is waiting on you](/guide/people#what-is-waiting-on-you)).
 
 **The header** carries the plan's own controls: the title's ✎ renames the plan (the title only; the
-slug is its identity), ⚙ [runners create issues](/guide/run-plan-operations#letting-a-runner-create-issues),
-the plan's cost and its [lead](/guide/people#a-lead-agent). The views row beside the view switcher has
-**Start all** / **Pause all** for the plan's runners, **Expand all** / **Collapse all** and 👥 the
-[agent cap](/guide/run-plan-operations#a-cap-on-agents-across-a-plan). The machine's own controls are in
-the app's top bar on every page: ⟳ N (agents working now), the machine's hold, and its session limit.
+slug is its identity), ⚙ [agents create issues](#unbound-issue-nodes) and its
+[lead](/guide/people#a-lead-agent). The views row beside the view switcher has **Expand all** /
+**Collapse all** and find. The app's top bar says, on every page, how many claims are being worked
+across the active plans (⟳ N).
 
 **On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, and 👤
 a person's step. Every card button has a key: see [Keyboard shortcuts](/guide/keyboard).
@@ -511,9 +489,6 @@ a person's step. Every card button has a key: see [Keyboard shortcuts](/guide/ke
 A repository that has an icon of its own is shown with it, beside its name, wherever Stoat names it:
 band headers, cards, the needs panel's chips, the plans list's pills, the Table's repository column, the
 Repositories page, the Agents page and the ready board's rows. Nothing is configured per repository.
-
-![The plans list, with each plan's per-repository pills](/screenshots/plans.jpg)
-*The plans list: each plan's done / total per repository, with the repository's own icon on its pill.*
 
 The icon is the repository's favicon: a `favicon.ico`, `favicon.svg` or `favicon.png` anywhere in its
 tree, its docs site's preferred when there are several. Icons under sample, scratch, test or old folders,
@@ -529,9 +504,6 @@ GitHub's rate limit is spent, and with no GitHub token there are no icons. Icons
 A card answers "where does this node stand?" in one line. **Clicking it** (on the plan page or the ready board) zooms
 in: a modal with everything Stoat knows about the node, and the GitHub text it is about, in one place.
 
-![A node zoomed in](/screenshots/node-zoom.jpg)
-*`marten-tfm` zoomed in: its brief, what is happening now (the claim), the tokens its attempts used, and the issue and PRs on GitHub.*
-
 - **Header:** id, kind, status, why it is or is not ready (``waiting on `marten-takes-rc1` ``, `ready, awaiting a
   go-ahead`), and the binding as a link.
 - **The work:** the author's brief, then GitHub's own text, rendered as Markdown: the issue's title, body, labels,
@@ -539,16 +511,15 @@ in: a modal with everything Stoat knows about the node, and the GitHub text it i
   mergeability, diff stat and every check. **A failing check shows its summary, its first annotations and, for a
   GitHub Actions job, the tail of its log.** The text is fetched when the modal opens, through the GitHub sweep's
   token, and kept a minute; it is never stored in the plan. Raw HTML in an issue body shows as the text it is.
-- **What is happening now:** the claim (who, since when, the session, whether the agent is alive), the plan runner's
-  view (an agent of it running the node, its callouts about the node with what to do), the agent's last report and
-  open question, answerable in place, and a copyable `cd <worktree> && claude --resume <session>` when the runner knows
-  the session.
+- **What is happening now:** the claim (who, since when, the session, whether the agent is alive), the agent's last
+  report and its open question, answerable in place. A ready node nobody holds shows a line to copy that starts a
+  session on it.
 - **Test runs** (a gate): its steps as a list, each with its state, its latest run, its progress bar while the run is
   going, and the command that runs it again; see [Gate steps](#gate-steps).
 - **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `stoat gate exec` runs.
 - **Neighbourhood:** what it depends on and what it unblocks, across plans, each a link that zooms to that node, plus
   the repository notes and memories an agent starting it would recall.
-- **Actions:** the card's own buttons, repeated: approve for agents, expedite, the merge policy pill, restart,
+- **Actions:** the card's own buttons, repeated: approve for agents, expedite, the merge policy pill,
   allow asserted, re-verify, a note, and open in GitHub.
 
 The modal is live: it follows the same pushed status the board does, and reloads its detail when the node changes.
@@ -564,7 +535,18 @@ next_ready_nodes()
 
 Ready means: every dependency is done — *wherever it lives*, including in another plan — and the
 node is not itself done, missing or running (or a review waiting on its findings or fixes). Results are **sorted by leverage**: how many nodes
-finishing this one unblocks.
+finishing this one unblocks. A node kept for a person is left out.
+
+Each ready node nobody holds also says whether it is free to take, as `launch`:
+
+| `launch` | Means |
+|---|---|
+| `next` | Nothing holds it: an agent can claim it. |
+| `go-ahead` | An issue node waiting for a person's [go-ahead](/guide/people#the-go-ahead) before an agent may claim it. |
+| `machine-resource` | A [machine resource](#shared-resources) it uses is full; the detail names who holds it. |
+| `exclusive` | The machine is reserved for an [exclusive node](#a-node-that-runs-alone) that is running alone. |
+
+Read it before claiming. `plan_status`, `next_ready_nodes`, `get_node` and the card all carry the same answer.
 
 ## Claims
 
@@ -597,10 +579,48 @@ status. A repository's own gates (a `./build.sh CommitGate`, say) are recorded w
 [`declare_repository_gate`](/reference/mcp-tools#repositories), so a step can say which gate it
 ran and what it returned.
 
+## Shared resources
+
+Parallel sessions in one repository share its infrastructure: one Postgres, one Docker daemon, one port.
+A plan can say what it has and how many nodes may hold each at once:
+
+```yaml
+plan: wolverine-providers
+resources:
+  postgres: { capacity: 1 }
+  docker-fleet: { capacity: 1, scope: machine }
+nodes:
+  - id: postgres-tests
+    kind: test-run-gate
+    uses: [postgres]
+  - id: full-gate
+    kind: test-run-gate
+    uses: [heavy]
+```
+
+`declare_plan_resources` and `PUT /api/plans/{slug}/resources` set the same map, replacing it. A node's
+`uses` must name a declared resource (or `heavy`), and a resource something still uses cannot be removed.
+
+**A plan's own resource is a declaration.** `get_plan` gives each node's `uses` and the plan's
+capacities, for the sessions working the plan to read and honour: do not start `postgres-tests` while
+another node using `postgres` is being worked. Stoat does not refuse a claim over it.
+
+**A machine resource is held by the server.** A resource declared with `scope: machine` is the whole
+machine's, and `heavy` is built in: `uses: [heavy]` needs no declaration and runs **one at a time across
+every plan and repository**, while light work carries on beside it. Two plans declaring different
+capacities for one machine resource share the smaller. A card's ⛰ toggles `heavy` without clearing its
+go-ahead.
+
+A node holds a machine resource while it has a live claim, or while a `stoat gate exec` of it is still
+running on this machine, claim released or not. A claim on another node using it is refused with who
+holds it ("waiting on heavy, held by polecat/pc-gate for 41 minutes"), its card reads held, its `launch`
+says `machine-resource` with `waitingOn` naming the resource, and the plan's status lists the holders. A `stoat gate exec` start waits for
+room and says who holds it every five minutes; `--no-wait` records at once.
+
 ### A node that runs alone
 
 Some work has to be the only thing on the machine: a memory stress test, a benchmark, anything another
-agent's build or suite would spoil. Mark it `exclusive: machine`:
+agent's build or suite would spoil. Mark it `exclusive: machine` (or the card's 🔒):
 
 ```yaml
   - id: marten-stress-run
@@ -609,37 +629,113 @@ agent's build or suite would spoil. Mark it `exclusive: machine`:
     exclusive: machine
 ```
 
-Once a runner would launch it, the machine is reserved for it:
-
-- **No new claims anywhere.** Every other node, in every plan, says *machine reserved* and waits, and
-  a claim on one is refused with the reason. Work already running is never stopped.
-- **It waits for the machine to drain.** It starts when every other live claim and every running
-  `stoat gate exec` on this machine has finished, and its card says what it is still waiting for.
-- **It reserves nothing it would not run.** Paused, with no runner, waiting for a go-ahead or given
-  up on, it holds nobody back.
+- **Its claim waits for the machine to drain.** A claim on it is refused until every other live claim
+  and every running `stoat gate exec` on this machine has finished, and the refusal names what is still
+  running. Work already running is never stopped.
+- **While it holds a claim, the machine is reserved.** Every other ready node, in every plan, says
+  `exclusive` ("ready, but the machine is reserved for marten-train/marten-stress-run, which is running
+  alone"), and a claim on one is refused with that reason.
+- **Unclaimed, it reserves nothing.** A ready exclusive node nobody has claimed holds nobody back.
 
 A gate run by hand is never refused, since `gate exec` never fails the command. It says on stderr that
-the machine is reserved, and the exclusive node waits for it to finish.
+the machine is reserved, and goes ahead.
 
-### When a repository's CI is off on purpose
+## Partial work
 
-Turning CI off for a day, so the Actions queue gates only the release, is a decision Stoat needs to know about. Otherwise every
-worker waits on checks that will never run. Each repository's band on the plan page has a CI toggle in its header: turning it
-off asks why, and the reason shows on hover. A plan's live lead can relay it with `set_repository_ci`.
+An issue closes on `Fixes #n` whatever the pull request delivered, and missing work breaks no test. So a
+session that did only part of an issue writes `Part of #n` in its PR, and reports what is left with
+`report_node` (`leftOut`, with `scopeDone` and `scopeTotal`). A brief adds to an issue; it never shrinks it.
+
+A node with reported leftovers reads **partial**, even if its issue closed, and what depends on it waits.
+It is a need of yours, and says what was left out. To go on anyway, press **accept** on the card
+(<kbd>c</kbd>): the node counts as done, and what was left out stays on it. **send back** takes an
+acceptance back, and the node reads partial again. A session that finishes the rest reports
+`leftOut: []`, which clears it. A report newer than your acceptance holds the node again.
+
+A session's word can only hold a node back, never finish one.
+
+**A pull request that names no closing keyword** is invisible to GitHub's issue link, so `report_node`
+takes its number as `pr` (or `POST /api/plans/{slug}/nodes/{id}/linked-pr`): Stoat then observes it and
+shows it on the node like a closing PR. A linked PR never closes the node; the issue closing does.
+
+## Nodes a person does
+
+Some work belongs on the plan because other nodes depend on it, but no agent should do it: a manual
+review, recording a demo. Mark an issue, slice, gate or review node with `assignee: person`, or use
+`kind: person` for a task with no issue behind it. `next_ready_nodes` does not offer it, `claim_node`
+refuses it, and it needs no go-ahead. When it is ready it shows in the top bar as an action for you, with
+how many nodes it unblocks. An `assignee: person` issue is done when its issue closes, or when you press
+**mark done** on the card. A `kind: person` node is done when you press it. Nothing else can be marked
+done: every other node is done by what Stoat observed. An agent cannot take `assignee: person` off a node.
+
+## Unbound issue nodes
+
+An issue node does not have to be bound to a GitHub issue first. Unbound, it reads `unrealized`, and when
+it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`, or the node editor).
+
+With **⚙ agents create issues** turned on in the plan header, a person can give an unbound node its
+go-ahead straight away, and an agent may then create the issue from the node's title and brief and record
+it with `POST /api/plans/{slug}/nodes/{id}/realize`, which binds the node and keeps the go-ahead (a plain
+bind clears it). The Activity records who created which issue for which node. It is off by default and
+only a person turns it on (or the plan's live lead relaying your word with `set_realize_issues`), because
+an issue may be public and the title and brief are words an agent can write.
+
+## Which skills a node's work uses
+
+Installed skills are only a list a session may or may not look at. So a node says what its work uses, and
+each session that takes it is told. **`skills:`** on a node wins, then `skills:` on the plan, then a default
+for the kind: a slice's is `critterstack-sdd-code-from-specs`, and the other kinds have none.
+
+```yaml
+plan: storefront
+skills: [critterstack-sdd-bobcat-authoring]   # for a node that names none
+nodes:
+  - id: import-board
+    kind: issue
+    repo: JasperFx/storefront
+    skills: [critterstack-sdd-event-model-import]
+```
+
+`claim_node`, `next_ready_nodes` and `get_node` all carry the answer as `skills`, the zoom's line that
+starts a session on a node names them, and a session starting in the repository
+[hears them](/guide/first-agent) with its ready nodes. It is a request, not a force: the session decides.
+`stoat setup` says which skills your plans use that are not installed.
+
+## A merge that turned main red
+
+When the GitHub sweep saw a repository's default branch turn red exactly at a plan node's merge, the card
+that merged it says so (`merged #819 · main red since 7c438f1 (build)`) and the plan has a **fix a red
+default branch** need. **add the fix node** (on the card, the needs panel, the zoom, or the plan's lead
+relaying it with `propose_base_fix`) adds one fix node per repository and red commit: an unbound issue
+node on manual review, with a brief naming the failing checks and tests, the merge and its PR. Every node
+whose open PR is red only because of the default branch is linked to depend on it, so those cards name
+the fix as what they wait on. It takes a go-ahead like any issue node, and asking again answers the
+existing fix. The need clears when the branch is green or the fix node exists. Stoat never reverts a merge.
+
+A PR whose only failing checks also fail on the red default branch says so on its PR line.
+
+## When a repository's CI is off on purpose
+
+Turning CI off for a day, so the Actions queue gates only the release, is a decision Stoat needs to know
+about. Otherwise everybody waits on checks that will never run. Each repository's band on the plan page
+has a CI toggle in its header: turning it off asks why, and the reason shows on hover. A plan's live lead
+can relay it with `set_repository_ci`.
 
 While a repository's CI is off:
 
-- **Workers stop waiting for checks.** They prove the change locally with the repository's commit gate, scoped to what they
-  changed, say in a PR comment what they ran, and finish at the open PR. Give the gate a `scope` with
-  `declare_repository_gate` so a worker knows which part of a long gate covers which code.
-- **Your review stays yours.** A manual-review card's PR is in front of you at once, marked *CI off*. Only a card you switched
-  to merge-on-green is merged without checks, and only once it is mergeable.
-- **A conflict resolution is tested first.** When a PR's head changes while it conflicts (a rebase, or a merge made in GitHub's
-  web editor), its PR line says *resolved at 1a2b3c4, not tested*, and merge-on-green waits until the commit gate passes on that
-  head: `stoat gate run <plan>/<node> --step <gate>`, or a scoped run recorded under that step
-  (`stoat gate exec <plan>/<node> --step <gate> -- <command>`). A web-editor merge once dropped a line that only the gate caught. A repository with no commit gate declared leaves that merge to you.
+- **Its issue and pr nodes say so.** Each carries `ciOff` with the reason, the repository's commit gate
+  and the gate's `scope`, and the PR line says *CI off* where it would show checks. A session proves its
+  change locally with that gate, scoped to what it changed, says in a PR comment what it ran, and
+  finishes at the open PR. Give the gate a `scope` with `declare_repository_gate` so a session knows
+  which part of a long gate covers which code.
+- **Your review stays yours.** A manual-review card's PR is in front of you at once. It removes the wait,
+  never the review.
+- **A conflict resolution says it is untested.** When a PR's head changes while it conflicts (a rebase,
+  or a merge made in GitHub's web editor), its PR line says *resolved at 1a2b3c4, not tested* until the
+  commit gate passes on that head: `stoat gate run <plan>/<node> --step <gate>`, or a scoped run recorded
+  under that step (`stoat gate exec <plan>/<node> --step <gate> -- <command>`).
 
-Turning it back on puts it back: workers watch CI again, and merge-on-green waits for green.
+Turning it back on puts it back: PRs are read by their checks again.
 
 ## Waiting without polling
 
@@ -662,9 +758,6 @@ npm too (`feed: "npmjs.org"`).
 an expedite, a note). The plan is an event stream, so this is the stream, not a log somebody
 remembered to write.
 
-![The plan's Activity view](/screenshots/plan-activity.jpg)
-*The Activity view: newest first, one line per change, each naming its node and who, asserted or observed.*
-
 The plan page's **Activity** (`GET /api/plans/{slug}/timeline`) is wider: the plan's stream joined with
 each node's claim, gate-run and GitHub streams, newest first, one line per change naming its node, who
 (with the session for a claim), and whether it was **asserted** (an agent or a person said so) or
@@ -675,7 +768,7 @@ editor) is a line of its own.
 ## Editing and archiving
 
 The plan page edits the plan through the same commands: **+ node** and a card's **✎** add, change,
-remove and rewire nodes, with a preview of what the save does to the run. Archiving takes a plan out of
+remove and rewire nodes, with a preview of what the save does. Archiving takes a plan out of
 the active set and keeps its stream; an archived plan can be purged for good. See
 [A person's controls](/guide/people#editing-the-plan-from-its-page).
 
@@ -687,8 +780,9 @@ file.
 ## See also
 
 - [An agent's first session](/guide/first-agent)
-- [The chapter runner](/guide/run-plan) — working a plan's slices, gates, reviews and issues unattended
+- [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop a session runs over a plan
+- [Gates](/guide/gates) — running a gate, and what it records
 - [A person's controls](/guide/people) — the go-ahead, notes, reviews, and answering an agent
 - [Keyboard shortcuts](/guide/keyboard) — the plan page and its table without the mouse
-- [MCP tool reference](/reference/mcp-tools#plans) — all 30 plan tools
+- [MCP tool reference](/reference/mcp-tools#plans) — all 29 plan tools
 - [REST API](/reference/rest-api) — the same surface over HTTP, including the agent roster

@@ -22,7 +22,7 @@ That writes the Stoat MCP server into the repository's `.mcp.json` and the sessi
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-Stoat serves one streamable-HTTP MCP endpoint, stateless, carrying all 91 tools:
+Stoat serves one streamable-HTTP MCP endpoint, stateless, carrying all 88 tools:
 
 ```
 http://localhost:5526/api/mcp
@@ -89,6 +89,10 @@ observed facts — a GitHub issue that is actually closed, a NuGet version that 
 downloadable, a test run that actually passed. Nobody maintains a status column, and nobody can
 mark something done that isn't.
 
+Each ready node nobody holds says whether it is free to take, as `launch`: `next`, or what holds it
+(`go-ahead` on an issue a person has not approved yet, `machine-resource`, `exclusive`). Read it before
+you claim.
+
 ## 5. Claim it, work, report
 
 ```
@@ -135,8 +139,8 @@ stoat gate run critter-parity/fisher-1-10
 
 It runs each step's declared command, records when it started and how it finished, and the node
 goes done once every step has passed. `--parallel <n>` runs steps side by side, and `--step <id>`
-runs only that one. In a session `stoat run-plan` launched, the gate is already in
-`BOBCAT_RUN_TAG`, so `stoat gate run` needs no argument.
+runs only that one. With `BOBCAT_RUN_TAG` already set to the gate in the session's environment,
+`stoat gate run` needs no argument. See [Gates](/guide/gates).
 
 A suite that reports to Bobcat can be the evidence directly. The correlation is `BOBCAT_RUN_TAG`,
 an opaque string Bobcat stamps on a run and never interprets: `<plan>/<node>/<step>` for a step,
@@ -274,9 +278,9 @@ that is where the server reads them.
 
 ## Next steps
 
-- [MCP tool reference](/reference/mcp-tools) — all 91, by area
+- [MCP tool reference](/reference/mcp-tools) — all 88, by area
 - [Plans and nodes](/guide/plans) — what a plan is and how to author one
-- [The chapter runner](/guide/run-plan) — running this loop unattended, one agent per node
-- [Stoat as a work queue for a lead agent](/guide/lead-work-queue) — running it with one supervised session instead
+- [Working a plan with a supervising agent](/guide/lead-work-queue) — this loop across a whole plan, with a lead
+- [Gates](/guide/gates) — running a gate, and what it records
 - [REST API](/reference/rest-api) — the agent roster, and the work loop over HTTP
 - [Configuration](/guide/configuration)

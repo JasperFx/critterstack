@@ -183,21 +183,20 @@ Stoat is MIT and free: there is no licence gate, and nothing checks a key. What 
   comes from a loopback address (or none, in process) and carries no `X-Forwarded-For` / `Forwarded` header: a
   reverse proxy on the box forwards for someone else. Anything else is a 403 naming the setting, on every route:
   the API, `/api/mcp`, the SignalR hub and the page.
-- **A person on this machine, on Stoat's own page** (`LocalPersonRequest`), for the two routes that start or shape a
-  process here (`POST /api/plans/{slug}/runner-start`, `PUT /api/repositories/{owner}/{name}/runner-launch`):
-  `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-Stoat-Person` header (a cross-origin
+- **A person on this machine, on Stoat's own page** (`LocalPersonRequest`), for a route that starts or shapes a
+  process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-Stoat-Person` header (a cross-origin
   page cannot send it without a CORS preflight, and Stoat configures no CORS) and, when the browser sends `Origin`,
-  the server's own.
+  the server's own. No route asks it today, since nothing in the server starts a process; `LocalPersonRequestTests` pins the check.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
 a reverse proxy on the box) AND `Stoat:AllowRemoteRequests=true` (`Stoat__AllowRemoteRequests`). A wider address
 alone serves nobody new, and startup says so (`ListenAddresses.Notice`); with both, startup warns that the server
-is open with no authentication. ⚠️ Opting in never reaches `LocalPersonRequest`: starting a runner stays this
-machine's (`a_server_told_to_serve_other_machines_never_lets_one_start_a_runner`).
+is open with no authentication. ⚠️ Opting in never reaches `LocalPersonRequest`: a request from another machine is
+never a person here (`a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here`).
 
 A new route that starts a process, or does anything else only a person at this machine should, calls
-`LocalPersonRequest.Refusal(context)` first and gets a test named for each refusal (`RunnerStartTests`,
-`RunnerStartHttpSpecs`). Everything else is covered by the guard with no per-route code.
+`LocalPersonRequest.Refusal(context)` first and gets a test named for each refusal. Everything else is covered by
+the guard with no per-route code.
 
 `GET /api/about` (`Hosting/AboutEndpoints.cs`: version, docs, release notes) is what the SPA's About dialog
 (`components/AboutDialog.vue`, the topbar's ⓘ, `lib/about.ts`) reads, and what `stoat setup`, `stoat db-compact`
@@ -218,6 +217,12 @@ observations into projections. Two provenances, kept distinct on every event:
 The dashboard can always answer *"does the plan believe this because GitHub said so or because
 an agent said so."* Anything a poll can observe comes from the poll — a crashed agent's issue
 must not render "in progress" forever.
+
+**A plan is a work queue, and Stoat starts no agent session.** A person, or an agent supervising for
+them, works it through the MCP tools and their REST twins: `next_ready_nodes` (or `/api/plans/ready`)
+says what is free to take, `claim_node` / `report_node` / `release_node` hold and hand back a node,
+`stoat gate exec` / `gate run` prove a gate, and the `await_*` tools park on upstream. Stoat records
+what it is told and observes the rest; it launches, steers and merges nothing.
 
 ### Four pollers, one shape
 
@@ -257,8 +262,8 @@ merged back by `WithAnnotations` so the parsers read one shape. A settled refere
 a query change with `rateLimit(dryRun: true)` before shipping it.
 
 **A PR's facts are split by how fast they move** (stoat#129, #130, #132). One GraphQL query reads them
-all, and `PullRequestView` (`NodeStatusView.Prs`) is the ONE shape the card's PR line, the strip, the MCP
-payloads and the runner's follow-up read. Settled facts ride the stored observation (`ClosingPr` /
+all, and `PullRequestView` (`NodeStatusView.Prs`) is the ONE shape the card's PR line, the strip and the MCP
+payloads read. Settled facts ride the stored observation (`ClosingPr` /
 `GitHubObservation`: `Mergeable`, `Review`, `HeadSha`, `MergedAt`, `Base`, `Draft`): each moves at the pace
 of a person or agent acting. ⚠️ GitHub answers mergeability `UNKNOWN` while it recomputes after a base move;
 it parses to null and `GitHubObservation.KeepingKnownFacts` keeps the last answer (in the handler and the
@@ -303,8 +308,7 @@ address every Bobcat publisher probes by default. Stoat binds **5526** (coordina
 `Hosting/RunReceiver` (`Stoat:RunReceiverUrl`, else `STOAT_RUN_RECEIVER_URL`, else 5527). Every
 route is served on both ports. Runs reach Stoat because `BOBCAT_MONITOR_URL` is a list (bobcat#530):
 `MonitorTargets` keeps what a process inherited (or 5525 when unset) and appends the receiver, and
-it is applied by `run-plan` (`publishesToStoat`, every agent, setup and verify command), `gate exec`
-and `stoat runner` (receiver FIRST: a resident runner takes commands from the first URL only).
+it is applied by `gate exec` (and so `gate run`) to the command it wraps.
 Gates and the run MCP tools therefore never depend on `bobcat ui` running.
 
 - **A checkout pinning Bobcat 0.60.4 or earlier gets the receiver alone.** Those read the variable
@@ -550,8 +554,7 @@ cross-plan ready board (`ReadyBoardView`, `/`) is the landing page, derived clie
 pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (stoat#66,
 `lib/needsHuman.ts`) lists what waits on a person: agents blocked on a permission prompt (the
 roster, polled), stalled claims, and open PRs under `manual-review` (an issue's open closing PR
-links to the PR itself; `merge-on-green` is left out, since the plan RUNNER merges it through the API,
-never GitHub's native auto-merge), and a runner's `fix` callouts (stoat#129, #132).
+links to the PR itself; `merge-on-green` is left out, since no person is asked to review it) (stoat#129, #132).
 `NodeStatusView.Merge` carries the policy. The link/unlink endpoints take the dependency in the
 body/query — a slash in a path segment does not survive routing.
 
@@ -560,32 +563,6 @@ not NuGet-only (stoat#12): `feed: npmjs.org` makes a publish node read the npm r
 the same `INuGetFeed` seam (`NpmRegistryFeed`, which unions what it has seen so a stale CDN read
 never retracts a version), and a consume node's `manifest:` names the pin file — a `package.json`
 pins the floor of its range, anything else is read as MSBuild XML.
-
-**The chapter runner** (`stoat run-plan <slug> <projectDir>`, issue #24) builds a plan's slice
-and test-run-gate nodes unattended (gates since stoat#97: the agent gets the gate's title, done is a
-green run under its tag, and it is judged on its committed branch exactly like a slice): claim over the work-loop endpoints BEFORE spawning (the prompt names
-the claim — an agent left to re-derive next work orphans the claim it holds), one git worktree
-per agent, staggered spawns, per-attempt budget caps, bounded retry with a loud one-time
-give-up, `.stoat-stop` halts new claims without touching in-flight work. **No auto-merge into
-main**: a green gate proves the specs pass in the worktree, not that the merge composes — finishing
-prints the merge command. The one exception is a plan's own **integration branch** (stoat#100,
-decided 2026-10-14): with `branch:` in the plan header, each node's worktree is cut from that branch,
-and a finished node lands on it, never on main. A missing branch is cut from the remote's default branch after a fetch, never the checkout's `HEAD` (stoat#106; `--base` overrides), since a shared checkout is often on someone else's branch. `IntegrationBranch` rebases and fast-forwards first,
-falls back to a `--no-ff` merge commit only when the rebase conflicts, and parks the node when the
-merge conflicts too (both aborted, nothing moved); the runner never resolves a conflict. It works in a
-worktree it owns (`<project>-<plan>-integration`) and refuses to start if the branch is checked out
-anywhere else. Whether a node landed is asked of git (`merge-base --is-ancestor`), never remembered,
-and a node whose same-plan upstream is done but not landed is not launched (`RunnerConfig.Unintegrated`),
-because its worktree would start without that work. ⚠️ **An issue node's work lands on the DEFAULT branch**
-(a person merges its PR), never on the integration branch, so a done upstream issue would leave every
-dependent starting without it (stoat#108, found when `core-mode` was built without the merged design
-decisions). `UpstreamIssues.ToIntegrate` picks the done issues in this checkout's repository that a
-not-done node still depends on; the runner asks GitHub for the closing PR's merge commit (GraphQL
-`closedByPullRequestsReferences`, cached per node), fetches it if needed, and `IntegrationBranch.TakeUpstream`
-fast-forwards to it or merges it (NEVER a rebase: the branch already carries landed nodes). Until it is
-carried the issue sits in `Unintegrated`; a conflict holds its dependents with a callout. `main`/`master`/`trunk`/`develop`/`HEAD` are refused
-as a plan branch. The PR from the integration branch to main stays a person's.
-`IntegrationBranchTests` builds real repositories for each outcome.
 
 **A gate's own evidence** (stoat#98, `Coordination/Gates/`). A suite that reports to no Bobcat
 monitor is run through `stoat gate exec [<plan>/<node>] [--step] -- <command>`, answered in
@@ -617,7 +594,7 @@ It says what it recorded (stoat#121): `stoat: step http for {plan}/{node} is run
 prints its exit code` on stderr at the start and `… finished: failed (exit 1) after 7s, exit code 1 — recorded` at the end, or `NOT
 recorded` after the reason. ⚠️ Never a start line that reads like a pass (stoat#204: a worker read "recorded step CommitGate" as one,
 reported and exited 534 tests into 3054): a `report_node` or `release_node` while a gate run of the node is still going answers
-`gateRunning` (`GateEvidence.StillRunning`), and the prompt's `GateWait` says to wait for the exit code in the foreground.
+`gateRunning` (`GateEvidence.StillRunning`): wait for the exit code in the foreground.
 The finish carries the wrapper's duration and the last 1 KB of the command's output, BOTH streams
 (`GateOutput`; MSBuild writes its errors to stdout, so a build that died before any test ran leaves
 stderr empty), which `GateRun.DescribeExit` turns into `exited 1 after 7s: …error NETSDK1005…` on the
@@ -625,87 +602,16 @@ detail, the step chip and the Activity. Description, never evidence:
 `GateEvidenceTests.the_output_tail_never_decides_a_gate`. A failed card whose claim is `held` reads
 `failing` ("agent still on it") with no ready badge (`lib/cardMotion.ts`): presentation only.
 
-**The resident plan runner** (stoat#102, `Coordination/PlanRunners/`, `Runner/PlanRunnerLink`,
-`Runner/ResidentControl`). `run-plan --watch` registers as the plan's runner, holds a command stream
-open and reports state; `--paused` waits for a person's Start. The plan page's panel sends `start` /
-`pause` / `resume` and a node's `restart-node` (which stops a running agent, releases its claim and
-clears its attempts). Plain typed JSON under `/api/plans/runners`, NOT the CloudEvents
-runner wire: both ends are Stoat, and with no generic mapper there is no any-type hazard to allowlist.
-`PlanRunnerRegistry` is in memory like the Bobcat one: an open stream IS a live runner, a command is
-pending until acknowledged and resent to a replacement stream. ⚠️ Every `run-plan --watch` mints a new
-runner id, so a crash or a swap leaves the old entry behind, frozen at its last report (stoat#112). A
-runner with no open stream is judged when read: `gone` at once when its pid (and `ProcessStartedAt`) is
-dead on THIS host (`PlanRunnerLiveness`, the gate-run probe), `disconnected` after `ReconnectGrace`
-(30s; inside it a restart's reconnect is in progress, and the panel says "reconnecting…" rather than
-telling anyone to start another), and either one reports no `Running` and no callouts, only a "was
-running …" detail. A newer registration for the same plan, host and checkout drops a disconnected one
-at once, `RetireAfter` (1h) drops the rest, and a command to an unreachable runner is refused (409),
-never left pending. An open stream outranks all of it. A pause stops new claims and never ends
-the loop. **Workers** (stoat#271, `PlanRunners/RunnerWorkers.cs`, pure): every status carries `Workers`, one `RunnerWorker` per agent
-process the runner holds (the claim's session, worktree, launch attempt, model, log and `Kind`: `launch` / `fix-ci` / `rebase` / `fix-gate` /
-`test-resolution` / `answer` / `continue` / `restart` / `resolve` / `base-fix`, from `RunningAgent.Kind` and `FollowUp.WorkerKind`). A
-follow-up's own count is its `FixAttempt` of its cause's budget, never a launch (`a_fix_resume_is_reported_with_its_fix_attempt_never_as_a_new_launch`).
-A gone or disconnected runner's view has `[]` like `Running`; null is a runner that predates it. No health on it: that is the probe's. `RunnerCallouts.For` recomputes what the run waits on a person for each poll (go-ahead,
-review, give-up, unmergeable, limit), and the ready board's strip shows a connected runner's callouts
-(its `review` is left to the statuses). A callout about a node an agent of the runner ran carries `AgentResume`
-(stoat#113): the session it was launched with, its worktree and `cd <worktree> && claude --resume
-<session>` (the profile's `ResumeArguments`; none for codex/gemini, which take no preset session), on
-the runner panel, the card (an icon, since a failed gate's links row is full) and the strip, with a copy
-button. In memory, like the give-ups, but rebuilt after a restart from the node's latest claim (its recorded session, when this
-runner identity made it, and the node's worktree still on disk; stoat#230). ⚠️ A `go-ahead` or `limit` never carries one, even with an earlier
-agent on record (`a_callout_for_a_node_whose_agent_never_ran_never_offers_a_resume`), and a stalled or
-awaiting-input agent never does either: it is alive, and a second process on one session is two writers.
-**A launched agent's last words are data** (stoat#115, `Runner/AgentFinalMessage`). The claude profile's
-`ResultArguments` add `--output-format json`, so the runner keeps standard output back, parses Claude
-Code's result (`result`, `total_cost_usd`, `num_turns`, `session_id`, checked against the real CLI) and
-writes the final message to the log as text. When the attempt settles, the runner keeps on the plan whatever
-the agent ASKED (a paragraph starting `Question for a person:`, the form the prompt gives it), or its closing words when
-its node did not go done. ⚠️ **On the plan, not in the runner, since stoat#230** (`Plans/NodeQuestions.cs`): `POST
-.../nodes/{id}/agent-question` appends `NodeQuestionRaised` (the words, asked or not, session, worktree, host and resume
-command) to the plan stream, so a runner restart or a Stoat redeploy loses nothing, and the runner raises no `question`
-callout (memory only when the server predates it). It rides `NodeStatusView.Question` like a claim's (`QuestionSource`
-`runner`, `QuestionAsked`), so the card, the strip, the ⚑ queue, notifications, `PlanNeeds` and the lead's `await_questions`
-(`QuestionRouting.Open`) read it unchanged; a claim's parked question comes first. An asked one holds the node
-(`NodeQuestions.Holds`: not ready, and `ChapterRun.Decide` skips it as `AwaitingAnswer`) until a person answers or dismisses it
-(`DELETE .../agent-question`, the chat's Dismiss, or a restart of the node); closing words never hold, and a newer claim retires
-them. An answer (`NodeQuestionAnswered`, by a person, or the live lead for one marked `agent`) frees the node and waits on the
-plan until the runner for its repository delivers it (`NodeAnswerDelivered`): it resumes the stored session in its worktree
-when that is this machine's and the launcher can (`NodeQuestions.Delivery`), else the node's next attempt carries the question
-and answer in its prompt (`PromptSection`); for a node gone done, neither: it is closed once as `node-done` (stoat#258,
-`AnswerDelivery.None`; a done node takes no claim, and one answer was refused 3,677 times overnight,
-`an_answer_for_a_done_node_is_never_redelivered_forever`). `a_question_an_agent_ended_on_is_never_lost_when_its_runner_restarts` and
-`a_node_holding_an_unanswered_question_is_never_relaunched` are named for the refused answers. ⚠️ Refused answers: a node that
-went done with nothing asked raises nothing
-(`an_attempt_whose_node_went_done_with_nothing_asked_raises_no_question`), and a launcher with no JSON
-result (codex, gemini) has nothing guessed from its text. People only, no MCP twin.
-
-**Starting a runner from the page** (stoat#245, reversing "Stoat never launches a runner", 2026-10-14). A band with no runner shows
-the command and **Start…**: `PlanRunnerStarter` (`PlanRunners/PlanRunnerStarter.cs`; the decision pure in `RunnerStarts.Decide`) runs
-`stoat run-plan <plan> <checkout> --watch --url --parallel --launcher --agent-args` on THIS machine through `IRunnerProcessLauncher`
-(`DetachedRunnerProcessLauncher`: `/bin/sh` with `setsid`, else `set -m`, under `nohup`, args via `"$@"`, output to
-`~/.stoat/runners/{plan}-{owner}-{name}-{time}.log`, `Stoat:RunnerLogsPath`), records the pid in memory (`RunnerStartLog`), and the
-runner wire takes over once it registers. Settings: the dialog's word, else `RepositoryRunnerLaunchSet` (a repository fact per host,
-`PUT /api/repositories/{owner}/{name}/runner-launch`, people only), else the last registration for the repository on this host
-(`PlanRunnerRegistry.LastRegistration`; registrations now carry `Launcher` / `AgentArgs`), else claude / 2. What a Start ran with is
-stored. Refused with the reason: no or another repository's checkout, `.stoat-stop` in it (gotcha 28), a live runner on that
-plan/host/checkout, a start not yet registered, no permission posture. `GET /api/plans/{slug}/runner-start` previews the exact command,
-`POST` starts it, `GET .../runner-start/log` tails the log until `registered` or `exited`. ⚠️ **5526 is unauthenticated and any page in
-the browser can post to it**, so the POST and the PUT pass `Security/LocalPersonRequest` first (403): `LocalRequestGuard.IsLocal`, a loopback
-`Host` (DNS rebinding), the page's `X-Stoat-Person` header (needs a CORS preflight Stoat never answers: it configures no CORS), and
-`Origin`, when sent, equal to the server's own (`RunnerStartTests` / `RunnerStartHttpSpecs`, named for each refusal). Vite's dev proxy
-rewrites the page's own origin to the target's. `Stoat:RunnerStarts=false` turns it off, and the projected spec host sets it;
-`Stoat.Tests` hands the starter a recording launcher, so no test launches. No MCP twin yet (#244 will call `PlanRunnerStarter.StartAsync`).
-
 **What a plan needs from a person** (stoat#196, `Plans/PlanNeeds.cs`): every action a person owes a plan, grouped, on `PlanStatusView.Needs` and pure over the status, so it cannot disagree with the
-cards and a lead agent reads the same answer. `Stalled` is work waiting and nothing running, a banner on the plan page and the ready board: a runner reading a calm `waiting` with nothing it can do hid exactly that on
-`critterwatch-1-2`. A consume whose publish shipped carries `NodeStatusView.BumpDue` and says "has shipped: bump this pin" rather than "waiting for", which read as a healthy wait.
+cards and a lead agent reads the same answer. `Stalled` is work waiting and nothing running, a banner on the plan page and the ready board: a plan of calm `waiting` cards hid exactly that on
+`critterwatch-1-2`. Its headline says which: `StalledHeadline` when a person owes something, `UnclaimedHeadline` when ready work waits only for an agent to claim it. A consume whose publish shipped carries `NodeStatusView.BumpDue` and says "has shipped: bump this pin" rather than "waiting for", which read as a healthy wait.
 
 **Every card is in one of five classes, and a waiting card names its root blocker** (stoat#233, `Plans/NodeStances.cs`, pure, stamped LAST in
 `PlanStatus.ForAll` over every per-plan rewrite): `NodeStatusView.Stance` is `you` / `broken` / `held` / `moving` / `waiting` with `StanceWhy` in a few
 words, in that precedence after one exception: an agent on it with a healthy claim reads `moving` even with red CI (`lib/cardMotion.ts`'s "agent still on
 it"). ⚠️ `you` is exactly `Needs` non-empty, on a done node too (a diamond on a done pin), so a card cannot disagree with the panel
 (`a_cards_stance_never_disagrees_with_the_needs_panel`); review findings are a need (`NodeNeeds.Findings`) for that reason. A stalled or orphaned claim is
-`broken`, as are a connected runner's give-up / fix / unmergeable / merge callouts and an `unknown` issue, pr or consume while the GitHub sweep fails.
+`broken`, as is an `unknown` issue, pr or consume while the GitHub sweep fails.
 A waiting card that is not ready walks upstream, across plans, to the frontier (a node that is `you`, `broken` or `held`, or whose own dependencies are
 done) and carries it as `BlockedBy` (at most five, `BlockedByTotal`), spelled as its plan would reference it; the card leads its detail with
 `waits on p0-sdk (✋ your go-ahead)` (`lib/stances.ts`). `Holds` is how many not-done nodes wait on a `you` / `broken` / `held` node, and `PlanNeeds`
@@ -718,160 +624,100 @@ an unlinked publish counts), within the linked release's major, and never for a 
 takes Q, Q's repository pins P at b, R pins P below b → a sentence on R's pin of P (`NodeStatusView.VersionSkew`, need `align`, "Align a version"), from the plan's own
 consume pins only, never a status change (`a_repository_pinning_a_package_below_what_one_of_its_upstream_releases_needs_is_never_silent`).
 
-**A node says its repository and what it needs** (stoat#210): `NodeStatusView.Repository` is `RepositoryAttribution.ForPlan`, spelled as its pill (`For` hands back the node's own spelling, and case never splits a repository), and `pills()` counts from it, so a card and a pill cannot disagree. `NodeStatusView.Needs` is `PlanNeeds.Of`: `For`'s own predicates, one node at a time, on borrowed nodes too. ⚠️ Filter on it, never on `PlanNeedsView`, whose `Items` stop at `MaxItems` (`a_node_keeps_its_need_past_the_panels_max_items`), and never on `merge:`, which is the default: the need is an open PR under it (`an_issue_with_no_open_pr_never_owes_a_merge_under_manual_review`). `start-runner` and `start-paused` are a repository's, so never on a node.
+**A node says its repository and what it needs** (stoat#210): `NodeStatusView.Repository` is `RepositoryAttribution.ForPlan`, spelled as its pill (`For` hands back the node's own spelling, and case never splits a repository), and `pills()` counts from it, so a card and a pill cannot disagree. `NodeStatusView.Needs` is `PlanNeeds.Of`: `For`'s own predicates, one node at a time, on borrowed nodes too. ⚠️ Filter on it, never on `PlanNeedsView`, whose `Items` stop at `MaxItems` (`a_node_keeps_its_need_past_the_panels_max_items`), and never on `merge:`, which is the default: the need is an open PR under it (`an_issue_with_no_open_pr_never_owes_a_merge_under_manual_review`).
 
-**One row per repository** (stoat#198, `PlanRunners/PlanRunnerRows.cs`): a multi-repo plan has a runner per repository, and `PlanStatusView.Runner` can only name one. `PlanStatusView.Runners`
-is a row for every repository the plan touches, runner or not (`PlanRunnerRow`: state, ready here, awaiting go-ahead, working on, duplicates), pure over `PlanRunnerStateCache.All`, and `plan_status` carries it. ⚠️ A
-node's `Launch` reads the runner in ITS repository (`PlanRunnerStateCache.For(plan, repository)`): reading the plan's one told a Polecat node to start a runner while a Polecat runner was up. The page's restart and resume
-find the runner holding the node (`runnerOfNode`). `PlanRunnerRegistry.Register` refuses a second live runner on one plan, host and checkout (409, `run-plan` stops with the reason); a reconnect is the same id, so it is never refused.
+**A ready node says whether it is free to take** (stoat#176, `Plans/NodeLaunch.cs`). `NodeStatusView.Launch` is `NodeLaunches.For`, pure,
+on a ready node of a kind an agent works (issue, slice, test-run-gate, review) with nobody on it, not kept for a cloud agent or a person:
+`go-ahead` (an issue a person has not approved) or `next` (nothing holds it). `PlanStatus.ForAll` then says what else holds it:
+`machine-resource` (stoat#191) and `exclusive` (stoat#221). `plan_status`, `next_ready_nodes`, `/api/plans/ready`, the zoom's readiness
+sentence and the card's badge all read it. `NodeLaunchTests` pins the rule. A `next` node's stance is `waiting`, "ready for an agent to
+claim": nothing in the server starts work, so a plan is worked by whoever reads this and claims.
 
-**A ready node says why it is not launching** (stoat#176, `PlanRunners/RunnerLaunch.cs`). `PlanStatusView.Runner` is the plan's
-runner (`PlanRunnerSummary`: `none`, the reported state, `Paused` who/when, `Parallel`, `SlotsInUse`), read once per load from
-`PlanRunnerRegistry.ByPlan()` (connected first, then newest, the page's `runnerFor`), memory only. `NodeStatusView.Launch` is
-`RunnerLaunch.For`, pure, stamped LAST in `PlanStatus.ForAll` over a ready node of a kind the runner launches with nobody on it:
-`paused` / `no-runner` / `stopping` / `limited` / `held` / `resource` / `waiting-for-slot` / `go-ahead` / `next`. `plan_status`,
-`next_ready_nodes` (which adds `runner` per entry), `/api/plans/ready`, the zoom's readiness sentence and the card's ⏸ badge all
-read it. The runner reports `PlanRunnerStatus.Paused` (`ResidentState.PausedBy`, set by `ResidentControl` from the command's
-by/at; `--paused` is `run-plan --paused` at its start) and registers its `--parallel`; a runner predating it falls back to the
-last accepted pause command, then its paused registration (`PlanRunnerRegistry.pausedBy`). The status endpoint pulses the change
-signal when a report changes what a launch reads, so the pushed status follows a pause. Found 2026-10-26: a ready gate under a
-paused runner read "waiting · no run observed" for thirty minutes. `RunnerLaunchTests` holds the acceptance (paused → ready →
-says paused → resume → launched).
-
-**A runner can realize an approved unbound node** (stoat#193): `PlanRecord.RealizeIssues` (`PUT /api/plans/{slug}/realize-issues`, the header's button; a person's, MCP only as the lead's relay, never exported, off by default, since an
-issue may be public). A go-ahead then goes on the unbound node (`GoAhead.WhyNot(..., realizable)`), the runner in that repository creates the issue from its title and brief (`ChapterRun.Decide`'s `Realize`, `RunPlanCommand.realizeIssue`) and
-binds it with `NodeBound.Realized`, which keeps the go-ahead a plain bind would clear; `RealizeNode` refuses anything else, because it is a bind that skips that check. ⚠️ `RealizedIssues.Marker` in the body is what stops a duplicate
-after a crash between create and bind, so it must never change. The title and brief are the plan author's, and an agent can write those, so turning this on lets the plan's words reach GitHub.
+**Agents can realize an approved unbound node** (stoat#193): `PlanRecord.RealizeIssues` (`PUT /api/plans/{slug}/realize-issues`, the header's button; a person's, MCP only as the lead's relay, never exported, off by default, since an
+issue may be public). A go-ahead then goes on the unbound node (`GoAhead.WhyNot(..., realizable)`), whoever works the node creates the issue from its title and brief and binds it with `POST .../nodes/{id}/realize`
+(`RealizeNode` → `NodeBound.Realized`), which keeps the go-ahead a plain bind would clear; `RealizeNode` refuses anything else, because it is a bind that skips that check. The title and brief are the plan author's, and an
+agent can write those, so turning this on lets the plan's words reach GitHub.
 
 **A PR attaches to its node however its body is worded** (stoat#265, design #248 case 1.6): the sweep finds a node's PRs only through
-GitHub's closing keywords, so wolverine#5475 ("Part of #n") sat green for two hours where merge-on-green could not see it. `report_node`'s
-`pr` (MCP and REST, holder only, after the claim check) and the runner's `POST .../nodes/{id}/linked-pr` (no MCP twin; `PrLinks.ToLink`: every
-PR the session journal says it opened in the node's repository, else a final result naming exactly ONE) send `LinkNodePr`, appending
+GitHub's closing keywords, so wolverine#5475 ("Part of #n") sat green for two hours with nothing tying it to its node. `report_node`'s
+`pr` (MCP and REST, holder only, after the claim check) and `POST .../nodes/{id}/linked-pr` (REST, for a PR its holder did not report) send `LinkNodePr`, appending
 `NodePrLinked` to the plan stream (`PlanRecord.LinkedPrs`, issue nodes only, the node's own repository, cleared by a rebind, never exported).
 `GitHubPoller.CollectReferences` observes it like a pr node's and `PlanStatus.withLinkedPrs` adds it to `Prs` / `OpenPrs` (an open one makes an
-open issue `pr-open`), so the card, follow-ups and merge-on-green read it like a closing PR. ⚠️ It never closes the node
+open issue `pr-open`), so the card and the merge policy read it like a closing PR. ⚠️ It never closes the node
 (`a_linked_pr_never_closes_its_node`): the issue closing does, or `leftOut` holds it as partial.
 
 **A partial is held** (stoat#200, `Claims/NodeClaim.cs` `ScopeReport`): `Fixes #n` closes an issue whatever a PR delivered, and three green PRs in one night closed issues they only partly did.
 `report_node`'s `leftOut` (`ClaimScopeReported` on the claim stream, outliving the claim; `[]` clears) makes an issue node `partial` with no live claim, even with its issue closed: not ready, not done, so
-its dependents wait and the runner neither relaunches it nor counts a failure (`ChapterRun.Succeeded`). ⚠️ A worker's word can only hold a node back, never finish one. A person accepts
+its dependents wait. ⚠️ A worker's word can only hold a node back, never finish one. A person accepts
 (`POST .../nodes/{id}/accept-partial`, `NodePartialAccepted`, MCP only as the lead's relay, never exported): the node counts as done with the gap still said, and a report newer than the accept holds it
 again. A person sends an acceptance back (stoat#229, `DELETE .../accept-partial`, `NodePartialAcceptWithdrawn`, the card's "send back" on
-`NodeStatusView.PartialAccepted`): the node reads `partial` again (`a_withdrawn_acceptance_never_leaves_the_node_counting_as_done`). The prompt (`RunPlanCommand.Scope`) stops telling a worker to write `Fixes` regardless, and says a brief adds to an issue rather than shrinking it. The PR body is not parsed.
+`NodeStatusView.PartialAccepted`): the node reads `partial` again (`a_withdrawn_acceptance_never_leaves_the_node_counting_as_done`). The PR body is not parsed.
 
 **Landing** (stoat#261, design #248 case 1.5, `Plans/Landing.cs`, pure): an issue node that reads done (issue closed some other way, or a partial accepted) while
 a closing PR is still open carries `NodeStatusView.Landing = { Pr }`. Its own `Status` stays `done` (the card says `done · landing #790`); what its DEPENDENTS read
 does not: `Landing.Done` is what `doneKeys` (readiness, `Unmet`), `NodeStances`' blocker walk and holds, `await_dependencies` and the zoom's readiness sentence take as
 done, so a landing node is a frontier with a stance (`you` under manual review, else `moving` "landing #790") until the PR merges or a person closes it
-(`a_node_with_an_open_pr_never_counts_as_done_for_its_dependents`, `an_accepted_partial_with_its_pr_open_never_releases_its_dependents`; gotcha 24). ⚠️
-`MergeOnGreen.Decide` takes an issue in `done` with an open PR (`UpstreamIssues.IsLanding`), so a done node's PR is never nobody's
-(`a_done_nodes_open_pr_is_never_nobodys`, gotcha 11), and `UpstreamIssues.ToIntegrate` skips it: asked now, `mergeCommitFor` finds no merge and caches "nothing to
-carry" for good. `pills()` and the runner's `Succeeded` still count it done.
+(`a_node_with_an_open_pr_never_counts_as_done_for_its_dependents`, `an_accepted_partial_with_its_pr_open_never_releases_its_dependents`).
+`pills()` still counts it done.
 
 **Merge order** (stoat#267, design #248 case 1.5, `Plans/MergeOrder.cs`, pure, stamped in `PlanStatus.ForAll` after the stances): under manual review nothing stops a
 person merging out of order on GitHub (weasel#792 merged ahead of weasel#790 and made the TFM move conflict), so Stoat says the order. Every node owing a `merge`
 need carries `NodeStatusView.MergeOrder` (`Rank` in its plan, `After`, `Words`): `After` is the nearest upstream nodes, in any plan, with an open PR (`MergeOrder.OpenPr`:
 not `Landing.Done`, so a landing node or a not-done one), walking through a not-done node with none and stopping at a done one. The rank is the depth under open PRs
-(never graph depth: a merge with nothing open above it can go now), then `PlanRunnerRows.Order`, then `Holds`, then document order. `PlanNeeds` sorts the merge
+(never graph depth: a merge with nothing open above it can go now), then `RepositoryOrder.For`, then `Holds`, then document order. `PlanNeeds` sorts the merge
 group by it before `MaxItems` and carries `Words` as `PlanNeedItem.After` (`after #790 (weasel-tfm): this depends on it`; another repository's PR is named
 `JasperFx/jasperfx#1157`). The SPA only renders it (`lib/mergeOrder.ts`): the panel's line, the card's detail lead (amber, no new row), the table's needs cell and
 the strip (`needsHuman.ts` sorts a plan's reviews by the rank). Refused answers: `a_dependents_merge_is_never_offered_ahead_of_its_upstreams_open_pr`,
 `a_merge_naming_no_open_upstream_carries_no_after_line`. The table keeps the board's reading order, which is upstream first by band and column.
 
-**A node a person does** (stoat#199, `Plans/PersonControls.cs` `PersonNode`): `assignee: person` on a launchable node, or `kind: person` with no repository. No runner launches
-it, `next_ready_nodes` and `/api/plans/ready` leave it out, `claim_node` refuses it, and it takes no go-ahead; `NodeStatusView.ForPerson` carries the answer. Ready, it is a `person`
+**A node a person does** (stoat#199, `Plans/PersonControls.cs` `PersonNode`): `assignee: person` on a node of a kind an agent works, or `kind: person` with no repository.
+`next_ready_nodes` and `/api/plans/ready` leave it out, `claim_node` refuses it, and it takes no go-ahead; `NodeStatusView.ForPerson` carries the answer. Ready, it is a `person`
 item in the needs-a-human strip. ⚠️ Only a person's node can be marked done (`POST|DELETE .../nodes/{id}/done`, `NodeMarkedDone`, MCP only as the lead's relay, never exported):
 `only_a_persons_node_can_be_marked_done`, because every other node is done by evidence. An agent's replace can't take `assignee: person` off (`PlanHandler.AgentTakesPersonNode`).
 
-**Which skills a node's work uses** (stoat#185, `Runner/WorkerSkills`): `PlanNode.Skills` (YAML `skills:`, through `BuildNode` / `ToSpec`, MCP `skills`), else the plan's
+**Which skills a node's work uses** (stoat#185, `Plans/WorkerSkills.cs`): `PlanNode.Skills` (YAML `skills:`, through `BuildNode` / `ToSpec`, MCP `skills`), else the plan's
 `skills:`, else a default for the kind (only a slice has one, `critterstack-sdd-code-from-specs`). `PlanStatus` stamps the answer on `NodeStatusView.Skills`, so
-`claim_node`, `next_ready_nodes`, `get_node` and the runner read one answer. Every launched prompt names the ones the worker can load
-(`RunPlanCommand.skillsFor`: the user's skills, a lean worker's plugin, the repository's `.claude/skills`), one missing is said once, and `stoat setup` lists what plans
-here use and this machine lacks (`GET /api/plans/skills`). A plan's `skills:` used to mean only what `--lean` keeps; that is merged in (decided 2026-10-30), and a lean
-plugin is now the plan's whole union. ⚠️ **Workers are told, never forced** (decided): Claude Code can force one skill per launch (`claude -p "/skill args"`), by giving up
-the prompt to it, or via a subagent's `skills:`, and `--agent` replaces the system prompt. The listing is no substitute either: its budget is about 1% of the context
-window, and the least-used skills lose their descriptions first.
+`claim_node`, `next_ready_nodes` and `get_node` read one answer, and `stoat setup` lists what plans here use and this machine lacks (`GET /api/plans/skills`). A session is
+told which skills to load, never forced. A plan's and a node's `model:` are the same kind of fact: the model a session working the node is asked to use, stored
+(`PlanWorkersDeclared`, `PlanNode.Model`), exported, and read by whoever starts the session.
 
-**The runner keeps a running agent's claim** (stoat#201, `Runner/ChapterRun.cs` `ClaimRenewals`): `report_node` was the only thing moving a lease, so a worker on a task over 30 minutes lost its claim
-mid-work, `ask_person` refused it, another runner could take the node and the agent cap stopped counting it. The runner holds the process, so it renews every 10 minutes while the process lives; a dead agent's claim still lapses.
+**Exclusive nodes** (stoat#221, `Claims/MachineReservation.cs`, pure): `exclusive: machine` on a node an agent works (YAML, `add_plan_node` / `change_plan_node`, exported) keeps the machine
+to itself, for a memory stress test or a benchmark another agent would spoil. Its own claim is refused (`Held`, "waiting for the machine to drain") until every other live claim (stalled
+included, orphaned not) and every running `gate exec` on this host (hand-run included, gone not) has finished. While it holds a live claim the machine is reserved: every other claim in
+every plan is refused as `Held`, a ready node's `Launch` says `exclusive`, and `PlanStatusView.Reservation` carries it. ⚠️ A node that is merely ready reserves nothing, so a forgotten
+exclusive node can never freeze the box. While any exclusive node exists every fresh claim appends to `slots/machine` (`Claims/MachineSlots.cs`), so an exclusive claim and a rival cannot
+both read an empty machine (`ExclusiveNodeRaceTests`). ⚠️ Running work is never stopped, and `gate exec` is never refused: its start answer carries `reserved`, which it says on stderr.
 
-**Session limits** (stoat#197, `Claims/SessionLimits.cs`): how many sessions may work in a repository or on the machine, across every plan and runner; zero is the hold, so stopping work and tuning it are one
-control. In the store (`limit/{scope}`), so a restart keeps it and a later runner obeys it. `PUT /api/plans/limits`, `stoat limit` (answered before any host, like `gate exec`), Hold on the plan header and on each runner row; a person's, MCP only as the lead's relay. A
-fresh claim needs room in the plan's cap, its repository's limit and the machine's, enforced like the cap: `slots/machine` (`MachineSlots`) is the stream those claims collide on, and `ClaimNode.Repository` places a gate or slice naming no
-repository. `Launch` says `session-limit`, and the runner's `--parallel` becomes a request (`planSlots`). ⚠️ It stops claims, not a hand-run `gate exec`: that is how a person runs their own gate while the rest is held. Automatic
-holds for a declared resource are #191's.
-
-**Exclusive nodes** (stoat#221, `Claims/MachineReservation.cs`, pure): `exclusive: machine` on a node the runner launches (YAML, `add_plan_node` / `change_plan_node`, exported) keeps the machine
-to itself, for a memory stress test or a benchmark another agent would spoil. It reserves the machine while it holds a live claim, or while it is ready AND its launch is one a runner acts on
-(`next`, a slot, a resource, the cap, a session limit), so a paused, runnerless, unapproved or given-up one reserves nothing and can never freeze the box. Reserved, every other claim in every plan is
-refused as `Held` and its `Launch` says `exclusive`; the node itself says `draining` and its claim is refused until every other live claim (stalled included, orphaned not) and every running
-`gate exec` on this host (hand-run included, gone not) has finished, and a claim by hand drains first too. `PlanStatusView.Reservation` carries it, the runner skips a reserved node with its
-sentence (`RunnerNode.Reserved`), and while any exclusive node exists every fresh claim appends to `slots/machine`, so an exclusive claim and a rival cannot both count an empty machine
-(`ExclusiveNodeRaceTests`). ⚠️ Running work is never stopped, and `gate exec` is never refused: its start answer carries `reserved`, which it says on stderr.
-
-**CI off on purpose, per repository** (stoat#224, `RepositoryCiModeSet`, `Repositories/RepositoryEvents.cs` `CiOffView`): a person turns a repository's CI off (the runner row's CI column,
-`POST|DELETE /api/repositories/{owner}/{name}/ci-off?reason=`; MCP only as the lead's relay, `CiModeTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_ci_off`), so the Actions queue gates only a release. `NodeStatusView.CiOff` (issue and pr
-nodes) and `PlanRunnerRow.CiOff` carry it with the repository's commit gate and its `scope` hint (`declare_repository_gate`'s markdown for running only what a change needs). With it off,
-`FollowUps.Watch` replaces `WatchItThrough`: the worker proves its change locally, scoped, says what it ran in a PR comment and stops at the open PR; `LocalGateLine` and `OwedGate` step
-aside, since a scoped run is not the whole gate. ⚠️ **It removes the wait, never the review** (decided 2026-11-05): a manual-review card is a person's as ever
-(`a_manual_review_card_is_never_merged_because_ci_is_off`); only a card a person put on merge-on-green merges without checks (`MergeOnGreen.Decide`), still held by a conflict, a behind
-base or requested changes. The card's PR line says `CI off` where it would say nothing.
-⚠️ **Except a conflict resolution** (stoat#268, design #248 case 1.4, decision 5; weasel#802's web-editor merge dropped a line only the gate caught): a head observed while
-the PR's last stored `Mergeable` was `conflicting` is `ClosingPr.ResolvedAt` / `GitHubObservation.ResolvedAt`, worked out by `KeepingKnownFacts` from the previous observation
-and STORED, never memory: it is a transition no single sweep sees, a restart must not forget it, and it moves only with a new head, which is news anyway. It carries through
-later pushes. `PullRequestView.ResolvedUntested` is stamped in `PlanStatus` only under CI off, until `LocalGates.PassedOn` (the commit gate's latest run, exit 0, clean, on the
-head, ANY command, so a scoped run counts); merge-on-green holds (waits while that gate runs; with no commit gate, a person's) and the PR line says
-`resolved at 1a2b3c4, not tested`. CI on changes nothing. `a_conflict_resolution_is_never_merged_on_green_untested_with_ci_off`,
-`a_resolution_with_a_passing_scoped_gate_merges_on_green_with_ci_off`.
+**CI off on purpose, per repository** (stoat#224, `RepositoryCiModeSet`, `Repositories/RepositoryEvents.cs` `CiOffView`): a person turns a repository's CI off (the band header's CI toggle,
+`POST|DELETE /api/repositories/{owner}/{name}/ci-off?reason=`; MCP only as the lead's relay, `CiModeTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_ci_off`), so the Actions queue gates only a release.
+`NodeStatusView.CiOff` (issue and pr nodes) carries it with the repository's commit gate and its `scope` hint (`declare_repository_gate`'s markdown for running only what a change needs): whoever
+works the node proves the change locally, scoped, instead of waiting for checks. The card's PR line says `CI off` where it would say nothing.
+⚠️ **A conflict resolution is said** (stoat#268): a head observed while the PR's last stored `Mergeable` was `conflicting` is `ClosingPr.ResolvedAt` / `GitHubObservation.ResolvedAt`,
+worked out by `KeepingKnownFacts` from the previous observation and STORED, never memory: it is a transition no single sweep sees, a restart must not forget it, and it moves only with a new
+head, which is news anyway. `PullRequestView.ResolvedUntested` is stamped in `PlanStatus` only under CI off, until `LocalGates.PassedOn` (the commit gate's latest run, exit 0, clean, on the
+head, ANY command, so a scoped run counts), and the PR line says `resolved at 1a2b3c4, not tested`. CI on changes nothing (`ConflictResolutionStatusTests`).
 
 **Local gates stand in for CI** (stoat#189, `Gates/LocalGates.cs`): a repository gate declared with a `role` (`commit` / `push`), optionally `checkout: primary` and a `timeout`, is run on a node's work
-through `stoat gate run <plan>/<node>` (`--step` for one a worker doesn't owe), landing on the node's `gate/{plan}/{node}` stream as an exec run under the gate's name. `NodeStatusView.LocalGates` is pure over that evidence and the open PR's
-head. ⚠️ A pass proves a commit, never a node: it is `passed` only on the head it ran on, on a clean tree, under the declared command, else `stale` or `mismatch`, so the worker's word moves nothing. `FollowUps.OwedGate` resumes a worker that left a commit gate unproven.
-⚠️ **Only a person lets a gate stand in for CI** (`RepositoryGateStandIn`, `POST|DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in`, the Repositories page; MCP only as the lead's relay): `MergeOnGreen.Decide` then reads those gates in place of `Checks`, and
-an agent able to set it could merge on a gate that proves nothing. A new command or checkout clears it (`an_agent_changing_a_gates_command_takes_the_stand_in_back`). The gate-exec rules still apply, and Stoat still runs no gate itself: a worker or a person does. #190's landing runs `push` gates.
+through `stoat gate run <plan>/<node>` (`--step` for one step), landing on the node's `gate/{plan}/{node}` stream as an exec run under the gate's name. `NodeStatusView.LocalGates` is pure over that evidence and the open PR's
+head. ⚠️ A pass proves a commit, never a node: it is `passed` only on the head it ran on, on a clean tree, under the declared command, else `stale` or `mismatch`, so nobody's word moves it.
+⚠️ **Only a person says a gate stands in for CI** (`RepositoryGateStandIn`, `POST|DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in`, the Repositories page; MCP only as the lead's relay): it tells whoever decides a
+merge to read that gate in place of the PR's checks, and an agent able to set it could have work merged on a gate that proves nothing. A new command or checkout clears it
+(`an_agent_changing_a_gates_command_takes_the_stand_in_back`). The gate-exec rules still apply, and Stoat runs no gate itself: a session or a person does.
 
-**The local package train** (stoat#217-#220, `Runner/PackageTrain.cs` pure, `RunPlanCommand.Packages.cs`, `NuGet/LocalPacks.cs`): a publish on a folder feed (`Stoat:Feeds:{name}:Path`)
-is packed by the runner in the checkout of its repository (a publish may name `repo:`, else the one registered repository that publishes the package), from the repository's
-branch in the plan's `repos:`, as `{release}-local.N` with N one past the feed's highest (`LocalPacks.Next`; a fresh N also keeps a stale `~/.nuget/packages` copy out). How a
-repository packs is a repository fact, `RepositoryPackDeclared` (`declare_repository_pack`, in the worker profile; a command with `{version}` and `{feed}`): with one the runner
-runs it in a throwaway detached worktree and no agent; with none it launches an agent (`packPrompt`) to work it out, pack, and record it. No person's OK is needed for a recorded
-recipe (decided 2026-11-05). `NodeStatusView.Pack` carries the next version, the folder and the recipe. ⚠️ Done is the `.nupkg` on the feed, never the exit code
-(`a_pack_command_that_wrote_nothing_never_makes_the_node_done`).
-- **Promotion** (#218): a consume whose publish landed (`BumpDue`) is moved by the runner itself (`PinEdits.Apply`, in place, so the diff is one line; a `$(Property)` pin edits the
-  property) and committed on its pin branch with `PinCommits.Commit`: in the worktree that has the branch out only when its manifest is clean, otherwise with plumbing (a throwaway
-  index, `commit-tree`, a compare-and-swap `update-ref`), so no person's working copy moves. Never the default branch (`PackageTrain.NoBranch`). The feed must be visible to NuGet
-  (`NuGetSources.WhyNot`: a `packageSourceMapping` is exhaustive and the nearest wins whole; a `<clear/>` hides the machine's sources), and `stoat setup` registers each folder
-  feed machine-wide with a `*` mapping (`Hosting/Setup/NuGetSetup.cs`, by record in `{claude}/stoat/nuget-setup.json`, `GET /api/plans/feeds`), never a committed `nuget.config`.
-- **Local pins** (#219): a `-local.N` pin is never pushed, so the runner reads each consume's pin from its checkout's COMMITTED branch (`git show refs/heads/b:path`, never the
-  working copy) and reports it (`PlanRunnerStatus.Pins`, `LocalPin`), which `StoatObservationReader` lays over GitHub's for that branch, this host only. A branch only origin has stays GitHub's.
-- **The replay** (#220): a local publish `rehearses:` the real publish (same package, another feed, same plan; validated in `PlanParser.validateRehearsals`, exported). The
-  rehearsal is done by any local pack of the real release (`classifyRehearsal`: its own baseline means nothing on a folder feed). A real publish that a rehearsal rehearses is a
-  person's (`NodeNeeds.Publish`, `NodeStatusView.RehearsedBy`); a rehearsed pin is no person's bump. `ConsumePinView.Replay` is `local` / `due` / `replayed`. Once EVERY rehearsed pin
-  in the repository has its real release (decided: per repository), the runner moves them, commits and pushes the branch; ⚠️ never while a manifest on it still pins a local pack
-  (`PinEdits.LocalVersionsIn`), and opting in with `rehearses:` is the only go-ahead (decided 2026-11-05).
-  Not built: the restore before a pin commit (the runner checks the package is on a feed NuGet can see instead), and a person's view of the recipe on the Repositories page.
-- **A real release on the default branch** (#226): the runner never commits there, so every real version due on a pin read from the default
-  branch goes into ONE pin-bump PR per repository (`PackageTrainDecision.BumpPr`, `PinBumpPrs.Decide`, pure), on `stoat/bump-pins-{plan}` cut fresh
-  from the default branch by plumbing and pushed with a lease; looked at every 2 minutes. An open PR on that branch is updated, never a second
-  (`a_later_poll_never_opens_a_second_pin_bump_pr`); a merged or person-closed PR with the same title is left alone. The PR, opened or found, is
-  recorded on each consume node it carries (`NodeBumpPrRecorded` on the plan stream, `POST .../nodes/{id}/bump-pr`, runner only, no MCP twin, never
-  exported; the same PR appends nothing), the sweep observes it like a pr node's (`GitHubPoller.CollectReferences`), and the node carries it as
-  `Prs` (the card's PR line) under its own `merge:` (a consume takes one now; manual review by default, the card's pill once a PR exists). Open, it
-  is a `Merge` need under manual review and never a `Bump` (`a_pin_with_its_bump_pr_open_is_never_asked_of_a_person_as_a_bump`); closed unmerged, the
-  `Bump` is back. Merge-on-green merges it once for every node riding it, and only when every one of them is merge-on-green
-  (`a_merge_on_green_consume_merges_its_bump_pr_only_through_merge_on_green`). `PinBumpPrIntegrationTests` runs it against real git and a stub `gh`
-  (`RunPlanCommand.GhExecutable`). `bumped_by: <node>` on a consume (YAML, MCP `bumpedBy`,
-  exported) says another node moves the pin, e.g. the release PR: the runner leaves it alone, local pack or real, the card names that node and no
-  person is asked to bump it (`a_pin_another_node_bumps_never_gets_a_second_pr`).
-
-**A plan's agent cap** (stoat#181, `Plans/PersonControls.cs` `AgentCap`, `Claims/PlanAgentSlots.cs`): how many agents may hold claims on a plan at
-once, across every runner and every agent working by hand. `PUT /api/plans/{slug}/agent-cap` (the plan header's pill) appends `PlanAgentCapSet`; a person's, MCP
-only as the lead's relay (an agent could raise it), never exported. A live claim takes a slot, a stalled one and one parked on `ask_person` included; an orphaned one does not.
-⚠️ **It is a guarantee, so the count alone is not enough**: a claim is a stream per node, so two agents on two nodes share no stream and both could count room.
-A fresh claim on a capped plan also appends to `slots/{plan}`, so the store refuses the second, and `ClaimSender` (every claim goes through it) retries, which
-counts again and refuses it. The count stays the plan's live claims, so a slot frees itself. `AgentCapRaceTests` lands a rival between the count and the commit:
-a test that only fires claims at once passes with the guard deleted, because in-process handlers rarely overlap. The runner stops asking at the cap
-(`RunnerConfig.PlanSlots`) and a refused claim burns no attempt; `NodeStatusView.Launch` says `agent-cap`.
+**Local packs and rehearsals** (stoat#217-#220, `NuGet/LocalPacks.cs`): a publish on a folder feed (`Stoat:Feeds:{name}:Path`) is a local pack, `{release}-local.N` with N one past the
+feed's highest (`LocalPacks.Next`). `NodeStatusView.Pack` carries the next version, the folder, the repository that packs it (the node's `repo:`, else the one registered repository that
+publishes the package) and its recipe: `RepositoryPackDeclared` (`declare_repository_pack`; a command with `{version}` and `{feed}`), a repository fact whoever packs first records. ⚠️ Done
+is the `.nupkg` on the feed, never anybody's word (`a_pack_command_that_wrote_nothing_never_makes_the_node_done`). Stoat packs nothing and edits no pin: a session does, and the sweep observes.
+- **Rehearsals** (#220): a local publish `rehearses:` the real publish (same package, another feed, same plan; validated in `PlanParser.validateRehearsals`, exported). The rehearsal is done by
+  any local pack of the real release (`classifyRehearsal`: its own baseline means nothing on a folder feed). A real publish that a rehearsal rehearses is a person's (`NodeNeeds.Publish`,
+  `NodeStatusView.RehearsedBy`). `ConsumePinView.Replay` is `local` / `due` / `replayed`: once the real release ships, a pin that took the rehearsal is due to move to it, and owes a `bump`.
+- **The feed must be visible to NuGet** (`NuGetSources.WhyNot`: a `packageSourceMapping` is exhaustive and the nearest wins whole; a `<clear/>` hides the machine's sources), and `stoat setup`
+  registers each folder feed machine-wide with a `*` mapping (`Hosting/Setup/NuGetSetup.cs`, by record in `{claude}/stoat/nuget-setup.json`, `GET /api/plans/feeds`), never a committed `nuget.config`.
+- **A pin-bump PR** (#226): whoever opens a PR that moves a consume node's pin records it (`POST .../nodes/{id}/bump-pr`, REST only, `NodeBumpPrRecorded` on the plan stream, never
+  exported; the same PR appends nothing). The sweep observes it like a pr node's (`GitHubPoller.CollectReferences`), and the node carries it as `Prs` (the card's PR line) under its own
+  `merge:` (manual review by default). Open, it is a `Merge` need and never a `Bump` (`a_pin_with_its_bump_pr_open_is_never_asked_of_a_person_as_a_bump`); closed unmerged, the `Bump` is back.
+  `bumped_by: <node>` on a consume (YAML, MCP `bumpedBy`, exported) says another node moves the pin, e.g. the release PR: the card names that node and no person is asked to bump it.
+- Every pin is read from GitHub, at the node's branch (`PinBranchFor`): a pin committed on a branch nobody pushed is not seen until it is pushed.
 
 **Node authoring on the plan page** (stoat#109, `components/NodeEditor.vue` over the pure
 `lib/nodeAuthoring.ts`): **+ node** and a card's ✎ add, change, remove and rewire a plan's own nodes
@@ -879,8 +725,8 @@ through the existing REST twins, with no new backend. ⚠️ A change to a node'
 (`NodeChanged`), which CLEARS its go-ahead and asserted grant, so `planEdits` sends a rewire as
 link/unlink and a new number as bind, and the preview warns before a replace that would clear one.
 A node's **brief** (stoat#123, `PlanNode.Brief`, YAML `brief:`, `add_plan_node` / `change_plan_node`, the
-editor's textarea) is the author's markdown instructions on any kind, fenced into the runner's prompt under
-the statement of the work; it never changes status. `PlanParser.NormalizeBrief` (and `normalizeBrief` in
+editor's textarea) is the author's markdown instructions on any kind, which `get_node` hands to whoever works the node;
+it never changes status. `PlanParser.NormalizeBrief` (and `normalizeBrief` in
 the SPA, the same rule) stores `\n` endings with no trailing whitespace, so a `|` block's final newline or a
 CRLF save is no change; the export writes it as a literal block. A new brief is a `NodeChanged` and clears
 the go-ahead, on purpose. "Needed by" links OTHER nodes to this one (the motivating case: a new node four waiting gates must
@@ -890,17 +736,15 @@ preview says what the save does to the run and warns before an upstream goes und
 node. ⚠️ Element Plus's `ElSelect` recurses forever when rendered open in jsdom, so the tests stub it
 and drive the draft; check the real selects in a browser.
 
-**Notifications** (stoat#116, `PlanRunners/CalloutNotifications.cs`), opt-in: nothing leaves the
-box unless `Stoat:Notifications` names a channel (a Mac's desktop notification for `question` is on by default, stoat#141) — `Desktop: true` (osascript / notify-send), `Webhook: <url>` (JSON
-with a Slack-readable `text`, or `WebhookFormat: text` for ntfy), `Kinds` (default `question`, `give-up`), `BaseUrl`
-for the plan link. `CalloutNotificationService` checks the runner registry every 5s. A runner restamps its callouts
-every poll, so a callout is plan/node/kind: it notifies when it appears and again only after it went away and came
-back. ⚠️ A disconnected runner's callouts never notify (`a_disconnected_runners_callouts_never_notify`). Since stoat#222: a `Discord:Webhook` channel (an embed per notification, `allowed_mentions` empty, a 429's `retry_after` honoured once, `DiscordNotification`); on macOS
-`terminal-notifier` when installed (`TerminalNotifier.Find`, PATH then Homebrew's homes; `-open` the node's page, `-group` the key), since `osascript` posts as Script Editor, and `stoat setup`
-says to install it; links go to the node's page (`LinkFor`). Kinds are `NotificationKinds` (default question, give-up, review, person, stalled, limit, main-red, drift; a callout's own name still
-selects it), and `review`, `person` and `stalled` are read from `PlanStatus.ForAll` (`NodeStatusView.Needs`, `PlanNeedsView.Stalled`), re-read when the coordination signal moves, so a
-notification never disagrees with a card. ⚠️ A runner's own `review` callout is skipped (the statuses say it per PR), and `Batch` caps a pass at `MaxAtOnce` (5) with a summary, since a restart
-with forty PRs open must not be forty notifications.
+**Notifications** (stoat#116, #222, `Notifications/CalloutNotifications.cs`), opt-in: nothing leaves the
+box unless `Stoat:Notifications` names a channel (a Mac's desktop notification is on by default, stoat#141) — `Desktop: true` (osascript / notify-send), `Webhook: <url>` (JSON
+with a Slack-readable `text`, or `WebhookFormat: text` for ntfy), `Discord:Webhook` (an embed per notification, `allowed_mentions` empty, a 429's `retry_after` honoured once,
+`DiscordNotification`), `Kinds`, `BaseUrl` for the link (the node's page, `LinkFor`). `CalloutNotificationService` checks every 5s and re-reads the store only when the coordination signal moved.
+Kinds are `NotificationKinds`, all on by default: `question` (an `ask_person` question waiting on a person, `QuestionRouting.Open`), `review` (a manual-review PR, per PR), `person` (a
+person's node that came ready) and `stalled` (`PlanNeedsView.Stalled`), the last three read from `PlanStatus.ForAll` (`NodeStatusView.Needs`), so a notification never disagrees with a card.
+Each has a key: it notifies when it appears and again only after it went away and came back. `Batch` caps a pass at `MaxAtOnce` (5) with a summary, since a restart with forty PRs open must
+not be forty notifications. On macOS `terminal-notifier` is used when installed (`TerminalNotifier.Find`, PATH then Homebrew's homes; `-open` the node's page, `-group` the key), since
+`osascript` posts as Script Editor, and `stoat setup` says to install it.
 
 **A person's note** (stoat#119): `POST /api/plans/{slug}/notes` and `/nodes/{id}/notes` (a person's, MCP
 only as the lead's relay — `a_note_over_mcp_is_only_ever_a_persons_word_relayed_by_the_live_lead`; an agent's notes ride its claim) append an ASSERTED `PlanNoteAdded` to the plan stream,
@@ -912,7 +756,7 @@ its tooltip marked as a person's word); every note is an Activity line of source
 card on the plan page or a ready-board row opens a modal, deep-linked as `/plans/{slug}/nodes/{id}` (route `plan-node`, the
 same `PlanView`). `GET /api/plans/{slug}/nodes/{id}` and the `get_node` MCP tool serve one `NodeDetailView`: the card's own
 `NodeStatusView` from `PlanStatus.ForAll` (so the zoom never disagrees with the card), a `readiness` sentence, the latest
-claim, its questions, notes, gate runs, the plan runner's callouts and resume line (connected runners only), this node's
+claim, its questions, notes, gate runs, this node's
 `PlanTimeline` lines, direct neighbours across plans, and a recall of repository notes and plan/repository memories.
 `GET .../github` is separate on purpose so the modal opens fast: `NodeGitHubReader` reads the issue (body, labels, milestone,
 last 10 comments) and its closing PRs (description, diff stat, checks with summaries and annotations, and a failing GitHub
@@ -920,8 +764,7 @@ Actions job's log tail via `IGitHubQueryClient.GetTextAsync`, a default member) 
 memory, never stored; a failure or no token is `unavailable`, never a throw. The modal renders Markdown only through
 `MarkdownView` (no HTML injection), prefers the plans store's pushed card and refetches the detail when it changes. ⚠️ Its
 dialog class is `bm-node-zoom`: `bm-node-detail` is already the card's detail line, and a test found the collision.
-Not built: the runner's attempt and fix-attempt counts and an agent's transcript tail (runner memory, not reported), and a
-PR's conflicting files (GraphQL does not serve them).
+Not built: an agent's transcript tail, and a PR's conflicting files (GraphQL does not serve them).
 
 **The plan page's views and what stands at the top of it** (stoat#205). `lib/planViews.ts` is the one switcher (`?view=`, Graph the default, left out of the URL); `.bm-plan-views`
 replaced `el-tabs` because `.el-tabs__content` clips its panes, so nothing in one could stick. The graph stays mounted behind `v-show`, so the board keeps its scroll, and a jump from
@@ -937,20 +780,18 @@ turned that off (`stoat.planLens.stalledDefault`) or no card is `you`, since a l
 
 **Bands per repository** (stoat#235, pure in `lib/planBands.ts`, `components/PlanBandHeader.vue`): the dependency columns and edges stay `layoutDag`'s, and each repository's cards
 stack in a band (`PlanStatusView.RepositoryOrder`, then other repositories, the plan-level band last). ⚠️ That order is upstream first (stoat#240,
-`PlanRunnerRows.Order`, pure, also the runner rows' order): edges are cards depending across repositories, weighted by count, plus repository facts (declared
+`Plans/RepositoryOrder.cs`, pure): edges are cards depending across repositories, weighted by count, plus repository facts (declared
 dependencies, published/consumed packages); each pair is netted to its stronger direction, since a real release plan runs both ways (a JasperFx card waiting on a
 Wolverine verification put ten of `critter-stack-net11`'s twelve repositories in one cycle), then Kahn's algorithm with more repositories downstream first, then
-alphabetical, and a cycle that survives is broken at the one most upstream by weight (`a_downstream_verification_never_lifts_wolverine_above_jasperfx`). The band header is that repository's runner (state, "no runner" with its start command,
-Start / Pause), CI on/off (one toggle, `row-ci`, since stoat#238), Hold or its session limit, its ready count and "approve all N in {repo}" (`cardApprovals`), and it is sticky on both edges inside its band, which
-is now what `--bm-dag-columns-h` clears. Start all, Pause all and the agent cap sit in the sticky views row. `PlanRunnerRows` and the "Ready:" chips are gone. ⚠️ A runner with
-callouts, a usage limit or a moved base still stands open above the board (`speakingRunners`), and a server with no runner rows keeps the lone, foldable `PlanRunnerPanel`:
-nothing must ever hide a callout, since give-ups, drift and the rest are not in `PlanNeeds`.
+alphabetical, and a cycle that survives is broken at the one most upstream by weight (`a_downstream_verification_never_lifts_wolverine_above_jasperfx`). The band header is its
+repository's name and icon, its done and ready counts (counted from the band's own cards), "approve all N in {repo}" (`cardApprovals`), and CI on/off (one toggle, read from the band's issue
+and pr cards' `ciOff`; a band with neither shows none), and it is sticky on both edges inside its band, which is what `--bm-dag-columns-h` clears.
 **Compact bands** (stoat#238): a band lays out only the columns its own cards use (`BandCard.slot`, `Band.cols`), in the plan's column order, so a card's x is its band's
 slot and the board is as wide as its widest band (`boardCols`; `critter-stack-net11` went from about 11,000 px to 4,608). An edge across bands can run right to left, so
 `edgeCurve` draws an S. Under a lens, a band with no lit card (highlighted or traced) folds to its header (`collapsedBands`, "▸ N cards, none in this lens"; a person opens one
-for the visit), never under All and never one whose runner has callouts; `bringIntoView` opens a folded band first. A person folds or opens any band
+for the visit), never under All; `bringIntoView` opens a folded band first. A person folds or opens any band
 under any lens too (stoat#242): a ▼ / ▶ at the start of its line, and Expand all / Collapse all in the sticky views row (`collapsedBands`' `folded`
-set; a calling band still never folds), for the visit only, cleared with the lens. Opening a page in a lens (the stalled default or `?lens=`)
+set), for the visit only, cleared with the lens. Opening a page in a lens (the stalled default or `?lens=`)
 lands on its first card once (`landsOnFirstCard`), in reading order (band, then slot, then row), and `bringIntoView` never scrolls the window sideways, only the board.
 
 **Cards at a glance** (stoat#237): a title wraps to two lines (`cardHeight` adds a line past ~30 characters, still arithmetic), the merge policy is an icon (🔎 manual review,
@@ -962,18 +803,14 @@ lands on its first card once (`landsOnFirstCard`), in reading order (band, then 
 body's own elements, so a rule for them belongs there; `PlanViewCards.test.ts` pins the board's card whole.
 
 **The Agents page** (stoat#274-#276, pure in `lib/agentBoard.ts`, `views/AgentsView.vue`, `components/AgentCard.vue`, guide `people.md#watching-the-agents-work`):
-`agentBoard(roster, runners, plans.statuses, now)` places every session ONCE, in the first group that claims it: a runner's worker (its `workers`, or for
-an older runner `running` joined to the plan's live claims), a plan's lead (read off `PlanStatusView.Lead`, so the page loads every valid plan's status),
-a session holding claims (an ended one too, as "gone, still holding" while its lease holds: claims on the roster are live ones), a live one holding
-nothing, an ended one. Runner rows group by plan, then the plan's `repositoryOrder`; within a group, attention (a `you` / `broken` stance, a stalled or
-orphaned claim) first, then `activeAt`. ⚠️ A card IS the plans store's own `NodeStatus` ("a card on the Agents page is the plan store's own node status"),
-through `NodeCardBody` with the worker strip in its `controls` slot; the page fetches any claimed or runner plan the store lacks, and shows the
-roster's one line until it lands. The strip: the runner's kind / attempt / model / time, `active Ns ago`, `quiet 47m` past ten minutes (not on an idle session holding nothing; a label,
-never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). Refused answers: a
-resume command only for a session that is gone (stoat#113), `restart` only on a CONNECTED runner's own worker (the plan page's confirm and
-`restart-node`), a runner's waiting-on-you nodes as lines opening `NodeDetailDialog` in place, never cards, and no "N ready" on an idle session.
-Read-mostly: Pause / Resume, restart, `? answer`, copy a resume command, eject; nothing else. 10s polls of `/api/agents` and `/api/plans/runners`.
-`AgentView.vue` draws its claims with the same cards (`cardsOf`).
+`agentBoard(roster, plans.statuses, now)` places every session ONCE, in the first group that claims it: a plan's lead (read off `PlanStatusView.Lead`, so the page loads every valid
+plan's status), a session holding claims (an ended one too, as "gone, still holding" while its lease holds: claims on the roster are live ones), a live one holding
+nothing, an ended one. Within a group, attention (a `you` / `broken` stance, a stalled or orphaned claim) first, then `activeAt`. ⚠️ A card IS the plans store's own `NodeStatus`
+("a card on the Agents page is the plan store's own node status"), through `NodeCardBody`; the page fetches any claimed plan the store lacks, and shows the
+roster's one line until it lands. The strip: `active Ns ago`, `quiet 47m` past ten minutes (not on an idle session holding nothing; a label,
+never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). A resume command
+(`cd <cwd> && claude --resume <session>`, built from the roster's own session) is offered only for a session that is gone. Read-mostly: `? answer`, copy a resume command, eject;
+nothing else. A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with the same cards (`cardsOf`).
 
 **The keyboard** (stoat#250-#254, `lib/keyboard.ts`, `composables/useShortcuts.ts`, guide `docs/guide/keyboard.md`): ONE table of
 every shortcut (`SHORTCUTS`, by id), a pure reader (`createKeyReader`: sequences like `g p`, Shift Shift, Mod as ⌘ or Ctrl) and the
@@ -991,25 +828,25 @@ id, title, `#n`, `repo#n`, a PR's number), and `?focus={id}` focuses a card with
 reading order, lens-filtered; a selection (`x`, `⇧X`, the boxes) gives or withdraws go-aheads through the band's batch endpoint and
 confirm, and a row that leaves the table leaves the selection (`stillSelected`).
 
-**Controls read as controls** (stoat#236): the plan's toggles say on or off (`aria-pressed`; ⚙ runners create issues, 👥 the agent cap), and the machine is in the
-app's top bar, not a plan's header (`components/MachineControls.vue`, pure in `lib/machineControls.ts`): "⟳ N" (the words in its tooltip since stoat#239, like ⏸ and
-the limit's ∞, so the bar fits a 1,024px window; below 1280px the tabs and gaps tighten and the connection is a dot), the live claims whose agent is there across
-active plans (`workingClaims`, from the roster's claims, polled every 30s; it counted live Claude sessions until stoat#238, this conversation included), the
-machine's hold and its session limit as a number, read from any loaded plan's `limits`. A person's step carries `PersonIcon` (👤) on the card, "Ready for you" and the
-⚑ menu and queue. A card of a kind the runner launches toggles ⛰ heavy (#191) and 🔒 exclusive (#221) through `POST .../nodes/{id}/machine-use`
+**Controls read as controls** (stoat#236): the plan's toggle says on or off (`aria-pressed`; ⚙ agents create issues), and the machine is in the
+app's top bar, not a plan's header (`components/MachineControls.vue`, pure in `lib/machineControls.ts`): "⟳ N" (the words in its tooltip since stoat#239,
+so the bar fits a 1,024px window; below 1280px the tabs and gaps tighten and the connection is a dot), the live claims whose agent is there across
+active plans (`workingClaims`, from the roster's claims, polled every 30s; it counted live Claude sessions until stoat#238, this conversation included).
+A person's step carries `PersonIcon` (👤) on the card, "Ready for you" and the
+⚑ menu and queue. A card of a kind an agent works toggles ⛰ heavy (#191) and 🔒 exclusive (#221) through `POST .../nodes/{id}/machine-use`
 (`SetNodeMachineUse` → `NodeMachineUseChanged`, `NodeStatusView.Heavy` / `Exclusive`): its own event because a replace clears the go-ahead, and how much of the
 machine a node takes says nothing about whether an agent may start on it (`marking_a_card_heavy_or_exclusive_never_clears_its_go_ahead`). A person's REST, MCP
 only as the lead's relay; agents still set both through `change_plan_node`. It writes `uses` in the parser's order, so the export of a toggled card imports back as no change.
 The title's ✎ renames a plan (`lib/planRename.ts`, the existing `PATCH /api/plans/{slug}`, `PlanHeaderChanged` with by and at): the TITLE only, since the slug is the key of
 the plan's stream, every claim, gate and cross-plan reference; an unchanged title sends nothing.
 
-**A review node** (stoat#125, `Coordination/Reviews/`): kind `review`, launched by `run-plan` with a prompt to review
-the integration branch as a whole and change nothing. Its agent (the claim holder) records findings with
+**A review node** (stoat#125, `Coordination/Reviews/`): kind `review`: a review of the plan's work as a whole,
+which changes nothing. Its agent (the claim holder) records findings with
 `submit_review` (MCP) or `POST .../nodes/{id}/review` on `review/{plan}/{node}`; a resubmission replaces only undecided
 findings. A PERSON accepts (`.../findings/{fid}/accept`: the fix node — a test-run gate by default, titled and briefed
 by the finding, starting from the review's own dependencies — is added, and the review is linked to depend on it, so
 the PR beyond waits), rejects (`.../reject`, with a reason) or signs off a review that found nothing
-(`.../review/sign-off`). Status: `waiting` (no submission, launchable) → `findings` (a person decides; not ready) →
+(`.../review/sign-off`). Status: `waiting` (no submission, free to claim) → `findings` (a person decides; not ready) →
 `fixing` (accepted fix nodes not done) → `done`. ⚠️ No MCP tool but the lead's relay (`decide_review`) decides a finding
 (`a_reviewers_finding_never_becomes_plan_work_without_a_person_accepting_it`) and an empty review is not done until signed
 off (`a_review_never_decides_its_own_completion`). The card's findings button opens `ReviewFindings.vue`.
@@ -1017,84 +854,54 @@ off (`a_review_never_decides_its_own_completion`). The card's findings button op
 test-run gate's holder too (`refusalFor`; sign-off is refused, a gate's runs decide it). A gate finding needs a `cause`
 (`FindingCauses`: product, test, environment, tooling, flaky, lane-clash; product names its `repository`), and may carry `fixKind`
 and `evidence` (`FindingEvidence`: failing tests, step, framework, re-run). With an open finding a gate not done or running reads
-`findings` (a need; not ready; `ChapterRun.Succeeded` counts the attempt, and a gate waiting on its own accepted findings' fixes, `ChapterRun.WaitsOnItsFixes`; never one merely past an unmet upstream, `a_red_gate_launched_past_its_dependencies_never_counts_as_a_success`). Accepting (`ProposedFix` → `gateFix`) adds an unbound `issue` in
+`findings` (a need; not ready). Accepting (`ProposedFix` → `gateFix`) adds an unbound `issue` in
 the suggested repository (else the gate's), depending on nothing, its brief carrying the evidence (`GateFixBrief`), or a `person` node; the
-gate is linked to depend on it, so the dependency check holds it ("waiting on its fixes"). When its done dependencies grow the runner resets
-its attempts and give-up (`AttemptResets`, any node). The gate prompt (`GateDiagnosis`) says to stop re-running the whole gate, re-run
-failing classes alone with no tag, compare frameworks, read `failing_tests` / `failing_spec` / `flaky_ledger` (now worker tools), and
-submit one finding per cause; with no integration branch it changes NO code, with one it may fix what is plainly its own scope. Refused
-answers: `a_gate_finding_never_becomes_plan_work_without_a_person_accepting_it`, `a_red_gate_with_findings_is_never_relaunched_until_its_fixes_are_done`,
-`a_gate_whose_fixes_landed_is_never_left_given_up`, `a_gate_worker_without_an_integration_branch_is_never_told_to_fix_on_its_branch`.
+gate is linked to depend on it, so it waits on its fixes. Whoever works a red gate stops re-running the whole gate, re-runs
+failing classes alone with no tag, compares frameworks, reads `failing_tests` / `failing_spec` / `flaky_ledger`, and
+submits one finding per cause. Refused answer: `a_gate_finding_never_becomes_plan_work_without_a_person_accepting_it`.
 
-**Shared resources** (stoat#101, v1 runner-only). A plan declares `resources: { postgres: { capacity: 1 } }`
+**Shared resources** (stoat#101). A plan declares `resources: { postgres: { capacity: 1 } }`
 (YAML, `declare_plan_resources`, `PUT /api/plans/{slug}/resources`; `PlanResourcesDeclared` replaces the map) and a node
 `uses: [postgres]`, validated against it in the parser and in every planning command (a resource still used cannot go).
-`ChapterRun.Decide` leases a node's resources all or nothing before spawning it, counting what running and verifying
-nodes hold (`a_node_takes_all_its_resources_or_none`); a held-back ready node is reported on the runner's status and
-reaches `NodeStatusView.WaitingOn` (memory only), so the card says "waiting on postgres" instead of "ready" while the
-derived status stays as it is. ⚠️ An agent working over MCP takes no lease: only `run-plan` honours a plan's own capacity.
-`--parallel` stays the cap for the machine.
+⚠️ A plan-scoped resource is a declaration: `get_plan` carries it, and the sessions working the plan honour its capacity among
+themselves. The server enforces only what is scoped to the machine (below).
 
 **Machine resources** (stoat#191, `Claims/MachineResources.cs`, pure): `scope: machine` on a declared resource (`docker-fleet: { capacity: 1, scope:
 machine }`, `PlanResourcesDeclared.Machine`, `declare_plan_resources`' `machine`, exported) makes it the whole machine's, and `heavy` is built in: a node with
-`uses: [heavy]` needs no declaration and runs one at a time across every plan, runner and repository, while light work carries on (nov-5: the Polecat and
-Wolverine local gates overloaded the box; `exclusive` would have stopped everything). Enforced by the SERVER, not the runner: a node HOLDS while it has a live
+`uses: [heavy]` needs no declaration and runs one at a time across every plan and repository, while light work carries on (nov-5: the Polecat and
+Wolverine local gates overloaded the box; `exclusive` would have stopped everything). Enforced by the SERVER: a node HOLDS while it has a live
 claim (orphaned not) or a `gate exec` of it is still running on this host, released claim or not (stoat#204,
 `a_released_claim_never_releases_a_resource_its_running_gate_still_holds`). A claim is refused as `Held` ("waiting on heavy, held by polecat/pc-gate for 41
-minutes"), a ready node's `Launch` says `machine-resource` and the runner skips it (`RunnerNode.Reserved`), and `PlanStatusView.MachineResources` lists holders.
+minutes"), a ready node's `Launch` says `machine-resource`, and `PlanStatusView.MachineResources` lists holders.
 Two plans declaring different capacities share the smaller. ⚠️ A `gate exec` start asks to wait (`GateRunStartRequest.Wait`): while another node holds the
 resource it records nothing, says who holds it every 5 minutes, and asks again every 15s; `--no-wait` (and an older exec) records at once, since gate exec never
 fails the command. Every claim and start on a machine resource appends to `slots/machine`, the #197/#221 race guard
 (`MachineResourceRaceTests.two_heavy_gates_never_run_at_once_across_plans_and_repositories`).
 
-**The base drifting** (stoat#118, `IntegrationBranch.Drift`). Every five minutes a resident runner with an
-integration branch fetches the base (`--base`, else the remote default) and runs `rev-list --count` and
-`git merge-tree --write-tree --name-only` — no worktree touched, nothing merged. Conflicts are a `drift` callout
-naming the files and the base's commits that touch them (their subjects carry the PR); behind but clean is a line
-on the runner panel only (`behindLine`), because catching up is a decision. No integration branch, no check.
-
-**A verification gate re-arms** (stoat#124). `reverify: on-branch-change` on a test-run gate (YAML, MCP, the
-editor's checkbox) makes a done gate `stale`, and so ready again while its dependents wait, once the integration
-branch's TREE is not the tree at its `ProvenAt`. The resident runner decides it (`GateStaleness.For`, it owns the
-branch) and reports it on its status (`PlanRunnerStatus.Stale`); `StoatObservationReader` reads it from connected
-runners only, memory only. ⚠️ Comparing trees is what keeps a gate's own landing from re-arming it
-(`a_gate_never_re_arms_on_a_branch_move_that_came_from_its_own_landing`): with nothing else landed the rebase is a
-no-op and the branch fast-forwards to the commit it passed on. A gate without `reverify` never changes. The card's
-**⟲ re-verify** on a done gate (a person's, MCP only as the lead's relay, `POST .../nodes/{id}/reverify`, `GateReverifyRequested` on the plan
-stream, never exported) makes a pass from before the request stop counting; on a gate with steps every step reads `pending` until
-a run that STARTED after the request decides it (stoat#257, `GateEvidence.Since`; the gate reads `stale` meanwhile and keeps its
-old `ProvenAt`/`Proof`, the zoom and Activity keep the older runs), and `GateSteps` names the unproven steps in the prompt
-(`a_reverified_gates_steps_never_read_passed_from_before_the_request`, `a_reverified_gate_worker_is_told_which_steps_are_unproven`). On a re-arm the runner resets the
-node's attempts once and removes its worktree when it is clean and landed, so the next attempt is cut from the
-branch as it is now. **With no integration branch** (stoat#228) the branch is the one the gate's repository releases
-from: its `repos:` branch in the plan, else `--base`, else the remote default branch, fetched every five minutes. Stale
-also needs that branch to have commits the proof lacks (`rev-list --count`), so a gate never re-arms on its own unmerged
-fix (`a_gate_never_re_arms_on_its_own_unmerged_commit_while_its_release_branch_stands_still`).
+**Verifying a gate again** (stoat#124, #257). The card's **⟲ re-verify** on a done gate (a person's, MCP only as the lead's relay, `POST .../nodes/{id}/reverify`,
+`GateReverifyRequested` on the plan stream, never exported) makes a pass from before the request stop counting: the gate reads `stale`, ready again, and its dependents wait.
+On a gate with steps every step reads `pending` until a run that STARTED after the request decides it (`GateEvidence.Since`; the gate keeps its
+old `ProvenAt`/`Proof`, the zoom and Activity keep the older runs): `a_reverified_gates_steps_never_read_passed_from_before_the_request`.
+`reverify: on-branch-change` on a test-run gate (YAML, MCP, the editor's checkbox) is the author's word that the gate verifies the whole branch, so its pass stands only for the
+tree it ran on. It is stored and exported, and `get_node` carries it; the server watches no branch, so whoever works the plan runs the gate again, or a person asks with ⟲.
 
 **A gate says what it proved** (stoat#228, `GateProofView` on `NodeStatusView.Proof`): the commit its runs passed on and
-whether the tree was dirty, from the evidence (a dirty pass keeps it, though it has no `ProvenAt`), and how far its release
-branch has moved past it, measured by the runner that has the commit (`GateProofs.For`, `PlanRunnerStatus.Proofs`,
-connected runners only, memory only). The card leads with `proven at 96b9202 · dirty · 22 behind main`, amber when dirty
-or behind, and the detail says the branch moved. Found on `jfx-gate` (nov-5-releases), whose ✓ hid four PRs it never ran:
-`a_gate_whose_proof_is_behind_its_release_branch_never_shows_a_bare_check`.
-⚠️ **Since stoat#256 a dirty or behind proof is `stale`, not done** (`PlanStatus.rearmed`, `NodeStatusView.StalePass` `dirty` / `behind`;
-its passed steps read `stale` so a relaunched worker reruns them): ready again, its dependents wait
-(`a_gate_pass_on_a_dirty_tree_never_reads_done`, `a_gate_pass_behind_its_release_branch_never_unblocks_its_dependents`). Behind counts only
-while a direct dependent is not done (`PlanStatus.settledGates`, derived ahead of the walk; a gate with no dependents is settled), or every
-merge to main would re-run every finished gate for good (`a_behind_pass_nothing_waits_on_never_re_arms_its_gate`); dirty always counts. A
+whether the tree was dirty, from the evidence (a dirty pass keeps it, though it has no `ProvenAt`). The card leads with `proven at 96b9202 · dirty`, amber when dirty.
+⚠️ **A dirty proof is `stale`, not done** (stoat#256, `PlanStatus.rearmed`, `NodeStatusView.StalePass` `dirty`;
+its passed steps read `stale` so whoever runs it next reruns them): ready again, its dependents wait
+(`a_gate_pass_on_a_dirty_tree_never_reads_done`). A
 person accepts the pass as it stands (`POST|DELETE .../nodes/{id}/accept-stale`, `GateStalePassAccepted` / `...AcceptWithdrawn` on the plan
 stream, `NodeStatusView.StalePassAccepted`, never exported; the lead relays it as `accept_stale_gate_pass`); it counts for a pass whose
-`ObservedAt` is not after it, so a newer run replaces it (`a_person_accepted_stale_pass_reads_done_until_a_newer_run`). The runner re-arms a stale gate (fresh attempts) once per PASS
-(`GateStaleness.RearmKey`: commit and the pass's `ObservedAt`; `ProvenAt` alone is null for every dirty pass, so only the first was ever re-armed). `StalePasses.ForAsync`
-refuses one with nothing stale. A Bobcat-decided step or exact-tag run now carries the commit (and `ProvenAt`) of the GREEN exec run that
-launched it, like #182's units (net11 gotcha 26: `a_run_backed_pass_still_carries_the_commit_its_exec_run_recorded`); none launched, no commit.
+`ObservedAt` is not after it, so a newer run replaces it (`a_person_accepted_stale_pass_reads_done_until_a_newer_run`). `StalePasses.ForAsync`
+refuses one with nothing stale. A Bobcat-decided step or exact-tag run carries the commit (and `ProvenAt`) of the GREEN exec run that
+launched it (`a_run_backed_pass_still_carries_the_commit_its_exec_run_recorded`); none launched, no commit.
 
 **`stoat gate run <plan>/<node> [--parallel N] [--step id]...`** (stoat#155, `GateRunCommand`, answered in `Program.cs` before
 any host like `gate exec`). Reads the gate's declared steps from the plan's export (`PlanParser.Parse`, so every step field is what an
 import reads) and runs each through `GateExec.RunAsync` itself, at most N at once (default 1), starting in declaration order; every
 selected step runs, the exit code is the worst, a summary line per step closes it, and parallel output is `[step]`-prefixed a whole
 line at a time. Steps run from the checkout ROOT (`GitRemotes.FindRoot`), and a gate naming a `repo:` other than this checkout's remote
-is refused with `ChapterRun.NotThisCheckout`, the run-plan skip's own words. ⚠️ Parallel steps race on the ONE `gate/{plan}/{node}`
+is refused (`GateRunCommand.NotThisCheckout`). ⚠️ Parallel steps race on the ONE `gate/{plan}/{node}`
 stream: `GateEndpoints` wraps every gate append in `GateAppendRetry` (a whole new handler invocation per attempt, bounded, jittered;
 409 only when every attempt lost), and `GateAppendRetryTests` forces a real store conflict by landing another step's start from inside
 the handler's `IPlanReader.LoadAsync`, between its fetch and its append.
@@ -1102,9 +909,8 @@ the handler's `IPlanReader.LoadAsync`, between its fetch and its append.
 **Gate steps and live progress** (stoat#99). A gate's `steps:` (`GateStep(Id, Title?, Run?, Cwd?, Env?, Timeout?)` on
 `PlanNode`, through `BuildNode` / `ToSpec`, so `PlanExportTests` covers them) make exec evidence count
 per step: done only when EVERY declared step has a passing `--step` run, and an undeclared step
-stands in for none (`GateStepsTests`). `NodeStatusView.Steps` carries each step's state, and
-`gatePrompt` gives each step's command already wrapped in `stoat gate exec --step`. A step's `cwd` / `env` /
-`timeout` (stoat#154) ride that line as `--cwd` / `--env NAME=VALUE` / `--timeout` (`GateExec.Flags` writes exactly what
+stands in for none (`GateStepsTests`). `NodeStatusView.Steps` carries each step's state. A step's `cwd` / `env` /
+`timeout` (stoat#154) ride a `stoat gate exec --step` line as `--cwd` / `--env NAME=VALUE` / `--timeout` (`GateExec.Flags` writes exactly what
 `GateExec.Parse` reads; `Durations` is the one duration grammar, `20m` or `00:20:00`, exported canonical). `GateExec`
 applies them: the step's env first, then Stoat's own `BOBCAT_RUN_TAG` over it. A step's OWN tag (`--env BOBCAT_RUN_TAG=…`, or a
 leading `BOBCAT_RUN_TAG=… cmd` assignment, which `GateExec.LeadingAssignments` peels off the shell's way) is replaced, said in one
@@ -1113,8 +919,8 @@ the assignment, so it still matches `run:`. The plan parser still refuses `BOBCA
 code is 124 and the finish carries `TimeoutSeconds`, so `GateRun.Timeout` / `DescribeExit` say `timed out (limit 20m)`
 rather than a bare exit code. `GateStep` has value equality over `Env` on purpose: a record's reference equality on the
 map would make every save a `NodeChanged` and every export a diff. A gate may also name its `repo:` (stoat#154): the
-checkout its steps run in, which `ChapterRun.Decide` honours exactly like an issue's (skipped as `not this checkout`
-from any other repository's run-plan; a gate naming none runs anywhere). The SPA's `nodeAuthoring.ts` carries the three
+checkout its steps run in, which `gate run` honours (refused from a checkout of any other repository; a gate
+naming none runs anywhere). The SPA's `nodeAuthoring.ts` carries the three
 step fields and the gate's repo through a replace without inputs for them yet; `change_plan_node` replaces wholesale,
 so dropping them there would have silently changed the gate. ⚠️ **The command is compared**
 (stoat#122, `GateCommands`): a pass whose recorded command is not the step's `run:` word for word (shell
@@ -1122,7 +928,7 @@ tokenized) is a `mismatch`, which never passes the step (`a_step_passed_under_an
 a person accepts it by editing the step to what ran, or the declared command is run. And a `dotnet test` step is
 **checked when written** (`StepChecks`): project exists, is a test project, targets the `-f` framework, read from
 the csproj and the `Directory.Build.props` above it in the checkout the author names (`checkout` on the MCP tools,
-`Checkout` on the REST body, `?checkout=` on import) or, failing that, this plan's runner's on this machine.
+`Checkout` on the REST body, `?checkout=` on import), when it is on this machine.
 Warnings only, returned as `warnings`; no checkout, no check (`no_checkout_never_blocks_authoring`). ⚠️ Live progress
 is MEMORY ONLY: `StoatObservationReader` takes the run console's `MonitorRunRegistry` (optional; absent
 in the test host) and builds a `LiveRunCache` per load, so a running gate's detail says "37 of 120
@@ -1147,222 +953,78 @@ then an exec run red with no Bobcat run started in its window is `build`. ⚠️
 run receiver's registry lazily per load, only for the runs a red gate names, never stored (`the_failing_tests_on_a_card_are_never_stored`); `NodeDetails`
 derives with `Unbounded()`, so the zoom lists every one, each linked to its spec page (the `failing_spec` read). A supervised suite's tests have no message
 until JasperFx/bobcat#825: the name alone. The card's chip reads `core build ✕` (hatched) or `core tests ✕ 12`. A red gate's worker
-diagnoses it into findings a person accepts as fix work (stoat#270, beside the review node above), rather than the runner retrying it to give-up.
+diagnoses it into findings a person accepts as fix work (stoat#270, beside the review node above).
 A fresh claim on a gate with declared steps starts with them as its checklist (`ClaimStepsDeclared`, each step's
 run tag `{plan}/{node}/{step}`), so the agent view shows it before the agent says a word; a renewal never re-seeds.
 
-⚠️ **"Merge when ready" is checked, not assumed** (stoat#87). A slice gate cannot see WHICH tree
-ran green (Bobcat stamps no commit), and a reverted probe and an untagged run in another checkout
-have both turned a gate done with nothing on the branch. So `SliceBranch.Judge` decides before the
-runner says "merge": not while the agent is still running, nothing to merge with no worktree of this
-run, not with uncommitted changes, not with no commits beyond the base its worktree was cut from (`WorktreeStart.For`,
-never the checkout's `HEAD` since stoat#255). ⚠️ A test-run gate with nothing new is `Verified` whether or not its
-evidence names a commit (stoat#258, `BranchFacts.Gate`, `a_passing_gate_with_nothing_to_land_never_raises_an_unmergeable_callout`):
-its job may be to change nothing, and whether the pass is of the current tree is its status's to say. For a slice the one
-exception is evidence that names the tree (stoat#111): `stoat
-gate exec` records the commit, so `GateVerdict.ProvenAt` / `NodeStatusView.ProvenAt` is the one clean
-commit every deciding run passed on, and a node with nothing new whose branch tip IS that commit is
-`Verified` — a verification gate that rightly changed nothing, done with nothing to land (a dirty pass has no
-`ProvenAt`, though `NodeStatusView.Proof` still says its commit, stoat#228). A Bobcat run
-stamps no commit, so a step it decided proves none unless the green exec run that launched it recorded one (stoat#256), and the #87 refusal stands for it. Committed work
-is necessary and NOT sufficient — the branch can carry an earlier attempt's red commit — so
-`--verify-command` re-runs the slice's specs on the committed tree under the node's tag (`{specs}`
-expands to its identities), and that run is the gate's newest evidence. Slices done when the run
-starts are left alone. **Scope** (stoat#88): `--node` / `--skip` (`RunnerConfig.Only` / `Skip`), and
-`--ignore-dependencies` only together with `--node`; a mistyped id is refused
-(`ChapterRun.ScopeErrors`). `--agent-args` is shell-tokenized by `AgentArguments` (stoat#89) — it was
-`Split(' ')`, so a quoted `--allowedTools` value reached the agent with its quotes.
-
-**Issue nodes, the go-ahead, limits and launchers** (stoat#68, #69). The runner launches slices
-and **issue** nodes. An issue agent ends at a PR saying `Fixes #n`, and the node is done only when
+**The go-ahead, the merge policy, expedite and cloud agents** (stoat#68, #69). An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
 GitHub observes the issue closed. Who merges is the node's `merge:` policy, per node: `manual-review`
-(the default; the status now SAYS so rather than null, or "needs a human" missed default-policy
-reviews) or `merge-on-green`, where the runner merges the PR itself once Stoat observes its CI green
-(`MergeOnGreen.Decide`, pure; `gh pr merge` with the repo's allowed method). Decided from the observed
-verdict, NOT GitHub's native auto-merge, so it means the same with or without required checks; no CI,
-failing CI, two open PRs or a refusal hold it as a `merge` callout. A person flips it from the card's
+(the default; the status SAYS so rather than null, or "needs a human" missed default-policy
+reviews) or `merge-on-green`: the PR may be merged with no review once Stoat observes its CI green. ⚠️ Stoat itself merges nothing; whoever works the plan
+acts on the policy, and never while one of the node's dependencies is not done (`NodeStatusView.Unmet`, stoat#227). A person flips it from the card's
 pill (`NodeMergePolicyChanged`, `POST .../nodes/{id}/merge`), which keeps the go-ahead where a
 `NodeChanged` would clear it. ⚠️ **Only a person turns it on**: the pill's MCP twin is the lead's relay alone,
 and `add_plan_node` / `change_plan_node` / `import_plan` send `FromAgent`, which
 `PlanHandler.AgentAutoMerge` refuses for any node MOVING to merge-on-green (an agent passing back a
 person's setting while editing is fine, and back to manual review always is).
-`PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. ⚠️ **Never GitHub's native
-auto-merge** (`gh pr merge` without `--auto`): JasperFx/bobcat has `allow_auto_merge: false`. Since stoat#132
-`MergeOnGreen.Decide` holds BEFORE merging on a conflict / `dirty` / `behind` (`MergeStep.Blocked`, a rebase for the
-agent) and on a required or changes-requested review, and a merge is tried once per PR HEAD (`MergeStep.HeadSha`), so
-an agent's rebase re-arms it with no restart; only a refusal `RefusalClearsOnPush` does not cover (a review, a rule)
-holds until a restart. ⚠️ It also holds while any of the node's dependencies is not done (stoat#227, `NodeStatusView.Unmet`, same
-plan or borrowed), so an edge added under an open PR holds it:
-`a_merge_on_green_pr_is_never_merged_while_one_of_its_nodes_dependencies_is_not_done`. The second
-checkpoint is the **go-ahead**: the loop claims no issue a person has not approved
+`PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. The second
+checkpoint is the **go-ahead**: an issue is not free to take until a person has approved it
 (`NodeApprovedForAgents` on the plan stream, `POST /api/plans/{slug}/nodes/{id}/approve`, the plan
-page's button). It is kept beside the nodes in `PlanRecord.Approvals`, never in the YAML, and is
+page's button; its `Launch` says `go-ahead` until then). It is kept beside the nodes in `PlanRecord.Approvals`, never in the YAML, and is
 cleared by a change to or rebinding of the node. ⚠️ Over MCP only the lead relays it: an
-agent able to approve its own work is no checkpoint. A band's **approve all** (stoat#127 per column, per repository band since #235,
+agent able to approve its own work is no checkpoint. A band's **approve all** (stoat#127, per repository band since #235,
 `POST /api/plans/{slug}/approve` `{nodes, by}`, `ApproveNodesForAgents`; `DELETE ...?node=` withdraws) records one
 `NodeApprovedForAgents` per node with the same by/at, skipping (and naming) a card that went done, unbound or
 approved since the confirm. ⚠️ **The go-ahead is read in ONE place**, `Plans/PersonControls.cs` (`GoAhead.Of`,
 `GoAhead.WhyNot`), stamped by `PlanStatus.ForAll` as `ApprovedForAgents` and `Approvable`: plan_status,
-next_ready_nodes, `/api/plans/ready`, the runner and the page's band header all read those fields
+next_ready_nodes, `/api/plans/ready` and the page's band header all read those fields
 (`plan_status_and_next_ready_nodes_agree_on_every_go_ahead_and_expedite`; seen disagreeing 2026-10-16). **Expedite**
 (stoat#131, `NodeExpedited` / `NodeExpediteWithdrawn`, `POST|DELETE .../nodes/{id}/expedite`, the card's ⇡) is the
 same kind of person-only control: `PlanRecord.Expedited`, never exported, MCP only as the lead's relay
 (`PersonControlsTests.a_worker_can_never_approve_or_expedite_its_own_node`), kept through a `NodeChanged` (its turn, not its content) but cleared by
-a rebind or removal, and DERIVED away once the node is done (`Expedite.Of`; nothing appends when an issue closes).
-`ChapterRun.Decide` sorts expedited first, then `unblocks`, then plan order, and logs `⇡ '<id>' is expedited by
-<person> — launching next`; it never skips the go-ahead, a resource or a dependency. `--expedite-slot`
-(`RunnerConfig.ExpediteSlot`, off) lets one expedited node take a slot past `--parallel`, never a second.
+a rebind or removal, and DERIVED away once the node is done (`Expedite.Of`; nothing appends when an issue closes). It says "take this next";
+it never skips the go-ahead, a resource or a dependency.
 **Cloud agents** (stoat#140, `Plans/PersonControls.cs` `CloudAgent.Of`): a node is kept for a cloud agent by a person's ☁
 (`NodeMarkedForCloud` / `NodeCloudMarkWithdrawn`, `POST|DELETE .../nodes/{id}/cloud`, `PlanRecord.CloudMarks`, never exported,
 MCP only as the lead's relay, kept like an expedite) or the plan's own `agent: cloud` (`PlanNode.Agent`, through `BuildNode` / `ToSpec`, MCP
-`placement`); `NodeStatusView.Cloud` says which. The runner never takes a local slot for one (`ChapterRun.MarkedForCloud`, a
-`cloud` callout); `--cloud-launcher` names a `"cloud": true` launcher profile that `RunPlanCommand.launchCloud` runs after
-claiming the node `where: cloud` with the longest lease, recording the URL it prints as the claim's `Link`
-(`NodeClaimed.Where` / `Link`, `ClaimRenewed.Link`, `NodeStatusView.ClaimWhere` / `ClaimLink`). Issue nodes only, in any
-repository; the cloud agent renews its own lease (`CloudPrompt`) and its attempt is judged when the claim goes. An issue is launchable only from a checkout
-of its own repository (`RunnerConfig.ProjectRepository`). An exited attempt is judged after
-`--settle-seconds`, since its PR or run is not observable at once. **An issue agent's job is not over at "PR
-open"** (stoat#129, #132, `Runner/PullRequestFollowUp.cs`): its prompt says to watch CI, fix red, rebase on a
-conflict (both sides' intent kept, generated files regenerated, never hand-merged) and otherwise ask a person
-(`FollowUps.WatchItThrough`, pinned by `RunPlanPromptTests`). The runner backs it: `FollowUps.Decide` (pure) resumes
-the SAME session (`LauncherProfiles.Render(..., resume: true)` → `claude -p … --resume <session>`) in its worktree,
-re-claiming the node with that session, for a PR an agent of THIS run opened that conflicts (first) or is red; a landing node's
-(stoat#261, done with its PR open) too (`FollowUps.Follows`). **Two budgets by cause** (stoat#262, `FollowUps.CauseOf`, pure): a conflict or
-`behind` on the head the runner last saw mergeable (`_lastMergeable`, memory) with PRs merged to its base since (`FollowUps.MergedSince`)
-is `base-moved` and spends `--max-rebases` (default 5), one per PR head AND base tip (the newest merge's commit, `FixKeys`); anything else
-is `own`, `--max-fix-attempts` (default 2), once per head. A head never seen mergeable (a restart) is `own`: the smaller budget, never a
-loop. Each resume appends `FixAttemptReported` to the node's CLAIM stream (`POST …/nodes/{id}/fix-attempt`, runner only, no MCP twin;
-`DELETE` with `key` gives one back on a usage limit or a person's question, without clears it on a restart of the node), folded into
-`NodeClaim.FixAttempts` across claims, read as `NodeStatusView.FixBudget` (the PR line's `rebase 1/5` / `fix 2/2`, `lib/prLine.ts`
-`budgetParts`). A restarted runner takes the budgets and `LaunchedHere` back once per node (`FollowUps.Rebuild`: the node's latest claim is
-this `--agent`'s, in this checkout's repository; `NodeStatusView.LastClaimAt` dates it), so restarting never buys more attempts
-(`a_runner_restart_never_resets_a_nodes_fix_budget`, `a_runner_restart_never_forgets_a_pr_its_agent_opened`). Then, or when the
-agent pushed nothing or the launcher cannot resume, a `fix` callout for a person. ⚠️ It never fixes, resolves, merges or edits a test itself.
-**A reply on a `fix` callout is one more attempt** (stoat#263, decision 12): the chat takes it like a question (`NodeConversation.AnswerableCallout`,
-`WaitingQuestion.Callout`, `lib/personAlerts.ts` `answerable`), sent as `answer-question`; the runner keeps it as `FixGrant` (memory) and
-`FollowUps.Decide` lifts the spent budget (or a spent head) by one for it, `Max` = used + 1, the reply as the prompt's `<brief>`,
-`FixAttemptReported.By` the person (a lead's relay names both). `WhyNotGrant` is the ack. Refused answer: `an_agent_can_never_grant_itself_another_fix_attempt`.
-**A resolve worker** (stoat#266, decisions 2, 3): an agent that cannot be resumed (launcher, worktree gone) gets, for a REBASE only and only when the PR's head
-(`gh pr view --json headRefName,isCrossRepository`, once per PR) is the runner's own `stoat/{plan}/{node}` (`FollowUpState.OnOwnBranch`), a fresh
-claimed worker in the node's worktree on that branch, only ever fast-forwarded (`RunPlanCommand.FollowUps.cs`), with `FollowUps.Prompt`'s rebase brief and
-"push only to that branch"; it spends the budget `CauseOf` picks (`the_runner_never_pushes_to_a_branch_it_did_not_name`).
-**With CI off, an untested resolution** (`ResolvedUntested`, stoat#268) is `FollowUpKind.TestResolution`: its agent is resumed to run the commit gate on
-that head and nothing else, under `own`; a running gate is in hand, no commit gate or no resume is the callout.
-**Red main, stalls, merge races** (stoat#143): the sweep's query reads the default branch's CI (`defaultBranch:
+`placement`); `NodeStatusView.Cloud` says which, and its stance is `held`, "kept for a cloud agent". A cloud agent claims the node `where: cloud`, with the URL of its
+session as the claim's `Link` (`NodeClaimed.Where` / `Link`, `ClaimRenewed.Link`, `NodeStatusView.ClaimWhere` / `ClaimLink`), and renews its own lease: no probe
+here can see it, so its lease is its sign of life.
+**Red main and the PR line** (stoat#143): the sweep's query reads the default branch's CI (`defaultBranch:
 defaultBranchRef`, `GitHubGraph.ParseDefaultBranch` → `CheckCountsCache.RecordBase`, memory, keeping the commit it went
 red at) and each failing check run's annotations (by their own query since stoat#169; `PullRequestLive.FailingTests`, never warnings or "Process completed").
-`PullRequestView.BaseRed` / `RedOnBase` (every failing check also fails on the red default branch): `FollowUps.Decide`
-resumes nothing for it (`FollowUpDecision.BaseRed`, one `main-red` callout per base in `RunnerCallouts.For`) and, once
-green, rebases a held PR (`FollowUpState.HeldForBase`). An alive agent with no push on the same head for
-`--fix-stall-minutes` (default 20) is restarted once (`FollowUp.Restart`, no new attempt spent), then a person's.
-`MergeRace.Decide`: merge-on-green merges only a head with `behind_by: 0` against its base (`gh api compare`), joins a
-merge queue where the base has one, and otherwise hands the PR back to rebase (`FollowUpState.BehindBy`).
-**Every worktree starts fresh** (stoat#255, `Runner/WorktreeStart.cs`): an issue from `IntegrationBranch.FreshBase` (fetched
-`origin/<default>` or `--base`); any other kind from the integration branch, else the repository's `repos:` branch
-(`IntegrationBranch.Freshest`: origin's copy unless the local one has commits origin lacks, the runner's pin commits), else
-`FreshBase`; a pack likewise. ⚠️ Never the checkout's HEAD or a local branch nobody pulls
-(`a_gate_worktree_is_never_cut_from_the_runner_checkouts_head`: `jfx-gate` ran 104 commits behind main). A re-claimed node's
-worktree is fast-forwarded to it first when it has no commits or changes of its own (`WorktreeStart.Refresh`,
-`a_reclaimed_worktree_with_no_commits_of_its_own_never_runs_on_a_stale_base`), and left and said otherwise
-(`a_reclaimed_worktree_with_its_own_commits_is_never_reset`). The launch line names the base and its commit.
-**The node whose merge turned main red** (stoat#259, design #248 3.1-3.2, `GitHub/BaseBreaks.cs`, pure): the sweep's `PrFacts`
+`PullRequestView.BaseRed` / `RedOnBase` (every failing check also fails on the red default branch) say a PR is red only because its base is.
+**The node whose merge turned main red** (stoat#259, `GitHub/BaseBreaks.cs`, pure): the sweep's `PrFacts`
 reads `mergeCommit { oid }`, a scalar (dry run on JasperFx/bobcat: 16 points for 60 references with it and without;
 `the_sweep_query_cost_never_moves_for_the_merge_commit` estimates by GitHub's rule). `ClosingPr` / `GitHubObservation.MergeCommit`
 is kept for a MERGED PR only (an open one's is GitHub's test merge, which moves) and survives a read that leaves it out
 (`KeepingKnownFacts`). `BaseBreaks.Of` / `For`: the node whose merged PR's merge commit is EXACTLY `BaseRedView.Since` (squash or
 merge commit) gets `NodeStatusView.BrokeBase` (the card's amber lead `merged #819 · main red since 7c438f1 (NETSDK1045, build)`,
 `lib/brokeBase.ts`) and the need `fix-base` (stance `you`) until the branch is green or any plan node's brief carries
-`BaseBreaks.Marker` (`stoat-base-red:{repo}@{sha}`; never change it, #260's proposal writes it). ⚠️ Only a red the sweep saw
+`BaseBreaks.Marker` (`stoat-base-red:{repo}@{sha}`; never change it). ⚠️ Only a red the sweep saw
 TURN (`BaseRedView.Turned`, green on its previous read): after a restart `Since` is only the latest commit
 (`a_red_main_the_sweep_never_saw_turn_is_never_attributed_to_its_latest_merge`). Not covered: two merges between two sweeps
-blame the later one, as the runner's "main is red since" line always has.
-**The base fix as a node** (stoat#260, design #248 3.3-3.6, decisions 8-11, `Plans/BaseFixes.cs`, pure): the runner whose checkout is the
-red repository (`BaseFixes.ToPropose`, once per `repo@commit`) posts `POST .../nodes/{broken}/base-fix` (`fromRunner`, by `runner:{agent}`);
-the endpoint builds the node from the status (`BaseFixes.Propose`): `{node}-fix-{branch}` (unique), unbound issue, manual review, brief with
+blame the later one.
+**The base fix as a node** (stoat#260, `Plans/BaseFixes.cs`, pure): the `fix-base` need carries "add the fix node" (`lib/brokeBase.ts` `offersBaseFix`;
+needs panel, card, zoom, `⌥↵` `base-fix` with no key), which posts `POST .../nodes/{broken}/base-fix` as a person; the lead relays it (`propose_base_fix`).
+The endpoint builds the node from the status (`BaseFixes.Propose`): `{node}-fix-{branch}` (unique), unbound issue, manual review, brief with
 the failing checks and tests, the merge and PR, "fix it on {branch} in a new PR; do not revert unless a person says", the `workflow`-scope note
 and `BaseBreaks.Marker` last. `ProposeBaseFix` (`BaseFixHandler`) appends `NodeAdded` + `BaseFixProposed` + a `DependencyAdded` for each node of
 the plan in that repository whose OPEN PR is `RedOnBase` (`BaseFixes.Held`; nothing unstarted), appending nothing when any active plan's brief
-has the marker (`the_runner_never_proposes_a_second_fix_for_the_same_red_commit`); `FromAgent` refuses merge-on-green. A red-on-base PR with
-an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). With no connected runner in the repository the
-`fix-base` need carries "add the fix node" (`lib/brokeBase.ts` `offersBaseFix`; needs panel, card, zoom, `⌥↵` `base-fix` with no key), as a
-person; the lead relays it (`propose_base_fix`). It launches like any unbound issue: a go-ahead, and `RealizeIssues` to file it
-(`a_proposed_base_fix_is_never_launched_without_a_persons_go_ahead`). Its first launch resumes the breaking node's last claim session (`BaseFixes.ResumeOf`, decision 10, once) when
-that claim was this runner identity's, the launcher resumes, nothing runs it, and the session's transcript is under its OWN worktree's
-`~/.claude/projects/{encoded cwd}` (Claude Code finds a session by the directory it ran in). It resumes THERE, after moving that clean
-worktree to `stoat/{plan}/{fix}-resumed` cut from the fresh base (`prepareResume`, before anything is claimed); any miss is a fresh worker
-with no attempt spent (`a_resume_that_could_not_find_its_session_is_never_launched_so_never_counts_as_a_failed_attempt`). `PlanRecord.BaseFixes` / `NodeStatusView.BaseFix`: `Touched` once anyone
+has the marker (`a_second_fix_is_never_proposed_for_the_same_red_commit`); `FromAgent` refuses merge-on-green. A red-on-base PR with
+an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). It is worked like any unbound issue: a go-ahead, and `RealizeIssues` to file it
+(`a_proposed_base_fix_waits_for_a_persons_go_ahead`). `PlanRecord.BaseFixes` / `NodeStatusView.BaseFix`: `Touched` once anyone
 but its proposer changes, binds, approves, expedites, marks, links or notes it; `Resolved` when the sweep sees the branch green (or turned red
-again at another commit). The runner withdraws ONLY its own (`BaseFixes.ToWithdraw`: resolved, untouched, unbound, unapproved, never claimed)
-with `DELETE .../base-fix`, which re-checks all of it, unlinks, removes and leaves a plan note
-(`the_runner_never_withdraws_a_base_fix_a_person_touched`). Stoat never reverts a merge.
-**Usage limits** (stoat#144, `Runner/UsageLimits.cs`, pure): a limit in an agent's final result or its last output (`watch`,
-both streams) is never a question or a failure. The node goes into `_limited` with `UsageLimits.ResumeAt` (the reset it read,
-else 30 min, plus 2), its attempt (or fix attempt and resumed head) given back; while one has not reset the run reports
-`limited`, launches and fix-resumes nothing (`RunnerCallouts.UsageLimit`: ONE `usage-limit` callout, information in the SPA,
-never counted); at the reset `continueAgent` resumes each in its own session with `UsageLimits.ContinuePrompt`. An agent alive
-on a limit message for 2 minutes is killed (`_hungOnLimit`) and treated the same. ⚠️ Recognised only in the forms the tools
-print (`ordinary_words_about_limits_are_never_a_usage_limit`). The agent
-sessions are runner memory, so a PR from before a runner restart is shown red on its card and never resumed.
-**Every launched agent gets the Stoat MCP server** (`--mcp-config` from the profile's `McpArguments`, inline JSON naming
-`{--url}/api/mcp?profile=worker` since stoat#178, `LauncherProfiles.StoatMcpConfig`) and its prompt names the claim's identity for `ask_person`
-(`RunPlanCommand.PersonChannel`); before #129 a launched agent had NO Stoat tools. A profile with no `McpArguments` is
-told the REST twin and the final-message form instead. `LoopStop` adds
-`--max-total-usd` (budgets LAUNCHED with `--budget-usd`, else the agents' REPORTED cost since stoat#178), `--max-minutes` and
-`--max-consecutive-failures`, and `--watch` keeps the loop resident. **Launchers** are
-`LauncherProfiles`: claude (verified, with a preset `--session-id` so the claim and the runs link
-exactly), codex and gemini (unverified, from their documented flags), and
-`~/.stoat/launchers.json` on top. A placeholder a tool cannot take is refused, never dropped (an
-unenforced spend cap is not a cap), and the posture check uses each profile's own flags.
+again at another commit). Stoat never reverts a merge.
 
-**What a worker starts with** (stoat#178, `Runner/WorkerLaunch.cs`, `McpProfiles.cs`). Measured on a 2026-10-26 plan: eight attempts,
-~$95, each first call 107K-114K tokens, all on the user's interactive model. (1) `WorkerModel.Resolve`: node `model:` > `--model` >
-plan `model:` > the profile's `DefaultModel` (`claude-sonnet-5-5` for claude; codex/gemini have none, so the tool decides), printed
-on the banner and every launch line (`→ attempt 1 on 'x' · claude-sonnet-5-5 · in … · log: …`). Node `model` rides `PlanNode` (through
-`BuildNode` / `ToSpec` / `SameNode`, so `PlanExportTests` covers it); the plan's `model:` / `skills:` are their own event,
-`PlanWorkersDeclared`, like the resources, never on `PlanCreated` / `PlanHeaderChanged`. (2) `McpProfiles`: `/api/mcp?profile=worker`
-narrows each stateless request's tool collection in `ConfigureSessionOptions` (a NEW collection, never the shared one trimmed); an
-unknown profile is a 400 from `RefuseUnknown`, never the full surface. `StoatMcpConfig` asks for it, and a `--mcp-config` server named
-`stoat` wins over a repository `.mcp.json` one (probed). `McpProfileHttpSpecs` pins the list, the refusal and the size (<1/4 of the
-full `tools/list`). The runner declares each worker on launch and resume (`declare`, max lease), so `report_activity` is not refused
-(lessons item 27). (3) `--lean`: the profile's `LeanArguments` (`--strict-mcp-config --setting-sources project,local`, measured on
-Claude Code 2.1.310: 197 tools / 161 skills / 5 plugins → 28 / 22) plus `LeanWorkers.Prepare`'s generated plugin of kept skills (every
-skill the plan's nodes use, installed ones only, symlinked under `~/.stoat/worker-skills/<plan>/`, `--plugin-dir`). (4)
-`AttemptCostReported` on the node's CLAIM stream (`POST …/nodes/{id}/cost`, runner only, no MCP twin; not live-only, since the claim is
-released by the time the agent exits), folded into `NodeClaim.SpentUsd` across claims; `NodeStatusView.SpentUsd`,
-`PlanStatusView.SpentUsd` / `CostedAttempts`, the plan header's pill. `--max-total-usd` without `--budget-usd` counts reported cost
-(`LoopProgress.SpentUsd`), which lags.
-
-**Permissions and the shared machine** (issue #28). The runner still sets no permission flags
-itself — that posture is the operator's call — but it **refuses to start** when `--agent-args`
-names none (`--allow-prompting` overrides), because an agent that must ask before every write
-cannot build a slice unattended and the failure presents as a hung agent, not a missing flag.
-In practice the working invocation is
-`--agent-args "--dangerously-skip-permissions"`, and that is precisely why the prompt carries a
-shared-machine fence: **the worktree bounds file edits and nothing else.** A slice agent doing
-routine cleanup — `pkill -f testhost`, `docker compose down`, `dotnet build-server shutdown` —
-reaches into every other session on the box; an unscoped `pkill` already cost another session
-~23 minutes of clean test lanes. `RunPlanPromptTests` pins the fence.
-
-⚠️ **The target repository owns its own isolation.** Stoat can fence processes through the
-prompt; it cannot make a repo's shared infrastructure per-worktree. If the spec suite resets a
-database, every parallel agent resets the *same* one, and the failure presents as another slice's
-scenarios failing for no visible reason. CritterCrush once gave each working copy its own schema and
-dropped it on purpose (specs now use the app's own schema, so a failed spec's data is inspectable),
-which is why `--agent-env KEY=VALUE` exists (stoat#90, `AgentEnvironment`): filled per node with
-`{plan}` `{node}` `{worktree}` and `{ident}` (a ≤63-char SQL identifier, hashed rather than truncated
-so `propose-*-appointment` never collide), printed on the spawn line and named in the prompt as the
-agent's own. `--agent-setup` runs once per new worktree with that environment, e.g. to create the
-schema.
-
-The prompt is otherwise deliberately thin: the HOW lives in the installed
-critterstack-sdd skills. Decisions are pure in `Runner/ChapterRun` (tested); the command is
-orchestration only. A slice node is an
+A slice node is an
 Event Modeling slice as a work item: `pattern` (command|view|automation|translation|query) is required,
 `slice` defaults to the id, and `specs` holds the bound `{Feature}/{Scenario}` identities whose
-green evidence IS the node's done — folded latest-per-identity across every Bobcat run by the
-same sweep that feeds test-run-gates (a second observation stream, `bobcat/specs`). Empty specs
-derive as `unrealized`: an unprovable slice never quietly counts as done. Nothing correlates by
-run tag and nothing is asserted — an agent saying "built it" moves no status; green specs do. Edges are depends-on.
+green evidence IS the node's done — folded latest-per-identity across every Bobcat run by
+the same sweep that feeds test-run-gates (a second observation stream, `bobcat/specs`). Empty specs
+derive as `unrealized`: an unprovable slice never quietly counts as done. Nothing is asserted — an agent saying
+"built it" moves no status; green specs do. A run tagged `{plan}/{node}` (`BOBCAT_RUN_TAG`, `Bobcat/RunTag.cs`) is what lets a slice ignore
+verdicts another slice's agent produced. Edges are depends-on.
 Status derivation is a pure function (`PlanStatus.For` / `ForAll`) over `ObservationStores` — a SNAPSHOT
 loaded per request from the store's inline projections by `IObservationReader`
 (`StoatObservationReader`, written to `IDocumentSessionFactory`). One async step in front of a
@@ -1442,87 +1104,6 @@ lane). Items split into being worked / ready / waiting, with done only counted. 
 holding nothing is not a presence, and a live one with no readable remote is listed as unplaced,
 not dropped. Slices and gates name no repository and are in no lane.
 
-### Resident runners: running a spec from Stoat (stoat#77, design in #79)
-
-A Bobcat suite in resident mode (JasperFx/bobcat#390) asks Stoat for work. The runner is always
-the client: it registers, holds a server-sent-events stream open, and acknowledges what it is
-sent. Stoat never connects out. `Coordination/Runners/`:
-
-- **The wire is CloudEvents** (`RunnerWire.cs`; settled by the spike, #84), each message's
-  `[MessageIdentity]` its `type`: `bobcat.runner.registered`, `bobcat.runner.command.acknowledged`
-  and `stoat.runner.status` in on `POST /api/runners/events`; `stoat.runner.command.run` and
-  `stoat.runner.command.restart` out on `GET /api/runners/{id}/commands`. That stream is an
-  ordinary `[WolverineGet]` returning `IResult` (`TypedResults.ServerSentEvents`). Bobcat mirrors
-  the names by hand, so renaming one is a wire break; `CloudEventsWireSpikeTests` pins the shapes
-  against the real types. Wolverine refuses a second type with the same alias, so two types can
-  never claim one CloudEvents `type`.
-- ⚠️ **Inbound events pass `RunnerWire.Inbound` before anything maps them.** Wolverine's
-  `CloudEventsMapper` resolves a `type` against EVERY message type the host handles, so mapping
-  first, or mounting `MapWolverineHttpTransportEndpoints`, would let any local page invoke any
-  Stoat command on an unauthenticated port.
-  `CloudEventsWireSpikeTests.the_generic_transport_route_would_let_any_cloudevent_invoke_any_stoat_command`
-  and `RunnerWireHttpSpecs.A_cloudevent_that_is_not_a_runner_event_is_refused_and_invokes_nothing`
-  are named for it.
-- **`RunnerRegistry` is in memory.** A runner re-registers on every start, so a Stoat restart loses
-  only queued commands. An open stream IS a live runner (no lease). A command is pending until
-  acknowledged: every stream sends every unacknowledged command it has not sent, so a replacement
-  process gets it again, and `Last-Event-ID` stops a reconnecting stream from repeating what it
-  already received.
-- A slice expands to its
-  bound specs on Stoat's side, every spec must be one the runner registered, and `warm` only goes
-  to a runner that offered it.
-- A command finds its run through `run_started.command` (JasperFx/bobcat#392 stamps it), folded
-  onto `RunProjection.Command`.
-- **The run buttons** (stoat#78, `components/RunButton.vue`, `lib/runners.ts`): "Run again" and
-  "Run {feature}" on the spec page, "Re-run failed (n)" and a per-scenario "Re-run" on the run page,
-  "Run this slice" in the Event Model drill-down. A press asks `GET /api/runners/for` (`?spec=`
-  repeated, or `?feature=`) which runners registered every spec, and shows each with repository,
-  branch and path — running in the wrong worktree tests the wrong code — plus why one is not there
-  (rebuilding / build failed / exited). Cold/warm is remembered per browser, warm only for a runner
-  that offers it. The command is followed by polling the runner until its `runId` appears. No runner
-  is said plainly, with `stoat runner <projectDir>`. People only: no MCP twin.
-
-**`stoat runner <projectDir>`** (stoat#85, `docs/guide/runner.md`) keeps a suite resident, rebuilt
-and relaunched on every change, reporting `rebuilding` / `build-failed` / `exited` on its behalf. It
-owns the loop rather than driving `dotnet watch`. Decisions are pure in `RunnerSupervisor` and
-`RunnerCheckout`. Since Bobcat 0.30.0 every kind of suite can be resident, and
-`RunnerCheckout.HostFor` picks how from the project's package references:
-
-- **In process** (a Gherkin suite, on `BobcatRunner.Run` or `Bobcat.Mtp`): `dotnet run --no-build
-  -- --resident` plus `BOBCAT_RESIDENT=1`. Cold and warm.
-- **Out of process** (a projected suite, whose test framework owns the entry point): `bobcat
-  resident <test host> --url --id`, the host being MSBuild's `RunCommand`. Cold and warm since
-  Bobcat 0.31.0 (bobcat#402 made a projected run's bracket per request; warm is a test host held
-  open in MTP server mode, so it keeps the CLR warm, not the suite's fixtures). Needs the `bobcat`
-  tool at 0.30+, 0.31+ for warm (`--bobcat` overrides the path). Nothing in Stoat names a mode per
-  host: it offers whatever the runner registers.
-
-Both launch FROM THE CHECKOUT'S ROOT (Bobcat registers the repository of its working directory)
-with `BOBCAT_RUNNER_ID` = `RunnerCheckout.RunnerIdFor(checkout, project)`. ⚠️ Per PROJECT, not per
-checkout: two spec projects live in one repository (Stoat.Specs and Stoat.ProjectedSpecs then), and a checkout-only id gave
-both the same one (found live the day 0.30.0 began honouring it). A restart exits 75; 0 relaunches
-only when the launch registered (a 0.29 runner's restart; a never-resident host also exits 0 after
-running its whole suite, and relaunching that loops forever). `CLAUDE_CODE_SESSION_ID` is removed
-from the child. `RunnerRegistry` still folds a disconnected runner from the same checkout and suite
-into a new registration, which only matters now for a runner that mints its own id. Stops on
-SIGINT, SIGTERM and SIGHUP. The Stoat server never launches a runner.
-
-**Stoat owns the queue** (`RunnerRegistry`): a resident runner takes one command at a time and
-refuses a second as busy, so one command is in flight, the next waits for its answer, and a busy
-refusal (the ordinary answer to a command sent the instant `run_finished` arrives) requeues it two
-seconds out (`IsBusy` reads the acknowledgement's `refusal` kind, Bobcat 0.30.0, and falls back to
-the reason text only for a runner that predates it). ⚠️ An
-acceptance is final: a resent command the runner already accepted is refused as busy, and that
-must not mark a running command rejected.
-
-Verified end to end against real runners: 0.29.0 (cold, warm 4.6s→1.5s, busy resend, restart, a
-press during a rebuild, the run buttons; evidence on bobcat#390) and 0.30.0 (Stoat.Specs resident
-on `BobcatRunner.Run`, cold 1.0s → warm 0.1s, restart under the same id; Stoat.ProjectedSpecs
-through `bobcat resident`, a feature's 7 scenarios exactly), and 0.37.0 for warm projected runs
-(stoat#86: Stoat.ProjectedSpecs registered `cold/warm`; three warm commands, two of them the same
-feature, made three runs with their own ids and their own `run_finished`, 6 / 2 / 6 scenarios with
-nothing appended across them, and the same feature 0.69s → 0.12s).
-
 ### Session journals: session memory at metadata depth (stoat#4)
 
 What a session DID. `POST /api/agents/hooks` takes a Claude Code hook's payload verbatim (the
@@ -1547,8 +1128,8 @@ agent page's Journal section. Deviates from the design doc's "posting to /api/in
 `Sessions/SessionContext.cs`, pure, behind `POST /api/agents/session-context`. A sixth hook, `SessionStart` on `startup|clear|compact`, posts its payload and PRINTS the
 answer, which is Claude Code's `hookSpecificOutput.additionalContext`: the repository's ready nodes with their skills, the claims on it, and its memories, at most
 five of each. ⚠️ The hook is on every session on the box, so an empty 200 is the ordinary answer: only a repository registered, or named by an active plan, hears
-anything (decided 2026-10-30), and `-f` plus `|| true` keep a refused or absent server silent. A nudge, and the text says so. A `--lean` worker never gets here,
-since lean drops user hooks; workers hear through their prompt. The zoom view's copy-to-start line (`lib/startCommand.ts`) opens a session on a ready node; Stoat still launches nothing.
+anything (decided 2026-10-30), and `-f` plus `|| true` keep a refused or absent server silent. A nudge, and the text says so.
+The zoom view's copy-to-start line (`lib/startCommand.ts`) opens a session on a ready node; Stoat launches nothing.
 
 ### `stoat setup`: one command wires a machine and a repository (stoat#174)
 
@@ -1580,8 +1161,8 @@ dependencies with reasons, and append-only markdown notes with By/At (the memory
 `RepositoryHandler` refuses nothing it was told about the world (no dependency cycle check —
 deliberate); re-asserting a known fact appends nothing. **Gates** (stoat#55) are repository facts
 too: a build target an agent runs locally (`./build.sh CommitGate`), with what it composes.
-Recorded by `declare_repository_gate`, replaced by name, and **never run by the server** — a gate Stoat
-launched on a shared box is the hazard the chapter runner's prompt fences (a person's or a worker's `stoat gate run` is what runs one, stoat#189). Not a node kind either:
+Recorded by `declare_repository_gate`, replaced by name, and **never run by the server**: a person's or a
+session's `stoat gate run` is what runs one (stoat#189). Not a node kind either:
 a node kind implies a derivable status, and a gate's result is not observable until something posts it. `RepositoryTools` is the
 MCP surface; REST is read-only (`/api/repositories`). Repository events are NOT on
 `CoordinationEvents.All` — they change no plan's derived status; add them when a repositories
@@ -1727,27 +1308,17 @@ or its timeout (default 1h), renewing the lease every 5 minutes because a parked
 (`POST .../nodes/{id}/questions`) does not park. A person answers from the card's **? answer** (`POST
 .../questions/{qid}/answer`); ⚠️ no MCP tool answers (`an_answer_is_never_accepted_from_an_agent`), the question never
 moves status (`a_question_never_moves_derived_status`) and dies with its claim (`a_question_dies_with_its_claim`).
-`NodeStatusView.Question` feeds the card and the strip; the run-plan prompt tells agents to call it before falling back
-to a final-message question (#115). Since stoat#141 a question carries the agent's `Recommended` default, `ask_person` parks
+`NodeStatusView.Question` feeds the card and the strip. Since stoat#141 a question carries the agent's `Recommended` default, `ask_person` parks
 for up to 4h and a timeout appends `QuestionWaitTimedOut` (the question stays open; `questionId` re-parks it,
 `QuestionWaitResumed`), so a question nobody is listening for says so. ⚠️ **One call parks at most 240s** (stoat#264,
 `AskPersonWait`, `Stoat:AskPersonParkSeconds`): a client cuts a tool call off at its own timeout (300s is common) and the
 worker then guessed, so past the limit it answers `pending: true` with the `questionId` and records nothing
-(`ask_person_never_outlasts_the_clients_tool_timeout`); the prompt says not to carry on with the recommendation while it
-is pending (`AgentFinalMessage.PendingInstruction`). An attempt that ends with a person-routed question open is given back
-like a usage limit's (`QuestionAttempts.Judge`, `an_attempt_that_ended_on_a_persons_question_is_never_counted_as_failed`):
-the runner carries an open claim question to the plan (`RaiseAgentQuestionRequest.Needs` keeps its marking) before it
-releases the claim, so the node waits and the answer resumes the session.
+(`ask_person_never_outlasts_the_clients_tool_timeout`); the answer says not to carry on with the recommendation while it
+is pending, and to call again with the `questionId`.
 
 **Answering an agent from Stoat** (stoat#141, `Plans/NodeConversation.cs`): one conversation per node, `GET|POST
-/api/plans/{slug}/nodes/{id}/conversation`, built from the claim stream's questions, the plan stream's `AgentAnswerRelayed`
-and node-question events (stoat#230) and the runner's `AgentConversation`s (memory). A reply goes to the claim's parked question,
-else to the node's question kept on the plan (answered there, delivered by a runner whenever one is up; the card's `? answer`
-endpoint takes a kept question's id too), else to the connected runner
-holding an exited agent's `question` callout as the `answer-question` runner command (`AnswerForAgent`), which resumes that
-session with `AgentFinalMessage.AnswerPrompt` in its worktree under its claim and reports its log tail and final reply. The
-lead's `answer_question` relays a person's answer the same way (no `questionId`, `relayFor`), never a claim question marked
-for a person. The SPA's top bar (`NeedsHumanAlert.vue`, `lib/personAlerts.ts`) counts `buildNeedsHuman` on every page,
+/api/plans/{slug}/nodes/{id}/conversation`, built from the claim stream's questions. A reply goes to the question an agent is parked on in `ask_person`, on its
+claim; with nothing waiting it is a 409. The SPA's top bar (`NeedsHumanAlert.vue`, `lib/personAlerts.ts`) counts `buildNeedsHuman` on every page,
 questions first, and opens `AgentChat.vue` (one dialog, `stores/chat-store.ts`). Desktop notifications default ON for
 `question` on macOS (`NotificationSettings.From`, `macOS`), still nothing off the box.
 
@@ -1766,7 +1337,7 @@ alive, where alive is the session probe's answer (running, idle or awaiting inpu
 `await_questions` parks for the lead's questions (`not-routed` at once when Stoat cannot see the lead), `answer_question`
 answers one (`QuestionAnswered.ByLead`), `escalate_question` flips it to `person` for good. `NodeStatusView.QuestionRoute`
 and `PlanStatusView.Lead` feed the card ("? with lead"), the header and the strip (which leaves out lead-routed ones);
-`CalloutNotifier.Due` takes person-routed questions as a second source, re-read when the coordination signal moves.
+`CalloutNotifier.Due` takes person-routed questions, re-read when the coordination signal moves.
 ⚠️ Refused answers: `a_question_marked_person_is_never_answerable_over_mcp` and
 `a_lead_whose_session_is_gone_never_leaves_a_question_unrouted`; #114's `an_answer_is_never_accepted_from_an_agent` is now
 `..._that_is_not_the_plans_live_lead` and pins `answer_question` as the only answering tool. The lead holds none of the
@@ -1774,15 +1345,15 @@ person-only checkpoints of its own (`a_lead_holds_no_persons_checkpoint_of_its_o
 
 **The lead relays a person's controls** (stoat#244, decided 2026-11-09, reversing #120's "no MCP twin" on purpose; `Leads/LeadRelay.cs`,
 `Leads/LeadRelayTools.cs`): every person-only control above has an MCP twin (`approve_for_agents`, `set_merge_policy`, `accept_partial`,
-`mark_person_node_done`, `expedite_node`, `set_machine_use`, `mark_for_cloud`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`, `set_agent_cap`,
-`set_realize_issues`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`, `set_session_limit`) that ONLY the plan's
+`mark_person_node_done`, `expedite_node`, `set_machine_use`, `mark_for_cloud`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`,
+`set_realize_issues`, `propose_base_fix`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`) that ONLY the plan's
 declared lead may call, while `QuestionRouting.IsLive` sees its session, sending the endpoint's own command. Each takes `relayFor` (the
 person) and stores it as `By`, the lead as `RelayedBy` (`IRelayedDecision`, an optional field, so old streams fold), and the Activity reads
 "approved for agents, relayed by net11-lead" by the person. `LeadRelay.WhyNot` is the one gate: refused for a non-lead
 (`an_agent_that_is_not_the_plans_live_lead_can_never_relay_a_decision`), a gone lead (`a_lead_whose_session_is_gone_can_never_relay_a_decision`),
 an empty or self-naming `relayFor`, a node the lead holds a live claim on (`a_lead_never_relays_a_decision_on_a_node_it_holds_itself`: a worker
-still cannot approve or merge its own node), and a repository no node of the plan names. None is in the worker profile. Still a person's
-alone: a purge, clearing a lead, dismissing a question and the runner's commands. The old "no twin" tests now pin this rule
+still cannot approve or merge its own node), and a repository no node of the plan names. Still a person's
+alone: a purge and clearing a lead. The old "no twin" tests now pin this rule
 (`RelayedControls.OnlyTheLeadRelays`). Re-verify, allow-asserted, CI off, a stand-in and a sign-off read `by` from `?by=` or a JSON body (`PersonWord`, net11 gotcha 17).
 
 **A claim can carry the holder's steps** (stoat#55): `declare_node_steps` / `report_node_step` (REST
@@ -1822,7 +1393,7 @@ technical path was never as close as that sentence implied:
 - `ConfigureProjections` takes **Fisher's** `StoreOptions`, so it could only ever have joined
   CritterWatch's SQLite flavour — not the Marten/Postgres one that is its primary.
 - Since the console folded in, this host binds two ports, serves a SPA, runs the async daemon
-  and hosts 61 MCP tools. That is an application, not a module.
+  and hosts 88 MCP tools. That is an application, not a module.
 
 What stays true: both stores use string stream identity and the same serialization choices, which
 is why they still read alike to a human and to any future migration between them.

@@ -8,8 +8,7 @@ Two pages draw it, with the same renderer. **`bobcat ui`** (<http://localhost:55
 the free `bobcat` tool) is where to watch a model while you work on it. **Stoat's own page**
 (<http://localhost:5526/event-model>) draws the model that reached **Stoat's** receiver on 5527, and
 adds what only Stoat has: the tools' [warnings](#what-the-tools-could-not-decide), the producers'
-[halves](#the-halves-and-a-stale-one), the slice a plan card's ⚠ badge opens, and a
-**Run this slice** button for a [resident runner](/guide/runner).
+[halves](#the-halves-and-a-stale-one), and the slice a plan card's ⚠ badge opens.
 
 ## Where the model comes from
 
@@ -66,7 +65,7 @@ model rather than a re-import. Pipe its `--json` report to Stoat to keep those g
 
 **From a spec run**: a Bobcat run publishes its spec assembly's half of the model to every address
 in `BOBCAT_MONITOR_URL`, under a source named for the assembly. Like the run itself, this never
-slows or fails the suite. A run Stoat launched lists Stoat's receiver, so its half reaches both.
+slows or fails the suite. A suite run through `stoat gate exec` or `stoat gate run` lists Stoat's receiver, so its half reaches both.
 
 ### The halves, and a stale one
 
