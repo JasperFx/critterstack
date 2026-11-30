@@ -34,16 +34,18 @@ public class LeadTools
         "retry. You hold none of a person's checkpoints of your own, and a question marked for a person stays theirs, but you " +
         "may RELAY a decision the person made in your conversation (approve_for_agents, set_merge_policy, accept_partial and " +
         "the rest), naming them in relayFor: it is recorded as theirs, with your name beside it. Refused while another " +
-        "lead's session is alive. If your session stops, Stoat sees it, every question goes to the person again and no " +
-        "relay is accepted from you.")]
+        "lead is alive. You are alive while you keep calling (await_questions does): after ten minutes without a call, " +
+        "every question goes to the person again and no relay is accepted from you until you call again.")]
     public static async Task<string> LeadPlan(
         IMessageBus bus,
+        LeadPresence leads,
         [Description("Plan slug.")] string plan,
         [Description("Your agent identity.")] string agent,
-        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID): whether you are alive is read from it.")] string session,
+        [Description("Your Claude Code session id ($CLAUDE_CODE_SESSION_ID): your calls under it say you are alive.")] string session,
         CancellationToken cancellationToken = default)
     {
         var result = await bus.InvokeAsync<PlanCommandResult>(new TakePlanLead(plan, session, agent), cancellationToken);
+        if (result.Succeeded) leads.Heard(session, DateTimeOffset.UtcNow);
         return result.Succeeded
             ? toJson(new
             {
@@ -107,16 +109,8 @@ public class LeadTools
 
             var stores = await observations.LoadAsync(cancellationToken);
 
-            // A lead Stoat cannot see is routed nothing, so parking would wait forever for nothing: say so instead.
-            if (!QuestionRouting.IsLive(lead, stores.Sessions))
-            {
-                return toJson(new
-                {
-                    outcome = "not-routed",
-                    detail = $"Stoat does not see session {session} alive, so every question on '{plan}' goes to the person. " +
-                             "On another machine, declare_agent with this session id puts you on the roster."
-                });
-            }
+            // Parking here is the lead's sign of life, so it is heard on every pass.
+            stores.Leads.Heard(session, DateTimeOffset.UtcNow);
 
             var mine = QuestionRouting.Open(registry, stores, DateTimeOffset.UtcNow)
                 .Where(x => x.Plan == plan && x.Route == QuestionRoutes.Lead)
@@ -155,6 +149,7 @@ public class LeadTools
         "answers it, from the plan page.")]
     public static async Task<string> AnswerQuestion(
         IMessageBus bus,
+        LeadPresence leads,
         [Description("Plan slug.")] string plan,
         [Description("The node the question was asked on.")] string node,
         [Description("Your answer, with what the worker needs to act on it.")] string answer,
@@ -163,6 +158,7 @@ public class LeadTools
         [Description("The question's id, from await_questions.")] string questionId,
         CancellationToken cancellationToken = default)
     {
+        leads.Heard(session, DateTimeOffset.UtcNow);
         var result = await bus.InvokeAsync<ClaimQuestionResult>(
             new Claims.AnswerQuestion(NodeClaim.KeyFor(plan, node), questionId, answer, agent, session), cancellationToken);
         return result.Succeeded
@@ -173,9 +169,10 @@ public class LeadTools
     [McpServerTool(Name = "escalate_question")]
     [Description(
         "As a plan's live lead, hand a worker's question to the person: it becomes theirs to answer, shows on the plan page " +
-        "and the 'needs a human' strip, and notifies them where notifications are on. Say why in a sentence.")]
+        "and the 'needs a human' strip. Say why in a sentence.")]
     public static async Task<string> EscalateQuestion(
         IMessageBus bus,
+        LeadPresence leads,
         [Description("Plan slug.")] string plan,
         [Description("The node the question was asked on.")] string node,
         [Description("The question's id, from await_questions.")] string questionId,
@@ -184,6 +181,7 @@ public class LeadTools
         [Description("Why a person must decide it.")] string? reason = null,
         CancellationToken cancellationToken = default)
     {
+        leads.Heard(session, DateTimeOffset.UtcNow);
         var result = await bus.InvokeAsync<ClaimQuestionResult>(
             new Claims.EscalateQuestion(NodeClaim.KeyFor(plan, node), questionId, agent, session, reason), cancellationToken);
         return result.Succeeded

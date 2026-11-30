@@ -78,6 +78,9 @@ public sealed class StoatHost : IAsyncDisposable
 
                 opts.Services.AddSingleton<PlanImporter>();
 
+                // The plans' leads heard from lately, as Program.cs registers it: the observation reader hands it to every read.
+                opts.Services.AddSingleton<Stoat.Coordination.Leads.LeadPresence>();
+
                 // The live layer, as Program.cs wires it — except the accumulator is NOT hosted
                 // here, so a test drains it deterministically with DrainOnce().
                 opts.Services.AddSingleton<CoordinationChangeSignal>();

@@ -52,7 +52,9 @@ public class LeadRelayTools
         CancellationToken ct)
     {
         var document = (await plans.LoadAsync(ct)).Find(plan)?.Document;
-        if (LeadRelay.WhyNot(document, plan, agent, session, relayFor, [], await observations.LoadAsync(ct), DateTimeOffset.UtcNow) is { } why)
+        var stores = await observations.LoadAsync(ct);
+        stores.Leads.Heard(session, DateTimeOffset.UtcNow);
+        if (LeadRelay.WhyNot(document, plan, agent, session, relayFor, [], stores, DateTimeOffset.UtcNow) is { } why)
             return why;
         return repository is not null && !LeadRelay.Touches(document!, repository)
             ? $"plan '{plan}' names no node in {repository}: relay a repository's control from the lead of a plan that works in it"

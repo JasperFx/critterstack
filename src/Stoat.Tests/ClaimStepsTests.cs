@@ -4,7 +4,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Repositories;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -194,14 +193,10 @@ public class ClaimStepsDerivationTests
         var runCache = new BobcatStatusCache();
         runCache.Upsert(new BobcatObservation(runs, null, Now));
 
-        var session = new AgentSessionObservation("s-1", "agent", "/code/stoat", "/code/stoat", "stoat", true, "main",
-            42, "2.1.0", "cli", SessionStates.Running, null, Now.AddHours(-1), Now, [], Now);
-
         return ObservationStores.Empty() with
         {
             Claims = new ClaimSnapshot([claim]),
-            Runs = runCache,
-            Sessions = new AgentSessionCache([session])
+            Runs = runCache
         };
     }
 
@@ -228,11 +223,8 @@ public class ClaimStepsDerivationTests
     [Fact]
     public void a_steps_run_tag_is_observed_evidence_kept_apart_from_what_the_agent_says()
     {
-        var roster = AgentRoster.For(new PlanRegistry([plan()]),
-            stores(claim(step("specs", ClaimStepStates.Running, runTag: "coord/build")), run("coord/build", finished: true, exitCode: 0)),
-            Now);
-
-        var view = roster.Sessions.Single().Claims.Single().Steps.ShouldNotBeNull().Single();
+        var held = claim(step("specs", ClaimStepStates.Running, runTag: "coord/build"));
+        var view = ClaimStepViews.For(held, stores(held, run("coord/build", finished: true, exitCode: 0)), Now).ShouldNotBeNull().Single();
         // The agent still says "running"; the run says it passed. Both are shown, neither overwrites the other.
         view.State.ShouldBe(ClaimStepStates.Running);
         view.Evidence.ShouldNotBeNull().Verdict.ShouldBe("passed");
@@ -241,32 +233,20 @@ public class ClaimStepsDerivationTests
     [Fact]
     public void a_run_tag_nothing_has_run_under_says_none_rather_than_inventing_a_verdict()
     {
-        var roster = AgentRoster.For(new PlanRegistry([plan()]),
-            stores(claim(step("specs", ClaimStepStates.Done, runTag: "coord/build-specs"))), Now);
+        var held = claim(step("specs", ClaimStepStates.Done, runTag: "coord/build-specs"));
 
-        roster.Sessions.Single().Claims.Single().Steps!.Single().Evidence!.Verdict.ShouldBe("none");
-    }
-
-    [Fact]
-    public void the_nodes_own_tagged_run_rides_beside_its_steps()
-    {
-        var roster = AgentRoster.For(new PlanRegistry([plan()]),
-            stores(claim(step("a", ClaimStepStates.Pending)), run("coord/build", finished: true, exitCode: 1)), Now);
-
-        roster.Sessions.Single().Claims.Single().Run.ShouldNotBeNull().Verdict.ShouldBe("failed");
+        ClaimStepViews.For(held, stores(held), Now)!.Single().Evidence!.Verdict.ShouldBe("none");
     }
 
     [Fact]
     public void a_running_step_nobody_has_touched_for_a_whole_lease_is_stalled()
     {
-        var roster = AgentRoster.For(new PlanRegistry([plan()]),
-            stores(claim(
-                step("fresh", ClaimStepStates.Running, minutesSinceUpdate: 2),
-                step("stale", ClaimStepStates.Running, minutesSinceUpdate: 31),
-                step("finished", ClaimStepStates.Done, minutesSinceUpdate: 90))),
-            Now);
+        var held = claim(
+            step("fresh", ClaimStepStates.Running, minutesSinceUpdate: 2),
+            step("stale", ClaimStepStates.Running, minutesSinceUpdate: 31),
+            step("finished", ClaimStepStates.Done, minutesSinceUpdate: 90));
 
-        roster.Sessions.Single().Claims.Single().Steps!.Select(s => (s.Id, s.Stalled))
+        ClaimStepViews.For(held, stores(held), Now)!.Select(s => (s.Id, s.Stalled))
             .ShouldBe([("fresh", false), ("stale", true), ("finished", false)]);
     }
 }

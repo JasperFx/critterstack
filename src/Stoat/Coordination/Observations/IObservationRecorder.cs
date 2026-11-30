@@ -1,7 +1,6 @@
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
-using Stoat.Coordination.Sessions;
 using Wolverine;
 using Wolverine.Runtime;
 
@@ -20,7 +19,6 @@ public interface IObservationRecorder
     Task<bool> RecordAsync(NuGetObservation observation, CancellationToken ct);
     Task<bool> RecordAsync(BobcatObservation observation, CancellationToken ct);
     Task<bool> RecordAsync(SpecEvidenceObservation observation, CancellationToken ct);
-    Task<bool> RecordAsync(AgentSessionObservation observation, CancellationToken ct);
 
     /// <summary>First capture wins; a later call for the same plan node is a no-op.</summary>
     Task CaptureBaselineAsync(string plan, string nodeId, string baselineVersion, CancellationToken ct);
@@ -58,9 +56,6 @@ public sealed class WolverineObservationRecorder : IObservationRecorder
     public async Task<bool> RecordAsync(SpecEvidenceObservation observation, CancellationToken ct)
         => (await bus().InvokeAsync<ObservationOutcome>(new RecordSpecEvidenceObservation(observation), ct)).Changed;
 
-    public async Task<bool> RecordAsync(AgentSessionObservation observation, CancellationToken ct)
-        => (await bus().InvokeAsync<ObservationOutcome>(new RecordAgentSessionObservation(observation), ct)).Changed;
-
     public Task CaptureBaselineAsync(string plan, string nodeId, string baselineVersion, CancellationToken ct)
         => bus().InvokeAsync<ObservationOutcome>(new CapturePublishBaseline(plan, nodeId, baselineVersion), ct);
 }
@@ -94,9 +89,6 @@ public sealed class InMemoryObservationRecorder : IObservationRecorder
 
     public Task<bool> RecordAsync(SpecEvidenceObservation observation, CancellationToken ct)
         => Task.FromResult(_stores.Specs.Upsert(observation));
-
-    public Task<bool> RecordAsync(AgentSessionObservation observation, CancellationToken ct)
-        => Task.FromResult(_stores.Sessions.Upsert(observation));
 
     public Task CaptureBaselineAsync(string plan, string nodeId, string baselineVersion, CancellationToken ct)
     {

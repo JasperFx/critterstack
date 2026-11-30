@@ -9,7 +9,6 @@ using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
 using Stoat.Coordination.Repositories;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -25,8 +24,8 @@ public class LeadRelayTests : IAsyncLifetime
     {
         _host = await StoatHost.StartAsync("lead-relay");
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan(Plan, Document, "seed"), ct)).Succeeded.ShouldBeTrue();
-        await session(Lead, SessionStates.Running);
-        await session(Worker, SessionStates.Running);
+        _host.Services.GetRequiredService<LeadPresence>().Heard(Lead, DateTimeOffset.UtcNow);
+        _host.Services.GetRequiredService<LeadPresence>().Heard(Worker, DateTimeOffset.UtcNow);
     }
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
@@ -55,11 +54,6 @@ public class LeadRelayTests : IAsyncLifetime
           - id: sign
             kind: person
         """;
-
-    private Task<bool> session(string id, string state)
-        => _host.Recorder.RecordAsync(new AgentSessionObservation(id, "a session", "/code/wolverine", "/code/wolverine", "wolverine", true,
-            "main", 100, "2.1.238", "cli", state, state == SessionStates.Stopped ? StopCauses.EndedIdle : null,
-            DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow), ct);
 
     private async Task takeLead()
         => (await _host.Bus.InvokeAsync<PlanCommandResult>(new TakePlanLead(Plan, Lead, LeadAgent), ct)).Succeeded.ShouldBeTrue();
@@ -110,13 +104,18 @@ public class LeadRelayTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_lead_whose_session_is_gone_can_never_relay_a_decision()
+    public async Task a_lead_not_heard_from_lately_can_never_relay_a_decision()
     {
         await takeLead();
-        await session(Lead, SessionStates.Stopped);
+        var leads = _host.Services.GetRequiredService<LeadPresence>();
+        leads.Heard(Lead, DateTimeOffset.UtcNow - LeadPresence.Window - TimeSpan.FromMinutes(1));
 
-        firstError(await approve()).ShouldContain("does not see session lead-session alive");
-        (await document()).AgentApprovals.ShouldBeEmpty();
+        var stores = await _host.Reader.LoadAsync(ct);
+        LeadRelay.WhyNot(await document(), Plan, LeadAgent, Lead, Person, ["fix"], stores, DateTimeOffset.UtcNow)
+            .ShouldNotBeNull().ShouldContain("has not heard from session lead-session lately");
+
+        // Its relay is itself a call from the lead, so it is heard and the relay stands.
+        parse(await approve()).TryGetProperty("error", out _).ShouldBeFalse();
     }
 
     [Fact]

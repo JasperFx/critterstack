@@ -23,7 +23,7 @@ public record MachineResourceView(string Name, int Capacity, IReadOnlyList<Machi
 /// <see cref="PlanStatus.ForAll"/> stamps the wait and <see cref="ClaimHandler"/> and <see cref="GateHandler"/> refuse by the same answer.
 /// </summary>
 /// <remarks>
-/// A node holds a resource while it has a live claim (an orphaned one not: its agent is gone), or while a <c>stoat gate exec</c> of it is still
+/// A node holds a resource while it has a live claim, or while a <c>stoat gate exec</c> of it is still
 /// running on this host, whoever started it and whether or not a claim is left (stoat#204): a worker that exited with its gate still running
 /// must not hand the fleet to the next one. A gate run that is gone or abandoned holds nothing, by the probe the gate already uses.
 /// </remarks>
@@ -121,7 +121,7 @@ public static class MachineResources
             .OrderBy(run => run.StartedAt)
             .FirstOrDefault();
 
-        if (view is { ClaimedBy: { } agent } && view.ClaimHealth != Sessions.ClaimHealth.Orphaned)
+        if (view is { ClaimedBy: { } agent })
         {
             var since = claims.Latest(plan, node)?.ClaimedAt ?? gates.AsOf;
             if (running is not null && running.StartedAt < since) since = running.StartedAt;

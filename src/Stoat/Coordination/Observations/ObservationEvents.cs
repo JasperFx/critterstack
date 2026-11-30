@@ -1,7 +1,6 @@
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Observations;
 
@@ -62,18 +61,10 @@ public record SpecEvidenceChanged(
     DateTimeOffset ObservedAt);
 
 /// <summary>
-/// A Claude Code session on this box changed state — the fourth observed source (issue #10).
-/// Stream: <c>session/{sessionId}</c>, one per session, because a session id is a first-class key
-/// here: it is what a claim names, what a deep link addresses, and what the session-memory layer
-/// (issue #4) will hang its asserted half off.
-///
-/// <para>
-/// Observed like the rest, and idempotent for the same reason — but note what the change detection
-/// deliberately ignores (see <see cref="AgentSessionObservation.SameAs"/>): a running agent's
-/// transcript ticks constantly, and only TRANSITIONS are news.
-/// </para>
+/// An agent session observed by earlier versions' session sweep, stream <c>session/{sessionId}</c>. Nothing appends it now and it
+/// folds to nothing: it stays, with its observation as plain JSON, so a store that carries it still loads.
 /// </summary>
-public record AgentSessionObserved(AgentSessionObservation Observation);
+public record AgentSessionObserved(System.Text.Json.JsonElement Observation);
 
 /// <summary>
 /// The feed state a publish node's bump is measured from, captured once on first observation.
@@ -179,17 +170,15 @@ public class SpecEvidenceState
     }
 }
 
+/// <summary>Earlier versions' snapshot of an observed session. Nothing writes or reads it now: it stays so the store's
+/// <c>session/</c> streams and their snapshot documents still load.</summary>
 public class AgentSessionState
 {
-    public static string KeyFor(string sessionId) => $"session/{sessionId}";
-
     public string Id { get; set; } = null!;
-    public AgentSessionObservation Latest { get; set; } = null!;
+    public System.Text.Json.JsonElement? Latest { get; set; }
 
     public void Apply(AgentSessionObserved e)
     {
-        Id = KeyFor(e.Observation.SessionId);
-        Latest = e.Observation;
     }
 }
 

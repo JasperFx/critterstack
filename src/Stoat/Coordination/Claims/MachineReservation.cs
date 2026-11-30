@@ -73,8 +73,8 @@ public static class MachineReservation
     }
 
     /// <summary>
-    /// Everything at work on the machine except the one node: every live claim in every plan (a stalled one too, since its agent is alive; an
-    /// orphaned one not, since its agent is gone), and every <c>stoat gate exec</c> run on this host that has not finished and is not gone.
+    /// Everything at work on the machine except the one node: every live claim in every plan (its lease is its holder's word that it is
+    /// there), and every <c>stoat gate exec</c> run on this host that has not finished and is not gone.
     /// A gate run by hand counts: it is the load an exclusive node exists to keep away.
     /// </summary>
     public static IReadOnlyList<MachineActivity> Activity(IReadOnlyList<RegisteredPlan> plans, IReadOnlyDictionary<string, NodeStatusView> views,
@@ -113,5 +113,5 @@ public static class MachineReservation
         return view with { Launch = new NodeLaunch(LaunchReasons.Exclusive, $"ready, but {reservation.HeldSentence}") };
     }
 
-    private static bool holds(NodeStatusView view) => view.ClaimedBy is not null && view.ClaimHealth != Sessions.ClaimHealth.Orphaned;
+    private static bool holds(NodeStatusView view) => view.ClaimedBy is not null;
 }

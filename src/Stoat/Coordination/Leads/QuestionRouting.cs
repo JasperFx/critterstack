@@ -1,13 +1,11 @@
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Leads;
 
 // A plan run's lead (stoat#120): the agent session that is the first responder for its workers' questions. Stoat records
-// it and routes to it; it never depends on it. Whether the lead is alive is the session probe's answer, the same one the
-// roster gives, never a timeout of its own, so a lead whose context filled up or whose terminal was closed stops being
-// routed to the moment the probe sees it gone, and every question it was holding is a person's again.
+// it and routes to it; it never depends on it. Whether the lead is alive is read from its own calls (LeadPresence): a lead
+// not heard from for LeadPresence.Window stops being routed to, and every question it was holding is a person's again.
 
 /// <summary>Where an open question is waiting now (stoat#120).</summary>
 public static class QuestionRoutes
@@ -19,8 +17,8 @@ public static class QuestionRoutes
     public const string Person = "person";
 }
 
-/// <summary>The plan's lead as the page shows it: who, since when, and whether the probe sees its session alive.</summary>
-public record PlanLeadView(string Session, string Agent, DateTimeOffset Since, bool Live, string? State);
+/// <summary>The plan's lead as the page shows it: who, since when, whether it is alive and when it last called.</summary>
+public record PlanLeadView(string Session, string Agent, DateTimeOffset Since, bool Live, DateTimeOffset? HeardAt);
 
 /// <summary>An open question on one of a plan's live claims, and where it is waiting.</summary>
 public record RoutedQuestion(string Plan, string Node, ClaimQuestion Question, string Route);
@@ -28,26 +26,25 @@ public record RoutedQuestion(string Plan, string Node, ClaimQuestion Question, s
 public static class QuestionRouting
 {
     /// <summary>
-    /// Alive is anything but stopped or unknown. An idle lead is between turns, with its person at the keyboard; a lead
-    /// the probe cannot see at all (no session file on this box, no declaration) is NOT alive: a lead nobody can see
-    /// answering is a question nobody answers.
+    /// Alive is heard from within <see cref="LeadPresence.Window"/>. A lead that has not called since this process started is
+    /// NOT alive: a lead nobody can hear answering is a question nobody answers.
     /// </summary>
-    public static bool IsLive(PlanLead? lead, AgentSessionCache sessions)
-        => lead is not null && sessions.Find(lead.Session)?.State is SessionStates.Running or SessionStates.Idle or SessionStates.AwaitingInput;
+    public static bool IsLive(PlanLead? lead, LeadPresence leads)
+        => lead is not null && leads.IsAlive(lead.Session, DateTimeOffset.UtcNow);
 
-    public static PlanLeadView? View(PlanLead? lead, AgentSessionCache sessions)
-        => lead is null ? null : new PlanLeadView(lead.Session, lead.Agent, lead.Since, IsLive(lead, sessions), sessions.Find(lead.Session)?.State);
+    public static PlanLeadView? View(PlanLead? lead, LeadPresence leads)
+        => lead is null ? null : new PlanLeadView(lead.Session, lead.Agent, lead.Since, IsLive(lead, leads), leads.LastHeard(lead.Session));
 
     /// <summary>
     /// ⚠️ A question marked for an agent goes to the lead only while the lead is alive. A gone lead never leaves it
     /// unrouted (<c>a_lead_whose_session_is_gone_never_leaves_a_question_unrouted</c>): it is a person's at once.
     /// </summary>
-    public static string RouteFor(ClaimQuestion question, PlanLead? lead, AgentSessionCache sessions)
-        => question.Needs == QuestionNeeds.Agent && IsLive(lead, sessions) ? QuestionRoutes.Lead : QuestionRoutes.Person;
+    public static string RouteFor(ClaimQuestion question, PlanLead? lead, LeadPresence leads)
+        => question.Needs == QuestionNeeds.Agent && IsLive(lead, leads) ? QuestionRoutes.Lead : QuestionRoutes.Person;
 
     /// <summary>What a question that does not say is marked: the lead's if the plan has a live one, else a person's.</summary>
-    public static string DefaultNeeds(PlanLead? lead, AgentSessionCache sessions)
-        => IsLive(lead, sessions) ? QuestionNeeds.Agent : QuestionNeeds.Person;
+    public static string DefaultNeeds(PlanLead? lead, LeadPresence leads)
+        => IsLive(lead, leads) ? QuestionNeeds.Agent : QuestionNeeds.Person;
 
     /// <summary>Every open question on the active plans' live claims, with where each is waiting.</summary>
     public static IReadOnlyList<RoutedQuestion> Open(PlanRegistry plans, ObservationStores stores, DateTimeOffset now)
@@ -59,7 +56,7 @@ public static class QuestionRouting
             {
                 if (claim.OpenQuestionAt(now) is { } question)
                 {
-                    routed.Add(new RoutedQuestion(plan.Slug, claim.NodeId, question, RouteFor(question, plan.Document!.Lead, stores.Sessions)));
+                    routed.Add(new RoutedQuestion(plan.Slug, claim.NodeId, question, RouteFor(question, plan.Document!.Lead, stores.Leads)));
                 }
             }
         }

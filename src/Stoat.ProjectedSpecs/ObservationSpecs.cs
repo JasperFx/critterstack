@@ -4,7 +4,6 @@ using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Observations;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.ProjectedSpecs;
 
@@ -17,8 +16,8 @@ namespace Stoat.ProjectedSpecs;
 /// </summary>
 /// <remarks>
 /// <para>
-/// In code because the payloads are nested — an issue with closing PRs, a run list, a session
-/// with its sub-agents — and a Gherkin table cannot carry them. The steps are
+/// In code because the payloads are nested — an issue with closing PRs, a run list — and a Gherkin
+/// table cannot carry them. The steps are
 /// <see cref="StoreSpec"/>'s: <c>GivenNoEvents</c> / <c>WhenReceived</c> / <c>ThenNoEvents</c>,
 /// sending the real command through Wolverine against the booted host. Each scenario carries its
 /// <c>[BobcatSlice]</c>, so it is bound as that slice's specification on the Event Model beside the
@@ -28,8 +27,8 @@ namespace Stoat.ProjectedSpecs;
 /// Every source gets the same three answers pinned, because each is a different wrong answer to
 /// refuse: the first sighting IS news, the same state again is NOT, and a genuine change IS again.
 /// A spec that only checked the second would pass against a handler that records nothing at all.
-/// Where a source's "same" deliberately ignores a field — a session's ticking activity clock, a
-/// verdict re-proved by a newer run — that field gets a scenario of its own.
+/// Where a source's "same" deliberately ignores a field — a verdict re-proved by a newer run — that
+/// field gets a scenario of its own.
 /// </para>
 /// </remarks>
 [BobcatFeature("Observation"), BobcatScenario]
@@ -308,44 +307,6 @@ public class ObservationSpecs(SpecHost spec) : StoreSpec(spec)
         var state = await Document<SpecEvidenceState>(SpecEvidenceState.Key);
         string.Join(", ", state.Latest.Verdicts.Select(v => v.Identity))
             .ShouldBe("Node Claims/Claiming, Node Claims/Releasing");
-    }
-
-    // ------------------------------------------------------------------- agent sessions
-
-    private static AgentSessionObservation session(string state, DateTimeOffset lastActivity, DateTimeOffset at) =>
-        new("s-17", "agent", "/code/stoat", "/code/stoat", "stoat", TreeExists: true, Branch: "main", Pid: 4242,
-            Version: "2.1.0", Entrypoint: "cli", State: state, StopCause: null, StartedAt: Noon.AddHours(-1),
-            LastActivityAt: lastActivity, SubAgents: [], ObservedAt: at);
-
-    [Fact]
-    [BobcatSlice(SliceType = typeof(RecordAgentSessionObservation), Domain = "Observations")]
-    public async Task A_working_agents_ticking_transcript_is_not_news_but_going_idle_is()
-    {
-        // A running agent's transcript ticks on every tool call. If that were news the store would
-        // grow a row every five seconds for every open terminal; transitions are the news.
-
-        // Given the session sweep has never seen s-17
-        await GivenNoEvents(typeof(AgentSessionState), AgentSessionState.KeyFor("s-17"));
-
-        // When the sweep sees it running
-        await WhenReceived(new RecordAgentSessionObservation(session(SessionStates.Running, Noon.AddSeconds(-2), Noon)));
-
-        // Then the first sighting is news
-        ThenEventIsEmitted(typeof(AgentSessionObserved));
-
-        // When five seconds later it is still running, with newer transcript activity
-        await WhenReceived(new RecordAgentSessionObservation(
-            session(SessionStates.Running, Noon.AddSeconds(4), Noon.AddSeconds(5))));
-
-        // Then nothing is appended
-        ThenNoEvents();
-
-        // When it goes idle
-        await WhenReceived(new RecordAgentSessionObservation(
-            session(SessionStates.Idle, Noon.AddSeconds(4), Noon.AddSeconds(10))));
-
-        // Then the transition is news
-        ThenEventIsEmitted(typeof(AgentSessionObserved));
     }
 
     // ------------------------------------------------------------------- baselines

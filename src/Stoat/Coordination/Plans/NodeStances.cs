@@ -62,8 +62,8 @@ public static class NodeStances
         // blocker walk can stop on it and nothing reads it as nobody's (gotcha 11).
         if (node.Status == "done" && node.Landing is null) return null;
 
-        // An agent still on it is moving, even with red CI: the card's "failing (agent still on it)" (lib/cardMotion.ts).
-        if (node.ClaimedBy is not null && node.ClaimHealth is not (Sessions.ClaimHealth.Stalled or Sessions.ClaimHealth.Orphaned))
+        // An agent still on it (a live claim) is moving, even with red CI: the card's "failing (agent still on it)" (lib/cardMotion.ts).
+        if (node.ClaimedBy is not null)
             return (Stances.Moving, node.Status == "running" ? "running" : "being worked");
 
         if (brokenWhy(node, gitHubUnreadable) is { } broken) return (Stances.Broken, broken);
@@ -99,9 +99,6 @@ public static class NodeStances
 
     private static string? brokenWhy(NodeStatusView node, bool gitHubUnreadable)
     {
-        if (node.ClaimHealth == Sessions.ClaimHealth.Orphaned) return "its agent is gone";
-        if (node.ClaimHealth == Sessions.ClaimHealth.Stalled) return "its agent stalled";
-
         switch (node.Status)
         {
             case "failed": return "failed";

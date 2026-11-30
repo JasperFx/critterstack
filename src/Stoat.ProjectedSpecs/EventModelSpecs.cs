@@ -72,9 +72,7 @@ public class EventModelSpecs(SpecHost spec) : HostedSpec(spec)
         await WhenTheEventModelIsAssembled();
         ThenTheSliceBindsTheSpecification("RecordGitHubObservation",
             "Observation/An issue observed in the same state twice is recorded once");
-        ThenTheSliceBindsTheSpecification("RecordAgentSessionObservation",
-            "Observation/A working agents ticking transcript is not news but going idle is");
-        ThenTheSliceIsInDomain("RecordAgentSessionObservation", "Observations");
+        ThenTheSliceIsInDomain("RecordGitHubObservation", "Observations");
         ThenTheSliceBindsTheSpecification("LinkPlanNodes", "Plan/A cycle across two plans is refused with the path through both");
         ThenTheSliceBindsTheSpecification("ImportPlan", "Plan/Importing the same document twice appends nothing the second time");
     }

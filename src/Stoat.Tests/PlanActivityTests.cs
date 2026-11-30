@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -52,36 +51,28 @@ public class PlanActivityTests
             Released = released
         };
 
-    private static AgentSessionObservation session(string state)
-        => new("s-1", "agent", "/code/stoat", "/code/stoat", "stoat", true, "main", 42, "2.1.0", "cli",
-            state, null, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow);
-
     private static PlanStatusView status(ObservationStores stores) => PlanStatus.ForAll(registry(), stores)["work"];
 
     [Fact]
-    public void a_plan_whose_claim_is_held_by_a_running_session_is_live()
+    public void a_plan_with_a_live_claim_is_live()
     {
         var view = status(ObservationStores.Empty() with
         {
-            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddMinutes(-5))]),
-            Sessions = new AgentSessionCache([session(SessionStates.Running)])
+            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddMinutes(-5))])
         });
 
         view.Live.ShouldBeTrue();
+        view.Nodes.Single(x => x.Id == "parser").ClaimSession.ShouldBe("s-1");
     }
 
     [Fact]
-    public void a_stalled_claim_never_makes_a_plan_live()
+    public void a_released_claim_never_makes_a_plan_live()
     {
-        // The wait-trap: the agent is alive and doing nothing. A spinner for it would say the
-        // opposite of the truth, so the roster's health decides, not the claim's existence.
         var view = status(ObservationStores.Empty() with
         {
-            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddMinutes(-5))]),
-            Sessions = new AgentSessionCache([session(SessionStates.Idle)])
+            Claims = new ClaimSnapshot([claim("s-1", DateTimeOffset.UtcNow.AddMinutes(-5), released: true)])
         });
 
-        view.Nodes.Single(x => x.Id == "parser").ClaimHealth.ShouldBe(ClaimHealth.Stalled);
         view.Live.ShouldBeFalse();
     }
 

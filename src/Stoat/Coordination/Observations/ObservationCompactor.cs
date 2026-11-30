@@ -73,7 +73,6 @@ public sealed class ObservationCompactor
 
         await all<BobcatRunsState>(x => x.Id);
         await all<SpecEvidenceState>(x => x.Id);
-        await all<AgentSessionState>(x => x.Id);
         await all<GitHubIssueState>(x => x.Id);
         await all<PackageFeedState>(x => x.Id);
         await all<PackagePinState>(x => x.Id);
@@ -108,7 +107,6 @@ public sealed class ObservationCompactor
 
         await check<BobcatRunsState>(x => x.Id);
         await check<SpecEvidenceState>(x => x.Id);
-        await check<AgentSessionState>(x => x.Id);
         await check<GitHubIssueState>(x => x.Id);
         await check<PackageFeedState>(x => x.Id);
         await check<PackagePinState>(x => x.Id);
@@ -129,7 +127,6 @@ public sealed class ObservationCompactor
             {
                 BobcatRunsState.Key => await adoptAsync<BobcatRunsState>(key, ct),
                 SpecEvidenceState.Key => await adoptAsync<SpecEvidenceState>(key, ct),
-                _ when key.StartsWith("session/", StringComparison.Ordinal) => await adoptAsync<AgentSessionState>(key, ct),
                 _ when key.StartsWith("github/", StringComparison.Ordinal) => await adoptAsync<GitHubIssueState>(key, ct),
                 _ when key.StartsWith("nuget/", StringComparison.Ordinal) => await adoptAsync<PackageFeedState>(key, ct),
                 _ when key.StartsWith("pin/", StringComparison.Ordinal) => await adoptAsync<PackagePinState>(key, ct),

@@ -3,7 +3,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.Repositories;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -59,10 +58,6 @@ public class RepositoryLanesTests
     private static RepositoryRecord repo(string slug, params string[] publishes)
         => new() { Id = RepositoryRecord.KeyFor(slug), Slug = slug, Publishes = publishes.ToList() };
 
-    private static AgentSessionObservation session(string id, string state, string? repository, string tree = "/code/stoat")
-        => new(id, id, tree, tree, "stoat", true, "main", 100, "2.1", "cli", state, null, Now.AddHours(-1), Now, [], Now,
-            Repository: repository);
-
     private static NodeClaim claim(string node, string agent, string sessionId)
         => new()
         {
@@ -71,12 +66,8 @@ public class RepositoryLanesTests
             Steps = [new ClaimStep("specs", "Write the specs", null, null, ClaimStepStates.Done, null, null, Now.AddMinutes(-4), Now.AddMinutes(-3))]
         };
 
-    private static ObservationStores stores(IEnumerable<AgentSessionObservation>? sessions = null, IEnumerable<NodeClaim>? claims = null)
-        => ObservationStores.Empty() with
-        {
-            Sessions = new AgentSessionCache(sessions ?? []),
-            Claims = new ClaimSnapshot(claims ?? [])
-        };
+    private static ObservationStores stores(IEnumerable<NodeClaim>? claims = null)
+        => ObservationStores.Empty() with { Claims = new ClaimSnapshot(claims ?? []) };
 
     private static RunSighting run(string? slug, string suite, int minutesAgo, bool finished = true, int exitCode = 0)
         => new(slug, RepositoryLanes.Verdict(Guid.NewGuid(), suite, "main", finished, false, finished ? exitCode : null,
@@ -113,37 +104,15 @@ public class RepositoryLanesTests
     }
 
     [Fact]
-    public void a_claimed_node_is_being_worked_with_the_rosters_health_and_the_holders_steps()
+    public void a_claimed_node_is_being_worked_with_its_holder_and_the_holders_steps()
     {
-        var view = RepositoryLanes.For(plans(),
-            stores([session("s-1", SessionStates.Running, "JasperFx/stoat")], [claim("build", "claude", "s-1")]),
-            repositories(), [], Now);
+        var view = RepositoryLanes.For(plans(), stores([claim("build", "claude", "s-1")]), repositories(), [], Now);
 
         var item = lane(view, "JasperFx/stoat").Working.ShouldHaveSingleItem();
         item.Node.ShouldBe("build");
-        item.ClaimHealth.ShouldBe(ClaimHealth.Held);
+        item.ClaimedBy.ShouldBe("claude");
         item.ClaimSession.ShouldBe("s-1");
         item.Steps.ShouldNotBeNull().ShouldHaveSingleItem().State.ShouldBe(ClaimStepStates.Done);
-    }
-
-    [Fact]
-    public void an_agent_is_in_the_lane_of_its_checkouts_repository_and_one_with_none_is_still_shown()
-    {
-        var view = RepositoryLanes.For(plans(),
-            stores([session("s-1", SessionStates.Running, "JasperFx/stoat"), session("s-2", SessionStates.Idle, null, "/tmp/scratch")]),
-            repositories(), [], Now);
-
-        lane(view, "JasperFx/stoat").Agents.ShouldHaveSingleItem().SessionId.ShouldBe("s-1");
-        view.Unplaced.ShouldHaveSingleItem().SessionId.ShouldBe("s-2");
-    }
-
-    [Fact]
-    public void a_stopped_session_holding_nothing_is_history_not_a_presence()
-    {
-        var view = RepositoryLanes.For(plans(),
-            stores([session("gone", SessionStates.Stopped, "JasperFx/stoat")]), repositories(), [], Now);
-
-        lane(view, "JasperFx/stoat").Agents.ShouldBeEmpty();
     }
 
     [Fact]
@@ -176,9 +145,8 @@ public class RepositoryLanesTests
     [Fact]
     public void case_never_splits_one_repository_into_two_lanes()
     {
-        // The plan says JasperFx/stoat; a checkout's remote may say jasperfx/stoat.
-        var view = RepositoryLanes.For(plans(),
-            stores([session("s-1", SessionStates.Running, "jasperfx/stoat")]), repositories(), [], Now);
+        // The plan says JasperFx/stoat; a run's checkout remote may say jasperfx/stoat.
+        var view = RepositoryLanes.For(plans(), stores(), repositories(), [run("jasperfx/stoat", "Stoat.Tests", 5)], Now);
 
         view.Lanes.Count(l => string.Equals(l.Slug, "JasperFx/stoat", StringComparison.OrdinalIgnoreCase)).ShouldBe(1);
     }
@@ -186,9 +154,8 @@ public class RepositoryLanesTests
     [Fact]
     public void the_busiest_lane_comes_first()
     {
-        var view = RepositoryLanes.For(plans(),
-            stores([session("s-1", SessionStates.Running, "JasperFx/bobcat")]),
-            repositories(repo("JasperFx/aaa-quiet")), [], Now);
+        var view = RepositoryLanes.For(plans(), stores([claim("ship", "claude", "s-1")]),
+            repositories(repo("JasperFx/bobcat", "Bobcat"), repo("JasperFx/aaa-quiet")), [], Now);
 
         view.Lanes.First().Slug.ShouldBe("JasperFx/bobcat");
         view.Lanes.Last().Slug.ShouldBe("JasperFx/aaa-quiet");

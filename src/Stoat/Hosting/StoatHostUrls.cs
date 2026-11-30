@@ -16,6 +16,6 @@ namespace Stoat.Hosting;
 /// </remarks>
 public static class StoatHostUrls
 {
-    /// <summary>Coordination: plans, claims, the roster, the await tools.</summary>
+    /// <summary>Coordination: plans, claims, the await tools.</summary>
     public const string Coordination = "http://localhost:5526";
 }

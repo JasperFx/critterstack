@@ -725,21 +725,21 @@ public static class PlanHandler
         return commit(stream, [new GateAssertionsWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
     }
 
-    /// <summary>Taking it again from the same session records nothing. A gone lead is replaced without asking anyone: the
-    /// probe says nobody is there to ask.</summary>
+    /// <summary>Taking it again from the same session records nothing. A lead not heard from lately is replaced without asking
+    /// anyone: nobody is there to ask.</summary>
     public static async Task<PlanCommandResult> Handle(
         TakePlanLead command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
         Observations.IObservationReader observations, DateTimeOffset now, CancellationToken ct)
     {
         if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
         if (string.IsNullOrWhiteSpace(command.Session))
-            return PlanCommandResult.Refused("a lead needs its session id ($CLAUDE_CODE_SESSION_ID): whether it is alive is read from it");
+            return PlanCommandResult.Refused("a lead needs its session id ($CLAUDE_CODE_SESSION_ID): its calls under it say it is alive");
         if (string.IsNullOrWhiteSpace(command.Agent)) return PlanCommandResult.Refused("'agent' (who is leading) is required");
 
         if (plan.Lead is { } lead)
         {
             if (lead.Session == command.Session.Trim()) return new PlanCommandResult(plan, [], 0);
-            if (Leads.QuestionRouting.IsLive(lead, (await observations.LoadAsync(ct)).Sessions))
+            if (Leads.QuestionRouting.IsLive(lead, (await observations.LoadAsync(ct)).Leads))
             {
                 return PlanCommandResult.Refused(
                     $"plan '{plan.Slug}' is led by {lead.Agent} (session {lead.Session}), which is alive — a person can clear it from the plan page");

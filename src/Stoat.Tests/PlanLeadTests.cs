@@ -6,7 +6,7 @@ using Stoat.Coordination;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Sessions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Stoat.Tests;
 
@@ -22,8 +22,8 @@ public class PlanLeadTests : IAsyncLifetime
     {
         _host = await StoatHost.StartAsync("leads");
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("outbox", Document, "seed"), ct)).Succeeded.ShouldBeTrue();
-        await session(Lead, SessionStates.Running);
-        await session(Other, SessionStates.Running);
+        heard(Lead);
+        heard(Other);
     }
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
@@ -43,10 +43,11 @@ public class PlanLeadTests : IAsyncLifetime
     private const string Other = "other-session";
     private static readonly string Key = NodeClaim.KeyFor("outbox", "pass-safety");
 
-    private Task<bool> session(string id, string state)
-        => _host.Recorder.RecordAsync(new AgentSessionObservation(id, "a session", "/code/wolverine", "/code/wolverine", "wolverine", true,
-            "main", 100, "2.1.238", "cli", state, state == SessionStates.Stopped ? StopCauses.EndedIdle : null,
-            DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [], DateTimeOffset.UtcNow), ct);
+    /// <summary>The session called just now: it is alive.</summary>
+    private void heard(string id) => _host.Services.GetRequiredService<LeadPresence>().Heard(id, DateTimeOffset.UtcNow);
+
+    /// <summary>The session last called longer ago than the window: it is gone.</summary>
+    private void silent(string id) => _host.Services.GetRequiredService<LeadPresence>().Heard(id, DateTimeOffset.UtcNow - LeadPresence.Window - TimeSpan.FromMinutes(1));
 
     private Task<PlanCommandResult> takeLead(string sessionId = Lead, string agent = "lead")
         => _host.Bus.InvokeAsync<PlanCommandResult>(new TakePlanLead("outbox", sessionId, agent), ct);
@@ -60,7 +61,7 @@ public class PlanLeadTests : IAsyncLifetime
     }
 
     private async Task<JsonElement> leadAnswers(string questionId, string session = Lead, string answer = "yes, net10.0")
-        => JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus,
+        => JsonDocument.Parse(await LeadTools.AnswerQuestion(_host.Bus, _host.Services.GetRequiredService<LeadPresence>(),
             "outbox", "pass-safety", answer, "lead", session, questionId, cancellationToken: ct)).RootElement;
 
     private async Task<NodeStatusView> node()
@@ -95,16 +96,16 @@ public class PlanLeadTests : IAsyncLifetime
         var asked = await ask(QuestionNeeds.Agent);
         (await node()).QuestionRoute.ShouldBe(QuestionRoutes.Lead);
 
-        await session(Lead, SessionStates.Stopped);
+        silent(Lead);
 
-        // The person has it at once: on the card, the strip and the notifier's list.
+        // The person has it at once: on the card and the strip.
         (await node()).QuestionRoute.ShouldBe(QuestionRoutes.Person);
         (await plan()).Lead.ShouldNotBeNull().Live.ShouldBeFalse();
         QuestionRouting.Open(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct), DateTimeOffset.UtcNow)
             .Single().Route.ShouldBe(QuestionRoutes.Person);
 
-        // And a lead Stoat sees as gone can no longer answer what it was holding.
-        (await leadAnswers(asked.Id)).GetProperty("errors")[0].GetString().ShouldContain("not alive");
+        // A lead that calls again is there again, and the question marked for an agent is its once more.
+        (await leadAnswers(asked.Id)).GetProperty("answered").GetBoolean().ShouldBeTrue();
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public class PlanLeadTests : IAsyncLifetime
 
         (await takeLead(Other, "usurper")).Errors.Single().ShouldContain("which is alive");
 
-        await session(Lead, SessionStates.Stopped);
+        silent(Lead);
         (await takeLead(Other, "successor")).EventsAppended.ShouldBe(1);
         (await plan()).Lead.ShouldNotBeNull().ShouldSatisfyAllConditions(
             x => x.Agent.ShouldBe("successor"), x => x.Session.ShouldBe(Other), x => x.Live.ShouldBeTrue());

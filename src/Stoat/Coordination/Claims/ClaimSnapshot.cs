@@ -19,8 +19,7 @@ public sealed class ClaimSnapshot
 
     public void Add(NodeClaim claim) => _claims[claim.Id] = claim;
 
-    /// <summary>Every claim still live at <paramref name="now"/> — what the agent roster joins
-    /// sessions against.</summary>
+    /// <summary>Every claim still live at <paramref name="now"/>.</summary>
     public IEnumerable<NodeClaim> Live(DateTimeOffset now)
         => _claims.Values.Where(x => x.IsLiveAt(now));
 

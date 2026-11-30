@@ -7,7 +7,6 @@ using Stoat.Coordination;
 using Stoat.Coordination.Gates;
 using Stoat.Coordination.Leads;
 using Stoat.Coordination.Plans;
-using Stoat.Coordination.Sessions;
 
 namespace Stoat.Tests;
 
@@ -43,9 +42,7 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
     {
         _host = await StoatHost.StartAsync("stale-pass");
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan(Plan, Document, "seed"), ct)).Succeeded.ShouldBeTrue();
-        await _host.Recorder.RecordAsync(new AgentSessionObservation(Lead, "a session", "/code/jasperfx", "/code/jasperfx", "jasperfx", true,
-            "main", 100, "2.1.238", "cli", SessionStates.Running, null, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [],
-            DateTimeOffset.UtcNow), ct);
+        _host.Services.GetRequiredService<Stoat.Coordination.Leads.LeadPresence>().Heard(Lead, DateTimeOffset.UtcNow);
     }
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();

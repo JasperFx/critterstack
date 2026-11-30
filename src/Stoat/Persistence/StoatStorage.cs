@@ -244,6 +244,8 @@ public static class StoatStorage
         // A review node's findings and the decisions on them (stoat#125).
         store.Projections.Snapshot<Stoat.Coordination.Reviews.ReviewRecord>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<SpecEvidenceState>(SnapshotLifecycle.Inline);
+        // Earlier versions' agent sessions, declarations and journals: nothing writes or reads them now, and they fold to
+        // nothing. Registered so a store that carries their streams still loads.
         store.Projections.Snapshot<AgentSessionState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<AgentDeclaration>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<SessionJournal>(SnapshotLifecycle.Inline);

@@ -46,9 +46,8 @@ public static class RepositoryEndpoints
         => (await repositories.LoadAsync(ct)).All().Select(RepositoryView.From).ToArray();
 
     /// <summary>
-    /// The repository swimlanes (stoat#74): one lane per repository with its agents, every plan's
-    /// items attributed to it, and its recent runs — <see cref="RepositoryLanes"/> over the same
-    /// snapshots the plan pages and the roster read. One segment, so it never meets the
+    /// The repository swimlanes (stoat#74): one lane per repository with every plan's items attributed
+    /// to it and its recent runs — <see cref="RepositoryLanes"/> over the same snapshots the plan pages read. One segment, so it never meets the
     /// <c>{owner}/{name}</c> route below.
     /// </summary>
     [WolverineGet("/api/repositories/lanes")]
