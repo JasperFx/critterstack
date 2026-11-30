@@ -1389,7 +1389,7 @@ watch([view, status], () => {
                       type="button"
                       class="bm-node-approve bm-node-findings"
                       data-test="accept-stale"
-                      :title="`${nodeById.get(placed.id)!.detail ?? 'its pass is stale'}. Accepting this pass as it stands lets what depends on it go on; a newer run replaces the acceptance (stoat#256).`"
+                      :title="`${nodeById.get(placed.id)!.detail ?? 'its pass is stale'}. Accepting this pass as it stands lets what depends on it go on; a newer run replaces the acceptance.`"
                       @click="acceptStalePass(nodeById.get(placed.id)!)"
                     >accept as it stands</button>
                     <button
@@ -1404,7 +1404,7 @@ watch([view, status], () => {
                       v-if="nodeById.get(placed.id)!.status === 'done'"
                       type="button"
                       class="bm-node-approve bm-node-reverify"
-                      title="Verify this gate again: its last pass stops counting (stoat#124)"
+                      title="Verify this gate again: its last pass stops counting"
                       @click="reverify(nodeById.get(placed.id)!)"
                     >
                       ⟲ re-verify

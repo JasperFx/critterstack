@@ -55,7 +55,7 @@ public sealed class MemoryNarrowingBackfill : BackgroundService
             if (filled > 0)
             {
                 _logger.LogInformation(
-                    "Backfilled scope and archived state onto {Count} memory embedding(s) written before stoat#52.",
+                    "Backfilled scope and archived state onto {Count} memory embedding(s) written before embeddings carried them.",
                     filled);
             }
         }
