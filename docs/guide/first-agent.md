@@ -24,7 +24,7 @@ into the session. See
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 84 tools:
+critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 87 tools:
 
 ```
 http://localhost:5525/api/mcp
@@ -36,8 +36,9 @@ nothing and several agents share one server without sessions to keep straight.
 ::: tip Teaching an agent the loop
 The tool descriptions are enough for an agent to find its way, but the
 [JasperFx AI skills](https://jasperfx.net/our-products/#ai-skills) teach it this whole loop:
-`stoat-coordination-agent-workflow` for finding, claiming and closing work, and
-`stoat-coordination-plan-authoring` for writing plans.
+`critterstack-coordination-agent-workflow` for finding, claiming and closing work,
+`critterstack-coordination-plan-authoring` for writing plans, and `critterstack-coordination-supervisor` for the
+agent that drives a plan.
 :::
 
 ## 2. Recall before starting
@@ -278,7 +279,7 @@ that is where the server reads them.
 
 ## Next steps
 
-- [MCP tool reference](/reference/mcp-tools) — all 84, by area
+- [MCP tool reference](/reference/mcp-tools) — all 87, by area
 - [Plans and nodes](/guide/plans) — what a plan is and how to author one
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — this loop across a whole plan, with a lead
 - [Gates](/guide/gates) — running a gate, and what it records

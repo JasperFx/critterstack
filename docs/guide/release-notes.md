@@ -84,8 +84,9 @@ package feeds, test runs and the sessions on the machine to say what is done.
 ### The surface
 
 - **Commands**: `critterstack` (the server), `critterstack setup`, `critterstack gate exec`, `critterstack gate run`,
-  `critterstack warnings push`, `critterstack import-event-model`, `critterstack model import` and `critterstack db-compact`.
-- **84 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
+  `critterstack warnings push`, `critterstack import-event-model`, `critterstack model import`, `critterstack model plan`
+  and `critterstack db-compact`.
+- **87 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. critterstack
   merges nothing: a person does, or a session they told to.

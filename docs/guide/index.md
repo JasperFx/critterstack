@@ -69,5 +69,5 @@ It gets in among work already in flight, keeps track of it, and helps without re
 - [Runs and evidence](/guide/run-board) — what critterstack does with the runs a Bobcat suite publishes
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — a lead session working the plan with you
 - [Gates](/guide/gates) — running a test-run gate, and what it records
-- [MCP tool reference](/reference/mcp-tools) — all 84
+- [MCP tool reference](/reference/mcp-tools) — all 87
 - [Release notes](/guide/release-notes) — what changed in each release

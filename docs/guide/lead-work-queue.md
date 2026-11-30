@@ -52,8 +52,9 @@ Two things to plan for:
    next session should know as memories. Never merge a PR yourself.
    ```
 
-The [`stoat-coordination-agent-workflow`](https://jasperfx.net/our-products/#ai-skills) skill teaches an
-agent this loop; with it installed, a shorter prompt does.
+The [`critterstack-coordination-supervisor`](https://jasperfx.net/our-products/#ai-skills) skill teaches a lead
+this loop, and `critterstack-coordination-agent-workflow` teaches the agents it starts to work a node; with them
+installed, a shorter prompt does.
 
 The plan header then shows the lead, the Agents page shows it as a **lead** row (alive or not, the questions
 with it, how many it escalated, and the plan's needs), and its claims show on the cards like any agent's.
@@ -75,7 +76,7 @@ next_ready_nodes(plan: "net11-train")
 get_node(slug: "net11-train", id: "wolverine-tfm", includeGitHub: true)
 ```
 
-`lead_plan` is refused while another lead's session is alive. Stoat decides whether the lead is alive from
+`lead_plan` is refused while another lead's session is alive. critterstack decides whether the lead is alive from
 the session it observes on the machine, never from what the lead says.
 
 `plan_status` gives the lead what the plan page gives you: each node's `stance` (`you`, `broken`, `held`,

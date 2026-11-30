@@ -114,7 +114,7 @@ It is built to be re-run:
 | `--url <url>` | critterstack's address, when it is not `http://localhost:5525`. The MCP entry and the journal hooks point at it |
 
 Setup never starts a server. While none answers, every hook is quiet: each sidecar is a file
-write, and each journal and context hook is a `curl … || true` that fails at once.
+write, and each journal hook is a `curl … || true` that fails at once.
 
 Prefer to write the configuration yourself? It is all on
 [An agent's first session](/guide/first-agent#the-configuration-setup-writes).
