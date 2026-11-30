@@ -75,7 +75,7 @@ public class LocalRequestGuardTests
     }
 
     [Fact]
-    public void a_server_told_to_serve_other_machines_never_lets_one_start_a_runner()
+    public void a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here()
     {
         var remote = caller("10.0.0.5");
         remote.Request.Scheme = "http";

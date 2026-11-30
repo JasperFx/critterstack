@@ -4,8 +4,7 @@ namespace Stoat.Coordination.PlanRunners;
 
 // The plan runner wire (stoat#102). `stoat run-plan <slug> <dir> --watch` registers here, holds a
 // command stream open, and reports its state; a person on the plan page starts, pauses, resumes it
-// and restarts a node. The runner is always the client. Since stoat#245 a person's Start on the plan
-// page may launch one (RunnerStarts); once it registers here it is like any runner from a terminal.
+// and restarts a node. The runner is always the client.
 //
 // Plain typed JSON, not CloudEvents like the Bobcat runner wire (stoat#77): both ends are Stoat, and
 // with no generic CloudEvents mapper resolving a `type` against every handler, there is no "any POST

@@ -46,11 +46,6 @@ public sealed class SpecHost : IAsyncLifetime
         // ...and never the box's real repository icons: the manifest would list them on every spec that reads it.
         Environment.SetEnvironmentVariable("Stoat__IconsPath", Path.Combine(dataPath, "icons"));
 
-        // ...and never a real `stoat run-plan` (stoat#245): a spec that got past every refusal of the plan page's Start would launch a
-        // runner on this box. With this off, the Start is refused with the reason, and its log folder is the throwaway one anyway.
-        Environment.SetEnvironmentVariable("Stoat__RunnerStarts", "false");
-        Environment.SetEnvironmentVariable("Stoat__RunnerLogsPath", Path.Combine(dataPath, "runners"));
-
         // No observation sweeps: a deterministic suite cannot have background pollers writing
         // events between resets — the first Stoat.Specs run without this recorded the very Claude
         // session driving the specs (dogfood log, 2026-08-31).

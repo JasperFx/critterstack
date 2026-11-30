@@ -61,12 +61,6 @@ public record SetRepositoryCiMode(string Slug, bool Off, string? Reason, string 
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
-/// <summary>How the plan page starts this repository's runner on <paramref name="Host"/> (stoat#245). A person's: no MCP tool sends this.</summary>
-public record SetRepositoryRunnerLaunch(string Slug, string Host, string Checkout, string Launcher, int Parallel, string? AgentArgs, string By)
-{
-    public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
-}
-
 /// <summary>A person lets a gate stand in for CI, or takes that back (stoat#189). A person's; over MCP only a plan's live lead relays it (stoat#244).</summary>
 public record SetRepositoryGateStandIn(string Slug, string Name, bool StandsIn, string By, string? RelayedBy = null)
 {
@@ -282,28 +276,6 @@ public static class RepositoryHandler
         var reason = emptyToNull(command.Reason);
         var unchanged = command.Off ? repo.CiOff is { } off && off.Reason == reason : repo.CiOff is null;
         return unchanged ? new RepositoryCommandResult(repo, [], 0) : commit(stream, [new RepositoryCiModeSet(command.Off, command.Off ? reason : null, command.By, now, command.RelayedBy)], repo);
-    }
-
-    public static RepositoryCommandResult Handle(
-        SetRepositoryRunnerLaunch command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
-        DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } repo)
-            return RepositoryCommandResult.NoSuchRepository(command.Slug);
-
-        var errors = PlanRunners.RunnerStarts.SettingErrors(command.Checkout, command.Launcher, command.Parallel, command.AgentArgs);
-        requireBy(command.By, errors);
-        if (string.IsNullOrWhiteSpace(command.Host)) errors.Add("'host' (the machine the checkout is on) is required");
-        if (errors.Count > 0) return RepositoryCommandResult.Refused(errors.ToArray());
-
-        var agentArgs = emptyToNull(command.AgentArgs?.Trim());
-        if (repo.RunnerLaunchOn(command.Host) is { } current && current.Checkout == command.Checkout && current.Launcher == command.Launcher
-            && current.Parallel == command.Parallel && current.AgentArgs == agentArgs)
-        {
-            return new RepositoryCommandResult(repo, [], 0);
-        }
-
-        return commit(stream, [new RepositoryRunnerLaunchSet(command.Host, command.Checkout, command.Launcher, command.Parallel, agentArgs, command.By, now)], repo);
     }
 
     public static RepositoryCommandResult Handle(

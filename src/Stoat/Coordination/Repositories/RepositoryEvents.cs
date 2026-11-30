@@ -104,14 +104,10 @@ public record RepositoryPack(string Command, string? Cwd, IReadOnlyList<string> 
 }
 
 /// <summary>
-/// How a person starts this repository's plan runner on one machine (stoat#245): the checkout, the launcher profile, <c>--parallel</c>
-/// and <c>--agent-args</c> (the permission posture) that the plan page's Start runs <c>stoat run-plan</c> with. A person's: it chooses
-/// the posture agents run under, so no MCP tool sets it. Per host, since a checkout path means something only on its own machine.
+/// A per-machine setting earlier versions recorded on a repository. Nothing appends it now and it changes nothing: it stays so a
+/// stream that carries one still loads.
 /// </summary>
 public record RepositoryRunnerLaunchSet(string Host, string Checkout, string Launcher, int Parallel, string? AgentArgs, string By, DateTimeOffset At);
-
-/// <summary>A repository's runner launch settings on one machine (stoat#245).</summary>
-public record RepositoryRunnerLaunch(string Host, string Checkout, string Launcher, int Parallel, string? AgentArgs, string By, DateTimeOffset At);
 
 /// <summary>A gate on the record. Stoat never RUNS one — see <see cref="RepositoryGateDeclared"/>.</summary>
 public record RepositoryGate(string Name, string Command, IReadOnlyList<string> Composes, string? Description,
@@ -173,13 +169,6 @@ public class RepositoryRecord
 
     /// <summary>Set while a person has the repository's CI off on purpose (stoat#224); null means CI is on and watched.</summary>
     public RepositoryCiOff? CiOff { get; set; }
-
-    /// <summary>How the plan page starts this repository's runner, one entry per machine (stoat#245).</summary>
-    public List<RepositoryRunnerLaunch> RunnerLaunches { get; set; } = new();
-
-    /// <summary>The runner launch settings a person set on this machine, or null.</summary>
-    public RepositoryRunnerLaunch? RunnerLaunchOn(string host)
-        => RunnerLaunches.FirstOrDefault(x => string.Equals(x.Host, host, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Slugs of repositories this one depends on, with the asserted reason.</summary>
     public Dictionary<string, string?> DependsOn { get; set; } = new();
@@ -267,9 +256,6 @@ public class RepositoryRecord
 
     public void Apply(RepositoryRunnerLaunchSet e)
     {
-        RunnerLaunches.RemoveAll(x => string.Equals(x.Host, e.Host, StringComparison.OrdinalIgnoreCase));
-        RunnerLaunches.Add(new RepositoryRunnerLaunch(e.Host, e.Checkout, e.Launcher, e.Parallel, e.AgentArgs, e.By, e.At));
-        touch(e.By, e.At);
     }
 
     public void Apply(RepositoryPackDeclared e)
@@ -331,7 +317,6 @@ public class RepositoryRecord
         Gates = new List<RepositoryGate>(Gates),
         Pack = Pack,
         CiOff = CiOff,
-        RunnerLaunches = new List<RepositoryRunnerLaunch>(RunnerLaunches),
         DependsOn = new Dictionary<string, string?>(DependsOn),
         Notes = new List<RepositoryNote>(Notes),
         Archived = Archived,

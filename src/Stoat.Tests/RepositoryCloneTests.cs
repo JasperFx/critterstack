@@ -28,7 +28,6 @@ public class RepositoryCloneTests
             Gates = [new RepositoryGate("CommitGate", "./build.sh CommitGate", [], null)],
             Pack = new RepositoryPack("dotnet pack -o {feed} -p:Version={version}", null, ["Stoat"], "jeremy", at),
             CiOff = new RepositoryCiOff("Actions queue", "jeremy", at),
-            RunnerLaunches = [new RepositoryRunnerLaunch("box", "/code/stoat", "claude", 2, "--dangerously-skip-permissions", "jeremy", at)],
             DependsOn = new Dictionary<string, string?> { ["JasperFx/jasperfx"] = "core" },
             Notes = [new RepositoryNote("a note", "jeremy", at)],
             Archived = true,

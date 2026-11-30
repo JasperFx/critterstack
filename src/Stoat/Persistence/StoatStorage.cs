@@ -211,15 +211,6 @@ public static class StoatStorage
         // The resident plan runners (stoat#102): in memory, like the Bobcat runner registry.
         opts.Services.AddSingleton<Stoat.Coordination.PlanRunners.PlanRunnerRegistry>();
 
-        // A person's Start on the plan page launches a runner on this machine (stoat#245). The launcher is the seam a test replaces.
-        opts.Services.AddSingleton<Stoat.Coordination.PlanRunners.RunnerStartLog>();
-        opts.Services.AddSingleton<Stoat.Coordination.PlanRunners.IRunnerProcessLauncher, Stoat.Coordination.PlanRunners.DetachedRunnerProcessLauncher>();
-        opts.Services.AddSingleton(sp => new Stoat.Coordination.PlanRunners.PlanRunnerStarter(
-            sp.GetRequiredService<IPlanReader>(), sp.GetRequiredService<IRepositoryReader>(),
-            sp.GetRequiredService<Stoat.Coordination.PlanRunners.PlanRunnerRegistry>(), sp.GetRequiredService<Stoat.Coordination.PlanRunners.RunnerStartLog>(),
-            sp.GetRequiredService<Stoat.Coordination.PlanRunners.IRunnerProcessLauncher>(),
-            sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()));
-
         // A node's GitHub text, read on demand and kept a minute (stoat#139). The client is resolved per read: it is
         // registered only with a token, and without one the reader says so instead of failing.
         opts.Services.AddSingleton(sp => new Stoat.Coordination.GitHub.NodeGitHubReader(
