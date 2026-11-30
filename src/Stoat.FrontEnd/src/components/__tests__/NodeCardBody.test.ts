@@ -56,6 +56,24 @@ describe('NodeCardBody', () => {
     expect(card.element.lastElementChild!.className).toBe('page-links')
   })
 
+  it('says a supervisor\'s asserted fact on the card, and a sweep\'s contradiction of one', () => {
+    const card = render({
+      node: node({
+        status: 'done',
+        asserted: [
+          { kind: 'pr-merged', subject: 'JasperFx/marten#3401', by: 'lead', at: '2026-11-30T14:00:00Z', state: 'pending' },
+          { kind: 'issue-closed', subject: 'JasperFx/marten#3400', by: 'lead', at: '2026-11-30T14:00:00Z', state: 'contradicted',
+            judgedAt: '2026-11-30T14:01:00Z', detail: 'the sweep saw it open' },
+        ],
+      }),
+    }).find('.bm-node')
+    const chips = card.findAll('[data-testid="asserted"]')
+    expect(chips.map((x) => x.text())).toEqual(['≈ #3401 merged', '✗ #3400 closed?'])
+    expect(chips[1]!.classes()).toContain('is-contradicted')
+    expect(chips[1]!.attributes('title')).toContain('the sweep saw it open')
+    expect(render({ node: node() }).findAll('[data-testid="asserted"]')).toHaveLength(0)
+  })
+
   it('titles a card with its own title', () => {
     const plain = render({ node: node() })
     expect(plain.find('.bm-node-title').attributes('title')).toBe('Fix the codegen')

@@ -6,6 +6,7 @@ import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
 import { externalLink } from '@/lib/nodeLinks'
 import { noteTitle } from '@/lib/planNotes'
+import { assertedLabel, assertedTitle } from '@/lib/asserted'
 import { questionTitle } from '@/lib/planQuestions'
 import { NO_WARNINGS, sliceBadge, type ModelWarnings } from '@/lib/modelWarnings'
 import { describeProgress, type GateProgress } from '@/lib/gateProgress'
@@ -133,6 +134,15 @@ const answerTitle = computed(() => {
       class="bm-node-person-note"
       :title="noteTitle(node.personNote!, historyWhen)"
     >✍</span>
+    <!-- A supervisor's word the monitor has not confirmed (critterstack#8): it counts while pending, and a sweep's contradiction is said. -->
+    <span
+      v-for="assertion in node.asserted ?? []"
+      :key="`${assertion.kind}/${assertion.subject}`"
+      class="bm-node-asserted"
+      :class="`is-${assertion.state}`"
+      data-testid="asserted"
+      :title="assertedTitle(assertion, historyWhen)"
+    >{{ assertedLabel(assertion) }}</span>
     <!-- The page's own controls on this line (the plan board: ☁ ⛰ 🔒). -->
     <slot name="head" />
   </div>
@@ -271,6 +281,22 @@ const answerTitle = computed(() => {
 }
 
 /* A person's note on a node — their word, so drawn apart from the evidence. */
+.bm-node-asserted {
+  flex: none;
+  font-size: 11px;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--bm-state-retrying);
+  background: var(--bm-state-retrying-bg);
+  cursor: help;
+  white-space: nowrap;
+}
+
+.bm-node-asserted.is-contradicted {
+  color: var(--bm-state-failed);
+  background: var(--bm-state-failed-bg);
+}
+
 .bm-node-person-note {
   flex: none;
   font-size: 12px;

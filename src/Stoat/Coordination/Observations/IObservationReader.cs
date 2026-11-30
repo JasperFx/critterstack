@@ -124,8 +124,20 @@ public sealed class StoatObservationReader : IObservationReader
             .Select(Gates.LiveRunProgress.From)
             .ToList()));
 
-        return new ObservationStores(gitHub, pins, nuGet, baselines, runs, specs, claims, merged)
+        // What supervisors asserted lately (critterstack#8): a pending one is laid over what the sweeps observed, so a node waiting
+        // on it advances, and both halves are kept so the stream reports and a judge reads only what was observed.
+        var readAt = DateTimeOffset.UtcNow;
+        var since = readAt - Supervisor.AssertionCache.Window;
+        var assertions = new Supervisor.AssertionCache(
+            (await session.Query<Supervisor.AssertedObservation>().ToListAsync(ct)).Where(x => (x.JudgedAt ?? x.RecordedAt) > since), readAt);
+        var (laidGitHub, laidNuGet) = Supervisor.AssertedObservations.Overlay(gitHub, nuGet, assertions.Pending,
+            repo => _checkCounts?.BaseFor(repo)?.Health.Branch);
+
+        return new ObservationStores(laidGitHub, pins, laidNuGet, baselines, runs, specs, claims, merged)
         {
+            Assertions = assertions,
+            ObservedGitHub = gitHub,
+            ObservedNuGet = nuGet,
             Leads = _leads ?? new Leads.LeadPresence(),
             Declarations = declarations,
             Repositories = repositories,

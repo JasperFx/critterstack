@@ -21,6 +21,12 @@ public sealed class SessionActivityCache
         }
     }
 
+    /// <summary>Every session's latest activity the sweep read.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> All()
+    {
+        lock (_gate) return new Dictionary<string, DateTimeOffset>(_bySession, StringComparer.Ordinal);
+    }
+
     /// <summary>The latest activity the sweep read for the session, or null when no sweep of this process has seen it.</summary>
     public DateTimeOffset? For(string sessionId)
     {

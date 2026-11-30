@@ -247,6 +247,8 @@ public static class StoatStorage
         store.Projections.Snapshot<AgentDeclaration>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<SessionJournal>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<PublishBaseline>(SnapshotLifecycle.Inline);
+        // A supervisor's asserted observations and the sweeps' verdicts on them (critterstack#8).
+        store.Projections.Snapshot<Stoat.Coordination.Supervisor.AssertedObservation>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<MemoryRecord>(SnapshotLifecycle.Inline);
 
         // The memory recall index: FTS5 over title, body and the space-joined tags.

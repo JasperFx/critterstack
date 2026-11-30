@@ -76,7 +76,11 @@ public static class CoordinationEvents
         typeof(Reviews.ReviewFindingAccepted),
         typeof(Reviews.ReviewFindingRejected),
         typeof(Reviews.ReviewSignedOff),
-        typeof(GateAssertionsWithdrawn)
+        typeof(GateAssertionsWithdrawn),
+        // A supervisor's asserted observation advances the node waiting on it, and a sweep's verdict can take that back.
+        typeof(Supervisor.ObservationAsserted),
+        typeof(Supervisor.AssertedObservationConfirmed),
+        typeof(Supervisor.AssertedObservationContradicted)
     ];
 }
 
@@ -154,4 +158,7 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<ClaimScopeReported> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedDoneWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMergePolicyChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<Supervisor.ObservationAsserted> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<Supervisor.AssertedObservationConfirmed> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<Supervisor.AssertedObservationContradicted> e, CoordinationChangeSignal signal) => signal.Pulse();
 }

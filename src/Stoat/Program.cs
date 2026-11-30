@@ -179,6 +179,8 @@ builder.Services.AddHostedService<ObservationRetentionService>();
 // Every poller hands what it saw to the recorder, which sends it through Wolverine to the
 // store-agnostic recording handlers — they decide whether it is news and append the event.
 // Observed provenance is structural: this is the only path that writes observation events.
+// When each subject was last read, news or not: the clock an asserted observation is judged by (critterstack#8).
+builder.Services.AddSingleton<Stoat.Coordination.Supervisor.ObservationReads>();
 builder.Services.AddSingleton<IObservationRecorder, WolverineObservationRecorder>();
 
 // Stoat:Pollers=false turns every observation sweep off — for the spec suite (a deterministic
@@ -251,8 +253,9 @@ else
     if (pollersEnabled) builder.Services.AddHostedService<RunObservationService>();
 
     // A run starting, progressing or finishing for a plan node goes out as activity on that node (critterstack#16): pushed to the
-    // page today, and the supervisor event stream (critterstack#8) adds its own INodeActivitySink here.
+    // page, and as ephemeral run events on the supervisor event stream (critterstack#8).
     builder.Services.AddSingleton<Stoat.Coordination.Plans.INodeActivitySink, Stoat.Coordination.Plans.PushedNodeActivity>();
+    builder.Services.AddSingleton<Stoat.Coordination.Plans.INodeActivitySink, Stoat.Coordination.Supervisor.SupervisorRunSink>();
     if (pollersEnabled) builder.Services.AddHostedService<Stoat.Coordination.Plans.NodeRunActivityService>();
 }
 
@@ -319,6 +322,18 @@ builder.Services.AddSingleton(Stoat.Coordination.Claims.AskPersonWait.From(build
 builder.Services.AddSingleton<MemoryChangeSignal>();
 builder.Services.AddHostedService<PlanStatusBroadcaster>();
 
+// The supervisor event stream (critterstack#8): one log with a cursor, stored and ephemeral, fed by derivation over the same status the
+// plan page shows and the monitors' observations. SSE at /api/events/stream, await_events over MCP. It reports; it starts nothing.
+builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorRetention.From(builder.Configuration));
+builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorWait.From(builder.Configuration));
+builder.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorLog>();
+builder.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorFeed>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.Coordination.Supervisor.SupervisorFeed>());
+// A supervisor's asserted observations, judged against what the sweeps read after them.
+builder.Services.AddSingleton(Stoat.Coordination.Supervisor.AssertionGrace.From(builder.Configuration));
+builder.Services.AddSingleton<Stoat.Coordination.Supervisor.AssertedObservationJudge>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.Coordination.Supervisor.AssertedObservationJudge>());
+
 // MCP server (CritterWatch *.Mcp shape): streamable HTTP, stateless so every tool call is a
 // self-contained request. One endpoint for every tool an agent needs, coordination and run
 // evidence alike — finding ready work and reading the evidence that closes it were two servers
@@ -338,6 +353,8 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     // The lead's relays of a person's decisions. McpProfileHttpSpecs fails for any tool class left off this list.
     .WithTools<Stoat.Coordination.Leads.LeadRelayTools>()
     .WithTools<MonitorTools>()
+    // The supervisor event stream and the one thing a supervisor tells it (critterstack#8).
+    .WithTools<Stoat.Coordination.Supervisor.SupervisorTools>()
     // A call with a missing or misnamed argument is told which, and what the tool takes, instead of the SDK's
     // "An error occurred invoking …" (McpArguments).
     .WithRequestFilters(filters => filters.AddCallToolFilter(Stoat.Coordination.McpArguments.Filter));

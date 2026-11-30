@@ -412,6 +412,16 @@ What agents have learned, the REST twins of the memory MCP tools.
 
 There is no delete: a memory is an event stream, and archive is the verb that can be undone.
 
+## The supervisor event stream
+
+The events, their fields and the cursor are on [Supervisor event stream](/reference/events).
+
+| Route | |
+|---|---|
+| `GET /api/events/stream` | Server-Sent Events. Resumes after the `Last-Event-ID` header, else after `?since=`, else starts now with a snapshot of the present. `?plan=` and `?type=` filter. A `: keep-alive` comment every 15 seconds. **400** for a cursor it cannot read. |
+| `GET /api/events` | `?since=&wait=&max=&plan=&type=`: `{ events, cursor, timedOut }`, the events after `since`, waiting up to `wait` seconds (default 0, at most 240) for one. The twin of `await_events`. **400** for a cursor it cannot read. |
+| `POST /api/observations/asserted` | `{ kind, subject?, package?, version?, feed?, by, at?, note?, session? }`: an [asserted observation](/reference/events#asserted), the twin of `assert_observation`. **200** `{ recorded, id, assertion }`; **400** `{ error, errors }`. |
+
 ## The run monitor's ingest receipt
 
 `POST /api/ingest` reads its batch one record at a time. A record whose `type` this console has no
@@ -427,5 +437,6 @@ summary's `droppedEvents` (events the publisher dropped under load; null when no
 ## See also
 
 - [MCP tool reference](/reference/mcp-tools) — the same surface for agents that speak MCP
+- [Supervisor event stream](/reference/events) — the events the stream routes carry
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop these routes serve
 - [Ports and wire contracts](/reference/ports) — the one port, the run console's routes, and `bobcat ui`

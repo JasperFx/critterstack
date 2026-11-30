@@ -74,6 +74,8 @@ public sealed class StoatHost : IAsyncDisposable
                 // handler is a message handled by nothing, with no error.
                 opts.ApplicationAssembly = typeof(NodeClaim).Assembly;
 
+                // When each subject was last read, as Program.cs registers it: the recorder notes every read for the judge.
+                opts.Services.AddSingleton<Stoat.Coordination.Supervisor.ObservationReads>();
                 opts.Services.AddSingleton<IObservationRecorder, WolverineObservationRecorder>();
 
                 opts.Services.AddSingleton<PlanImporter>();
@@ -88,6 +90,15 @@ public sealed class StoatHost : IAsyncDisposable
                 opts.Services.AddSingleton<SignalRBatchAccumulator>();
                 opts.Services.AddSingleton<PlanStatusBroadcaster>();
                 opts.Services.AddHostedService(sp => sp.GetRequiredService<PlanStatusBroadcaster>());
+
+                // The supervisor event stream (critterstack#8), as Program.cs wires it but NOT hosted: a test drives the feed's
+                // passes and the judge itself.
+                opts.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorRetention.Default);
+                opts.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorWait.Default);
+                opts.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorLog>();
+                opts.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorFeed>();
+                opts.Services.AddSingleton(Stoat.Coordination.Supervisor.AssertionGrace.Default);
+                opts.Services.AddSingleton<Stoat.Coordination.Supervisor.AssertedObservationJudge>();
 
                 configure?.Invoke(opts);
             })
@@ -132,6 +143,15 @@ public sealed class StoatHost : IAsyncDisposable
         => Host.Services.GetRequiredService<Fisher.IDocumentStore>().Database.WaitForNonStaleProjectionDataAsync(TimeSpan.FromSeconds(30));
 
     public CoordinationChangeSignal Signal => Host.Services.GetRequiredService<CoordinationChangeSignal>();
+
+    public Stoat.Coordination.Supervisor.SupervisorLog Events => Host.Services.GetRequiredService<Stoat.Coordination.Supervisor.SupervisorLog>();
+
+    public Stoat.Coordination.Supervisor.SupervisorFeed Feed => Host.Services.GetRequiredService<Stoat.Coordination.Supervisor.SupervisorFeed>();
+
+    public Stoat.Coordination.Supervisor.AssertedObservationJudge Judge
+        => Host.Services.GetRequiredService<Stoat.Coordination.Supervisor.AssertedObservationJudge>();
+
+    public Stoat.Coordination.Supervisor.ObservationReads Reads => Host.Services.GetRequiredService<Stoat.Coordination.Supervisor.ObservationReads>();
 
     public SignalRBatchAccumulator Accumulator => Host.Services.GetRequiredService<SignalRBatchAccumulator>();
 

@@ -86,6 +86,11 @@ what it sees differs from what it last saw.
 | `CritterStack:SessionPollSeconds` | `5` | How often sessions are read. |
 | `CritterStack:SessionActivitySeconds` | `90` | How recently a transcript must have changed to read as activity. |
 | `CritterStack:AskPersonParkSeconds` | `240` | The longest one `ask_person` call parks before it answers `pending` with the question's id. Kept under the 300 seconds an MCP client commonly allows a tool call, so the client never cuts the call off; the question stays open either way. |
+| `CritterStack:AwaitEventsSeconds` | `240` | The longest one `await_events` call, or one `GET /api/events?wait=`, waits for an event before it answers empty with its cursor. Kept under the 300 seconds an MCP client commonly allows a tool call. |
+| `CritterStack:EventRetentionDays` | `7` | How long the [supervisor event stream](/reference/events) keeps its stored events. Trimmed once an hour; a reader behind the floor is told. |
+| `CritterStack:EventRetentionCount` | `20000` | The most stored events the stream keeps. Whichever of the two keeps fewer wins. |
+| `CritterStack:AssertedGitHubGraceSeconds` | `30` | How long after an [asserted observation](/reference/events#asserted) about a PR or an issue a GitHub sweep that does not see the fact contradicts it. |
+| `CritterStack:AssertedPackageGraceMinutes` | `15` | The same for an asserted package version, since a feed can take that long to list one. |
 
 
 ## Runs and the Event Model

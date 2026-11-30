@@ -339,6 +339,9 @@ export interface NodeStatus {
   questionRoute?: 'lead' | 'person' | null
   /** A slice node's Event Modeling slice name: what the Event Model tools' warnings join on. */
   slice?: string | null
+  /** What a supervisor asserted about this node's issue, PRs or package and the monitor has not confirmed: pending (it counts)
+   * or contradicted by a sweep (it no longer does), for a day (critterstack#8). */
+  asserted?: import('@/lib/asserted').AssertedObservation[] | null
   /** The latest note a person left on this node: their word, moving nothing. */
   personNote?: { nodeId: string | null; text: string; links: string[]; by: string; at: string } | null
   /** What decided a test-run gate: run (Bobcat) | exec (critterstack gate exec) | asserted. Null otherwise. */

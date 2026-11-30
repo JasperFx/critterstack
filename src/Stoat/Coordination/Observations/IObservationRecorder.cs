@@ -35,22 +35,36 @@ public interface IObservationRecorder
 public sealed class WolverineObservationRecorder : IObservationRecorder
 {
     private readonly IWolverineRuntime _runtime;
+    private readonly Supervisor.ObservationReads? _reads;
 
-    public WolverineObservationRecorder(IWolverineRuntime runtime)
+    /// <param name="reads">When each subject was last read, news or not: the clock an asserted observation is judged by
+    /// (critterstack#8). Absent, nothing is judged.</param>
+    public WolverineObservationRecorder(IWolverineRuntime runtime, Supervisor.ObservationReads? reads = null)
     {
         _runtime = runtime;
+        _reads = reads;
     }
 
     private IMessageBus bus() => new MessageBus(_runtime);
 
     public async Task<bool> RecordAsync(GitHubObservation observation, CancellationToken ct)
-        => (await bus().InvokeAsync<ObservationOutcome>(new RecordGitHubObservation(observation), ct)).Changed;
+    {
+        var changed = (await bus().InvokeAsync<ObservationOutcome>(new RecordGitHubObservation(observation), ct)).Changed;
+        // After the record, so a judge that sees the read also sees what it observed.
+        _reads?.Read(Supervisor.ObservationReads.GitHub(observation.Ref), observation.ObservedAt);
+        return changed;
+    }
 
     public async Task<bool> RecordAsync(PackagePin pin, CancellationToken ct)
         => (await bus().InvokeAsync<ObservationOutcome>(new RecordPackagePinObservation(pin), ct)).Changed;
 
     public async Task<bool> RecordAsync(NuGetObservation observation, CancellationToken ct)
-        => (await bus().InvokeAsync<ObservationOutcome>(new RecordPackageFeedObservation(observation), ct)).Changed;
+    {
+        var changed = (await bus().InvokeAsync<ObservationOutcome>(new RecordPackageFeedObservation(observation), ct)).Changed;
+        // A feed that could not be asked read nothing.
+        if (observation.Error is null) _reads?.Read(Supervisor.ObservationReads.Feed(observation.Feed, observation.Package), observation.ObservedAt);
+        return changed;
+    }
 
     public async Task<bool> RecordAsync(BobcatObservation observation, CancellationToken ct)
         => (await bus().InvokeAsync<ObservationOutcome>(new RecordBobcatRunsObservation(observation), ct)).Changed;

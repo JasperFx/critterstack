@@ -69,6 +69,28 @@ public record ObservationStores(
     /// observation; empty when none is configured, and then no publish node is a local pack.</summary>
     public IReadOnlyDictionary<string, string> FolderFeeds { get; init; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>What supervisors asserted lately (critterstack#8). A pending one is already laid over <see cref="GitHub"/> and
+    /// <see cref="NuGet"/>; a node shows the ones about it.</summary>
+    public Supervisor.AssertionCache Assertions { get; init; } = new();
+
+    private GitHubStatusCache? _observedGitHub;
+    private NuGetStatusCache? _observedNuGet;
+
+    /// <summary>What the GitHub sweep observed, with no assertion laid over it: what the supervisor stream reports and an assertion
+    /// is judged against. The same as <see cref="GitHub"/> when nothing is pending.</summary>
+    public GitHubStatusCache ObservedGitHub
+    {
+        get => _observedGitHub ?? GitHub;
+        init => _observedGitHub = value;
+    }
+
+    /// <summary>The feeds as observed, with no asserted version laid over them.</summary>
+    public NuGetStatusCache ObservedNuGet
+    {
+        get => _observedNuGet ?? NuGet;
+        init => _observedNuGet = value;
+    }
+
     /// <summary>Why the GitHub sweep cannot see GitHub: no token, or a spent rate limit; null when it can.
     /// Memory only. A never-observed issue, pr or consume node carries it as its detail.</summary>
     public string? GitHubProblem { get; init; }
@@ -342,6 +364,11 @@ public record NodeStatusView(
 
     /// <summary>Which tests a failed gate with no steps failed, at most five on a card, from the run receiver's memory: never stored.</summary>
     public IReadOnlyList<Gates.FailingTestView>? Failing { get; init; }
+
+    /// <summary>What a supervisor asserted about this node's issue, pull requests or package and the monitor has not confirmed
+    /// (critterstack#8): pending, which advances the node, or contradicted by a later sweep, which no longer does and is shown for a
+    /// day. Null when there is none.</summary>
+    public IReadOnlyList<Supervisor.AssertedObservationView>? Asserted { get; init; }
 
     /// <summary>An issue or pr node's merge policy, <c>manual-review</c> or <c>merge-on-green</c>;
     /// null on every other kind. A manual-review PR that is open is a person's ready work — the
@@ -715,6 +742,10 @@ public static class PlanStatus
 
             // Last: an exclusive node holds every plan's ready nodes, whatever else had room for them.
             if (reservation is not null) own = own.Select(x => Claims.MachineReservation.Stamp(x, plan.Slug, reservation)).ToArray();
+
+            // What a supervisor asserted about a node and the monitor has not confirmed: said on the node, pending or contradicted.
+            if (stores.Assertions.All.Count > 0)
+                own = own.Select(x => document.FindNode(x.Id) is { } node ? Supervisor.AssertedObservations.Stamp(x, node, stores.Assertions) : x).ToArray();
 
             stampedPlans.Add((plan, own));
         }

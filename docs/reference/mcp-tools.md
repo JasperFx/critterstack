@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **85 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **87 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -213,6 +213,20 @@ What one session learned, the next one recalls.
 Recall is a full-text search over title, tags and body: every word must match, a word also matches
 the start of a longer one, and the best match comes first.
 
+## The supervisor event stream — 2 tools {#events}
+
+What happens across the plans and the monitors, as one stream with a cursor: activity (CI red or green, a PR opened,
+pushed or merged, a version on its feed, a sweep throttled, a claim stalled) and needs as they appear and clear. Every
+event carries the repository, PR or package, the commit or version, and the plan nodes it affects. The events, their
+fields and the cursor are on [Supervisor event stream](/reference/events).
+
+| Tool | What it does |
+|---|---|
+| `await_events` | Block until something happens after `since` (the `cursor` your last call returned, or an event's `id`), at most 240 seconds, and answer `{ events, cursor, timedOut }`. With no `since`: a snapshot of the present (the open needs, each open PR's check counts, runs in flight) and a cursor. `plan` keeps one plan's events (and those about no node), `type` only `activity` or only `need`, `max` caps the answer (100, at most 500). Ephemeral events (check counts, run progress, session activity) are never replayed after a server restart: a snapshot stands in for them. |
+| `assert_observation` | Record a fact the monitors have not seen yet: `pr-merged` or `issue-closed` (`subject`: `owner/name#n`), or `package-published` (`package`, `version`, `feed`), with `by`, and `at`, `note` and `session` if you have them. Recorded as asserted; the nodes waiting on it advance at once and list it under `asserted`. The next sweep that reads the subject confirms it, or contradicts it (after 30 seconds for GitHub, 15 minutes for a feed), and a contradicted one stops counting. Asserting the same pending fact again records nothing. |
+
+The stream reports; the supervisor acts through the tools above, as any session does.
+
 ## Runs and evidence — 9 tools {#runs}
 
 These read the runs critterstack's run console holds: every run published to 5525, where Bobcat publishers send by
@@ -240,5 +254,6 @@ is in flight — which may be another session's supervisor worker. Pass the `run
 
 - [An agent's first session](/guide/first-agent) — these tools in the order a session uses them
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the lead and relay tools in use
+- [Supervisor event stream](/reference/events) — the events `await_events` returns, and the cursor
 - [REST API](/reference/rest-api) — the same surface for a client that has no MCP
 - [Ports and wire contracts](/reference/ports) — the run console's wire, on the other port

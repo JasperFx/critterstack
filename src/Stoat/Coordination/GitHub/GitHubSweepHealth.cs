@@ -74,6 +74,17 @@ public sealed class GitHubSweepHealth
         lock (_gate) return _pausedUntil is { } until && until > now;
     }
 
+    /// <summary>Where the sweep stands, for the supervisor stream: whether a token is missing, the rate limit's reset while it is spent,
+    /// and each failing repository with since when and why.</summary>
+    public GitHubSweepState State(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            return new GitHubSweepState(_unconfigured, _pausedUntil is { } until && until > now ? until : null,
+                _failing.ToDictionary(x => x.Key, x => (x.Value.Since, x.Value.Reason), StringComparer.OrdinalIgnoreCase));
+        }
+    }
+
     /// <summary>The sentence a never-observed node carries, or null when the sweep can see GitHub.</summary>
     public string? Problem(DateTimeOffset now)
     {
@@ -89,4 +100,10 @@ public sealed class GitHubSweepHealth
             return $"the GitHub sweep has been failing for {repo}{others} since {since.ToLocalTime():HH:mm}: {reason}";
         }
     }
+}
+
+/// <summary>A copy of <see cref="GitHubSweepHealth"/> at one moment.</summary>
+public record GitHubSweepState(bool Unconfigured, DateTimeOffset? PausedUntil, IReadOnlyDictionary<string, (DateTimeOffset Since, string Reason)> Failing)
+{
+    public static GitHubSweepState Healthy { get; } = new(false, null, new Dictionary<string, (DateTimeOffset, string)>());
 }

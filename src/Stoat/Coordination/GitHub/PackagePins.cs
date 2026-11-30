@@ -72,6 +72,11 @@ public sealed class PackagePinCache
     {
         lock (_gate) return _pins.GetValueOrDefault(PackagePin.KeyFor(repo, package, branch));
     }
+
+    public IReadOnlyList<PackagePin> All()
+    {
+        lock (_gate) return _pins.Values.ToList();
+    }
 }
 
 /// <summary>

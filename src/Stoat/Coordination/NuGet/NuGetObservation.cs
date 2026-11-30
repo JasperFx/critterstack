@@ -44,4 +44,21 @@ public sealed class NuGetStatusCache
     {
         lock (_gate) return _observations.GetValueOrDefault(NuGetObservation.KeyFor(feed, package));
     }
+
+    /// <summary>A copy to lay asserted versions over without touching what was observed.</summary>
+    public NuGetStatusCache Copy()
+    {
+        var copy = new NuGetStatusCache();
+        lock (_gate)
+        {
+            foreach (var observation in _observations.Values) copy.Upsert(observation);
+        }
+
+        return copy;
+    }
+
+    public IReadOnlyList<NuGetObservation> All()
+    {
+        lock (_gate) return _observations.Values.ToList();
+    }
 }
