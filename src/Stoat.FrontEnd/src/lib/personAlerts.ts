@@ -7,21 +7,19 @@ import type { NeedsHumanItem, NeedsHumanReason } from '@/lib/needsHuman'
  */
 const ALERT_ORDER: Record<NeedsHumanReason, number> = {
   question: 0,
-  prompt: 1,
-  'go-ahead': 2,
-  review: 3,
-  partial: 3,
-  stalled: 4,
-  person: 5,
+  'go-ahead': 1,
+  review: 2,
+  partial: 2,
+  person: 3,
 }
 
 export function alertItems(items: NeedsHumanItem[]): NeedsHumanItem[] {
   return [...items].sort((a, b) => ALERT_ORDER[a.reason] - ALERT_ORDER[b.reason] || (a.plan ?? '').localeCompare(b.plan ?? '') || a.key.localeCompare(b.key))
 }
 
-/** The badge's tone: urgent while an agent is stopped on a question or a prompt. */
+/** The badge's tone: urgent while an agent is stopped on a question. */
 export function alertTone(items: NeedsHumanItem[]): 'urgent' | 'waiting' | 'clear' {
-  if (items.some((x) => x.reason === 'question' || x.reason === 'prompt')) return 'urgent'
+  if (items.some((x) => x.reason === 'question')) return 'urgent'
   return items.length > 0 ? 'waiting' : 'clear'
 }
 

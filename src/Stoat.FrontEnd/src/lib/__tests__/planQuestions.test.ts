@@ -36,7 +36,7 @@ describe('plan questions', () => {
   })
 
   it('names a lead whose session is gone as gone', () => {
-    const lead = { session: 's', agent: 'lead', since: 'x', live: true, state: 'running' }
+    const lead = { session: 's', agent: 'lead', since: 'x', live: true, heardAt: 'x' }
     expect(leadLabel(lead)).toBe('lead: lead')
     expect(leadLabel({ ...lead, live: false })).toBe('lead: lead (gone)')
   })

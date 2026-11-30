@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, liveProgress, progressWidth } from '@/lib/cardProgress'
+import { detailText, detailTitle, detailWarns, gateRow, liveProgress, progressWidth } from '@/lib/cardProgress'
 import type { NodeStatus } from '@/stores/plans-store'
 
 /** The card's progress helpers (stoat#273): what NodeCardBody draws, from a NodeStatus and the run store's lookup alone. */
 function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'n', kind: 'issue', title: 'N', status: 'open', ready: false, ref: null, detail: null, observedTitle: null, assignees: null,
-    openPrs: null, observedAt: null, dependsOn: [], runId: null, checks: null, claimedBy: null, note: null, claimHealth: null,
-    claimHealthReason: null, claimSession: null, approvedForAgents: null, merge: null, plan: 'p', color: '#000', unblocks: 0, unblocksPlans: [],
+    openPrs: null, observedAt: null, dependsOn: [], runId: null, checks: null, claimedBy: null, note: null, claimSession: null, approvedForAgents: null, merge: null, plan: 'p', color: '#000', unblocks: 0, unblocksPlans: [],
     ...overrides,
   }
 }
@@ -29,10 +28,6 @@ describe('cardProgress', () => {
     expect(liveProgress(node({ status: 'running' }), () => undefined)).toBeNull()
     expect(liveProgress(node({ kind: 'test-run-gate', status: 'done' }), () => undefined)).toBeNull()
     expect(gateRow(node({ kind: 'test-run-gate' }), null)).toBe(false)
-  })
-
-  it('badges only a stalled or orphaned claim', () => {
-    expect(['held', 'stalled', 'orphaned', 'unlinked', null].map((h) => claimAlarm(node({ claimHealth: h })))).toEqual([null, 'stalled', 'orphaned', null, null])
   })
 
   it('leads the detail with the red base a merge broke, and warns', () => {

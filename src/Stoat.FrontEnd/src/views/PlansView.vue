@@ -130,9 +130,8 @@ async function rescan(): Promise<void> {
         </el-popconfirm>
       </div>
 
-      <!-- Which repositories the plan touches, done/total each (stoat#70). A pill spins while an
-           agent is actually working one of its nodes — never merely because a claim exists: a
-           stalled or orphaned claim shows as its health dot below instead. -->
+      <!-- Which repositories the plan touches, done/total each (stoat#70). A pill spins while one of
+           its nodes has a live claim. -->
       <div v-if="plans.statusOf(plan.slug)?.repositories?.length" class="bm-plan-pills">
         <span
           v-for="pill in plans.statusOf(plan.slug)!.repositories"

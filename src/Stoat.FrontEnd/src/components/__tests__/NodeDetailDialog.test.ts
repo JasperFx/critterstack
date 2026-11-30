@@ -19,7 +19,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'fix', kind: 'issue', title: 'Send the outbox inline', status: 'claimed', ready: true, ref: 'JasperFx/wolverine#5030',
     detail: null, observedTitle: null, assignees: null, openPrs: [5044], observedAt: null, dependsOn: [], runId: null,
-    checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimHealth: 'held', claimHealthReason: null, claimSession: 'sess-1',
+    checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimSession: 'sess-1',
     approvedForAgents: null, approvable: true, merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
     unblocks: 2, unblocksPlans: ['release'], ...overrides,
   }
@@ -216,7 +216,7 @@ describe('NodeDetailDialog', () => {
 
     function gate(overrides: Partial<NodeStatus> = {}): NodeStatus {
       return node({
-        kind: 'test-run-gate', status: 'running', ready: false, ref: null, openPrs: null, claimedBy: null, claimSession: null, claimHealth: null,
+        kind: 'test-run-gate', status: 'running', ready: false, ref: null, openPrs: null, claimedBy: null, claimSession: null,
         detail: 'step postgres running in Bobcat runs — 1 of 3 steps passed',
         steps: [
           { id: 'core', title: 'CoreTests', run: 'dotnet test --project src/CoreTests', state: 'passed', exitCode: 0, at: '2026-10-16T09:00:00Z', evidence: 'run', runId: FINISHED, rerun: 'stoat gate exec outbox/fix --step core -- dotnet test --project src/CoreTests' },

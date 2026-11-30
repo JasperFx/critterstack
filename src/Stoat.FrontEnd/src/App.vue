@@ -30,14 +30,13 @@ onMounted(() => {
 })
 
 const onPlans = computed(() => route.path.startsWith('/plans'))
-const onAgents = computed(() => route.path.startsWith('/agents'))
 const onRuns = computed(() => route.path.startsWith('/runs'))
 const onEventModel = computed(() => route.path.startsWith('/event-model'))
 const onMemories = computed(() => route.path.startsWith('/memories'))
 const onRepositories = computed(() => route.path.startsWith('/repositories'))
 const onBoard = computed(
   () =>
-    !onPlans.value && !onAgents.value && !onRuns.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
+    !onPlans.value && !onRuns.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
 )
 </script>
 
@@ -51,7 +50,6 @@ const onBoard = computed(
       <nav class="bm-tabs">
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
         <router-link to="/plans" class="bm-tab" :class="{ 'is-active': onPlans }">Plans</router-link>
-        <router-link to="/agents" class="bm-tab" :class="{ 'is-active': onAgents }">Agents</router-link>
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
         <!-- The run board is `bobcat ui`'s (stoat#128). -->
         <a :href="bobcatUiHref('/runs')" target="_blank" rel="noopener" class="bm-tab" :class="{ 'is-active': onRuns }">Runs ↗</a>

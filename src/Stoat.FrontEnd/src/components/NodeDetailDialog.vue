@@ -319,8 +319,7 @@ async function answer(): Promise<void> {
           <span class="bm-nd-muted" :title="exactly(detail.claim.claimedAt)">
             {{ detail.claim.live ? 'holds it' : detail.claim.released ? 'released it' : 'held it (lease lapsed)' }}, claimed {{ when(detail.claim.claimedAt) }}
           </span>
-          <span v-if="node.claimHealth" class="bm-nd-health" :class="`is-${node.claimHealth}`" :title="node.claimHealthReason ?? ''">{{ node.claimHealth }}</span>
-          <router-link v-if="detail.claim.session" :to="{ name: 'agent', params: { sessionId: detail.claim.session } }" class="bm-nd-session">session {{ detail.claim.session }}</router-link>
+          <span v-if="detail.claim.session" class="bm-nd-session">session {{ detail.claim.session }}</span>
           <div v-if="detail.claim.note" class="bm-nd-report" data-test="report">“{{ detail.claim.note }}”</div>
           <ul v-if="detail.claim.steps.length" class="bm-nd-list">
             <li v-for="step in detail.claim.steps" :key="step.id" :class="`is-${step.state}`">{{ step.title }}: {{ step.state }}<span v-if="step.note"> — {{ step.note }}</span></li>
@@ -672,14 +671,9 @@ async function answer(): Promise<void> {
   color: var(--stoat-neutral-300);
 }
 
-.bm-nd-health.is-stalled,
-.bm-nd-health.is-orphaned {
-  color: var(--bm-state-retrying);
-}
-
 .bm-nd-session {
   font-size: 12px;
-  color: var(--bm-link);
+  color: var(--stoat-neutral-400);
 }
 
 .bm-nd-list {

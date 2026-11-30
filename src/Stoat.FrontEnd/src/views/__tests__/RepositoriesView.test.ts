@@ -10,7 +10,7 @@ const routerLinkStub = { template: '<a><slot /></a>', props: ['to'] }
 function item(node: string, overrides: Record<string, unknown> = {}) {
   return {
     plan: 'train', planColor: '#0ea5e9', node, kind: 'issue', title: `Title ${node}`, status: 'open', ready: false,
-    ref: null, claimedBy: null, claimHealth: null, claimSession: null, note: null, steps: null, ...overrides,
+    ref: null, claimedBy: null, claimSession: null, note: null, steps: null, ...overrides,
   }
 }
 
@@ -18,15 +18,13 @@ const lanes = {
   lanes: [
     {
       slug: 'JasperFx/stoat', registered: true,
-      agents: [{ sessionId: 's-1', name: 'claude', state: 'running', provenance: 'observed', branch: 'main', intent: null, activity: 'writing specs', lastActivityAt: null, claims: [] }],
-      working: [item('build', { claimedBy: 'claude', claimHealth: 'held', claimSession: 's-1', steps: [{ id: 'a', title: 'a', state: 'done', stalled: false }, { id: 'b', title: 'b', state: 'pending', stalled: false }] })],
+      working: [item('build', { claimedBy: 'claude', claimSession: 's-1', steps: [{ id: 'a', title: 'a', state: 'done', stalled: false }, { id: 'b', title: 'b', state: 'pending', stalled: false }] })],
       ready: [],
       waiting: ['w1', 'w2', 'w3', 'w4', 'w5', 'w6'].map((n) => item(n)),
       done: 3,
       runs: [{ runId: 'r1', suite: 'Stoat.Specs', branch: 'main', verdict: 'failed', passed: 9, failed: 1, startedAt: null, finishedAt: null }],
     },
   ],
-  unplaced: [],
 }
 
 describe('RepositoriesView', () => {
@@ -43,12 +41,12 @@ describe('RepositoriesView', () => {
     return wrapper
   }
 
-  it('shows each lane with its agents, work in hand and counts', async () => {
+  it('shows each lane with its work in hand, who holds it, and counts', async () => {
     const page = await render()
     expect(page.find('.bm-lane-slug').text()).toBe('JasperFx/stoat')
     expect(page.find('.bm-lane-counts').text()).toContain('1 in progress')
     expect(page.find('.bm-lane-counts').text()).toContain('3 done')
-    expect(page.find('.bm-lane-agent-doing').text()).toBe('writing specs')
+    expect(page.find('[data-column="working"] .bm-lane-claim').text()).toContain('⚑ claude')
     expect(page.find('[data-column="working"] .bm-lane-claim').text()).toContain('1 of 2 steps')
   })
 

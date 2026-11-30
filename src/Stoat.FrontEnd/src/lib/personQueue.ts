@@ -51,7 +51,7 @@ export function actionOf(item: NeedsHumanItem): QueueAction {
 /** The header's first word: "Question 1 of 7". */
 export function headline(item: NeedsHumanItem, index: number, count: number): string {
   const word: Record<string, string> = {
-    question: 'Question', prompt: 'Prompt', 'go-ahead': 'Go-ahead', review: 'Review', stalled: 'Stalled', person: 'Yours to do', partial: 'Partial',
+    question: 'Question', 'go-ahead': 'Go-ahead', review: 'Review', person: 'Yours to do', partial: 'Partial',
   }
   return `${word[item.reason] ?? item.reason} ${index} of ${count}`
 }

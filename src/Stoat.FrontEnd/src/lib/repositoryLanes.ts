@@ -9,26 +9,6 @@ export interface LaneStep {
   stalled: boolean
 }
 
-export interface LaneClaim {
-  plan: string
-  node: string
-  agent: string
-  health: string
-  steps: LaneStep[] | null
-}
-
-export interface LaneAgent {
-  sessionId: string
-  name: string | null
-  state: string
-  provenance: string
-  branch: string | null
-  intent: string | null
-  activity: string | null
-  lastActivityAt: string | null
-  claims: LaneClaim[]
-}
-
 export interface LaneItem {
   plan: string
   planColor: string
@@ -39,7 +19,6 @@ export interface LaneItem {
   ready: boolean
   ref: string | null
   claimedBy: string | null
-  claimHealth: string | null
   claimSession: string | null
   note: string | null
   steps: LaneStep[] | null
@@ -59,7 +38,6 @@ export interface LaneRun {
 export interface RepositoryLane {
   slug: string
   registered: boolean
-  agents: LaneAgent[]
   working: LaneItem[]
   ready: LaneItem[]
   waiting: LaneItem[]
@@ -80,7 +58,6 @@ export interface RepositoryGate {
 
 export interface RepositoryLanes {
   lanes: RepositoryLane[]
-  unplaced: LaneAgent[]
 }
 
 export async function loadLanes(fetchImpl: typeof fetch = fetch): Promise<RepositoryLanes | null> {

@@ -4,21 +4,17 @@ import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
 
 /**
  * The work waiting on a PERSON rather than an agent (stoat#66), for the strip at the top of the
- * ready board. Pure, like the board itself: derived from the pushed plan statuses and the agent
- * roster, never stored.
+ * ready board. Pure, like the board itself: derived from the pushed plan statuses, never stored.
  *
  * The reasons, most urgent first:
- * - an agent is blocked on a permission prompt (awaiting-input): it is doing nothing at all until
- *   someone answers;
  * - an agent parked in ask_person on a question for a person (stoat#114);
- * - a claim is stalled: the agent is alive and idle while holding a node, the wait-trap;
  * - a ready node waits for a person's go-ahead before an agent may take it (the server's `go-ahead` need);
  * - a PR is open under manual review, or a review's or a red gate's findings wait to be decided:
  *   the review is the human's ready work. A merge-on-green PR is not here;
  * - a node a person does (stoat#199), once it is ready: no agent will ever take it;
  * - partial work to accept or send back (stoat#200).
  */
-export type NeedsHumanReason = 'prompt' | 'question' | 'stalled' | 'go-ahead' | 'review' | 'person' | 'partial'
+export type NeedsHumanReason = 'question' | 'go-ahead' | 'review' | 'person' | 'partial'
 
 export interface NeedsHumanItem {
   reason: NeedsHumanReason
@@ -28,7 +24,7 @@ export interface NeedsHumanItem {
   why: string
   /** An external page (the PR on GitHub), or null when the target is in Stoat. */
   href: string | null
-  /** A route in Stoat: the agent page or the plan. */
+  /** A route in Stoat: the plan. */
   to: { name: string; params: Record<string, string> } | null
   plan: string | null
   /** The node the row is about, when it is about one: what a question's chat opens on (stoat#141). */
@@ -38,47 +34,20 @@ export interface NeedsHumanItem {
   color: string | null
 }
 
-/** The slice of a roster session this reads. */
-export interface RosterSession {
-  sessionId: string
-  name: string | null
-  cwd: string
-  project: string | null
-  repository?: string | null
-  state: string
-}
-
 const ORDER: Record<NeedsHumanReason, number> = {
-  prompt: 0,
-  question: 1,
-  stalled: 2,
-  'go-ahead': 3,
-  review: 4,
-  person: 5,
-  partial: 6,
+  question: 0,
+  'go-ahead': 1,
+  review: 2,
+  person: 3,
+  partial: 4,
 }
 
-export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: RosterSession[]): NeedsHumanItem[] {
+export function buildNeedsHuman(statuses: Record<string, PlanStatus>): NeedsHumanItem[] {
   const items: NeedsHumanItem[] = []
-
-  for (const session of sessions) {
-    if (session.state !== 'awaiting-input') continue
-    items.push({
-      reason: 'prompt',
-      key: `prompt/${session.sessionId}`,
-      title: session.name ?? session.repository ?? session.project ?? session.cwd,
-      why: 'waiting on a permission prompt',
-      href: null,
-      to: { name: 'agent', params: { sessionId: session.sessionId } },
-      plan: null,
-      color: null,
-    })
-  }
 
   // A plan's own nodes only: a borrowed node is the other plan's, and appears under it.
   for (const status of Object.values(statuses)) {
     for (const node of status.nodes) {
-      if (node.claimHealth === 'stalled') items.push(stalled(status, node))
       if (node.needs?.includes('go-ahead')) {
         items.push({
           reason: 'go-ahead',
@@ -157,21 +126,6 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
       (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
       a.key.localeCompare(b.key),
   )
-}
-
-function stalled(status: PlanStatus, node: NodeStatus): NeedsHumanItem {
-  return {
-    reason: 'stalled',
-    key: `stalled/${status.slug}/${node.id}`,
-    title: node.title,
-    why: node.claimHealthReason ?? `${node.claimedBy ?? 'an agent'} holds it, alive and idle`,
-    href: null,
-    to: node.claimSession
-      ? { name: 'agent', params: { sessionId: node.claimSession } }
-      : { name: 'plan', params: { slug: status.slug } },
-    plan: status.slug,
-    color: status.color,
-  }
 }
 
 function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {

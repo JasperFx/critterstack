@@ -85,7 +85,7 @@ function openItem(): void {
   const item = here.value?.item
   if (!item) return
   if (item.href) {
-    // Through globalThis, so the vitest config (`lib: []`) can check what imports this, as ResumeCommand does.
+    // Through globalThis, so the vitest config (`lib: []`) can check what imports this.
     ;(globalThis as { open?: (url: string, target: string, features: string) => unknown }).open?.(item.href, '_blank', 'noopener')
   } else if (item.to) {
     emit('close')

@@ -28,7 +28,8 @@ export interface PlanLead {
   agent: string
   since: string
   live: boolean
-  state: string | null
+  /** When the lead last called (stoat#120): it is alive while it keeps calling. Null when it has not since the server started. */
+  heardAt: string | null
 }
 
 /** The card's words for where a question waits. */

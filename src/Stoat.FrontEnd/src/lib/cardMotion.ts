@@ -4,13 +4,9 @@
  * goes next.
  */
 
-/**
- * An agent is ON this card right now: a held claim (its session running) or an observed run. A
- * stalled or orphaned claim is not, however recently it was claimed: the spinner would say the
- * opposite of what the roster knows.
- */
-export function isWorked(node: { claimHealth: string | null; status: string }): boolean {
-  return node.claimHealth === 'held' || node.status === 'running'
+/** An agent is ON this card right now: a live claim (its holder renews the lease) or an observed run. */
+export function isWorked(node: { claimedBy: string | null; status: string }): boolean {
+  return node.claimedBy !== null || node.status === 'running'
 }
 
 /**
@@ -38,16 +34,15 @@ export function nextWorked(order: readonly string[], worked: ReadonlySet<string>
 }
 
 /**
- * A failed card an agent is still on (stoat#121): its claim is held, so the session is running and the
- * failure is the agent's work in progress, not a verdict anyone else should act on. Presentation only —
- * the derived status stays `failed`, and a stalled or orphaned claim never softens it.
+ * A failed card an agent is still on (stoat#121): its claim is live, so the failure is the agent's work in progress, not a
+ * verdict anyone else should act on. Presentation only — the derived status stays `failed`.
  */
-export function isFailingInProgress(node: { claimHealth: string | null; status: string }): boolean {
-  return node.status === 'failed' && node.claimHealth === 'held'
+export function isFailingInProgress(node: { claimedBy: string | null; status: string }): boolean {
+  return node.status === 'failed' && node.claimedBy !== null
 }
 
 /** The word on the card: `failing` while an agent is still on a failed node, else the derived status. */
-export function shownStatus(node: { claimHealth: string | null; status: string }): string {
+export function shownStatus(node: { claimedBy: string | null; status: string }): string {
   return isFailingInProgress(node) ? 'failing' : node.status
 }
 
@@ -67,13 +62,13 @@ export function landingTitle(node: { landing?: { pr: number } | null }): string 
 }
 
 /** No `ready` badge on a node an agent is on: it is ready by derivation, and taken by the claim. */
-export function showsReady(node: { claimHealth: string | null; ready: boolean }): boolean {
-  return node.ready && node.claimHealth !== 'held'
+export function showsReady(node: { claimedBy: string | null; ready: boolean }): boolean {
+  return node.ready && node.claimedBy === null
 }
 
 /** The card's detail line, saying so while an agent is still on a failed node. */
 export function shownDetail(node: {
-  claimHealth: string | null
+  claimedBy: string | null
   status: string
   note?: string | null
   detail?: string | null

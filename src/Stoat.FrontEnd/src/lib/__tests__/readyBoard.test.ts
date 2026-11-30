@@ -20,8 +20,6 @@ function node(id: string, plan: string, color: string, overrides: Partial<NodeSt
     checks: null,
     claimedBy: null,
     note: null,
-    claimHealth: null,
-    claimHealthReason: null,
     claimSession: null,
     plan,
     color,

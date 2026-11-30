@@ -13,7 +13,7 @@ import { describeTally, failureChip, failureTitle, gateLiveText, isGateLive, ste
 import { isWorked, landingText, landingTitle, shownDetail, showsReady, shownStatus } from '@/lib/cardMotion'
 import { PersonIcon } from '@/lib/cardIcons'
 import { stanceIcons } from '@/lib/stances'
-import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
+import { detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
 
 /**
  * A card's progress parts (stoat#273, #246's "one card, two pages"): the head line, the title, the claim line, the detail
@@ -140,14 +140,7 @@ const answerTitle = computed(() => {
     {{ node.title }}
   </div>
   <div v-if="node.claimedBy" class="bm-node-claim">
-    <!-- A claim whose session is known goes straight to that agent's page; one with no
-         correlated session (unlinked) has nowhere to go and stays text. -->
-    <component
-      :is="node.claimSession ? 'router-link' : 'span'"
-      class="bm-node-agent"
-      :to="node.claimSession ? { name: 'agent', params: { sessionId: node.claimSession } } : undefined"
-      :title="node.claimSession ? `open the agent page for ${node.claimedBy}` : undefined"
-    >⚑ {{ node.claimedBy }}</component>
+    <span class="bm-node-agent" :title="node.claimSession ? `${node.claimedBy}, session ${node.claimSession}` : undefined">⚑ {{ node.claimedBy }}</span>
     <!-- A cloud agent (stoat#140): nothing here can see it, so the card says where it is and links its session. -->
     <component
       :is="node.claimLink ? 'a' : 'span'"
@@ -169,14 +162,6 @@ const answerTitle = computed(() => {
       :title="answerTitle"
       @click="emit('answer', node)"
     >{{ node.questionRoute === 'lead' ? '? with lead' : '? answer' }}</button>
-    <span
-      v-if="claimAlarm(node)"
-      class="bm-claim-health"
-      :class="`is-${claimAlarm(node)}`"
-      :title="node.claimHealthReason ?? ''"
-    >
-      {{ claimAlarm(node) }}
-    </span>
   </div>
   <!-- A merge that should follow an upstream PR still open (stoat#267) leads the line in amber, like a diamond: no new row. -->
   <div
@@ -408,28 +393,6 @@ a.bm-node-kind:hover {
 
 a.bm-node-agent:hover {
   text-decoration: underline;
-}
-
-.bm-claim-health {
-  margin-left: 4px;
-  padding: 0 4px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-/* The existing state grammar, not a second one: a stalled claim reads like a retry and an
-   orphaned one like a failure. */
-.bm-claim-health.is-stalled {
-  color: var(--bm-state-retrying);
-  background: var(--bm-state-retrying-bg);
-}
-
-.bm-claim-health.is-orphaned {
-  color: var(--bm-state-failed);
-  background: var(--bm-state-failed-bg);
 }
 
 .bm-node-detail {

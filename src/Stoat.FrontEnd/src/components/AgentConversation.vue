@@ -80,7 +80,6 @@ async function send(): Promise<void> {
       <section class="bm-chat-context" aria-label="The agent's context">
         <div v-if="conversation.context.claimedBy" class="bm-chat-holder">
           ⚑ {{ conversation.context.claimedBy }}
-          <router-link v-if="conversation.context.session" :to="{ name: 'agent', params: { sessionId: conversation.context.session } }">agent page</router-link>
           <a v-if="conversation.context.link" :href="conversation.context.link" target="_blank" rel="noopener">its session ↗</a>
         </div>
         <div v-if="conversation.context.note" class="bm-chat-note" data-testid="chat-note">

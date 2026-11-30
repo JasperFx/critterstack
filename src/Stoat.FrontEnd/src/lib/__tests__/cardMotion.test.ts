@@ -6,16 +6,13 @@ import { isFailingInProgress, isWorked, landingText, landingTitle, nextWorked, s
  * (the flash), and the "go to running" button's cycle. Pure, so the page only draws what this decides.
  */
 describe('isWorked', () => {
-  it('is a held claim or an observed run', () => {
-    expect(isWorked({ claimHealth: 'held', status: 'waiting' })).toBe(true)
-    expect(isWorked({ claimHealth: null, status: 'running' })).toBe(true)
+  it('is a live claim or an observed run', () => {
+    expect(isWorked({ claimedBy: 'claude', status: 'waiting' })).toBe(true)
+    expect(isWorked({ claimedBy: null, status: 'running' })).toBe(true)
   })
 
-  it('is never a claim whose agent is not there', () => {
-    // A stalled or orphaned claim is the wait-trap or a dead agent: a spinner would say the opposite.
-    expect(isWorked({ claimHealth: 'stalled', status: 'waiting' })).toBe(false)
-    expect(isWorked({ claimHealth: 'orphaned', status: 'failed' })).toBe(false)
-    expect(isWorked({ claimHealth: null, status: 'done' })).toBe(false)
+  it('is never a node nobody holds and nothing runs', () => {
+    expect(isWorked({ claimedBy: null, status: 'done' })).toBe(false)
   })
 })
 
@@ -59,7 +56,7 @@ describe('nextWorked', () => {
 })
 
 describe('a failed card an agent is still on (stoat#121)', () => {
-  const failing = { claimHealth: 'held', status: 'failed', ready: true, detail: 'step http exited 1 after 7s: error NETSDK1005' }
+  const failing = { claimedBy: 'claude' as string | null, status: 'failed', ready: true, detail: 'step http exited 1 after 7s: error NETSDK1005' }
 
   it('reads failing, says the agent is still on it, and is not offered as ready', () => {
     expect(isFailingInProgress(failing)).toBe(true)
@@ -68,26 +65,24 @@ describe('a failed card an agent is still on (stoat#121)', () => {
     expect(showsReady(failing)).toBe(false)
   })
 
-  it('never softens a failure whose agent is not there', () => {
-    // A stalled or orphaned claim, or none: the failure is the verdict, and the node is up for grabs.
-    for (const claimHealth of ['stalled', 'orphaned', 'unlinked', null]) {
-      const node = { ...failing, claimHealth }
-      expect(shownStatus(node)).toBe('failed')
-      expect(shownDetail(node)).toBe('step http exited 1 after 7s: error NETSDK1005')
-      expect(showsReady(node)).toBe(true)
-    }
+  it('never softens a failure nobody holds', () => {
+    // No live claim: the failure is the verdict, and the node is up for grabs.
+    const node = { ...failing, claimedBy: null }
+    expect(shownStatus(node)).toBe('failed')
+    expect(shownDetail(node)).toBe('step http exited 1 after 7s: error NETSDK1005')
+    expect(showsReady(node)).toBe(true)
   })
 
   it('leaves every other status as derived, and never shows ready on a node an agent holds', () => {
-    expect(shownStatus({ claimHealth: 'held', status: 'waiting' })).toBe('waiting')
-    expect(showsReady({ claimHealth: 'held', ready: true })).toBe(false)
-    expect(showsReady({ claimHealth: null, ready: false })).toBe(false)
+    expect(shownStatus({ claimedBy: 'claude', status: 'waiting' })).toBe('waiting')
+    expect(showsReady({ claimedBy: 'claude', ready: true })).toBe(false)
+    expect(showsReady({ claimedBy: null, ready: false })).toBe(false)
   })
 })
 
 describe('a done card still landing its PR (stoat#261)', () => {
   it('keeps the done pill and says the PR beside it', () => {
-    const node = { claimHealth: null, status: 'done', landing: { pr: 790 } }
+    const node = { claimedBy: null, status: 'done', landing: { pr: 790 } }
     expect(shownStatus(node)).toBe('done')
     expect(landingText(node)).toBe('landing #790')
     expect(landingTitle(node)).toContain('PR #790')

@@ -19,7 +19,6 @@ export interface PageDocs {
 
 const pages: Array<{ prefix: string; title: string; path: string }> = [
   { prefix: '/plans', title: 'Plans and nodes', path: 'guide/plans' },
-  { prefix: '/agents', title: 'Watching the agents work', path: 'guide/people#watching-the-agents-work' },
   { prefix: '/repositories', title: 'Repositories', path: 'reference/mcp-tools#repositories' },
   { prefix: '/memories', title: 'Memories', path: 'reference/mcp-tools#memory' },
   { prefix: '/event-model', title: 'The Event Model', path: 'guide/event-model' },
