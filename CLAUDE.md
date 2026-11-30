@@ -155,7 +155,7 @@ fails the build when two specs end up with one identity.
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
   wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does. The critterstack app
   references Bobcat.Ui alone (the composed console). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
-  with Bobcat 1.2.3, JasperFx 3.19.1, Fisher 2.0.0-rc.3).
+  with Bobcat 1.2.4, JasperFx 3.19.1, Fisher 2.0.0-rc.3).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
   before Bobcat shipped a projected store vocabulary. It diffs one named stream where `StoatSpec`
@@ -386,16 +386,13 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   over `Models()`), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
   (`Coordination/EventModel/ModelWarnings.cs`), the halves. Do not reach into Bobcat.Ui's internals: a missing member
   is a Bobcat issue.
-- ⚠️ **`RunRows` is a stopgap** (`Coordination/Runs/RunRows.cs`, `RunRowsFeed.cs`): Bobcat.Ui 1.2.3's projections keep no
-  `ScenarioProjection.ParentSpecId` / `Lifecycle` and no `RunProjection.AcceptanceFailing` / `DroppedEvents`, which
-  theory-row folding (slice evidence, `slice_coverage`, `failing_spec`, gate failures) and the acceptance count need.
-  `RunRowsIngestTap` reads each `POST /api/ingest` body with Bobcat.Ui's public wire records and rewinds it;
-  `RunRowsReplay` rebuilds from `ReadArchive` at start and forgets a run the console let go. Delete both once Bobcat.Ui
-  keeps the fields. `SpecOutcomes.Group` takes the parent lookup for that reason.
-- **Not served any more**: `DELETE /api/event-model/{source}` (Bobcat.Ui's store has no public removal), a half's own
-  slice count, `GET /api/ingest/skipped` and the tolerant ingest receipt (Bobcat.Ui's ingest is strict: an unknown
-  event kind is a 400 for the batch), and on `/api/runs[/{id}]` the fork's `acceptanceFailing`, `droppedEvents`,
-  `parents` and a scenario's `parentSpecId` / `lifecycle` (`list_runs` and the other MCP tools still say them).
+- **Theory rows and acceptance counts are the projection's** since Bobcat.Ui 1.2.4 (bobcat#878):
+  `ScenarioProjection.ParentSpecId` / `Lifecycle`, `RunProjection.AcceptanceFailing` / `DroppedEvents`. `SpecOutcomes.Group`
+  folds rows under `ParentSpecId`; `SpecOutcomes.AcceptanceFailingCount` is the publisher's count, else the scenarios
+  seen. (At 1.2.3 a stopgap, `RunRows`, kept them from the ingest stream; it is gone.)
+- **Not served any more**: `GET /api/ingest/skipped` and the tolerant ingest receipt (Bobcat.Ui's ingest is strict: an
+  unknown event kind is a 400 for the batch), and on `/api/runs/{id}` the fork's `parents` (`run_status` still lists
+  them). Removing a half is Bobcat.Ui's own `DELETE /api/event-model/{source}?name=` now.
 - **The SPA's wire types** (`src/messages/monitor-events.ts`) are generated from Bobcat.Ui's records by
   `Stoat.Tests/Contracts/TypeScriptContracts.cs`; `TypeScriptContractTests` fails on drift and
   `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/Stoat.Tests/ -f net10.0 --filter-class "*TypeScriptContractTests"`
@@ -963,8 +960,7 @@ Bobcat adds arrives with the pin; the hand-kept C# mirror (`Contracts/MonitorEve
 reading of the outcome words. `AcceptanceFailing` is an Acceptance spec not yet passing: neither green nor a failure.
 A run gate reads the EXIT CODE, so a run whose only non-passing specs are these is done, and its detail says
 `acceptance: failing N`; a SLICE bound to one stays `waiting` (not built yet), never `failed`. Exports call it skipped.
-A theory / `[TestCase]` / `[DataRow]` row is its own spec naming its method in `ParentSpecId` (kept by `RunRows`, since
-Bobcat.Ui's projection drops it); everything that joins on an
+A theory / `[TestCase]` / `[DataRow]` row is its own spec naming its method in `ParentSpecId`; everything that joins on an
 identity (slice gates through `SpecEvidenceCache.VerdictFor`, `slice_coverage`, the Event Model page) folds the rows:
 failed when any row failed, green only when every row passed, each row picked by the #29 tag rules first. A verdict
 recorded under the method before it had rows counts until the rows are newer. ⚠️ Rows group by `ParentSpecId` ONLY,
@@ -1267,8 +1263,9 @@ its model is flagged, with a banner. ⚠️ A FLAG, never a drop (`a_stale_half_
 pushed far less often than the spec halves. A merged half from another repository than the newest half, or another root
 of the same one (`repository` resolved from `root` through `IRepositoryIdentity` when only the root came), is flagged in
 the same `Stale` reason. ⚠️ Judged only on what BOTH pushes said: a half naming no provenance, or a newest half naming
-none, is never flagged by it. ⚠️ Since #5 a person cannot remove a half (`DELETE /api/event-model/{source}` is gone: the
-store has no public removal) and a half carries no slice count of its own (the store counts a model's slices merged).
+none, is never flagged by it. Each half carries its own slice count (`EventModelSourceSummary.Slices`), and a person removes
+one through Bobcat.Ui's `DELETE /api/event-model/{source}?name={model}` (the drawer sends the model: one source may push
+halves of several models); its next push brings it back.
 
 ### The Event Model tools' warnings
 

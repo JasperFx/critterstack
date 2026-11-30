@@ -72,7 +72,8 @@ Each producer pushes its own **half** of the model, and every half naming the sa
 canvas. A half stays until its producer pushes it again, so an old build's half (a renamed spec assembly, a host
 export from last month) can keep merging into today's model.
 
-**N halves** on the canvas lists them: the source, the model it names, when it was last pushed and from where. A half not pushed for a week while another half of the same model was is flagged, and a
+**N halves** on the canvas lists them: the source, the model it names, when it was last pushed, from where, and how
+many slices it carries. A half not pushed for a week while another half of the same model was is flagged, and a
 banner names it. The threshold is `CritterStack:EventModelStaleAfterDays` (default 7).
 
 A half is also flagged when it was pushed from **another repository or checkout** than the newest half: an old
@@ -82,8 +83,8 @@ optional `root`, `repository` and `branch` query parameters on the push
 checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way.
 
 A flagged half is **still merged**. A host export is often pushed far less often than the spec halves and is
-still the most authoritative half there is, so dropping a half is never automatic. A half leaves the model when its
-producer pushes again without it; the run console's store (Bobcat's) has no way to remove one by hand.
+still the most authoritative half there is, so dropping a half is never automatic. **Remove** takes one out
+(`DELETE /api/event-model/{source}?name={model}`), and its producer's next push brings it back.
 
 ## What the canvas draws
 

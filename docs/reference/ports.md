@@ -22,7 +22,7 @@ everything critterstack adds, so the two never run side by side:
 - **`bobcat ui` started first**: critterstack says what holds 5525 and stops, leaving it running:
 
   ```text
-  http://localhost:5525 is taken: `bobcat ui` 1.2.3 is listening there. critterstack serves its pages, its API and
+  http://localhost:5525 is taken: `bobcat ui` 1.2.4 is listening there. critterstack serves its pages, its API and
   the run console on http://localhost:5525, the address every Bobcat publisher sends to, so it did not start.
   Nothing was stopped. ...
   ```
@@ -53,6 +53,7 @@ Bobcat's publisher, its runners and the `bobcat` CLI rely on their shapes.
 | `GET /api/retention` | The retention settings in force. |
 | `GET /api/event-model`, `GET /api/event-models` | The merged Event Model (`?name=` for one model), and every model held with its sources. |
 | `PUT /api/event-model[/{source}]` | A push. **Names its source and replaces only that source.** Optional `root`, `repository` and `branch` say where it came from. |
+| `DELETE /api/event-model/{source}` | A person removes one half (`?name=` for a model other than the current one). Its producer's next push brings it back. |
 | `GET\|POST /api/runners…` | The resident runners and their commands. |
 | `GET\|POST /api/build-status` | A build's status, for the console's status line. |
 | `GET /api/agent/…` | The queries the `bobcat` CLI reads. |
@@ -62,7 +63,7 @@ Bobcat's publisher, its runners and the `bobcat` CLI rely on their shapes.
 
 | Route | |
 |---|---|
-| `GET /api/event-model/halves` | Each producer's half of each model: when it was pushed, from where, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model, or pushed from another repository or checkout). A flag, never a drop. |
+| `GET /api/event-model/halves` | Each producer's half of each model: when it was pushed, from where, how many slices it carries, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model, or pushed from another repository or checkout). A flag, never a drop. |
 | `PUT /api/event-model-warnings[/{source}]` | What `wolverine scaffold --json` or `bobcat import-event-model --json` could not decide; `critterstack warnings push` sends it. A push replaces its source's warnings. `GET` reads them all. |
 | `POST /api/event-model-warnings/dismissals` · `DELETE …/dismissals/{key}` | A person's dismissal of one warning, and taking it back. A push that no longer reports the warning drops its dismissal. |
 | `GET /api/about` | The version, and where the docs and release notes are. See [Version](/reference/rest-api#version). |
