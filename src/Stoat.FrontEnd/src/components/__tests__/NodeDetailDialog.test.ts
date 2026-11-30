@@ -20,7 +20,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
     id: 'fix', kind: 'issue', title: 'Send the outbox inline', status: 'claimed', ready: true, ref: 'JasperFx/wolverine#5030',
     detail: null, observedTitle: null, assignees: null, openPrs: [5044], observedAt: null, dependsOn: [], runId: null,
     checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimHealth: 'held', claimHealthReason: null, claimSession: 'sess-1',
-    approvedForAgents: null, approvable: true, expeditable: true, merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
+    approvedForAgents: null, approvable: true, merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
     unblocks: 2, unblocksPlans: ['release'], ...overrides,
   }
 }

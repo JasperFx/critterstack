@@ -572,28 +572,28 @@ public static partial class PlanParser
 
         if (raw.Model is not null)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'model' is for the nodes an agent works (issue, slice, test-run-gate, review)");
+            if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'model' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else ValidateModel(raw.Model, where, errors);
         }
 
         if (raw.Assignee is { } assignee && kind != PlanNodeKind.Person)
         {
             if (assignee != Plans.PersonNode.Assignee) errors.Add($"{where}: assignee '{assignee}' is not one of: {Plans.PersonNode.Assignee}");
-            else if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'assignee' is for the nodes an agent works (issue, slice, test-run-gate, review)");
+            else if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'assignee' is for the nodes an agent works (issue, slice, test-run-gate, review)");
         }
 
         if (raw.Exclusive is { } exclusive)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'exclusive' is for the nodes an agent works (issue, slice, test-run-gate, review)");
+            if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'exclusive' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else if (exclusive != ExclusiveScope.Machine) errors.Add($"{where}: exclusive '{exclusive}' is not one of: {ExclusiveScope.Machine}");
         }
 
-        if (raw.Skills is { Count: > 0 } && !Plans.CloudAgent.Takes(kind))
+        if (raw.Skills is { Count: > 0 } && !Plans.NodeLaunches.Takes(kind))
             errors.Add($"{where}: 'skills' is for the nodes an agent works (issue, slice, test-run-gate, review)");
 
         if (raw.Agent is { } agent)
         {
-            if (!Plans.CloudAgent.Takes(kind)) errors.Add($"{where}: 'agent' is for the nodes an agent works (issue, slice, test-run-gate, review)");
+            if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'agent' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else if (agent != AgentPlacement.Cloud) errors.Add($"{where}: agent '{agent}' is not one of: {AgentPlacement.Cloud}");
         }
 
@@ -625,11 +625,11 @@ public static partial class PlanParser
             Brief = NormalizeBrief(raw.Brief),
             Reverify = kind == PlanNodeKind.TestRunGate && raw.Reverify == ReverifyPolicy.OnBranchChange ? ReverifyPolicy.OnBranchChange : null,
             Uses = (raw.Uses ?? []).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().Order(StringComparer.Ordinal).ToList(),
-            Agent = Plans.CloudAgent.Takes(kind) && raw.Agent == AgentPlacement.Cloud ? AgentPlacement.Cloud : null,
-            Model = Plans.CloudAgent.Takes(kind) ? blankToNull(raw.Model)?.Trim() : null,
-            Skills = Plans.CloudAgent.Takes(kind) ? SkillsFrom(raw.Skills, errors) : [],
-            Assignee = Plans.CloudAgent.Takes(kind) ? blankToNull(raw.Assignee)?.Trim() : null,
-            Exclusive = Plans.CloudAgent.Takes(kind) && raw.Exclusive == ExclusiveScope.Machine ? ExclusiveScope.Machine : null,
+            Agent = Plans.NodeLaunches.Takes(kind) && raw.Agent == AgentPlacement.Cloud ? AgentPlacement.Cloud : null,
+            Model = Plans.NodeLaunches.Takes(kind) ? blankToNull(raw.Model)?.Trim() : null,
+            Skills = Plans.NodeLaunches.Takes(kind) ? SkillsFrom(raw.Skills, errors) : [],
+            Assignee = Plans.NodeLaunches.Takes(kind) ? blankToNull(raw.Assignee)?.Trim() : null,
+            Exclusive = Plans.NodeLaunches.Takes(kind) && raw.Exclusive == ExclusiveScope.Machine ? ExclusiveScope.Machine : null,
             DependsOn = raw.DependsOn ?? []
         };
     }

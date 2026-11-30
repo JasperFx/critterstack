@@ -24,20 +24,14 @@ public record LinkPrRequest(int Number, string? Repo = null, string? Url = null,
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>stoat#193: whether agents may create the plan's issues, and who said.</summary>
-public record RealizeIssuesRequest(bool On, string? By = null);
-
-/// <summary>stoat#193: the issue created for a node.</summary>
-public record RealizeRequest(int Issue, string? By = null);
-
 /// <summary>stoat#68: who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
 public record NodeApprovalRequest(string? By);
 
 /// <summary>stoat#127: a column's "approve all" — the nodes a person confirmed, and who.</summary>
 public record NodesApprovalRequest(IReadOnlyList<string>? Nodes, string? By);
 
-/// <summary>stoat#131: who is asking for a node to run next. A person, not an agent.</summary>
-public record NodeExpediteRequest(string? By);
+/// <summary>Who, a person, is making a decision on a node: accepting partial work, marking their node done.</summary>
+public record PersonRequest(string? By);
 
 /// <summary>The pin-bump PR a consume node rides (stoat#226).</summary>
 public record BumpPrRequest(string Repo, int Number, string Url, string? By);
@@ -50,8 +44,6 @@ public record NodesApprovalResult(IReadOnlyList<string> Approved, IReadOnlyList<
 
 /// <summary>How a node's PR lands: <c>manual-review</c> or <c>merge-on-green</c>.</summary>
 public record NodeMergePolicyRequest(string Merge, string? By);
-
-public record NodeMachineUseRequest(bool? Heavy, bool? Exclusive, string? By);
 
 /// <summary>stoat#55: the holder's steps, each { id, title, gate?, runTag? }.</summary>
 public record DeclareNodeStepsRequest(string Agent, IReadOnlyList<ClaimStepSpec> Steps);
@@ -303,7 +295,7 @@ public static class ClaimEndpoints
             var node = plan.Document!.FindNode(id);
             if (node is null || !views.TryGetValue(id, out var view)) errors.Add($"plan '{slug}' has no node '{id}'");
             else if (!GoAhead.Takes(node.Kind)) errors.Add(GoAhead.Refusal(node));
-            else if (GoAhead.WhyNot(node, view, plan.Document?.RealizeIssues == true) is { } why) skipped.Add(new SkippedApproval(id, why));
+            else if (GoAhead.WhyNot(node, view) is { } why) skipped.Add(new SkippedApproval(id, why));
             else approve.Add(id);
         }
 
@@ -331,41 +323,11 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person asks for a node to be taken next (stoat#131): ahead of every other ready node, whatever its
-    /// leverage. People only, like the go-ahead and the merge pill: an agent that could expedite
-    /// its own node would jump the queue a person is ordering, so over MCP only the plan's live lead relays it (stoat#244).
-    /// </summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/expedite")]
-    public static async Task<IResult> ExpediteOne(
-        string slug, string id, NodeExpediteRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new ExpediteNode(slug, id, request.By ?? "stoat-ui"), ct));
-    }
-
-    /// <summary>
-    /// A person lets agents create the issue for an approved unbound node, or stops them (stoat#193). A person's, relayed over MCP only by the
-    /// plan's live lead (stoat#244): creating an issue is an action in what may be a public repository.
-    /// </summary>
-    [WolverinePut("/api/plans/{slug}/realize-issues")]
-    public static async Task<IResult> SetRealize(string slug, RealizeIssuesRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new SetRealizeIssues(slug, request.On, request.By ?? "stoat-ui"), ct));
-    }
-
-    /// <summary>Whoever created an approved unbound node's issue binds it (stoat#193), keeping the go-ahead. Refused unless a person turned
-    /// the plan's realize-issues on.</summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/realize")]
-    public static async Task<IResult> Realize(string slug, string id, RealizeRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new RealizeNode(slug, id, request.Issue, request.By ?? "agent"), ct));
-    }
-
-    /// <summary>
     /// A person accepts a node's partial work as enough (stoat#200): it counts as done, its dependents go on, and what was left out stays
     /// said. A person's, relayed over MCP only by the plan's live lead (stoat#244): a worker able to accept its own partial is no check at all.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-partial")]
-    public static async Task<IResult> AcceptPartial(string slug, string id, NodeExpediteRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<IResult> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "stoat-ui"), ct));
     }
@@ -383,7 +345,7 @@ public static class ClaimEndpoints
     /// every other node is done by what was observed, and an asserted done there would break that.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/done")]
-    public static async Task<IResult> MarkDone(string slug, string id, NodeExpediteRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<IResult> MarkDone(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone(slug, id, request.By ?? "stoat-ui"), ct));
     }
@@ -396,33 +358,6 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// A person marks a node for a cloud agent (stoat#140): no session on this machine should take it. A person's,
-    /// like the expedite, relayed over MCP only by the plan's live lead (stoat#244); a plan can also declare it with <c>agent: cloud</c>.
-    /// </summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/cloud")]
-    public static async Task<IResult> MarkForCloud(
-        string slug, string id, NodeExpediteRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeForCloud(slug, id, request.By ?? "stoat-ui"), ct));
-    }
-
-    /// <summary>Take a cloud mark back (stoat#140). <c>?by=</c> names who.</summary>
-    [WolverineDelete("/api/plans/{slug}/nodes/{id}/cloud")]
-    public static async Task<IResult> WithdrawCloudMarkOne(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawCloudMark(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui"), request.HttpContext.RequestAborted));
-    }
-
-    /// <summary>Take an expedite back (stoat#131). <c>?by=</c> names who.</summary>
-    [WolverineDelete("/api/plans/{slug}/nodes/{id}/expedite")]
-    public static async Task<IResult> WithdrawExpediteOne(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawExpedite(slug, id, request.Query["by"].FirstOrDefault() ?? "stoat-ui"), request.HttpContext.RequestAborted));
-    }
-
-    /// <summary>
     /// Set how an issue or pr node's PR lands, from the card's pill. A person's, like the go-ahead (the lead relays it, stoat#244): an
     /// agent that could switch its own PR to merge-on-green would skip the review it is waiting for.
     /// Plan authoring (<c>change_plan_node</c>) can still set it when a plan is written.
@@ -432,18 +367,6 @@ public static class ClaimEndpoints
         string slug, string id, NodeMergePolicyRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(slug, id, request.Merge, request.By ?? "stoat-ui"), ct));
-    }
-
-    /// <summary>
-    /// Mark a node heavy (one at a time on the machine, stoat#191) or exclusive (the machine to itself, stoat#221) from its card (stoat#236),
-    /// keeping its go-ahead. Plan authoring (<c>change_plan_node</c>) still sets both when a plan is written; the lead relays a person's toggle (stoat#244).
-    /// </summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/machine-use")]
-    public static async Task<IResult> SetMachineUse(
-        string slug, string id, NodeMachineUseRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new SetNodeMachineUse(slug, id, request.Heavy, request.Exclusive, request.By ?? "stoat-ui"), ct));
     }
 
     /// <summary>Take the go-ahead back: the loop stops offering the node. <c>?by=</c> names who.</summary>

@@ -173,7 +173,7 @@ async function refreshAfter(work: () => Promise<{ ok: true } | { ok: false; reas
   }
 }
 
-function control(route: 'approve' | 'expedite' | 'merge' | 'allow-asserted' | 'reverify', method: 'POST' | 'DELETE', body?: object) {
+function control(route: 'approve' | 'merge' | 'allow-asserted' | 'reverify', method: 'POST' | 'DELETE', body?: object) {
   return refreshAfter(() => nodeControl(props.slug, props.nodeId, route, method, currentActor(), body))
 }
 
@@ -193,10 +193,6 @@ function approve(): Promise<void> {
 async function withdraw(): Promise<void> {
   if (!(await confirmed(`The agent loop stops offering '${props.nodeId}'. An agent already on it is not stopped.`, 'Withdraw the go-ahead?', 'Withdraw'))) return
   await control('approve', 'DELETE')
-}
-
-function toggleExpedite(): Promise<void> {
-  return node.value?.expedited ? control('expedite', 'DELETE') : control('expedite', 'POST', { by: currentActor() })
 }
 
 async function toggleMerge(): Promise<void> {
@@ -292,9 +288,6 @@ async function answer(): Promise<void> {
           <el-button v-if="node.approvedForAgents" size="small" :disabled="busy" class="bm-nd-withdraw" title="Withdraw the go-ahead" @click="withdraw">✓ agents (withdraw)</el-button>
           <el-button v-else size="small" type="primary" :disabled="busy" class="bm-nd-approve" title="Give the go-ahead" @click="approve">approve for agents</el-button>
         </template>
-        <el-button v-if="node.expedited || node.expeditable" size="small" :disabled="busy" class="bm-nd-expedite" title="Expedite" @click="toggleExpedite">
-          {{ node.expedited ? `⇡ expedited by ${node.expedited.by} (take back)` : '⇡ expedite' }}
-        </el-button>
         <el-button v-if="hasMergePolicy" size="small" :disabled="busy" class="bm-nd-merge" title="Merge policy" @click="toggleMerge">
           {{ mergePolicyIcon(node.merge) }} {{ node.merge === 'merge-on-green' ? 'merge on green' : 'manual review' }}
         </el-button>

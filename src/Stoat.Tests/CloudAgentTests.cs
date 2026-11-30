@@ -9,9 +9,8 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// stoat#140: a node kept for a cloud agent. A person's mark (or the plan's own <c>agent: cloud</c>), a runner that never
-/// takes a local slot for it and hands it to a cloud launcher when it has one, and a claim that says where its holder runs.
-/// Each test refuses one way it could quietly be wrong.
+/// stoat#140: a node the plan keeps for a cloud agent (its own <c>agent: cloud</c>), and a claim that says where its holder
+/// runs. Each test refuses one way it could quietly be wrong.
 /// </summary>
 public class CloudAgentTests : IAsyncLifetime
 {
@@ -53,79 +52,29 @@ public class CloudAgentTests : IAsyncLifetime
 
     private async Task seed() => (await send(new ImportPlan("fanout", Document, "seed"))).Succeeded.ShouldBeTrue();
 
-    // ------------------------------------------------------------------- the mark
+    // ------------------------------------------------------------------- the plan's word
 
     [Fact]
-    public async Task a_person_marks_a_node_for_the_cloud_and_the_status_says_who()
-    {
-        await seed();
-
-        (await send(new MarkNodeForCloud("fanout", "polecat-tests", "jeremy"))).EventsAppended.ShouldBe(1);
-        (await send(new MarkNodeForCloud("fanout", "polecat-tests", "jeremy"))).EventsAppended.ShouldBe(0);
-        var marked = (await node("polecat-tests")).Cloud.ShouldNotBeNull();
-        marked.By.ShouldBe("jeremy");
-        marked.Declared.ShouldBeFalse();
-
-        (await send(new WithdrawCloudMark("fanout", "polecat-tests", "jeremy"))).EventsAppended.ShouldBe(1);
-        (await node("polecat-tests")).Cloud.ShouldBeNull();
-        (await node("polecat-tests")).CloudMarkable.ShouldBeTrue();
-    }
-
-    [Fact]
-    public async Task only_a_node_an_agent_works_can_be_marked_for_the_cloud()
-    {
-        await seed();
-
-        var refused = await send(new MarkNodeForCloud("fanout", "ship", "jeremy"));
-
-        refused.Succeeded.ShouldBeFalse();
-        refused.Errors.Single().ShouldContain("only the nodes an agent works");
-        (await node("ship")).CloudMarkable.ShouldBeFalse();
-    }
-
-    [Fact]
-    public async Task a_plans_own_agent_cloud_is_a_mark_a_person_cannot_take_back_without_editing_the_node()
+    public async Task only_the_plans_own_agent_cloud_keeps_a_node_for_a_cloud_agent()
     {
         await seed();
 
         var declared = (await node("weasel-tests")).Cloud.ShouldNotBeNull();
         declared.Declared.ShouldBeTrue();
         declared.By.ShouldBe("plan");
+        (await node("weasel-tests")).Launch.ShouldBeNull();
 
-        var refused = await send(new WithdrawCloudMark("fanout", "weasel-tests", "jeremy"));
-        refused.Succeeded.ShouldBeFalse();
-        refused.Errors.Single().ShouldContain("edit the node");
-        (await node("weasel-tests")).Cloud.ShouldNotBeNull();
+        (await node("polecat-tests")).Cloud.ShouldBeNull();
     }
 
     [Fact]
-    public async Task the_export_carries_the_plans_agent_cloud_and_never_a_persons_mark()
+    public async Task the_export_carries_the_plans_agent_cloud_and_imports_back_as_no_change()
     {
         await seed();
-        await send(new MarkNodeForCloud("fanout", "polecat-tests", "jeremy"));
 
         var yaml = PlanParser.Export((await _host.Plans.LoadAsync(ct)).Find("fanout")!.Document!);
-        yaml.ShouldContain("agent: cloud");
         yaml.Split("agent: cloud").Length.ShouldBe(2);
-        yaml.ShouldNotContain("jeremy");
         (await send(new ImportPlan("fanout", yaml, "file"))).EventsAppended.ShouldBe(0);
-
-        (await node("polecat-tests")).Cloud.ShouldNotBeNull().By.ShouldBe("jeremy");
-    }
-
-    [Fact]
-    public async Task a_mark_survives_a_change_to_the_node_but_not_binding_it_to_other_work()
-    {
-        await seed();
-        await send(new MarkNodeForCloud("fanout", "polecat-tests", "jeremy"));
-
-        (await send(new ChangePlanNode("fanout",
-            new NodeSpec { Id = "polecat-tests", Kind = "issue", Repo = "bobcat", Issue = 565, Title = "Polecat suite", DependsOn = [] },
-            "jeremy"))).EventsAppended.ShouldBeGreaterThan(0);
-        (await node("polecat-tests")).Cloud.ShouldNotBeNull();
-
-        await send(new BindPlanNode("fanout", "polecat-tests", "JasperFx/bobcat", 999, null, "agent"));
-        (await node("polecat-tests")).Cloud.ShouldBeNull();
     }
 
     // ------------------------------------------------------------------- the claim
@@ -153,7 +102,7 @@ public class CloudAgentTests : IAsyncLifetime
 
 }
 
-/// <summary>stoat#140's rules that need no host: the YAML word, the placement, the runner's decisions and its prompt.
+/// <summary>stoat#140's rules that need no host: the YAML word and the placement.
 /// Apart from <see cref="CloudAgentTests"/> so they boot no host each (every host-backed test boots one).</summary>
 public class CloudAgentRuleTests
 {
@@ -179,15 +128,6 @@ public class CloudAgentRuleTests
 
         nodes["weasel-tests"].Status.ShouldBe("done");
         nodes["weasel-tests"].Cloud.ShouldBeNull();
-        nodes["weasel-tests"].CloudMarkable.ShouldBeFalse();
-    }
-
-    [Fact]
-    public void a_worker_can_never_send_its_own_node_to_the_cloud()
-    {
-        // A worker that could send itself to the cloud would take the runner's slot decision out of a person's hands: the mark's
-        // only MCP twin is the plan's live lead relaying a person's (stoat#244).
-        RelayedControls.OnlyTheLeadRelays(x => x.Contains("cloud")).ShouldBe(["mark_for_cloud"]);
     }
 
     [Fact]
@@ -199,6 +139,4 @@ public class CloudAgentRuleTests
         ClaimPlacement.Problem(null, "javascript:alert(1)").ShouldNotBeNull();
         ClaimPlacement.Problem(null, "/relative").ShouldNotBeNull();
     }
-    // ------------------------------------------------------------------- the runner
-
 }

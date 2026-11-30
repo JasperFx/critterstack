@@ -276,20 +276,12 @@ export interface NodeStatus {
   /** A person could give this node its go-ahead now (stoat#127): a bound issue, not done, not yet approved. The
    * server's rule, stamped beside approvedForAgents; what a column's "approve all" picks. */
   approvable?: boolean
-  /** A person asked for this node to run next (stoat#131): it comes first among the ready nodes. Null
-   * once the node is done. */
-  expedited?: { by: string; at: string } | null
-  /** A person could expedite this node (stoat#131): a kind an agent works, not done. The server's rule. */
-  expeditable?: boolean
-  /** Uses `heavy` (stoat#191): one heavy node at a time on the machine. The card's toggle (stoat#236). */
+  /** Uses `heavy` (stoat#191): one heavy node at a time on the machine. Marked on the card. */
   heavy?: boolean
-  /** Keeps the machine to itself while it runs (stoat#221). The card's toggle (stoat#236). */
+  /** Keeps the machine to itself while it runs (stoat#221). Marked on the card. */
   exclusive?: boolean
-  /** Kept for a cloud agent (stoat#140): a person's mark, or the plan's own `agent: cloud` (`declared`, by 'plan'). Null
-   * once the node is done. */
+  /** Kept for a cloud agent (stoat#140): the plan's own `agent: cloud` (`declared`, by 'plan'). Null once the node is done. */
   cloud?: { by: string; at: string | null; declared: boolean } | null
-  /** A person could mark this node for a cloud agent (stoat#140): a kind an agent works, not done. */
-  cloudMarkable?: boolean
   /** `cloud` when the claim's holder is a cloud agent (stoat#140): no probe here sees it, so its lease is its health. */
   claimWhere?: string | null
   /** Where a person watches the claim's holder: a cloud session's page (stoat#140). */
@@ -391,8 +383,6 @@ export interface PlanStatus {
   ready: string[]
   /** Nodes owned by other plans that this plan's nodes depend on — drawn as ghost cards. */
   borrowed: NodeStatus[]
-  /** A person lets agents create the issue for an approved unbound node of this plan (stoat#193). */
-  realizeIssues?: boolean
   /** What the plan needs from a person, grouped by action (stoat#196); null when it needs nothing. */
   needs?: PlanNeeds | null
   /** Every repository the plan's cards name, upstream first (stoat#240): the order of the bands. */

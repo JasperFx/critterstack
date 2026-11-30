@@ -265,25 +265,15 @@ public record NodeStatusView(
     /// (<see cref="Plans.GoAhead.WhyNot"/>). What the plan page's "approve all" in a column picks.</summary>
     public bool Approvable { get; init; }
 
-    /// <summary>A person asked for this node to be taken next (stoat#131): who and when, or null. Whoever works the plan takes an
-    /// expedited node ahead of every other. Null once the node is done.</summary>
-    public Plans.AgentApproval? Expedited { get; init; }
-
-    /// <summary>A person could expedite this node (stoat#131): a kind an agent works, not done.</summary>
-    public bool Expeditable { get; init; }
-
-    /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/> (stoat#191): one heavy node at a time on the machine. The card's toggle (stoat#236).</summary>
+    /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/> (stoat#191): one heavy node at a time on the machine. Shown on the card.</summary>
     public bool Heavy { get; init; }
 
-    /// <summary>The node keeps the machine to itself while it runs (stoat#221, <c>exclusive: machine</c>). The card's toggle (stoat#236).</summary>
+    /// <summary>The node keeps the machine to itself while it runs (stoat#221, <c>exclusive: machine</c>). Shown on the card.</summary>
     public bool Exclusive { get; init; }
 
-    /// <summary>The node is kept for a cloud agent (stoat#140): a person's mark, or the plan's own <c>agent: cloud</c>.
+    /// <summary>The node is kept for a cloud agent (stoat#140): the plan's own <c>agent: cloud</c>.
     /// No session on this machine should take it. Null once the node is done.</summary>
     public Plans.CloudMark? Cloud { get; init; }
-
-    /// <summary>A person could mark this node for a cloud agent (stoat#140): a kind an agent works, not done.</summary>
-    public bool CloudMarkable { get; init; }
 
     /// <summary><c>cloud</c> when the claim's holder is a cloud agent (stoat#140), which no probe here can see: its
     /// health is its lease. Null for a local holder or no claim.</summary>
@@ -404,9 +394,6 @@ public record PlanStatusView(
     /// <summary>The resources the whole machine shares (stoat#191), each with its capacity and who holds it: the same on every plan, since they hold
     /// across plans. Null when no active plan uses one.</summary>
     public IReadOnlyList<Claims.MachineResourceView>? MachineResources { get; init; }
-
-    /// <summary>A person lets agents create the issue for an approved unbound node of this plan (stoat#193).</summary>
-    public bool RealizeIssues { get; init; }
 
     /// <summary>What the plan needs from a person, grouped by action (stoat#196), or null when it needs nothing.</summary>
     public Plans.PlanNeedsView? Needs { get; init; }
@@ -649,24 +636,21 @@ public static class PlanStatus
                         && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);
-            // The go-ahead and the expedite are stamped HERE and nowhere else (stoat#127): every read of a node —
+            // The go-ahead is stamped HERE and nowhere else (stoat#127): every read of a node —
             // plan_status, next_ready_nodes, /api/plans/ready, the page — reads these fields.
             view = view with
             {
                 ApprovedForAgents = Plans.GoAhead.Of(plan.Document!, node.Id),
-                Expedited = Plans.Expedite.Of(plan.Document!, node.Id, view.Status),
-                Cloud = Plans.CloudAgent.Of(plan.Document!, node, view.Status),
+                Cloud = Plans.CloudAgent.Of(node, view.Status),
             };
             var ciOff = node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && repositoryOf[plan.Slug][node.Id] is { } ciRepository
                 ? Repositories.CiOffView.Of(stores.Repositories.Find(ciRepository))
                 : null;
             var stamped = view with
             {
-                Approvable = Plans.GoAhead.WhyNot(node, view, plan.Document!.RealizeIssues) is null,
-                Expeditable = Plans.Expedite.Takes(node.Kind) && view.Status != "done",
+                Approvable = Plans.GoAhead.WhyNot(node, view) is null,
                 Heavy = node.Uses.Contains(Claims.MachineResources.Heavy),
                 Exclusive = node.Exclusive == ExclusiveScope.Machine,
-                CloudMarkable = Plans.CloudAgent.Takes(node.Kind) && view.Status != "done",
                 AssertionsAllowed = plan.Document!.AssertionsAllowed.GetValueOrDefault(node.Id),
                 PersonNote = plan.Document!.Notes.LastOrDefault(x => x.NodeId == node.Id),
                 Unmet = node.DependsOn.Where(d => !doneKeys.Contains(PlanRefs.Resolve(plan.Slug, d))).ToArray() is { Length: > 0 } unmet ? unmet : null,
@@ -687,11 +671,11 @@ public static class PlanStatus
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
-            // Read last, over everything stamped above: the claim, the go-ahead and the cloud mark (stoat#176).
+            // Read last, over everything stamped above: the claim, the go-ahead and the plan's agent: cloud (stoat#176).
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a go-ahead is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
             // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need (stoat#210).
-            views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched, plan.Document!.RealizeIssues) };
+            views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched) };
         }
 
         foreach (var plan in plans) versionSkew(plan, views, stores);
@@ -779,8 +763,7 @@ public static class PlanStatus
                 Live = own.Any(x => x.ClaimHealth == Sessions.ClaimHealth.Held),
                 Lead = Leads.QuestionRouting.View(document.Lead, stores.Sessions),
                 RepositoryOrder = repositoryOrder,
-                Needs = Plans.PlanNeeds.For(own, document.RealizeIssues),
-                RealizeIssues = document.RealizeIssues,
+                Needs = Plans.PlanNeeds.For(own),
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
                     ? stores.GitHubProblem
                     : null,
@@ -810,7 +793,7 @@ public static class PlanStatus
         foreach (var (key, warnings) in VersionSkew.For(consumes, publishes))
         {
             var view = views[key] with { VersionSkew = warnings };
-            views[key] = view with { Needs = Plans.PlanNeeds.Of(view, document.RealizeIssues) };
+            views[key] = view with { Needs = Plans.PlanNeeds.Of(view) };
         }
     }
 

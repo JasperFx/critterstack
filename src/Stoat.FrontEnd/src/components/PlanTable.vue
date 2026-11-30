@@ -189,7 +189,6 @@ const clearTitle = 'Clear the selection'
                 <NodeKindIcon :kind="node(id).kind" />
                 <span v-if="borrowed(id)" class="bm-table-owner">{{ node(id).plan }} /</span>
                 {{ node(id).id }}
-                <span v-if="node(id).expedited" class="bm-table-flag" :title="`expedited by ${node(id).expedited!.by}`">⇡</span>
               </div>
               <div class="bm-table-title" :title="withBlockers(node(id), shownDetail(node(id)))">{{ node(id).title }}</div>
               <div v-if="node(id).stance === 'waiting' && node(id).blockedBy?.length" class="bm-table-detail">{{ withBlockers(node(id), '') }}</div>

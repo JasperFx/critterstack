@@ -22,7 +22,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
   (`answer_question`, by `questionId`), hands a person theirs (`escalate_question`), and relays the
   decisions a person makes in conversation. See
   [Working a plan with a supervising agent](/guide/lead-work-queue).
-- **A person's controls**: the go-ahead, the merge policy, expedite, cloud, heavy and exclusive, partial
+- **A person's controls**: the go-ahead, the merge policy, partial
   work, a gate's re-verify and asserted results, review and gate findings, CI off, and one list of what
   waits on you.
 - **Gates**: `stoat gate exec` and `stoat gate run` run a gate's commands and record what they proved. See
@@ -36,7 +36,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
 
 - **Commands**: `stoat` (the server), `stoat setup`, `stoat gate exec`, `stoat gate run`,
   `stoat warnings push` and `stoat db-compact`.
-- **88 MCP tools** on one endpoint, the same list for every client. Sixteen of them relay a person's
+- **84 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. Stoat
   merges nothing: a person does, or a session they told to.
@@ -50,6 +50,11 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **The plan page shows a plan and does not edit its nodes**: plans are authored over MCP or REST. It has no
   keyboard shortcuts; **⌕ find** searches the plan. Nothing notifies outside the page: the desktop, Discord and
   webhook notifications (`Stoat:Notifications`) are gone, and so is the top bar's count of claims being worked.
+- **No control steers what is taken next or where**: expediting a node, a person's cloud mark, the card's
+  heavy and exclusive toggles and letting agents create a plan's issues are gone (`expedite_node`,
+  `mark_for_cloud`, `set_machine_use`, `set_realize_issues` and their routes). A plan still says
+  `agent: cloud`, `uses: [heavy]` and `exclusive: machine`, the card shows them, and machine resources and
+  exclusive nodes are enforced as before. An unbound issue node is bound before it takes a go-ahead.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
 

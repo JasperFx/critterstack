@@ -483,29 +483,6 @@ async function setRepositoryCi(repository: string, off: boolean): Promise<void> 
   await plans.fetchStatus(props.slug)
 }
 
-/** Whether agents may create this plan's issues (stoat#193). A person's call: an issue may be public. */
-async function toggleRealize(): Promise<void> {
-  const on = !status.value?.realizeIssues
-  if (on) {
-    try {
-      await ElMessageBox.confirm(
-        "An agent may create a GitHub issue, from its title and brief, for each unbound node you approve here. That's an action in the node's repository.",
-        'Let agents create issues?',
-        { confirmButtonText: 'Let them', cancelButtonText: 'Keep binding by hand', type: 'warning', autofocus: false },
-      )
-    } catch {
-      return
-    }
-  }
-  const response = await fetch(`/api/plans/${encodeURIComponent(props.slug)}/realize-issues`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ on, by: currentActor() }),
-  })
-  if (!response.ok) ElMessage.error(`failed (${response.status})`)
-  await plans.fetchStatus(props.slug)
-}
-
 /** A worker said it left work out (stoat#200): a person accepts it as enough. To send it back, add a node for the rest. */
 async function acceptPartial(node: NodeStatus): Promise<void> {
   try {
@@ -635,44 +612,6 @@ async function withdrawCards(ids: string[]): Promise<void> {
     ElMessage.error(refusal?.errors?.join(' ') ?? `failed (${response.status})`)
   }
   await plans.fetchStatus(props.slug)
-}
-
-/**
- * Expedite (stoat#131): this node comes first among the ready nodes, whatever its leverage. A person's, like the
- * go-ahead. It never skips the go-ahead, a dependency or a shared resource.
- */
-async function toggleExpedite(node: NodeStatus): Promise<void> {
-  if (node.expedited) await setApproval(node, 'DELETE', undefined, 'expedite')
-  else await setApproval(node, 'POST', { by: currentActor() }, 'expedite')
-}
-
-/**
- * Keep a node for a cloud agent (stoat#140). A person's mark; a node the plan itself declares `agent: cloud` is changed by
- * editing it.
- */
-async function toggleCloud(node: NodeStatus): Promise<void> {
-  if (node.cloud?.declared && node.cloud.by === 'plan') {
-    ElMessage.info(`The plan declares 'agent: cloud' on '${node.id}' — edit the node (✎) to run it locally.`)
-    return
-  }
-  if (node.cloud) await setApproval(node, 'DELETE', undefined, 'cloud')
-  else await setApproval(node, 'POST', { by: currentActor() }, 'cloud')
-}
-
-/**
- * Heavy (stoat#191) and exclusive (stoat#221) from the card (stoat#236), through their own endpoint: a replace would clear the
- * node's go-ahead, and how much of the machine a node takes says nothing about whether an agent may start on it.
- */
-async function toggleMachineUse(node: NodeStatus, change: { heavy?: boolean; exclusive?: boolean }): Promise<void> {
-  await setApproval(node, 'POST', { ...change, by: currentActor() }, 'machine-use')
-}
-
-/** The ☁ button's tooltip (stoat#140). */
-function cloudTitle(node: NodeStatus): string {
-  if (!node.cloud) return 'Keep this node for a cloud agent, not one on this machine'
-  return node.cloud.by === 'plan'
-    ? 'The plan keeps this node for a cloud agent (agent: cloud). Edit the node to run it locally.'
-    : `Kept for a cloud agent by ${node.cloud.by}. Click to take it back.`
 }
 
 /** The review node whose findings dialog is open (stoat#125). */
@@ -851,7 +790,7 @@ async function setApproval(
   node: NodeStatus,
   method: 'POST' | 'DELETE',
   body?: object,
-  route: 'approve' | 'allow-asserted' | 'merge' | 'reverify' | 'expedite' | 'cloud' | 'done' | 'accept-partial' | 'accept-stale' | 'machine-use' = 'approve',
+  route: 'approve' | 'allow-asserted' | 'merge' | 'reverify' | 'done' | 'accept-partial' | 'accept-stale' = 'approve',
 ): Promise<void> {
   const url = `/api/plans/${encodeURIComponent(node.plan)}/nodes/${encodeURIComponent(node.id)}/${route}`
     + (method === 'DELETE' || !body ? `?by=${encodeURIComponent(currentActor())}` : '')
@@ -1121,20 +1060,6 @@ watch([view, status], () => {
           <button type="button" class="bm-plan-lead-clear" title="Clear the lead" @click="dropLead">×</button>
         </span>
       </div>
-      <div class="bm-plan-controls">
-        <!-- A toggle that reads as one (stoat#236). -->
-        <button
-          type="button"
-          class="bm-plan-toggle"
-          :class="{ 'is-on': !!status?.realizeIssues }"
-          :aria-pressed="!!status?.realizeIssues"
-          data-test="realize-issues"
-          :title="status?.realizeIssues
-            ? 'Agents may create the issue for a node you approve. Click to stop.'
-            : 'Let agents create the issue for an unbound node you approve, from its title and brief. Issues may be public.'"
-          @click="toggleRealize"
-        ><span class="bm-plan-toggle-icon" aria-hidden="true">⚙</span> agents create issues: {{ status?.realizeIssues ? 'on' : 'off' }}</button>
-      </div>
     </div>
 
     <div ref="needsMark" class="bm-plan-needs-mark">
@@ -1316,7 +1241,6 @@ watch([view, status], () => {
             :data-flash="flashed.has(placed.id)"
             :data-focus="focused === placed.id"
             :data-cursor="cursor === placed.id || undefined"
-            :data-expedited="!!nodeById.get(placed.id)!.expedited"
             :data-stance="nodeById.get(placed.id)!.stance ?? undefined"
             :data-lens="cardLens(placed.id)"
             :data-traced="trace === placed.id || undefined"
@@ -1338,49 +1262,24 @@ watch([view, status], () => {
               @answer="answer"
             >
               <template #head>
-                <button
-                  v-if="!isBorrowed(placed.id) && (nodeById.get(placed.id)!.expedited || nodeById.get(placed.id)!.expeditable)"
-                  type="button"
-                  class="bm-node-expedite"
-                  :class="{ 'is-expedited': !!nodeById.get(placed.id)!.expedited }"
-                  :title="nodeById.get(placed.id)!.expedited
-                    ? `expedited by ${nodeById.get(placed.id)!.expedited!.by}: it comes first among the ready nodes. Click to take it back.`
-                    : 'Expedite: put this node first among the ready nodes (it still needs its go-ahead)'"
-                  @click="toggleExpedite(nodeById.get(placed.id)!)"
-                >⇡</button>
-                <button
-                  v-if="!isBorrowed(placed.id) && (nodeById.get(placed.id)!.cloud || nodeById.get(placed.id)!.cloudMarkable)"
-                  type="button"
-                  class="bm-node-cloud"
-                  :class="{ 'is-cloud': !!nodeById.get(placed.id)!.cloud }"
-                  data-testid="cloud-toggle"
-                  :title="cloudTitle(nodeById.get(placed.id)!)"
-                  @click="toggleCloud(nodeById.get(placed.id)!)"
-                >☁</button>
-                <button
-                  v-if="!isBorrowed(placed.id) && (nodeById.get(placed.id)!.heavy || nodeById.get(placed.id)!.expeditable)"
-                  type="button"
-                  class="bm-node-machine"
-                  :class="{ 'is-on': !!nodeById.get(placed.id)!.heavy }"
-                  :aria-pressed="!!nodeById.get(placed.id)!.heavy"
-                  data-testid="heavy-toggle"
-                  :title="nodeById.get(placed.id)!.heavy
-                    ? 'Heavy: one heavy node at a time on the whole machine, across every plan; light work carries on. Click to take it off.'
-                    : 'Mark heavy: one heavy node at a time on the whole machine (a big test suite, a stress run); light work carries on'"
-                  @click="toggleMachineUse(nodeById.get(placed.id)!, { heavy: !nodeById.get(placed.id)!.heavy })"
-                >⛰</button>
-                <button
-                  v-if="!isBorrowed(placed.id) && (nodeById.get(placed.id)!.exclusive || nodeById.get(placed.id)!.expeditable)"
-                  type="button"
-                  class="bm-node-machine"
-                  :class="{ 'is-on': !!nodeById.get(placed.id)!.exclusive }"
-                  :aria-pressed="!!nodeById.get(placed.id)!.exclusive"
-                  data-testid="exclusive-toggle"
-                  :title="nodeById.get(placed.id)!.exclusive
-                    ? 'Exclusive: this node keeps the whole machine to itself while it runs. Click to take it off.'
-                    : 'Mark exclusive: the whole machine to itself while it runs (a benchmark, a memory test); everything else waits'"
-                  @click="toggleMachineUse(nodeById.get(placed.id)!, { exclusive: !nodeById.get(placed.id)!.exclusive })"
-                >🔒</button>
+                <span
+                  v-if="nodeById.get(placed.id)!.cloud"
+                  class="bm-node-mark is-cloud"
+                  data-testid="cloud-mark"
+                  title="The plan keeps this node for a cloud agent (agent: cloud), not one on this machine"
+                >☁</span>
+                <span
+                  v-if="nodeById.get(placed.id)!.heavy"
+                  class="bm-node-mark is-machine"
+                  data-testid="heavy-mark"
+                  title="Heavy: one heavy node at a time on the whole machine, across every plan; light work carries on"
+                >⛰</span>
+                <span
+                  v-if="nodeById.get(placed.id)!.exclusive"
+                  class="bm-node-mark is-machine"
+                  data-testid="exclusive-mark"
+                  title="Exclusive: this node keeps the whole machine to itself while it runs"
+                >🔒</span>
               </template>
               <template #controls>
                 <div class="bm-node-links">
@@ -1780,8 +1679,7 @@ watch([view, status], () => {
   margin-bottom: 12px;
 }
 
-.bm-plan-heading,
-.bm-plan-controls {
+.bm-plan-heading {
   display: flex;
   align-items: center;
   gap: 8px 12px;
@@ -1791,11 +1689,6 @@ watch([view, status], () => {
 
 .bm-plan-heading h2 {
   margin: 0;
-}
-
-/* Element Plus spaces a button from the one before it; these rows space their own. */
-.bm-plan-controls .el-button + .el-button {
-  margin-left: 0;
 }
 
 .bm-plan-list {
@@ -1896,86 +1789,20 @@ watch([view, status], () => {
   margin-left: 8px;
 }
 
-.bm-node-expedite {
+/* What the plan says about a node (stoat#140, #191, #221): kept for a cloud agent, heavy or exclusive. Marks, not controls. */
+.bm-node-mark {
   padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--stoat-neutral-500);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.bm-node-cloud {
-  padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--stoat-neutral-500);
-  font-size: 12px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.bm-node-machine {
-  padding: 0 2px;
-  border: none;
-  background: none;
-  color: var(--stoat-neutral-500);
   font-size: 11px;
   line-height: 1;
-  cursor: pointer;
-  opacity: 0.55;
 }
 
-.bm-node-machine:hover {
-  opacity: 1;
+.bm-node-mark.is-cloud {
+  color: var(--el-color-primary);
 }
 
-/* Heavy or exclusive (stoat#236): how much of the machine it takes, in the warning colour. */
-.bm-node-machine.is-on {
-  opacity: 1;
+/* How much of the machine it takes, in the warning colour. */
+.bm-node-mark.is-machine {
   color: var(--el-color-warning);
-}
-
-.bm-plan-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border: 1px solid var(--stoat-neutral-700);
-  border-radius: 999px;
-  background: none;
-  color: var(--stoat-neutral-400);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.bm-plan-toggle.is-on {
-  border-color: var(--el-color-primary);
-  color: var(--el-color-primary);
-}
-
-.bm-node-cloud:hover {
-  color: var(--stoat-accent-300);
-}
-
-/* Kept for a cloud agent (stoat#140): never a local slot. */
-.bm-node-cloud.is-cloud {
-  color: var(--el-color-primary);
-}
-
-.bm-node-expedite:hover {
-  color: var(--stoat-accent-300);
-}
-
-/* Expedited (stoat#131): next among the ready nodes, so it reads as the running colour, like auto-merge. */
-.bm-node-expedite.is-expedited {
-  color: var(--bm-state-running);
-  font-weight: 700;
-}
-
-.bm-node[data-expedited='true'] {
-  box-shadow: 0 0 0 1px var(--bm-state-running);
 }
 
 /* Sticky under the views row, like it: the window scrolls past the board's own height, and a tools row that scrolled with

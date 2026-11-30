@@ -133,20 +133,8 @@ public record PlanDocument
     /// <summary>The fix nodes proposed for a red default branch (stoat#260), by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.BaseFixProposal> BaseFixes { get; init; } = new Dictionary<string, Plans.BaseFixProposal>();
 
-    /// <summary>A person lets agents create the issue for an approved unbound node (stoat#193). Never part of an export.</summary>
-    public bool RealizeIssues { get; init; }
-
     /// <summary>A person's nodes they marked done (stoat#199), by node id. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> MarkedDone { get; init; } =
-        new Dictionary<string, Plans.AgentApproval>();
-
-    /// <summary>Nodes a person asked to run next (stoat#131). Never part of an export.</summary>
-    public IReadOnlyDictionary<string, Plans.AgentApproval> Expedited { get; init; } =
-        new Dictionary<string, Plans.AgentApproval>();
-
-    /// <summary>Nodes a person marked for a cloud agent (stoat#140). Never part of an export: the YAML says it with
-    /// <see cref="PlanNode.Agent"/> instead.</summary>
-    public IReadOnlyDictionary<string, Plans.AgentApproval> CloudMarks { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
     public PlanNode? FindNode(string id) => Nodes.FirstOrDefault(x => x.Id == id);
@@ -336,8 +324,7 @@ public record PlanNode
     /// <summary>
     /// Where the node's agent runs, when the author knows up front (stoat#140): <see cref="AgentPlacement.Cloud"/> for work
     /// that suits a cloud agent (long-running, self-contained, in another repository, or heavy enough to hog a local slot).
-    /// Null: wherever the session that takes it runs. A person can mark a node for the cloud too, without editing it
-    /// (<see cref="PlanDocument.CloudMarks"/>).
+    /// Null: wherever the session that takes it runs.
     /// </summary>
     public string? Agent { get; init; }
 

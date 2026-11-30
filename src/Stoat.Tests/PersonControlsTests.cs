@@ -136,11 +136,10 @@ public class PersonControlsTests : IAsyncLifetime
     /// says the same thing.
     /// </summary>
     [Fact]
-    public async Task plan_status_and_next_ready_nodes_agree_on_every_go_ahead_and_expedite()
+    public async Task plan_status_and_next_ready_nodes_agree_on_every_go_ahead()
     {
         await seed();
         await send(new ApproveNodesForAgents("column", ["results-json", "cell-converters"], "jeremy"));
-        await send(new ExpediteNode("column", "cell-converters", "jeremy"));
 
         var status = JsonDocument.Parse(await PlanTools.PlanStatusFor(_host.Plans, _host.Reader, "column", ct)).RootElement
             .GetProperty("nodes").EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
@@ -151,111 +150,26 @@ public class PersonControlsTests : IAsyncLifetime
         foreach (var entry in ready)
         {
             var id = entry.GetProperty("id").GetString()!;
-            foreach (var field in new[] { "approvedForAgents", "expedited", "approvable" })
+            foreach (var field in new[] { "approvedForAgents", "approvable" })
                 entry.GetProperty(field).GetRawText().ShouldBe(status[id].GetProperty(field).GetRawText(), $"{id}.{field}");
         }
 
         ready.Single(x => x.GetProperty("id").GetString() == "results-json").GetProperty("approvedForAgents").GetProperty("by").GetString().ShouldBe("jeremy");
-        ready.Single(x => x.GetProperty("id").GetString() == "cell-converters").GetProperty("expedited").GetProperty("by").GetString().ShouldBe("jeremy");
-    }
-
-    // ------------------------------------------------------------------- stoat#131: expedite
-
-    [Fact]
-    public async Task a_person_expedites_a_node_and_the_status_says_who()
-    {
-        await seed();
-
-        (await send(new ExpediteNode("column", "slice", "jeremy"))).EventsAppended.ShouldBe(1);
-        (await send(new ExpediteNode("column", "slice", "jeremy"))).EventsAppended.ShouldBe(0);
-        (await node("slice")).Expedited.ShouldNotBeNull().By.ShouldBe("jeremy");
-
-        (await send(new WithdrawExpedite("column", "slice", "jeremy"))).EventsAppended.ShouldBe(1);
-        (await node("slice")).Expedited.ShouldBeNull();
-        (await send(new WithdrawExpedite("column", "slice", "jeremy"))).EventsAppended.ShouldBe(0);
-    }
-
-    [Fact]
-    public async Task only_a_node_an_agent_works_can_be_expedited()
-    {
-        await seed();
-
-        var refused = await send(new ExpediteNode("column", "ship", "jeremy"));
-
-        refused.Succeeded.ShouldBeFalse();
-        refused.Errors.Single().ShouldContain("only the nodes an agent works");
-    }
-
-    [Fact]
-    public async Task an_expedite_survives_a_change_to_the_node_but_not_binding_it_to_other_work()
-    {
-        await seed();
-        await send(new ExpediteNode("column", "results-json", "jeremy"));
-
-        // Its turn, not what it says: retitling it keeps it at the head of the queue...
-        (await send(new ChangePlanNode("column",
-            new NodeSpec { Id = "results-json", Kind = "issue", Repo = "bobcat", Issue = 571, Title = "Results as JSON", DependsOn = [] },
-            "jeremy"))).EventsAppended.ShouldBeGreaterThan(0);
-        (await node("results-json")).Expedited.ShouldNotBeNull();
-
-        // ...but a different issue is different work.
-        await send(new BindPlanNode("column", "results-json", "JasperFx/bobcat", 999, null, "agent"));
-        (await node("results-json")).Expedited.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task an_import_neither_carries_nor_clears_an_expedite()
-    {
-        await seed();
-        await send(new ExpediteNode("column", "slice", "jeremy"));
-
-        var yaml = PlanParser.Export((await _host.Plans.LoadAsync(ct)).Find("column")!.Document!);
-        yaml.ShouldNotContain("expedite");
-        yaml.ShouldNotContain("jeremy");
-        (await send(new ImportPlan("column", yaml, "file"))).EventsAppended.ShouldBe(0);
-
-        (await node("slice")).Expedited.ShouldNotBeNull();
-    }
-
-    [Fact]
-    public void a_done_node_is_never_expedited_however_it_was_asked()
-    {
-        var parsed = PlanParser.Parse(Document);
-        parsed.Errors.ShouldBeEmpty();
-        var document = parsed.Document! with
-        {
-            Expedited = new Dictionary<string, AgentApproval>
-            {
-                ["results-json"] = new("jeremy", DateTimeOffset.UtcNow),
-                ["cell-converters"] = new("jeremy", DateTimeOffset.UtcNow),
-            }
-        };
-        var cache = new GitHubStatusCache();
-        cache.Upsert(new GitHubObservation("JasperFx/bobcat#571", "issue", "closed", "t", [], [], [], false, DateTimeOffset.UtcNow));
-        cache.Upsert(new GitHubObservation("JasperFx/bobcat#572", "issue", "open", "t", [], [], [], false, DateTimeOffset.UtcNow));
-
-        var nodes = PlanStatus.For(new RegisteredPlan("column", PlanSource.Store, document, null, DateTimeOffset.UtcNow, []),
-            ObservationStores.Empty() with { GitHub = cache }).Nodes.ToDictionary(x => x.Id);
-
-        nodes["results-json"].Status.ShouldBe("done");
-        nodes["results-json"].Expedited.ShouldBeNull();
-        nodes["results-json"].Approvable.ShouldBeFalse();
-        nodes["cell-converters"].Expedited.ShouldNotBeNull();
     }
 
     // ------------------------------------------------------------------- people only
 
     [Fact]
-    public void a_worker_can_never_approve_or_expedite_its_own_node()
+    public void a_worker_can_never_approve_its_own_node()
     {
-        // An agent that could approve its own work, or move its own node to the head of the queue, is no checkpoint. Both have an
-        // MCP twin only as the plan's live lead relaying a person's word (stoat#244), refused on a node the lead holds itself.
+        // An agent that could approve its own work is no checkpoint. The go-ahead has an MCP twin only as the plan's live lead
+        // relaying a person's word (stoat#244), refused on a node the lead holds itself.
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("expedite") || x.Contains("priorit"))
-            .Order().ShouldBe(["approve_for_agents", "expedite_node"]);
+            .ShouldBe(["approve_for_agents"]);
     }
 
     [Fact]
-    public async Task plan_authoring_over_mcp_cannot_set_an_expedite_or_a_go_ahead()
+    public async Task plan_authoring_over_mcp_cannot_set_a_go_ahead()
     {
         await seed();
 
@@ -267,8 +181,7 @@ public class PersonControlsTests : IAsyncLifetime
             json.TryGetProperty("error", out _).ShouldBeTrue(key);
         }
 
-        (await node("results-json")).Expedited.ShouldBeNull();
         (await node("results-json")).ApprovedForAgents.ShouldBeNull();
-        (await history()).ShouldNotContain(x => x.Data is NodeExpedited || x.Data is NodeApprovedForAgents);
+        (await history()).ShouldNotContain(x => x.Data is NodeApprovedForAgents);
     }
 }

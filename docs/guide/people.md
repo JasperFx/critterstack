@@ -138,23 +138,23 @@ session (a hide in this browser). Everything else stays on the plan page.
 | **approve for agents** | The go-ahead: an issue node waits for one before an agent may claim it. Cleared when the node changes or is rebound, since it covered what you saw. | [The go-ahead](#the-go-ahead) |
 | **approve all N** / **withdraw all** | The same, for every card in a repository's band that can take one (or a selection of rows in the Table view), after a confirm naming each card. A card that went done, lost its binding or was approved meanwhile is skipped and named. | [The table](/guide/plans#the-table) |
 | **🔎 / 🤖** (🔎 manual review / 🤖 merge on green in the zoom) | The merge policy pill: `manual-review` or `merge-on-green`. Asks before turning review off; keeps the go-ahead. | [The merge policy](#the-merge-policy) |
-| **⇡** expedite | Ask for this node to be taken next. Changes the order only. | [Expediting a node](#expediting-a-node) |
-| **☁** | Keep the node for a cloud agent: no session on this machine should take it. | [Cloud agents](#cloud-agents) |
 | **allow asserted** | Let an agent's `report_gate_result` decide this gate. Cleared when the node changes. | [Asserting a result](/guide/gates#asserting-a-result) |
 | **⟲ re-verify** | Make a done gate's earlier passes stop counting, so it is run again. Its steps read pending until each runs again. | [Verifying again](/guide/gates#verifying-again) |
 | **accept as it stands** | On a gate whose pass is stale because it ran on a dirty tree: let that pass count, so its dependents go on. A newer run replaces it; **✓ accepted stale** takes it back. | [A pass on a dirty tree](/guide/gates#a-pass-on-a-dirty-tree) |
 | **accept** / **send back** | On a [partial](/guide/plans#partial-work) node: let what it delivered count as done, with what was left out still said; or take that back. | [Partial work](/guide/plans#partial-work) |
 | **mark done** | On a [node of yours](/guide/plans#nodes-a-person-does): the only node anyone can mark done. | [Nodes a person does](/guide/plans#nodes-a-person-does) |
-| **⛰ heavy / 🔒 exclusive** | How much of the machine the node takes: one heavy node at a time across every plan, or the machine to itself while it is claimed. Keeps the go-ahead. | [Shared resources](/guide/plans#shared-resources), [A node that runs alone](/guide/plans#a-node-that-runs-alone) |
 | **+ note** | A person's note on the plan or a node. The card shows the latest as ✍, every note is a line of the Activity, and nothing derives from it. | |
 | **CI on / off** | On a repository's band: turn its CI off on purpose, with a reason, so nobody waits for checks that will not run. Your review stays yours. | [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose) |
-| **⚙ agents create issues** | On the plan: whether an agent may file the GitHub issue for an approved unbound node, from its title and brief. Off by default, since an issue may be public. | [Unbound issue nodes](/guide/plans#unbound-issue-nodes) |
 | **stand in for CI** | On the Repositories page: let a repository's commit or push gate stand in for CI for a merge-on-green PR. | [A repository's own gates](/guide/gates#local-gates) |
 | **add the fix node** | On a card whose merge turned the default branch red (and in the needs panel and the zoom): adds an unbound issue node for the fix, as you, ahead of the nodes whose open PRs are red only because of it. It still waits for your go-ahead. | [A merge that turned main red](/guide/plans#a-merge-that-turned-main-red) |
 
-None of them is exported, apart from the merge policy (`merge:`) and heavy / exclusive (`uses`, `exclusive`), which are part of the node. An
-expedite and a cloud mark survive a change to the node and are dropped by a rebind; the go-ahead is
-cleared by either, and the asserted-results grant by a change.
+None of them is exported, apart from the merge policy (`merge:`), which is part of the node. The go-ahead
+is cleared by a change to the node or a rebind, and the asserted-results grant by a change.
+
+A card also shows what the plan says about the node, as marks rather than controls: ☁ for a node the
+plan keeps for a cloud agent (`agent: cloud`), ⛰ for heavy work and 🔒 for a node that keeps the machine
+to itself (`uses: [heavy]`, `exclusive: machine`). They are set where the plan is authored; see
+[Shared resources](/guide/plans#shared-resources) and [Cloud agents](#cloud-agents).
 
 ### The go-ahead
 
@@ -167,8 +167,7 @@ changed or rebound: it covered what you saw. Slices, gates and reviews take none
 is fixed by the plan.
 
 **Many at once**: **approve all N** in a repository band's header approves every card in the band that
-can take a go-ahead (an issue node that is bound, or unbound where
-[agents create issues](/guide/plans#unbound-issue-nodes), not done and not yet approved) after a confirm
+can take a go-ahead (an issue node that is bound, not done and not yet approved) after a confirm
 that names each card. The plan's [Table view](/guide/plans#the-table) does the same for any selection
 of rows. It is one request (`POST /api/plans/{slug}/approve` with `{ "nodes": [...], "by": "..." }`) and
 one approval per node with the same who and when. A card that went done, lost its binding or was approved
@@ -191,33 +190,12 @@ person turns `merge-on-green` on (the card's pill, `POST /api/plans/{slug}/nodes
 lead relaying your word with `set_merge_policy`); plan authoring by an agent is refused for any node
 moving to it. Changing the policy keeps the go-ahead.
 
-### Expediting a node
-
-Ready work is offered by leverage: how many nodes finishing each one unblocks. That is usually right
-and sometimes not: a flaky test turning every PR red has to be fixed **first**, even when it unblocks
-fewer nodes than the work queued ahead of it. The **⇡** on a card expedites it: its status carries
-`expedited` with who and when, the card shows it, and a session reading the queue takes it ahead of
-the rest.
-
-- **A person's, like the go-ahead.** `POST /api/plans/{slug}/nodes/{id}/expedite` (and `DELETE` to take it
-  back) records who and when; over MCP only the plan's live lead relays it (`expedite_node`), and the
-  YAML has no word for it.
-- **It changes the order, nothing else.** An expedited issue still needs its go-ahead; an expedited node
-  still waits for its dependencies and its machine resources.
-- **It stops counting once the node is done.** It survives a change to the node but not a rebinding to
-  another issue.
-- Only the kinds an agent works can be expedited: issue, slice, test-run-gate and review.
-
 ### Cloud agents
 
 Some work suits a **cloud agent** better than this machine: long-running, self-contained work, work in
-another repository, or anything that would compete for the box's databases. The **☁** on a card keeps
-the node for one, and the plan can say so up front with `agent: cloud` on the node.
+another repository, or anything that would compete for the box's databases. The plan says so with
+`agent: cloud` on the node (the card shows ☁), exported like any field and changed by editing the node.
 
-- **A person's mark, like the expedite.** `POST /api/plans/{slug}/nodes/{id}/cloud` (and `DELETE` to take
-  it back) records who and when; over MCP only the plan's live lead relays it (`mark_for_cloud`), and the
-  export never carries it. `agent: cloud` in the YAML is the plan's own word, exported like any field;
-  taking it back means editing the node.
 - **Not for a session on this machine.** The node's status carries `cloud`, its card reads held ("kept
   for a cloud agent"), and it is given no `launch`. A person or the lead starts the cloud agent.
 - **Tracked like any claim.** The cloud agent claims with `where: "cloud"` and its session's page as

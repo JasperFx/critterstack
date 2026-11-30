@@ -170,20 +170,16 @@ Miller".
 | "That one may merge on green" / "back to review" | `set_merge_policy` |
 | "That partial is enough" / "send it back" | `accept_partial` |
 | "I did the demo" (a node of yours) | `mark_person_node_done` |
-| "Do that one next" | `expedite_node` |
-| "That gate is heavy" / "it needs the machine to itself" | `set_machine_use` |
-| "Keep that one for a cloud agent" | `mark_for_cloud` |
 | "Run that gate again" | `reverify_gate` |
 | "That gate's pass is fine as it is" | `accept_stale_gate_pass` |
 | "Take its word for that gate" | `allow_asserted_results` |
-| "Agents may file the issues for this plan" | `set_realize_issues` |
 | "Add the fix node for red main" | `propose_base_fix` |
 | "Note on the plan: …" | `add_person_note` |
 | "Accept that finding" / "reject it" / "sign it off" | `decide_review` |
 | "CI is off for marten today" | `set_repository_ci` |
 | "CommitGate stands in for CI there" | `set_gate_stand_in` |
 
-Those sixteen are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
+Those twelve are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
 
 ### Guardrails
 
@@ -191,8 +187,8 @@ Each of these is refused, with a test named for it:
 
 - **Only the plan's live lead relays.** Any other agent is refused, and so is a lead whose session Stoat no
   longer sees alive. A gone lead's questions are yours at once.
-- **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green, accept or
-  expedite it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
+- **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green or accept
+  it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
   first, or release the node before relaying.
 - **`relayFor` must name a person**, and not the lead itself.
 - **Only for repositories the plan works in**, for a repository's controls.

@@ -112,7 +112,7 @@ function stubFetch() {
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     requests.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-    if (url.includes('/approve') || url.includes('/expedite') || url.includes('/cloud') || url.includes('/allow-asserted') || url.includes('/reverify') || url.includes('/answer') || url.endsWith('/merge') || url.endsWith('/machine-use')) return json(approveCode, approveBody)
+    if (url.includes('/approve') || url.includes('/allow-asserted') || url.includes('/reverify') || url.includes('/answer') || url.endsWith('/merge') || url.endsWith('/machine-use')) return json(approveCode, approveBody)
     if (url === '/api/plans') return json(200, summaries)
     if (url === '/api/plans/train/status') return statusCode === 200 ? json(200, status) : json(statusCode, { errors: statusErrors })
     if (url === '/api/plans/train/history') return json(200, history)
@@ -651,18 +651,6 @@ describe('PlanView', () => {
       expect(requestsTo('/api/plans/jasperfx/status')).toHaveLength(1)
     })
 
-    it("makes the plan's controls toggles that say whether they are on (stoat#236)", async () => {
-      const page = await render()
-
-      const realize = page.get('[data-test="realize-issues"]')
-      expect(realize.attributes('aria-pressed')).toBe('false')
-      expect(realize.text()).toContain('agents create issues: off')
-
-      status = trainStatus({ realizeIssues: true })
-      const on = await render()
-      expect(on.get('[data-test="realize-issues"]').attributes('aria-pressed')).toBe('true')
-    })
-
     it('shows the agents working the plan above the graph, worst health first', async () => {
       const page = await render()
 
@@ -955,83 +943,16 @@ describe('PlanView', () => {
     })
   })
 
-  describe('expedite (stoat#131)', () => {
-    it('shows an expedited card as expedited, by whom, and takes it back with a DELETE', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
+  describe('what a card is marked with (stoat#140, #191, #221, #236)', () => {
+    it('marks a heavy or exclusive card, as marks and not controls', async () => {
       status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, expeditable: true, expedited: { by: 'pat', at: '2026-10-16T11:00:00Z' } } : n)),
+        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, heavy: true, exclusive: true } : n)),
       })
       const page = await render()
 
-      const docs = card(page, 'Title of docs')
-      expect(docs.attributes('data-expedited')).toBe('true')
-      const button = docs.find('.bm-node-expedite')
-      expect(button.classes()).toContain('is-expedited')
-      expect(button.attributes('title')).toContain('expedited by pat')
-
-      await button.trigger('click')
-      await flushPromises()
-
-      const [request] = requestsTo('/expedite')
-      expect(request).toEqual({ url: '/api/plans/train/nodes/docs/expedite?by=jeremy', method: 'DELETE', body: undefined })
-    })
-
-    it('expedites a card a person presses, and offers it on no card the server says cannot be', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, expeditable: true } : n)),
-      })
-      const page = await render()
-
-      expect(card(page, 'Title of fix-codegen').find('.bm-node-expedite').exists()).toBe(false)
-      expect(card(page, 'Title of publish-core').find('.bm-node-expedite').exists()).toBe(false)
-
-      await card(page, 'Title of docs').find('.bm-node-expedite').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/expedite')).toEqual([
-        { url: '/api/plans/train/nodes/docs/expedite', method: 'POST', body: { by: 'jeremy' } },
-      ])
-    })
-  })
-
-  describe('heavy and exclusive on a card (stoat#236)', () => {
-    it('marks a card heavy through its own endpoint, which keeps the go-ahead, and offers it on no card of a kind no agent works', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, expeditable: true } : n)),
-      })
-      const page = await render()
-
-      expect(card(page, 'Title of publish-core').find('[data-testid="heavy-toggle"]').exists()).toBe(false)
-      const heavy = card(page, 'Title of docs').get('[data-testid="heavy-toggle"]')
-      expect(heavy.attributes('aria-pressed')).toBe('false')
-
-      await heavy.trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/machine-use')).toEqual([
-        { url: '/api/plans/train/nodes/docs/machine-use', method: 'POST', body: { heavy: true, by: 'jeremy' } },
-      ])
-    })
-
-    it('shows an exclusive card as on, and takes it off with the same endpoint', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, expeditable: true, exclusive: true } : n)),
-      })
-      const page = await render()
-
-      const exclusive = card(page, 'Title of docs').get('[data-testid="exclusive-toggle"]')
-      expect(exclusive.attributes('aria-pressed')).toBe('true')
-      expect(exclusive.classes()).toContain('is-on')
-
-      await exclusive.trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/machine-use')).toEqual([
-        { url: '/api/plans/train/nodes/docs/machine-use', method: 'POST', body: { exclusive: false, by: 'jeremy' } },
-      ])
+      expect(card(page, 'Title of docs').find('[data-testid="heavy-mark"]').element.tagName).toBe('SPAN')
+      expect(card(page, 'Title of docs').find('[data-testid="exclusive-mark"]').exists()).toBe(true)
+      expect(card(page, 'Title of fix-codegen').find('[data-testid="heavy-mark"]').exists()).toBe(false)
     })
 
     it('marks a step a person does with the person icon', async () => {
@@ -1058,41 +979,14 @@ describe('PlanView', () => {
   })
 
   describe('cloud agents (stoat#140)', () => {
-    it('marks a card for a cloud agent, and offers it on no card the server says cannot be', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
+    it("marks a card the plan keeps for a cloud agent", async () => {
       status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, cloudMarkable: true } : n)),
+        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, cloud: { by: 'plan', at: null, declared: true } } : n)),
       })
       const page = await render()
 
-      expect(card(page, 'Title of publish-core').find('[data-testid="cloud-toggle"]').exists()).toBe(false)
-
-      await card(page, 'Title of docs').find('[data-testid="cloud-toggle"]').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/cloud')).toEqual([{ url: '/api/plans/train/nodes/docs/cloud', method: 'POST', body: { by: 'jeremy' } }])
-    })
-
-    it("takes a person's mark back with a DELETE, and never sends one for the plan's own agent: cloud", async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) =>
-          n.id === 'docs'
-            ? { ...n, cloudMarkable: true, cloud: { by: 'pat', at: '2026-10-16T11:00:00Z', declared: false } }
-            : n.id === 'fix-codegen'
-              ? { ...n, cloudMarkable: true, cloud: { by: 'plan', at: null, declared: true } }
-              : n),
-      })
-      const page = await render()
-
-      const marked = card(page, 'Title of docs').find('[data-testid="cloud-toggle"]')
-      expect(marked.classes()).toContain('is-cloud')
-      expect(marked.attributes('title')).toContain('by pat')
-      await marked.trigger('click')
-      await card(page, 'Title of fix-codegen').find('[data-testid="cloud-toggle"]').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/cloud')).toEqual([{ url: '/api/plans/train/nodes/docs/cloud?by=jeremy', method: 'DELETE', body: undefined }])
+      expect(card(page, 'Title of docs').find('[data-testid="cloud-mark"]').attributes('title')).toContain('agent: cloud')
+      expect(card(page, 'Title of fix-codegen').find('[data-testid="cloud-mark"]').exists()).toBe(false)
     })
 
     it("says a claim is held in the cloud and links the agent's session", async () => {

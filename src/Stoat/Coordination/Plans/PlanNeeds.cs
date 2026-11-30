@@ -64,8 +64,7 @@ public static class PlanNeeds
 
     private const int MaxItems = 8;
 
-    /// <param name="realizeIssues">The plan lets agents create issues (stoat#193), so an unbound node wants a go-ahead rather than a bind.</param>
-    public static PlanNeedsView? For(IReadOnlyList<NodeStatusView> own, bool realizeIssues = false)
+    public static PlanNeedsView? For(IReadOnlyList<NodeStatusView> own)
     {
         var actions = new List<PlanNeed>();
 
@@ -88,7 +87,7 @@ public static class PlanNeeds
             actions.Add(new PlanNeed(kind, title, items.Count, ranked));
         }
 
-        IEnumerable<NodeStatusView> owing(string need) => own.Where(x => owes(x, need, realizeIssues));
+        IEnumerable<NodeStatusView> owing(string need) => own.Where(x => owes(x, need));
 
         add(NodeNeeds.Question, "Answer a question", owing(NodeNeeds.Question)
             .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
@@ -140,10 +139,10 @@ public static class PlanNeeds
     /// What a person owes on this one node (stoat#210): the panel's answer, node by node, with nothing cut off. <see cref="For"/> stops listing at
     /// <see cref="MaxItems"/>, and <c>critter-stack-net11</c> has 11 go-aheads and shows 8, so a filter built on that list would lose three.
     /// </summary>
-    public static IReadOnlyList<string> Of(NodeStatusView node, bool realizeIssues = false)
-        => NodeNeeds.All.Where(need => owes(node, need, realizeIssues)).ToArray();
+    public static IReadOnlyList<string> Of(NodeStatusView node)
+        => NodeNeeds.All.Where(need => owes(node, need)).ToArray();
 
-    private static bool owes(NodeStatusView node, string need, bool realizeIssues) => need switch
+    private static bool owes(NodeStatusView node, string need) => need switch
     {
         NodeNeeds.Question => node.Question is not null && node.QuestionRoute != Leads.QuestionRoutes.Lead,
         NodeNeeds.GoAhead => node.Launch?.Reason == LaunchReasons.GoAhead,
@@ -159,7 +158,7 @@ public static class PlanNeeds
         NodeNeeds.Bump => node.BumpDue is not null && node.Pin is not { BumpedBy: not null }
                           && !(node.Kind == "consume" && (node.Prs ?? []).Any(pr => pr.IsOpen)),
         NodeNeeds.Align => node.VersionSkew is { Count: > 0 },
-        NodeNeeds.Bind => !realizeIssues && node is { Kind: "issue", Status: "unrealized", Ready: true },
+        NodeNeeds.Bind => node is { Kind: "issue", Status: "unrealized", Ready: true },
         _ => false
     };
 

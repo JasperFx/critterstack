@@ -27,7 +27,7 @@ public class PlanAuthoringHttpSpecs(SpecHost spec) : HostedSpec(spec)
     private record ImportReportWire(int Imported, int Unchanged, int Failed, List<ImportEntryWire> Entries);
     private record ApprovalChangeWire(bool Changed);
     private record ApprovalWire(string By);
-    private record StatusNodeWire(string Id, ApprovalWire? ApprovedForAgents, string? Merge = null, ApprovalWire? Expedited = null, bool Approvable = false);
+    private record StatusNodeWire(string Id, ApprovalWire? ApprovedForAgents, string? Merge = null, bool Approvable = false);
     private record SkippedWire(string Node, string Reason);
     private record BatchApprovalWire(List<string> Approved, List<SkippedWire> Skipped);
     private record ReadyWire(List<StatusNodeWire> Ready);
@@ -666,50 +666,18 @@ public class PlanAuthoringHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     [Fact]
-    public async Task The_ready_list_and_the_plan_status_agree_on_every_go_ahead_and_expedite()
+    public async Task The_ready_list_and_the_plan_status_agree_on_every_go_ahead()
     {
         // 2026-10-16: next_ready_nodes was seen saying null for nodes plan_status called approved.
         await authoredPlan("agree");
         await addNode("agree", new NodeSpec { Id = "json", Kind = "issue", Repo = "bobcat", Issue = 571, DependsOn = [] });
         await send<BatchApprovalWire>(x => x.Post.Json(new NodesApprovalRequest(["json"], "jeremy")).ToUrl("/api/plans/agree/approve"), 200);
-        await send<ApprovalChangeWire>(x => x.Post.Json(new NodeExpediteRequest("jeremy")).ToUrl("/api/plans/agree/nodes/upstream/expedite"), 200);
 
         var status = (await Host.GetAsJson<StatusWire>("/api/plans/agree/status"))!.Nodes.ToDictionary(n => n.Id);
         var ready = (await Host.GetAsJson<ReadyWire>("/api/plans/ready?plan=agree"))!.Ready;
 
         ready.Select(x => x.Id).ShouldContain("json");
         foreach (var node in ready) node.ShouldBe(status[node.Id]);
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // POST / DELETE /api/plans/{slug}/nodes/{id}/expedite (stoat#131)
-    // ------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task A_person_expedites_a_node_over_REST_and_takes_it_back()
-    {
-        // Given a plan with a gate
-        await authoredPlan("expedite");
-
-        // When a person expedites it
-        (await send<ApprovalChangeWire>(x => x.Post.Json(new NodeExpediteRequest("jeremy"))
-            .ToUrl("/api/plans/expedite/nodes/downstream/expedite"), 200)).Changed.ShouldBeTrue();
-
-        // Then the status says who, and the second press changes nothing
-        (await Host.GetAsJson<StatusWire>("/api/plans/expedite/status"))!.Nodes.Single(n => n.Id == "downstream")
-            .Expedited.ShouldNotBeNull().By.ShouldBe("jeremy");
-        (await send<ApprovalChangeWire>(x => x.Post.Json(new NodeExpediteRequest("jeremy"))
-            .ToUrl("/api/plans/expedite/nodes/downstream/expedite"), 200)).Changed.ShouldBeFalse();
-
-        // When it is taken back
-        (await send<ApprovalChangeWire>(x => x.Delete.Url("/api/plans/expedite/nodes/downstream/expedite?by=jeremy"), 200)).Changed.ShouldBeTrue();
-
-        // Then the status shows none
-        (await Host.GetAsJson<StatusWire>("/api/plans/expedite/status"))!.Nodes.Single(n => n.Id == "downstream").Expedited.ShouldBeNull();
-
-        // And an unknown node is refused
-        (await send<ErrorsWire>(x => x.Post.Json(new NodeExpediteRequest("jeremy"))
-            .ToUrl("/api/plans/expedite/nodes/nope/expedite"), 400)).Errors.Single().ShouldContain("no node 'nope'");
     }
 
     // ------------------------------------------------------------------------------------------

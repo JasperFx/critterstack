@@ -148,71 +148,6 @@ public class LeadRelayTools
             new MarkNodeDone(plan, node, relayFor.Trim(), Done: !undo, RelayedBy: agent.Trim()), cancellationToken));
     }
 
-    [McpServerTool(Name = "expedite_node")]
-    [Description(
-        "Ask for an issue, slice, test-run-gate or review node to be taken next, ahead of every other ready node, " +
-        "or take that back (withdraw). It never skips the go-ahead, a resource or a dependency." + LeadOnly)]
-    public static async Task<string> ExpediteNode(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description("The node id.")] string node,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("True to take the expedite back.")] bool withdraw = false,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, [node], cancellationToken) is { } why) return refused(why);
-
-        object command = withdraw
-            ? new WithdrawExpedite(plan, node, relayFor.Trim(), agent.Trim())
-            : new Plans.ExpediteNode(plan, node, relayFor.Trim(), agent.Trim());
-        return answer(await bus.InvokeAsync<PlanCommandResult>(command, cancellationToken));
-    }
-
-    [McpServerTool(Name = "set_machine_use")]
-    [Description(
-        "Mark a node heavy (one heavy node at a time on the machine, across every plan) or exclusive (the machine to itself while it " +
-        "runs). Leave either out to keep it as it is. Keeps the node's go-ahead." + LeadOnly)]
-    public static async Task<string> SetMachineUse(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description("The node id.")] string node,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("True for heavy, false for not; leave out to keep.")] bool? heavy = null,
-        [Description("True for exclusive, false for not; leave out to keep.")] bool? exclusive = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, [node], cancellationToken) is { } why) return refused(why);
-
-        return answer(await bus.InvokeAsync<PlanCommandResult>(
-            new SetNodeMachineUse(plan, node, heavy, exclusive, relayFor.Trim(), agent.Trim()), cancellationToken));
-    }
-
-    [McpServerTool(Name = "mark_for_cloud")]
-    [Description(
-        "Keep a node for a cloud agent: no session on this machine should take it. withdraw takes a person's mark back (a plan's " +
-        "own 'agent: cloud' is changed by editing the node)." + LeadOnly)]
-    public static async Task<string> MarkForCloud(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description("The node id.")] string node,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("True to take the mark back.")] bool withdraw = false,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, [node], cancellationToken) is { } why) return refused(why);
-
-        object command = withdraw
-            ? new WithdrawCloudMark(plan, node, relayFor.Trim(), agent.Trim())
-            : new MarkNodeForCloud(plan, node, relayFor.Trim(), agent.Trim());
-        return answer(await bus.InvokeAsync<PlanCommandResult>(command, cancellationToken));
-    }
-
     // ------------------------------------------------------------------- gates
 
     [McpServerTool(Name = "reverify_gate")]
@@ -284,24 +219,6 @@ public class LeadRelayTools
     }
 
     // ------------------------------------------------------------------- the plan
-
-    [McpServerTool(Name = "set_realize_issues")]
-    [Description(
-        "Let agents create the GitHub issue for an approved unbound issue node from its title and brief, or stop them. " +
-        "Issues may be public: relay it only when the person said so." + LeadOnly)]
-    public static async Task<string> SetRealizeIssues(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description("True to let agents create issues, false to stop them.")] bool on,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, [], cancellationToken) is { } why) return refused(why);
-
-        return answer(await bus.InvokeAsync<PlanCommandResult>(new Plans.SetRealizeIssues(plan, on, relayFor.Trim(), agent.Trim()), cancellationToken));
-    }
 
     [McpServerTool(Name = "propose_base_fix")]
     [Description(

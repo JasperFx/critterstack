@@ -46,12 +46,12 @@ describe('nodeDetail', () => {
     }) as unknown as typeof fetch
 
     expect(await nodeControl('outbox', 'fix', 'approve', 'POST', 'jeremy', { by: 'jeremy' }, fetchImpl)).toEqual({ ok: true })
-    await nodeControl('outbox', 'fix', 'expedite', 'DELETE', 'jeremy', undefined, fetchImpl)
+    await nodeControl('outbox', 'fix', 'approve', 'DELETE', 'jeremy', undefined, fetchImpl)
     expect(await nodeControl('outbox', 'green', 'reverify', 'POST', 'jeremy', undefined, fetchImpl)).toEqual({ ok: false, reason: 'not done' })
 
     expect(sent).toEqual([
       { url: '/api/plans/outbox/nodes/fix/approve', method: 'POST', body: '{"by":"jeremy"}' },
-      { url: '/api/plans/outbox/nodes/fix/expedite?by=jeremy', method: 'DELETE', body: undefined },
+      { url: '/api/plans/outbox/nodes/fix/approve?by=jeremy', method: 'DELETE', body: undefined },
       { url: '/api/plans/outbox/nodes/green/reverify?by=jeremy', method: 'POST', body: undefined },
     ])
   })

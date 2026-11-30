@@ -633,10 +633,9 @@ on a ready node of a kind an agent works (issue, slice, test-run-gate, review) w
 sentence and the card's badge all read it. `NodeLaunchTests` pins the rule. A `next` node's stance is `waiting`, "ready for an agent to
 claim": nothing in the server starts work, so a plan is worked by whoever reads this and claims.
 
-**Agents can realize an approved unbound node** (stoat#193): `PlanRecord.RealizeIssues` (`PUT /api/plans/{slug}/realize-issues`, the header's button; a person's, MCP only as the lead's relay, never exported, off by default, since an
-issue may be public). A go-ahead then goes on the unbound node (`GoAhead.WhyNot(..., realizable)`), whoever works the node creates the issue from its title and brief and binds it with `POST .../nodes/{id}/realize`
-(`RealizeNode` → `NodeBound.Realized`), which keeps the go-ahead a plain bind would clear; `RealizeNode` refuses anything else, because it is a bind that skips that check. The title and brief are the plan author's, and an
-agent can write those, so turning this on lets the plan's words reach GitHub.
+**An unbound issue node is bound before it takes a go-ahead**: `GoAhead.WhyNot` refuses one that is not bound, and a ready one owes a
+`bind` need. A `NodeBound` with `Realized` (from earlier versions, which let agents create a plan's issues) still folds as it did,
+keeping the go-ahead; nothing writes one now.
 
 **A PR attaches to its node however its body is worded** (stoat#265, design #248 case 1.6): the sweep finds a node's PRs only through
 GitHub's closing keywords, so wolverine#5475 ("Part of #n") sat green for two hours with nothing tying it to its node. `report_node`'s
@@ -801,12 +800,11 @@ nothing else. A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with
 selection (the boxes) gives or withdraws go-aheads through the band's batch endpoint and confirm, and a row that leaves the table leaves
 the selection (`stillSelected`). There are no keyboard shortcuts.
 
-**Controls read as controls** (stoat#236): the plan's toggle says on or off (`aria-pressed`; ⚙ agents create issues). Below 1280px the top bar's
+**Controls read as controls** (stoat#236). Below 1280px the top bar's
 tabs and gaps tighten and the connection is a dot (stoat#239). A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
-⚑ menu and queue. A card of a kind an agent works toggles ⛰ heavy (#191) and 🔒 exclusive (#221) through `POST .../nodes/{id}/machine-use`
-(`SetNodeMachineUse` → `NodeMachineUseChanged`, `NodeStatusView.Heavy` / `Exclusive`): its own event because a replace clears the go-ahead, and how much of the
-machine a node takes says nothing about whether an agent may start on it (`marking_a_card_heavy_or_exclusive_never_clears_its_go_ahead`). A person's REST, MCP
-only as the lead's relay; agents still set both through `change_plan_node`. It writes `uses` in the parser's order, so the export of a toggled card imports back as no change.
+⚑ menu and queue. A card shows ☁ (`agent: cloud`), ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Cloud` / `Heavy` /
+`Exclusive`): they are set where the plan is authored (`uses`, `exclusive`, `agent`). A `NodeMachineUseChanged` from earlier versions' card toggle still
+folds into the node's `uses` and `exclusive`; nothing appends one now.
 The title's ✎ renames a plan (`lib/planRename.ts`, the existing `PATCH /api/plans/{slug}`, `PlanHeaderChanged` with by and at): the TITLE only, since the slug is the key of
 the plan's stream, every claim, gate and cross-plan reference; an unchanged title sends nothing.
 
@@ -926,7 +924,7 @@ diagnoses it into findings a person accepts as fix work (stoat#270, beside the r
 A fresh claim on a gate with declared steps starts with them as its checklist (`ClaimStepsDeclared`, each step's
 run tag `{plan}/{node}/{step}`), so the agent view shows it before the agent says a word; a renewal never re-seeds.
 
-**The go-ahead, the merge policy, expedite and cloud agents** (stoat#68, #69). An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
+**The go-ahead, the merge policy and cloud agents** (stoat#68, #69). An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
 GitHub observes the issue closed. Who merges is the node's `merge:` policy, per node: `manual-review`
 (the default; the status SAYS so rather than null, or "needs a human" missed default-policy
 reviews) or `merge-on-green`: the PR may be merged with no review once Stoat observes its CI green. ⚠️ Stoat itself merges nothing; whoever works the plan
@@ -947,16 +945,13 @@ agent able to approve its own work is no checkpoint. A band's **approve all** (s
 approved since the confirm. ⚠️ **The go-ahead is read in ONE place**, `Plans/PersonControls.cs` (`GoAhead.Of`,
 `GoAhead.WhyNot`), stamped by `PlanStatus.ForAll` as `ApprovedForAgents` and `Approvable`: plan_status,
 next_ready_nodes, `/api/plans/ready` and the page's band header all read those fields
-(`plan_status_and_next_ready_nodes_agree_on_every_go_ahead_and_expedite`; seen disagreeing 2026-10-16). **Expedite**
-(stoat#131, `NodeExpedited` / `NodeExpediteWithdrawn`, `POST|DELETE .../nodes/{id}/expedite`, the card's ⇡) is the
-same kind of person-only control: `PlanRecord.Expedited`, never exported, MCP only as the lead's relay
-(`PersonControlsTests.a_worker_can_never_approve_or_expedite_its_own_node`), kept through a `NodeChanged` (its turn, not its content) but cleared by
-a rebind or removal, and DERIVED away once the node is done (`Expedite.Of`; nothing appends when an issue closes). It says "take this next";
-it never skips the go-ahead, a resource or a dependency.
-**Cloud agents** (stoat#140, `Plans/PersonControls.cs` `CloudAgent.Of`): a node is kept for a cloud agent by a person's ☁
-(`NodeMarkedForCloud` / `NodeCloudMarkWithdrawn`, `POST|DELETE .../nodes/{id}/cloud`, `PlanRecord.CloudMarks`, never exported,
-MCP only as the lead's relay, kept like an expedite) or the plan's own `agent: cloud` (`PlanNode.Agent`, through `BuildNode` / `ToSpec`, MCP
-`placement`); `NodeStatusView.Cloud` says which, and its stance is `held`, "kept for a cloud agent". A cloud agent claims the node `where: cloud`, with the URL of its
+(`plan_status_and_next_ready_nodes_agree_on_every_go_ahead`; seen disagreeing 2026-10-16;
+`PersonControlsTests.a_worker_can_never_approve_its_own_node`). Nothing reorders the queue: there is no expedite.
+`NodeExpedited` / `NodeExpediteWithdrawn`, `NodeMarkedForCloud` / `NodeCloudMarkWithdrawn` and `PlanRealizeIssuesSet` are earlier
+versions' events that fold to nothing, kept so old streams load.
+**Cloud agents** (stoat#140, `Plans/PersonControls.cs` `CloudAgent.Of`): a node is kept for a cloud agent by the plan's own `agent: cloud`
+(`PlanNode.Agent`, through `BuildNode` / `ToSpec`, MCP `placement`); `NodeStatusView.Cloud` carries it (`by: plan`, `declared`), and its stance
+is `held`, "kept for a cloud agent". There is no person's mark. A cloud agent claims the node `where: cloud`, with the URL of its
 session as the claim's `Link` (`NodeClaimed.Where` / `Link`, `ClaimRenewed.Link`, `NodeStatusView.ClaimWhere` / `ClaimLink`), and renews its own lease: no probe
 here can see it, so its lease is its sign of life.
 **Red main and the PR line** (stoat#143): the sweep's query reads the default branch's CI (`defaultBranch:
@@ -981,9 +976,9 @@ the failing checks and tests, the merge and PR, "fix it on {branch} in a new PR;
 and `BaseBreaks.Marker` last. `ProposeBaseFix` (`BaseFixHandler`) appends `NodeAdded` + `BaseFixProposed` + a `DependencyAdded` for each node of
 the plan in that repository whose OPEN PR is `RedOnBase` (`BaseFixes.Held`; nothing unstarted), appending nothing when any active plan's brief
 has the marker (`a_second_fix_is_never_proposed_for_the_same_red_commit`); `FromAgent` refuses merge-on-green. A red-on-base PR with
-an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). It is worked like any unbound issue: a go-ahead, and `RealizeIssues` to file it
-(`a_proposed_base_fix_waits_for_a_persons_go_ahead`). `PlanRecord.BaseFixes` / `NodeStatusView.BaseFix`: `Touched` once anyone
-but its proposer changes, binds, approves, expedites, marks, links or notes it; `Resolved` when the sweep sees the branch green (or turned red
+an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). It is worked like any unbound issue: a person files and binds its issue, then gives the go-ahead
+(`a_proposed_base_fix_waits_for_a_person_to_bind_its_issue_and_give_the_go_ahead`). `PlanRecord.BaseFixes` / `NodeStatusView.BaseFix`: `Touched` once anyone
+but its proposer changes, binds, approves, links or notes it; `Resolved` when the sweep sees the branch green (or turned red
 again at another commit). Stoat never reverts a merge.
 
 A slice node is an
@@ -1307,8 +1302,7 @@ person-only checkpoints of its own (`a_lead_holds_no_persons_checkpoint_of_its_o
 
 **The lead relays a person's controls** (stoat#244, decided 2026-11-09, reversing #120's "no MCP twin" on purpose; `Leads/LeadRelay.cs`,
 `Leads/LeadRelayTools.cs`): every person-only control above has an MCP twin (`approve_for_agents`, `set_merge_policy`, `accept_partial`,
-`mark_person_node_done`, `expedite_node`, `set_machine_use`, `mark_for_cloud`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`,
-`set_realize_issues`, `propose_base_fix`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`) that ONLY the plan's
+`mark_person_node_done`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`, `propose_base_fix`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`) that ONLY the plan's
 declared lead may call, while `QuestionRouting.IsLive` sees its session, sending the endpoint's own command. Each takes `relayFor` (the
 person) and stores it as `By`, the lead as `RelayedBy` (`IRelayedDecision`, an optional field, so old streams fold), and the Activity reads
 "approved for agents, relayed by net11-lead" by the person. `LeadRelay.WhyNot` is the one gate: refused for a non-lead

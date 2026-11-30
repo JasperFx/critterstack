@@ -1,6 +1,6 @@
 # MCP tool reference
 
-Stoat serves **88 tools** over one streamable-HTTP MCP endpoint:
+Stoat serves **84 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5526/api/mcp
@@ -137,7 +137,7 @@ liveness is the session probe's answer: a lead whose session is gone never leave
 question it held is the person's at once, and no relay is accepted from it.
 :::
 
-## Relaying a person's decision — 16 tools {#relay}
+## Relaying a person's decision — 12 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
 the session that took `lead_plan`, while the session probe sees it running, idle or awaiting input.
@@ -157,13 +157,9 @@ the plan works in.
 | `set_merge_policy` | How an issue, pr or consume node's PR lands: `manual-review` (a person merges) or `merge-on-green` (it may be merged with no review once Stoat observes its CI green). Stoat merges nothing. Keeps the go-ahead. |
 | `accept_partial` | Accept a node's reported partial work as enough, or `sendBack` an acceptance. |
 | `mark_person_node_done` | Mark a person's node done, or `undo` it. Refused for any other node. |
-| `expedite_node` | Ask for an issue, slice, test-run-gate or review node to be taken next, ahead of every other ready node, or `withdraw` that. It never skips the go-ahead, a resource or a dependency. |
-| `set_machine_use` | Mark a node `heavy` (one heavy node at a time on the machine, across every plan) or `exclusive` (the machine to itself while it is claimed), keeping its go-ahead. |
-| `mark_for_cloud` | Keep a node for a cloud agent: no session on this machine should take it. `withdraw` takes a person's mark back. |
 | `reverify_gate` | Ask for a done test-run gate to be verified again: a pass from before now stops counting, and the gate is ready to run again. |
 | `accept_stale_gate_pass` | Accept a gate's stale pass (one on a dirty tree) as it stands, or `withdraw` that. A newer run replaces it. |
 | `allow_asserted_results` | Let a test-run gate be decided by an asserted result, or `withdraw` that. |
-| `set_realize_issues` | Let agents create the GitHub issue for an approved unbound issue node, from its title and brief, or stop them. Issues may be public. |
 | `propose_base_fix` | Add the fix node for a default branch a node's merge turned red: an unbound issue node, linked ahead of the nodes whose open PRs are red only because of it. It still needs a go-ahead; answers the existing fix if there is one. |
 | `add_person_note` | A person's note on the plan or a node. |
 | `decide_review` | `accept` or `reject` a review finding, or `sign-off` a review that found nothing. A red test-run gate's findings are decided the same way: an accepted one becomes an unbound issue (or a person node for an environment) the gate waits on. |

@@ -29,7 +29,7 @@ use. It is MIT and free too.
 |---|---|
 | **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices and reviews. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
 | **Agents** | A roster, and claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; expiry is derived at read time rather than written down. |
-| **People** | What only a person decides — the go-ahead on an issue, the merge policy, expediting, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
+| **People** | What only a person decides — the go-ahead on an issue, the merge policy, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
 | **Runs** | The Bobcat runs sent to Stoat's receiver: the evidence a gate or a slice closes on, what the run MCP tools read, and CTRF/JUnit/NDJSON exports. Watching runs live is `bobcat ui`'s job. |
 | **The Event Model** | The halves each producer pushes (a running Wolverine application, a Bobcat spec assembly), merged by model name, with a flag on one that looks stale, and the warnings the scaffolding tools leave. A plan's slice card points at it. Stoat's Event Model page draws it; `bobcat ui` draws it live while you work. |
@@ -68,5 +68,5 @@ work already in flight, keep track of it, and help without rearranging the furni
 - [Runs and evidence](/guide/run-board) — what Stoat does with the runs a Bobcat suite publishes
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — a lead session working the plan with you
 - [Gates](/guide/gates) — running a test-run gate, and what it records
-- [MCP tool reference](/reference/mcp-tools) — all 88
+- [MCP tool reference](/reference/mcp-tools) — all 84
 - [Release notes](/guide/release-notes) — what changed in each release

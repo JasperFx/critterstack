@@ -177,16 +177,17 @@ public class BaseFixTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_proposed_base_fix_waits_for_a_persons_go_ahead()
+    public async Task a_proposed_base_fix_waits_for_a_person_to_bind_its_issue_and_give_the_go_ahead()
     {
         await seed();
-        await send(new SetRealizeIssues(Plan, true, "Jeremy D. Miller"));
         await propose();
 
         var fix = (await status()).Nodes.Single(x => x.BaseFix is not null);
         fix.Ready.ShouldBeTrue();
         fix.ApprovedForAgents.ShouldBeNull();
-        fix.Approvable.ShouldBeTrue();
+        // Unbound, it takes no go-ahead yet: a person files its issue and binds it first.
+        fix.Approvable.ShouldBeFalse();
+        fix.Needs.ShouldContain(NodeNeeds.Bind);
 
         // An agent cannot add the node on merge-on-green either.
         var refused = await send(new ProposeBaseFix(Plan,

@@ -47,7 +47,6 @@ public static class CoordinationEvents
         typeof(PlanArchived),
         typeof(NodeApprovedForAgents),
         typeof(NodeApprovalWithdrawn),
-        typeof(NodeExpedited),
         typeof(NodeMarkedDone),
         typeof(NodePartialAccepted),
         typeof(NodePartialAcceptWithdrawn),
@@ -58,14 +57,9 @@ public static class CoordinationEvents
         typeof(Repositories.RepositoryGateStandIn),
         typeof(Repositories.RepositoryCiModeSet),
         typeof(Repositories.RepositoryPackDeclared),
-        typeof(PlanRealizeIssuesSet),
         typeof(ClaimScopeReported),
         typeof(NodeMarkedDoneWithdrawn),
-        typeof(NodeExpediteWithdrawn),
-        typeof(NodeMarkedForCloud),
-        typeof(NodeCloudMarkWithdrawn),
         typeof(NodeMergePolicyChanged),
-        typeof(NodeMachineUseChanged),
         // A gate's own evidence and the grant that lets an assertion count (stoat#98).
         typeof(Gates.GateRunStarted),
         typeof(Gates.GateRunFinished),
@@ -147,7 +141,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<Reviews.ReviewSignedOff> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<GateAssertionsWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeApprovalWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeExpedited> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedDone> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAccepted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAcceptWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
@@ -158,12 +151,7 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<Repositories.RepositoryGateStandIn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryCiModeSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryPackDeclared> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<PlanRealizeIssuesSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<ClaimScopeReported> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedDoneWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeExpediteWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeMarkedForCloud> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeCloudMarkWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMergePolicyChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeMachineUseChanged> e, CoordinationChangeSignal signal) => signal.Pulse();
 }

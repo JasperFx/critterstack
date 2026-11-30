@@ -171,17 +171,12 @@ public class LeadRelayTests : IAsyncLifetime
         [
             await approve(),
             await LeadRelayTools.SetMergePolicy(bus, plans, reader, Plan, "fix", "merge-on-green", LeadAgent, Lead, Person, ct),
-            await LeadRelayTools.SetMachineUse(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, heavy: true, cancellationToken: ct),
-            await LeadRelayTools.ExpediteNode(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, cancellationToken: ct),
-            await LeadRelayTools.MarkForCloud(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.AcceptPartial(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.ReverifyGate(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AllowAssertedResults(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.MarkPersonNodeDone(bus, plans, reader, Plan, "sign", LeadAgent, Lead, Person, cancellationToken: ct),
-            await LeadRelayTools.SetRealizeIssues(bus, plans, reader, Plan, true, LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AddPersonNote(bus, plans, reader, Plan, "merged #5069's sibling by hand", LeadAgent, Lead, Person, node: "fix",
                 cancellationToken: ct),
-            await LeadRelayTools.ExpediteNode(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, withdraw: true, cancellationToken: ct),
             await LeadRelayTools.ApproveForAgents(bus, plans, reader, Plan, ["fix"], LeadAgent, Lead, Person, withdraw: true, cancellationToken: ct)
         ];
         answers.ShouldAllBe(x => !x.Contains("\"error\""));
@@ -216,7 +211,7 @@ public class LeadRelayTests : IAsyncLifetime
     {
         var relays = RelayedControls.Tools().Where(x => x.Type == typeof(LeadRelayTools)).Select(x => x.Name).ToList();
 
-        relays.Count.ShouldBe(16);
+        relays.Count.ShouldBe(12);
         RelayedControls.OnlyTheLeadRelays(relays.Contains).Count.ShouldBe(relays.Count);
     }
 

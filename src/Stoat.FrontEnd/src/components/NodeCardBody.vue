@@ -21,7 +21,7 @@ import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, gateTally, h
  * Agents page can never disagree about a node. Several roots, no wrapper: the page's card element (its position, the
  * `data-*` the lens and the flash read, its click) stays the page's, and these are its children.
  *
- * Slots: `head` ends the head line (the plan board's ✎ ⇡ ☁ ⛰ 🔒), `controls` ends the card (the plan board's control
+ * Slots: `head` ends the head line (the plan board's ☁ ⛰ 🔒 marks), `controls` ends the card (the plan board's control
  * row; the Agents page's worker strip). The body adds no line of its own: the plan board's `cardHeight` counts these.
  */
 const props = withDefaults(defineProps<{
@@ -133,7 +133,7 @@ const answerTitle = computed(() => {
       class="bm-node-person-note"
       :title="noteTitle(node.personNote!, historyWhen)"
     >✍</span>
-    <!-- The page's own controls on this line (the plan board: ✎ ⇡ ☁ ⛰ 🔒). -->
+    <!-- The page's own controls on this line (the plan board: ☁ ⛰ 🔒). -->
     <slot name="head" />
   </div>
   <div class="bm-node-title" :title="node.title">

@@ -196,12 +196,11 @@ lead's `answer_question` takes only one marked `agent`.
 
 ### Facts recorded on a node
 
-Three routes record a fact about a node that Stoat then observes or shows. Each takes `by`, and none has
-an MCP twin of its own (`report_node`'s `pr` sends the second):
+Two routes record a fact about a node that Stoat then observes or shows. Each takes `by`, and none has
+an MCP twin of its own (`report_node`'s `pr` sends the first):
 
 | Route | |
 |---|---|
-| `POST /api/plans/{slug}/nodes/{id}/realize` | `{ issue, by }`: the issue created for an approved unbound issue node, from its title and brief. It binds the node and keeps its go-ahead. **400** unless the plan lets agents create its issues, the node is an unbound issue node, and it has a go-ahead. |
 | `POST /api/plans/{slug}/nodes/{id}/linked-pr` | `{ number, repo?, url?, by }`: a pull request for an issue node that names no closing keyword. Observed and shown like a closing PR; it never closes the node. |
 | `POST /api/plans/{slug}/nodes/{id}/bump-pr` | `{ repo, number, url, by }`: the pin-bump PR a consume node rides. Observed like any PR and shown on the node under its `merge:`; recording the same PR again records nothing. |
 
@@ -240,11 +239,11 @@ its `gate exec --step` run.
 ### A person's controls
 
 Each of these records a person's decision on the plan's own stream, with who and when. **No worker
-can use one**: an agent able to approve or expedite its own work, or take its own PR out of review, is no checkpoint. Each has
+can use one**: an agent able to approve its own work, or take its own PR out of review, is no checkpoint. Each has
 an MCP twin that only the plan's live lead may call, relaying a person's word with `relayFor`, recorded
 as that person's with the lead as `relayedBy` (see [Relaying a person's decision](/reference/mcp-tools#relay)).
 Each takes `{ "by": "..." }` (or `?by=` on a `DELETE`), and none is ever part of an export, apart from
-heavy and exclusive, which are fields of the node. See [A person's controls](/guide/people) for what each
+the merge policy, which is a field of the node. See [A person's controls](/guide/people) for what each
 one does.
 
 | Route | |
@@ -252,14 +251,10 @@ one does.
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/approve` | The **go-ahead** for an agent to claim this **issue** node. 400 for any other kind. Shown as `approvedForAgents: { by, at }`; changing or rebinding the node clears it. |
 | `POST /api/plans/{slug}/approve` | **Approve all**: `{ "nodes": [...], "by": "..." }`, one go-ahead per node with the same who and when. A node that went done, lost its binding or was approved since is skipped and named. 400 for an empty list, an unknown node, or one that takes no go-ahead. |
 | `DELETE /api/plans/{slug}/approve?node=a&node=b&by=` | **Withdraw all**: those nodes' go-aheads back. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/expedite` | Ask for this node to be taken next: its status carries `expedited: { by, at }`. It changes the order only; the go-ahead, dependencies and resources still apply. Kept through a node change, cleared by a rebind, and ignored once the node is done. |
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/cloud` | Keep the node for a cloud agent: no session on this machine should take it, and it is given no `launch`. A node whose plan declares `agent: cloud` refuses the `DELETE` (edit the node). The status carries `cloud: { by, at, declared }` and `cloudMarkable`. |
 | `POST /api/plans/{slug}/nodes/{id}/merge` | `{ "merge": "manual-review" \| "merge-on-green", "by": "..." }`: the card's merge pill. `merge-on-green` says the PR may be merged with no review once its checks are green; the server merges nothing. Unlike a node change, it keeps the go-ahead. The only way to turn `merge-on-green` on besides a person's YAML import. |
 | `POST /api/plans/{slug}/notes` · `POST /api/plans/{slug}/nodes/{id}/notes` | A person's note on the plan or a node: `{ text, links?, by }`. Asserted, shown on the card's ✍ and in the Activity, never exported, and never changes status. An agent's notes ride its claim instead. |
-| `POST /api/plans/{slug}/nodes/{id}/machine-use` | `{ heavy?, exclusive?, by }`: mark the node heavy (one at a time on the machine) or exclusive (the machine to itself while it is claimed). Unlike a node change, it keeps the go-ahead. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/accept-partial` | Accept a [partial](/guide/plans#partial-work) node's work as enough: it counts as done, with what was left out still said. `DELETE` sends it back. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/done` | Mark a [person's node](/guide/plans#nodes-a-person-does) done, or undo it. 400 for any other node: every other node is done by evidence. |
-| `PUT /api/plans/{slug}/realize-issues` | `{ on, by }`: let agents create the GitHub issue for an approved unbound issue node, from its title and brief. |
 | `POST /api/plans/{slug}/nodes/{id}/base-fix` | `{ by }`: add the fix node for the default branch this node's merge turned red, or answer the one that exists. |
 | `DELETE /api/plans/{slug}/lead?by=&reason=` | Clear the plan's [lead agent](/guide/people#a-lead-agent), alive or not. The lead takes it with `lead_plan`. People only. |
 

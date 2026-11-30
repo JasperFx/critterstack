@@ -15,7 +15,7 @@ public static class WorkerSkills
 
     public static IReadOnlyList<string> For(PlanNode node, IReadOnlyList<string> planSkills)
     {
-        if (!CloudAgent.Takes(node.Kind)) return [];
+        if (!NodeLaunches.Takes(node.Kind)) return [];
         if (node.Skills.Count > 0) return node.Skills;
         return planSkills.Count > 0 ? planSkills : DefaultFor(node.Kind);
     }

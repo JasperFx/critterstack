@@ -44,7 +44,8 @@ public record DependencyRemoved(string NodeId, string DependsOn, string By, Date
 
 /// <summary>An unrealized issue/pr node bound to the real thing — the "materialize" step an
 /// agent reports after creating the issue. Status stops being "unrealized" from here.</summary>
-/// <param name="Realized">The issue was created from the node a person approved (stoat#193): the same work they read, so the go-ahead stands.</param>
+/// <param name="Realized">Earlier versions' bind of an issue created from the node a person approved (stoat#193), which kept the go-ahead.
+/// Nothing writes it now; a stream that carries one folds as it did.</param>
 public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest, string By, DateTimeOffset At, bool Realized = false);
 
 /// <summary>Out of the active set. The stream stays — history is the point.</summary>
@@ -70,9 +71,9 @@ public record NodeApprovedForAgents(string NodeId, string By, DateTimeOffset At,
 public record NodeMergePolicyChanged(string NodeId, MergePolicy Merge, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
-/// A person marks a node heavy (stoat#191) or exclusive (stoat#221) from its card (stoat#236): the node's <c>uses</c> and
-/// <c>exclusive</c> as they now stand. Its own event, not a <see cref="NodeChanged"/>, which would clear the go-ahead and
-/// the asserted grant: how much of the machine a node takes says nothing about whether an agent may start on it.
+/// A node marked heavy (stoat#191) or exclusive (stoat#221) from its card, in earlier versions: the node's <c>uses</c> and
+/// <c>exclusive</c> as they then stood. Nothing appends it now (plan authoring sets both); it still folds, since what it set
+/// is the node's own, and it kept the go-ahead a <see cref="NodeChanged"/> would have cleared.
 /// </summary>
 public record NodeMachineUseChanged(string NodeId, IReadOnlyList<string> Uses, string? Exclusive, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
@@ -118,19 +119,11 @@ public record GateAssertionsWithdrawn(string NodeId, string By, DateTimeOffset A
 /// not stopped — its claim is the mechanism, and the lease or a release ends it.</summary>
 public record NodeApprovalWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>
-/// A person asked for a node to be taken NEXT (stoat#131): ahead of every other ready node, whatever its
-/// leverage. Operational, like the go-ahead: kept beside the nodes, never in the
-/// YAML, and recorded with who and when.
-/// </summary>
-/// <remarks>
-/// ⚠️ A person's by construction, the go-ahead's twin: a REST endpoint and the card's ⇡, and over MCP only the plan's live
-/// lead relaying a person's word (stoat#244). An agent that could expedite its own node would jump the queue the person is ordering. It stops counting
-/// once the node is done (the status derivation drops it), so a finished node never holds the head of the queue.
-/// </remarks>
+// Events earlier versions appended to a plan's stream for an expedite, a cloud mark and letting agents create issues. Nothing
+// appends them now and they fold to nothing: they stay so a stream that carries them still loads.
+
 public record NodeExpedited(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person let, or stopped letting, agents create this plan's issues (stoat#193). Issues can be public, so it is theirs to turn on.</summary>
 public record PlanRealizeIssuesSet(bool On, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A person accepted a node's reported partial work as enough (stoat#200). Dependents go on, and what was left out stays said.</summary>
@@ -169,14 +162,11 @@ public record NodeMarkedDoneWithdrawn(string NodeId, string By, DateTimeOffset A
 /// carries one still loads.</summary>
 public record PlanAgentCapSet(int? Cap, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>A person took an expedite back (stoat#131): the node goes back to leverage order.</summary>
+/// <summary>An expedite taken back, from earlier versions. Nothing appends it now and it folds to nothing.</summary>
 public record NodeExpediteWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>
-/// A person marked a node for a cloud agent (stoat#140): no session on this machine should take it. Operational, like the expedite: kept beside the nodes, never in the YAML
-/// (the YAML's own word is <c>agent: cloud</c>), recorded with who and when.
-/// </summary>
-/// <remarks>⚠️ People only, like the expedite: a REST endpoint and the card's ☁, and the live lead's relay (stoat#244).</remarks>
+/// <summary>A person's cloud mark, from earlier versions. Nothing appends it now and it folds to nothing; a plan's own
+/// <c>agent: cloud</c> still keeps a node for a cloud agent.</summary>
 public record NodeMarkedForCloud(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 // Events earlier versions appended to a plan's stream about a question an agent's attempt ended on. Nothing appends them now and
@@ -196,7 +186,7 @@ public record NodeQuestionDismissed(string NodeId, string QuestionId, string By,
 
 public record NodeAnswerDelivered(string NodeId, string QuestionId, string How, string By, DateTimeOffset At);
 
-/// <summary>A person took a cloud mark back (stoat#140): a session on this machine may take the node again.</summary>
+/// <summary>A cloud mark taken back, from earlier versions. Nothing appends it now and it folds to nothing.</summary>
 public record NodeCloudMarkWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
@@ -269,15 +259,6 @@ public class PlanRecord
     /// </summary>
     public Dictionary<string, AgentApproval> Approvals { get; set; } = new();
 
-    /// <summary>Nodes a person expedited (stoat#131), by node id: who and when. Like <see cref="Approvals"/>, never
-    /// exported; removed with the node and when it is bound to other work, but kept through a change to it, since
-    /// asking for a node to go next is about its turn, not about what it says.</summary>
-    public Dictionary<string, AgentApproval> Expedited { get; set; } = new();
-
-    /// <summary>Nodes a person marked for a cloud agent (stoat#140), by node id. Kept like <see cref="Expedited"/>: never
-    /// exported, removed with the node and when it is bound to other work, kept through a change to it.</summary>
-    public Dictionary<string, AgentApproval> CloudMarks { get; set; } = new();
-
     /// <summary>Gates a person allowed asserted results on (stoat#98), by node id. Like
     /// <see cref="Approvals"/>: who and when, cleared by a change to the node, never exported.</summary>
     public Dictionary<string, AgentApproval> AssertionsAllowed { get; set; } = new();
@@ -299,9 +280,6 @@ public class PlanRecord
 
     /// <summary>The user skills a lean worker gets (stoat#178).</summary>
     public List<string> Skills { get; set; } = new();
-
-    /// <summary>A person lets agents create the issue for an approved unbound node (stoat#193).</summary>
-    public bool RealizeIssues { get; set; }
 
     /// <summary>Partial work a person accepted (stoat#200), by node id. Never exported; removed with the node and when it is rebound.</summary>
     public Dictionary<string, AgentApproval> PartialAccepted { get; set; } = new();
@@ -385,8 +363,6 @@ public class PlanRecord
         BumpPrs.Remove(e.NodeId);
         LinkedPrs.Remove(e.NodeId);
         PartialAccepted.Remove(e.NodeId);
-        Expedited.Remove(e.NodeId);
-        CloudMarks.Remove(e.NodeId);
         AssertionsAllowed.Remove(e.NodeId);
         StalePassAccepted.Remove(e.NodeId);
         BaseFixes.Remove(e.NodeId);
@@ -414,15 +390,10 @@ public class PlanRecord
 
     public void Apply(NodeExpedited e)
     {
-        touchFix(e.NodeId, e.By);
-        Expedited[e.NodeId] = new AgentApproval(e.By, e.At, e.RelayedBy);
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeExpediteWithdrawn e)
     {
-        Expedited.Remove(e.NodeId);
-        touch(e.By, e.At);
     }
 
     public void Apply(AgentAnswerRelayed e)
@@ -451,15 +422,10 @@ public class PlanRecord
 
     public void Apply(NodeMarkedForCloud e)
     {
-        touchFix(e.NodeId, e.By);
-        CloudMarks[e.NodeId] = new AgentApproval(e.By, e.At, e.RelayedBy);
-        touch(e.By, e.At);
     }
 
     public void Apply(NodeCloudMarkWithdrawn e)
     {
-        CloudMarks.Remove(e.NodeId);
-        touch(e.By, e.At);
     }
 
     public void Apply(GateAssertionsAllowed e)
@@ -477,8 +443,6 @@ public class PlanRecord
 
     public void Apply(PlanRealizeIssuesSet e)
     {
-        RealizeIssues = e.On;
-        touch(e.By, e.At);
     }
 
     public void Apply(NodePartialAccepted e)
@@ -631,8 +595,6 @@ public class PlanRecord
         Approvals.Remove(e.NodeId);
         LinkedPrs.Remove(e.NodeId);
         PartialAccepted.Remove(e.NodeId);
-        Expedited.Remove(e.NodeId);
-        CloudMarks.Remove(e.NodeId);
         touch(e.By, e.At);
     }
 
@@ -669,8 +631,6 @@ public class PlanRecord
         Branch = Branch,
         Nodes = new List<PlanNode>(Nodes),
         Approvals = new Dictionary<string, AgentApproval>(Approvals),
-        Expedited = new Dictionary<string, AgentApproval>(Expedited),
-        CloudMarks = new Dictionary<string, AgentApproval>(CloudMarks),
         AssertionsAllowed = new Dictionary<string, AgentApproval>(AssertionsAllowed),
         ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
         StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),
@@ -684,7 +644,6 @@ public class PlanRecord
         BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),
         LinkedPrs = LinkedPrs.ToDictionary(x => x.Key, x => x.Value.ToList()),
         BaseFixes = new Dictionary<string, BaseFixProposal>(BaseFixes),
-        RealizeIssues = RealizeIssues,
         Lead = Lead,
         Archived = Archived,
         CreatedAt = CreatedAt,
@@ -726,12 +685,9 @@ public class PlanRecord
             BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),
             LinkedPrs = LinkedPrs.ToDictionary(x => x.Key, x => (IReadOnlyList<LinkedPr>)x.Value.ToList()),
             BaseFixes = new Dictionary<string, BaseFixProposal>(BaseFixes),
-            RealizeIssues = RealizeIssues,
             Nodes = Nodes.ToArray(),
             InDependencyOrder = ordered,
             AgentApprovals = new Dictionary<string, AgentApproval>(Approvals),
-            Expedited = new Dictionary<string, AgentApproval>(Expedited),
-            CloudMarks = new Dictionary<string, AgentApproval>(CloudMarks),
             AssertionsAllowed = new Dictionary<string, AgentApproval>(AssertionsAllowed),
             ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
             StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),

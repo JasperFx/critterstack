@@ -124,31 +124,9 @@ public class NodeNeedsTests
     }
 
     [Fact]
-    public void an_unbound_issue_needs_no_bind_when_agents_create_the_plans_issues()
+    public void a_ready_unbound_issue_needs_a_person_to_bind_it()
     {
-        var unbound = node("unbound", "unrealized");
-
-        PlanNeeds.Of(unbound).ShouldBe([NodeNeeds.Bind]);
-        PlanNeeds.Of(unbound, realizeIssues: true).ShouldBeEmpty();
-    }
-
-    [Fact]
-    public void realizing_issues_reaches_the_stamped_node()
-    {
-        const string unbound =
-            """
-            schema: 1
-            plan: unbound
-            nodes:
-              - id: write-it
-                kind: issue
-                repo: JasperFx/stoat
-            """;
-
-        var stamped = (bool realize) => PlanStatus.ForAll(new PlanRegistry([plan(unbound, x => x with { RealizeIssues = realize })]), ObservationStores.Empty())["unbound"].Nodes.Single();
-
-        stamped(false).Needs.ShouldContain(NodeNeeds.Bind);
-        stamped(true).Needs.ShouldNotContain(NodeNeeds.Bind);
+        PlanNeeds.Of(node("unbound", "unrealized")).ShouldBe([NodeNeeds.Bind]);
     }
 
     [Fact]

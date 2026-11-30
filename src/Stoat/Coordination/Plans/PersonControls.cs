@@ -38,14 +38,12 @@ public static class GoAhead
     /// something (an unbound issue derives <c>unrealized</c>), it is not done, and it has none yet. What the plan page's
     /// "approve all" in a column picks, and what the batch endpoint skips.
     /// </summary>
-    /// <param name="realizable">Agents may create the plan's issues (stoat#193): the go-ahead then goes on the unbound node, which is when a person has actually read it.</param>
-    public static string? WhyNot(PlanNode node, NodeStatusView view, bool realizable = false)
+    public static string? WhyNot(PlanNode node, NodeStatusView view)
     {
         if (!Takes(node.Kind)) return $"a {PlanWire.ToWire(node.Kind)} node takes no go-ahead";
         if (PersonNode.Is(node)) return "a person's node takes no go-ahead";
         if (view.ApprovedForAgents is not null) return "already approved";
         if (view.Status == "done") return "already done";
-        if (realizable && node.Repo is not null && node.Issue is null && node.PullRequest is null) return null;
         if (view.Status is "unrealized" || node.Repo is null || (node.Issue is null && node.PullRequest is null))
             return "not bound to an issue";
         if (view.Status == "missing") return "its issue is missing";
@@ -53,49 +51,18 @@ public static class GoAhead
     }
 }
 
-/// <summary>
-/// A person asking for a node to be taken next (stoat#131), read in one place like the go-ahead. Only the kinds an
-/// agent works can be expedited, and an expedite stops counting once the node is done.
-/// </summary>
-public static class Expedite
-{
-    public static bool Takes(PlanNodeKind kind)
-        => kind is PlanNodeKind.Issue or PlanNodeKind.Slice or PlanNodeKind.TestRunGate or PlanNodeKind.Review;
-
-    public static string Refusal(PlanNode node)
-        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be expedited";
-
-    /// <summary>Who expedited the node and when, or null — and null once the node is done, so a finished node never
-    /// holds the head of the queue. Derived, not cleared: nothing appends when an issue closes.</summary>
-    public static AgentApproval? Of(PlanDocument document, string nodeId, string status)
-        => status == "done" ? null : document.Expedited.GetValueOrDefault(nodeId);
-}
-
 /// <summary>Where a node's agent runs, as the plan page and the status read it (stoat#140).</summary>
-/// <param name="By">Who marked it, or <c>plan</c> when only the plan's own <c>agent: cloud</c> says so.</param>
-/// <param name="Declared">The plan itself declares <c>agent: cloud</c>: a person's mark can be taken back, a declaration
-/// is changed by editing the node.</param>
+/// <param name="By">Always <c>plan</c>: the plan's own <c>agent: cloud</c> says so.</param>
+/// <param name="Declared">Always true: the plan declares it, and it is changed by editing the node.</param>
 public record CloudMark(string By, DateTimeOffset? At, bool Declared);
 
 /// <summary>
-/// A node marked for a cloud agent (stoat#140), read in one place like the go-ahead and the expedite. A person's mark, or
-/// the plan's own <c>agent: cloud</c>. No session on this machine should take it: a person or the plan's lead hands it to a
-/// cloud agent, which claims it with <c>where: cloud</c>.
+/// A node the plan keeps for a cloud agent (stoat#140): its own <c>agent: cloud</c>. No session on this machine should take it:
+/// a cloud agent claims it with <c>where: cloud</c>.
 /// </summary>
 public static class CloudAgent
 {
-    /// <summary>The kinds an agent works, the same set as an expedite.</summary>
-    public static bool Takes(PlanNodeKind kind) => Expedite.Takes(kind);
-
-    public static string Refusal(PlanNode node)
-        => $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be marked for a cloud agent";
-
-    /// <summary>Who marked the node for the cloud, or null — and null once it is done, like an expedite. A person's mark
-    /// wins over the declaration, so the card says who chose it.</summary>
-    public static CloudMark? Of(PlanDocument document, PlanNode node, string status)
-    {
-        if (status == "done") return null;
-        if (document.CloudMarks.GetValueOrDefault(node.Id) is { } marked) return new CloudMark(marked.By, marked.At, node.Agent == AgentPlacement.Cloud);
-        return node.Agent == AgentPlacement.Cloud ? new CloudMark("plan", null, true) : null;
-    }
+    /// <summary>The plan's <c>agent: cloud</c> on the node, or null, and null once it is done.</summary>
+    public static CloudMark? Of(PlanNode node, string status)
+        => status != "done" && node.Agent == AgentPlacement.Cloud ? new CloudMark("plan", null, true) : null;
 }

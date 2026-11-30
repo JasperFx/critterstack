@@ -41,7 +41,7 @@ public static class SessionContext
 
         var claimed = nodes.Where(x => x.View.ClaimedBy is not null).ToList();
         var ready = nodes
-            .Where(x => x.View is { Ready: true, ClaimedBy: null, ForPerson: false } && x.View.Status != "done" && Plans.CloudAgent.Takes(x.Node.Kind))
+            .Where(x => x.View is { Ready: true, ClaimedBy: null, ForPerson: false } && x.View.Status != "done" && Plans.NodeLaunches.Takes(x.Node.Kind))
             .OrderByDescending(x => x.View.Unblocks)
             .ToList();
         if (ready.Count == 0 && claimed.Count == 0 && memories.Count == 0) return null;

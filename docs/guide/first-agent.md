@@ -22,7 +22,7 @@ That writes the Stoat MCP server into the repository's `.mcp.json` and the sessi
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-Stoat serves one streamable-HTTP MCP endpoint, stateless, carrying all 88 tools:
+Stoat serves one streamable-HTTP MCP endpoint, stateless, carrying all 84 tools:
 
 ```
 http://localhost:5526/api/mcp
@@ -278,7 +278,7 @@ that is where the server reads them.
 
 ## Next steps
 
-- [MCP tool reference](/reference/mcp-tools) — all 88, by area
+- [MCP tool reference](/reference/mcp-tools) — all 84, by area
 - [Plans and nodes](/guide/plans) — what a plan is and how to author one
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — this loop across a whole plan, with a lead
 - [Gates](/guide/gates) — running a gate, and what it records

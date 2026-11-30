@@ -87,12 +87,6 @@ public record ImportPlan(string Slug, string Yaml, string By, bool SeedOnly = fa
     public string PurgedPlanId => Slug;
 }
 
-/// <summary>A person marks a node heavy or exclusive from its card (stoat#236); null leaves that half as it is.</summary>
-public record SetNodeMachineUse(string Slug, string NodeId, bool? Heavy, bool? Exclusive, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
 /// <summary>A person sets how an issue or pr node's PR lands: <c>manual-review</c> or <c>merge-on-green</c>.</summary>
 public record SetNodeMergePolicy(string Slug, string NodeId, string Merge, string By, string? RelayedBy = null)
 {
@@ -167,24 +161,6 @@ public record WithdrawNodeApprovals(string Slug, IReadOnlyList<string> NodeIds, 
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person asks for a node to run next (stoat#131). A person's, or the lead relaying one (stoat#244).</summary>
-public record ExpediteNode(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person lets agents create the plan's issues, or stops them (stoat#193). A person's, or the lead relaying one (stoat#244).</summary>
-public record SetRealizeIssues(string Slug, bool On, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>Whoever created the issue for an approved unbound node binds it, keeping the go-ahead (stoat#193).</summary>
-public record RealizeNode(string Slug, string NodeId, int Issue, string By)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
 /// <summary>A person accepts a node's partial work as enough (stoat#200), or sends it back (stoat#229). A person's, or the lead relaying one (stoat#244).</summary>
 public record AcceptPartialNode(string Slug, string NodeId, string By, bool Accept = true, string? RelayedBy = null)
 {
@@ -208,24 +184,6 @@ public record LinkNodePr(string Slug, string NodeId, int Number, string By, stri
 
 /// <summary>A person marks a node of theirs done, or takes that back (stoat#199). A person's, or the lead relaying one (stoat#244).</summary>
 public record MarkNodeDone(string Slug, string NodeId, string By, bool Done = true, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person takes an expedite back (stoat#131).</summary>
-public record WithdrawExpedite(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person marks a node for a cloud agent (stoat#140). A person's, or the lead relaying one (stoat#244).</summary>
-public record MarkNodeForCloud(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>A person takes a cloud mark back (stoat#140).</summary>
-public record WithdrawCloudMark(string Slug, string NodeId, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
@@ -531,36 +489,6 @@ public static class PlanHandler
         return commit(stream, [new NodeMergePolicyChanged(node.Id, merge, command.By, now, command.RelayedBy)], plan);
     }
 
-    /// <summary>
-    /// Heavy (stoat#191) and exclusive (stoat#221) from the card (stoat#236), on the nodes an agent works, as the parser allows them. Keeps
-    /// the go-ahead and the asserted grant a replace would clear, and appends nothing when the node already stands that way.
-    /// </summary>
-    public static PlanCommandResult Handle(
-        SetNodeMachineUse command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
-        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!Expedite.Takes(node.Kind))
-        {
-            return PlanCommandResult.Refused(
-                $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only the nodes an agent works (issue, slice, test-run-gate, review) can be heavy or exclusive");
-        }
-
-        // In the parser's order, so the export of a toggled card imports back as no change.
-        var uses = (command.Heavy switch
-        {
-            true => node.Uses.Append(Claims.MachineResources.Heavy),
-            false => node.Uses.Where(x => x != Claims.MachineResources.Heavy),
-            _ => node.Uses
-        }).Distinct().Order(StringComparer.Ordinal).ToList();
-        var exclusive = command.Exclusive switch { true => ExclusiveScope.Machine, false => null, _ => node.Exclusive };
-
-        if (uses.SequenceEqual(node.Uses) && exclusive == node.Exclusive) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new NodeMachineUseChanged(node.Id, uses, exclusive, command.By, now, command.RelayedBy)], plan);
-    }
-
     public static PlanCommandResult Handle(
         ApproveNodeForAgents command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
     {
@@ -605,31 +533,6 @@ public static class PlanHandler
             .ToList();
 
         return events.Count == 0 ? new PlanCommandResult(plan, [], 0) : commit(stream, events, plan);
-    }
-
-    public static PlanCommandResult Handle(
-        SetRealizeIssues command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        if (plan.RealizeIssues == command.On) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new PlanRealizeIssuesSet(command.On, command.By, now, command.RelayedBy)], plan);
-    }
-
-    /// <summary>A bind that keeps the go-ahead, which is why it is refused for everything but what it is for: a plan a person opted in, and an
-    /// unbound issue node that person already approved. A plain bind clears a go-ahead, because a different issue is different work.</summary>
-    public static PlanCommandResult Handle(
-        RealizeNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
-        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!plan.RealizeIssues) return PlanCommandResult.Refused($"plan '{plan.Slug}' does not let agents create its issues: a person turns that on");
-        if (node.Kind != PlanNodeKind.Issue || node.Repo is null || node.Issue is not null) return PlanCommandResult.Refused($"node '{node.Id}' is not an unbound issue node");
-        if (!plan.Approvals.ContainsKey(node.Id)) return PlanCommandResult.Refused($"node '{node.Id}' has no go-ahead");
-
-        return commit(stream, [new NodeBound(node.Id, node.Repo, command.Issue, node.PullRequest, command.By, now, Realized: true)], plan);
     }
 
     public static PlanCommandResult Handle(
@@ -709,57 +612,6 @@ public static class PlanHandler
         return commit(stream, command.Done
             ? [new NodeMarkedDone(node.Id, command.By, now, command.RelayedBy)]
             : [new NodeMarkedDoneWithdrawn(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        ExpediteNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
-        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!Expedite.Takes(node.Kind)) return PlanCommandResult.Refused(Expedite.Refusal(node));
-
-        if (plan.Expedited.ContainsKey(node.Id)) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new NodeExpedited(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        WithdrawExpedite command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (!plan.Expedited.ContainsKey(command.NodeId)) return new PlanCommandResult(plan, [], 0);
-
-        return commit(stream, [new NodeExpediteWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        MarkNodeForCloud command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
-        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!CloudAgent.Takes(node.Kind)) return PlanCommandResult.Refused(CloudAgent.Refusal(node));
-
-        if (plan.CloudMarks.ContainsKey(node.Id)) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new NodeMarkedForCloud(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    /// <summary>Takes back a person's mark only. A node whose plan declares <c>agent: cloud</c> stays marked: that is
-    /// changed by editing the node, and saying so beats a silent no-op.</summary>
-    public static PlanCommandResult Handle(
-        WithdrawCloudMark command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (!plan.CloudMarks.ContainsKey(command.NodeId))
-        {
-            return plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId) is { Agent: AgentPlacement.Cloud }
-                ? PlanCommandResult.Refused($"the plan itself declares 'agent: cloud' on '{command.NodeId}' — edit the node to run it locally")
-                : new PlanCommandResult(plan, [], 0);
-        }
-
-        return commit(stream, [new NodeCloudMarkWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
     }
 
     public static PlanCommandResult Handle(

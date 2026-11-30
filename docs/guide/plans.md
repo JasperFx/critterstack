@@ -476,12 +476,11 @@ you scroll. Merges are listed in the order they should land (see
 [What is waiting on you](/guide/people#what-is-waiting-on-you)).
 
 **The header** carries the plan's own controls: the title's ✎ renames the plan (the title only; the
-slug is its identity), ⚙ [agents create issues](#unbound-issue-nodes) and its
-[lead](/guide/people#a-lead-agent). The views row beside the view switcher has **Expand all** /
+slug is its identity) and its [lead](/guide/people#a-lead-agent). The views row beside the view switcher has **Expand all** /
 **Collapse all** and **⌕ find**.
 
-**On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, and 👤
-a person's step.
+**On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, ☁ a node
+kept for a cloud agent, and 👤 a person's step.
 
 ### The table
 
@@ -546,7 +545,7 @@ in: a modal with everything Stoat knows about the node, and the GitHub text it i
 - **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `stoat gate exec` runs.
 - **Neighbourhood:** what it depends on and what it unblocks, across plans, each a link that zooms to that node, plus
   the repository notes and memories an agent starting it would recall.
-- **Actions:** the card's own buttons, repeated: approve for agents, expedite, the merge policy pill,
+- **Actions:** the card's own buttons, repeated: approve for agents, the merge policy pill,
   allow asserted, re-verify, a note, and open in GitHub.
 
 The modal is live: it follows the same pushed status the board does, and reloads its detail when the node changes.
@@ -635,8 +634,7 @@ another node using `postgres` is being worked. Stoat does not refuse a claim ove
 **A machine resource is held by the server.** A resource declared with `scope: machine` is the whole
 machine's, and `heavy` is built in: `uses: [heavy]` needs no declaration and runs **one at a time across
 every plan and repository**, while light work carries on beside it. Two plans declaring different
-capacities for one machine resource share the smaller. A card's ⛰ toggles `heavy` without clearing its
-go-ahead.
+capacities for one machine resource share the smaller.
 
 A node holds a machine resource while it has a live claim, or while a `stoat gate exec` of it is still
 running on this machine, claim released or not. A claim on another node using it is refused with who
@@ -647,7 +645,7 @@ room and says who holds it every five minutes; `--no-wait` records at once.
 ### A node that runs alone
 
 Some work has to be the only thing on the machine: a memory stress test, a benchmark, anything another
-agent's build or suite would spoil. Mark it `exclusive: machine` (or the card's 🔒):
+agent's build or suite would spoil. Mark it `exclusive: machine` (the card shows 🔒):
 
 ```yaml
   - id: marten-stress-run
@@ -698,14 +696,8 @@ done: every other node is done by what Stoat observed. An agent cannot take `ass
 ## Unbound issue nodes
 
 An issue node does not have to be bound to a GitHub issue first. Unbound, it reads `unrealized`, and when
-it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`).
-
-With **⚙ agents create issues** turned on in the plan header, a person can give an unbound node its
-go-ahead straight away, and an agent may then create the issue from the node's title and brief and record
-it with `POST /api/plans/{slug}/nodes/{id}/realize`, which binds the node and keeps the go-ahead (a plain
-bind clears it). The Activity records who created which issue for which node. It is off by default and
-only a person turns it on (or the plan's live lead relaying your word with `set_realize_issues`), because
-an issue may be public and the title and brief are words an agent can write.
+it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`). It takes its go-ahead
+once it is bound, since the go-ahead covers the issue a person read.
 
 ## Which skills a node's work uses
 
@@ -782,7 +774,7 @@ npm too (`feed: "npmjs.org"`).
 `plan_history` returns every change ever made, oldest first, with who made it and what it was:
 `plan_created`, `node_added`, `node_changed`, `node_removed`, `dependency_added`,
 `dependency_removed`, `node_bound`, the plan header changes, and every person's decision (a go-ahead,
-an expedite, a note). The plan is an event stream, so this is the stream, not a log somebody
+a merge policy, a note). The plan is an event stream, so this is the stream, not a log somebody
 remembered to write.
 
 The plan page's **Activity** (`GET /api/plans/{slug}/timeline`) is wider: the plan's stream joined with

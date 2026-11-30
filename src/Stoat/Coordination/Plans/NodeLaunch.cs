@@ -29,7 +29,8 @@ public static class LaunchReasons
 public static class NodeLaunches
 {
     /// <summary>The kinds an agent session works: a slice, a test-run gate, an issue, a review.</summary>
-    public static bool Takes(PlanNodeKind kind) => Expedite.Takes(kind);
+    public static bool Takes(PlanNodeKind kind)
+        => kind is PlanNodeKind.Issue or PlanNodeKind.Slice or PlanNodeKind.TestRunGate or PlanNodeKind.Review;
 
     public static NodeLaunch? For(PlanNode node, NodeStatusView view)
     {
