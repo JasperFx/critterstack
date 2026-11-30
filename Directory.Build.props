@@ -9,9 +9,17 @@
     observes Bobcat over HTTP the same way it observes GitHub and NuGet.
   -->
   <PropertyGroup>
-    <!-- The critterstack package has not been published yet (the version carries on from the
-         snapshot it started from); see docs/publishing.md before shipping one. -->
-    <Version>0.6.0</Version>
+    <!-- critterstack's first version (decided 2026-11-30). The package id is new, so this does not
+         collide with Stoat's own 0.5.0; see docs/publishing.md before shipping. -->
+    <Version>0.5.0</Version>
+    <!--
+      The assembly version is pinned, and never below 0.6.0.0. The store records a generic event's type
+      argument by its assembly-qualified name, so a Compacted<T> written by Stoat 0.6.0 names
+      "Stoat, Version=0.6.0.0", and .NET will not bind that to a LOWER loaded version: with the assembly at
+      0.5.0.0 every compacted stream in an earlier store lost its first event on read (EarlierStoreTests).
+      Pinned rather than following <Version>, so no future release can fall below what a store recorded.
+    -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
 
     <Authors>Jeremy D. Miller</Authors>
     <Company>JasperFx Software</Company>

@@ -6,9 +6,8 @@ invoked as `critterstack`). Nothing else in the tree is packable — `Directory.
 
 ## Not published yet
 
-The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). The version in
-`Directory.Build.props` still carries on from the code critterstack started from; pick the first release's version
-before the first tag. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
+The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). Its first version is
+**0.5.0**, already in `Directory.Build.props`. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
 notes should say.
 
 Stoat's own package (`Stoat`, 0.6.0 and earlier) is a separate package id and is not published from here.
@@ -46,8 +45,8 @@ Verify before pushing — these are the things nuget.org validates and the thing
 to get silently wrong:
 
 ```bash
-unzip -p artifacts/nupkg/critterstack.0.6.0.nupkg critterstack.nuspec | grep -E "license|icon|version"
-unzip -l artifacts/nupkg/critterstack.0.6.0.nupkg | grep -iE "LICENSE|\.png"
+unzip -p artifacts/nupkg/critterstack.0.5.0.nupkg critterstack.nuspec | grep -E "license|icon|version"
+unzip -l artifacts/nupkg/critterstack.0.5.0.nupkg | grep -iE "LICENSE|\.png"
 ```
 
 Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`, and both

@@ -67,7 +67,7 @@ Model canvas in Bobcat's free tool. critterstack receives runs on its own port, 
 
 ```
 $ critterstack setup
-critterstack setup 0.6.0 (preview)
+critterstack setup 0.5.0 (preview)
 
 Changed /Users/you/code/my-repo/.mcp.json
   + mcpServers.critterstack -> http://localhost:5526/api/mcp

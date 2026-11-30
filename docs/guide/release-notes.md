@@ -3,7 +3,7 @@
 What changed in each release that a person or an agent using critterstack would notice. The GitHub releases at
 <https://github.com/JasperFx/critterstack/releases> carry the same notes.
 
-## Unreleased
+## critterstack 0.5.0 (unreleased)
 
 **Stoat is now critterstack**: the package and the command are `critterstack` (`dotnet tool install -g critterstack`),
 and this package provides no `stoat` command. The data folder is `~/.critterstack`, and the first start moves an
@@ -69,7 +69,7 @@ package feeds and test runs to say what is done.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
 
-## 0.6.0
+## Stoat 0.6.0
 
 Released as **Stoat** (the `Stoat` package and the `stoat` command), as was 0.5.0: their notes name it so.
 
@@ -214,7 +214,7 @@ repository you wired: it adds the new session-context hook and changes nothing e
 - Session states read what Claude Code writes now: `awaiting-input` comes from the session file, and a session
   that ended while Stoat was down is closed on the first sweep.
 
-## 0.5.0
+## Stoat 0.5.0
 
 The first public preview, released beside CritterWatch 1.1: plans, GitHub, NuGet and npm observation, claims
 and the agent roster, memories, session journals, the chapter runner, the run receiver, a plan's lead agent and
