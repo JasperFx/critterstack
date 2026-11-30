@@ -248,6 +248,10 @@
          composed into the critterstack host with AddBobcatUi (critterstack#5). Moves with Bobcat. net10.0 only; the net11.0
          build takes the same assembly. -->
     <PackageVersion Include="Bobcat.Ui" Version="1.2.4" />
+    <!-- The Event Model import's library (critterstack#6): `critterstack import-event-model` and `critterstack model import`
+         run Bobcat's reader, segmentation and C# writer. Only the command moved here; the library stays Bobcat's, since
+         WolverineFx.Bobcat.EventModel (write-specs) reads the stubs it writes. Moves with Bobcat. -->
+    <PackageVersion Include="Bobcat.EventModel" Version="1.2.4" />
     <!-- CritterStackSpec / CritterStackScenario left Bobcat core in 1.0.0-rc.2 (bobcat#744) for WolverineFx.Bobcat, under the
          same namespaces (wolverine#5082). Stoat.ProjectedSpecs alone references it; the Stoat app still references no Bobcat. -->
     <!-- PRERELEASE: waits for Wolverine 7.0.0 GA, with the rest of the WolverineFx set. -->

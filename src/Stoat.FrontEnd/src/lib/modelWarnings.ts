@@ -1,6 +1,6 @@
 /**
  * What the Event Model's own tools could not decide: `wolverine scaffold --json` notices and
- * `bobcat import-event-model --json` callouts, pushed with `critterstack warnings push`. A warning is cleared by fixing it and
+ * `critterstack import-event-model --json` callouts, pushed with `critterstack warnings push`. A warning is cleared by fixing it and
  * running the tool again, which is observed; a person can also dismiss one they checked and judged fine, which is kept
  * only while the tool still reports it.
  */
@@ -124,7 +124,7 @@ export function bySlice(views: ModelWarningView[]): { slice: string; warnings: M
 
 /** The tool, as a person names it. */
 export function toolLabel(tool: string): string {
-  return tool === 'wolverine-scaffold' ? 'wolverine scaffold' : tool === 'bobcat-import' ? 'bobcat import-event-model' : tool
+  return tool === 'wolverine-scaffold' ? 'wolverine scaffold' : tool === 'bobcat-import' ? 'import-event-model' : tool
 }
 
 /** What the evidence was, in a line: "from ApplicationReviewed · example 'Requesting a home check' · chapter ShelterReviewsApplication (not imported)". */

@@ -7,7 +7,7 @@ namespace Stoat.Hosting;
 
 /// <summary>
 /// <c>critterstack warnings push [--source name] [--url url] [file]</c>: hand Stoat what <c>wolverine scaffold --json</c>
-/// or <c>bobcat import-event-model --json</c> wrote, from a file or a pipe, and print the warnings as text, since
+/// or <c>critterstack import-event-model --json</c> (earlier, <c>bobcat import-event-model --json</c>) wrote, from a file or a pipe, and print the warnings as text, since
 /// <c>--json</c> took the tool's own report off the terminal. Answered in <c>Program.cs</c> before any host is built.
 /// Stoat never runs either tool: this is the person's push, the same as an Event Model half.
 /// </summary>
@@ -71,7 +71,7 @@ public static class WarningsPush
             if (warning.Path is { } path) await output.WriteLineAsync($"    in: {path}");
         }
 
-        var tool = parsed.Tool == ModelWarningTools.Scaffold ? "wolverine scaffold" : "bobcat import-event-model";
+        var tool = parsed.Tool == ModelWarningTools.Scaffold ? "wolverine scaffold" : "import-event-model";
         var route = options.Source is { Length: > 0 } source ? $"api/event-model-warnings/{Uri.EscapeDataString(source)}" : "api/event-model-warnings";
         try
         {

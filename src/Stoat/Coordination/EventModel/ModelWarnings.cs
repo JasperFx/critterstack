@@ -4,9 +4,9 @@ using System.Text.Json;
 
 namespace Stoat.Coordination.EventModel;
 
-// The warnings the Event Model's own tools raise: what `wolverine scaffold` and `bobcat import-event-model`
-// could not decide on their own. Both write them as --json (wolverine#4928, bobcat#454), and a person pipes that here,
-// exactly as an Event Model half is pushed: Stoat never runs either tool. Each tool's report is OBSERVED and replaces the
+// The warnings the Event Model's own tools raise: what `wolverine scaffold` and `critterstack import-event-model` (moved
+// from `bobcat import-event-model`, critterstack#6) could not decide on their own. Both write them as --json (wolverine#4928,
+// bobcat#454), and a person pipes that here, exactly as an Event Model half is pushed: the server never runs either tool. Each tool's report is OBSERVED and replaces the
 // last one from the same source, so fixing a warning and running the tool again is what clears it. A person's dismissal
 // is the one asserted thing here, for a warning they checked and judged fine (an inference that is right); it is kept
 // only while the warning is still reported.
@@ -38,6 +38,8 @@ public record ModelWarning(
 public static class ModelWarningTools
 {
     public const string Scaffold = "wolverine-scaffold";
+    // The import's report keeps this id though the command is critterstack's now (critterstack#6): a dismissal's key
+    // carries the tool, and a stored report from before the move must still match one pushed after it.
     public const string Import = "bobcat-import";
 }
 
@@ -100,7 +102,7 @@ public static class ModelWarningParser
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                error = "expected the JSON object `wolverine scaffold --json` or `bobcat import-event-model --json` writes";
+                error = "expected the JSON object `wolverine scaffold --json` or `critterstack import-event-model --json` writes";
                 return null;
             }
 
@@ -140,7 +142,7 @@ public static class ModelWarningParser
                     .ToList());
             }
 
-            error = "neither `notices` (wolverine scaffold --json) nor `callouts` (bobcat import-event-model --json) is in the body";
+            error = "neither `notices` (wolverine scaffold --json) nor `callouts` (critterstack import-event-model --json) is in the body";
             return null;
         }
     }

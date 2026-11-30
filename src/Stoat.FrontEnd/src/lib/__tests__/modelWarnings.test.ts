@@ -61,7 +61,7 @@ describe('model warnings', () => {
 
   it('names the tools as a person runs them', () => {
     expect(toolLabel('wolverine-scaffold')).toBe('wolverine scaffold')
-    expect(toolLabel('bobcat-import')).toBe('bobcat import-event-model')
+    expect(toolLabel('bobcat-import')).toBe('import-event-model')
   })
 
   it('dismisses as the person at the page, with why, and restores', async () => {

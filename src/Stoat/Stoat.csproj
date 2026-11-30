@@ -6,10 +6,10 @@
     are still named Stoat): ASP.NET + Wolverine + Wolverine.SignalR backend with the Vue SPA
     (src/Stoat.FrontEnd) served embedded in a published build.
 
-    There is deliberately NO project or package reference to Bobcat, in either direction. Bobcat
-    is MIT and must never depend on Stoat; keeping the dependency at ZERO rather than one-way
-    makes that impossible to get wrong by accident. Bobcat runs reach this host as HTTP POSTs to
-    /api/ingest, on the same terms Stoat observes GitHub and nuget.org.
+    The dependency on Bobcat is one-way: this app references Bobcat.Ui (the run console it composes)
+    and Bobcat.EventModel (the board import's library), and Bobcat never references critterstack.
+    Bobcat runs reach this host as HTTP POSTs to /api/ingest, on the same terms it observes GitHub
+    and nuget.org.
 
     Since the 2026-09-18 fold the run console is composed into this process, so run observation
     reads the registry in memory (LocalRunsClient) rather than asking its own receiver over HTTP,
@@ -56,6 +56,9 @@
          the Event Model canvas, /api/ingest and the run wire. critterstack layers its gates, the run tools, the Event Model's
          halves and tool warnings on its public stores. Bobcat.Ui references nothing of critterstack's. -->
     <PackageReference Include="Bobcat.Ui" />
+    <!-- The board import (critterstack#6): reads a board export and writes the C# stubs and EventModelDefinitions.
+         The command lives here; the library is Bobcat's. -->
+    <PackageReference Include="Bobcat.EventModel" />
 
     <None Include="critterstack-icon-128.png" Pack="true" PackagePath="" />
   </ItemGroup>
