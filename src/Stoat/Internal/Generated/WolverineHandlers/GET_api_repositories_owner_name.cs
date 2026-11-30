@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints").SetTag("http.route", "/api/repositories/{owner}/{name}").SetTag("http.request.method", "GET");
             var owner = (string?)httpContext.GetRouteValue("owner");
             if(owner == null)
             {

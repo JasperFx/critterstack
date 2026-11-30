@@ -201,8 +201,8 @@ describe('SpecificationView — the plan, input values and keywords', () => {
     const wrapper = render(
       scenario({
         plannedSteps: [
-          { keyword: 'Given', template: 'Start with {value}', grammar: 'G.Start', declaredStepNumber: null },
-          { keyword: 'Then', template: 'The value should be {value}', grammar: 'G.Value', declaredStepNumber: null },
+          { keyword: 'Given', template: 'Start with {value}', grammar: 'G.Start', declaredStepNumber: null, line: null },
+          { keyword: 'Then', template: 'The value should be {value}', grammar: 'G.Value', declaredStepNumber: null, line: null },
         ],
         steps: [step({ stepId: 'start', kind: 'Given', text: 'Start with 3', plannedStepNumber: 1 })],
       }),
@@ -252,7 +252,7 @@ describe('SpecificationView — the declared narrative', () => {
   it('keeps a space between a declared keyword and its sentence', () => {
     // Vue condenses a trailing space inside <strong>, which once rendered "Giventhe events are…".
     const wrapper = render(
-      scenario({ declaredSteps: [{ keyword: 'Given', text: 'the events are published' }] }),
+      scenario({ declaredSteps: [{ keyword: 'Given', text: 'the events are published', line: null }] }),
     )
     expect(wrapper.find('[data-declared="1"]').text()).toMatch(/^Given the events are published/)
   })

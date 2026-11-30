@@ -23,6 +23,13 @@ public class ObservationCompactionTests : IAsyncLifetime
 
     private ObservationCompactor compactor => new(_host.Services.GetRequiredService<IDocumentSessionFactory>());
 
+    // Waits for the stoat-live subscription first: Fisher 2 will not compact what it has not processed.
+    private async Task<IReadOnlyList<StreamCompaction>> compactAsync(int keep, int batch = ObservationCompactor.DefaultBatch)
+    {
+        await _host.WaitForProjectionsAsync();
+        return await compactor.CompactAsync(keep, batch, ct: TestContext.Current.CancellationToken);
+    }
+
     private static readonly DateTimeOffset Noon = new(2026, 10, 14, 12, 0, 0, TimeSpan.Zero);
 
     // Each call is a different finished run, so each one is news and appends one event.
@@ -67,7 +74,7 @@ public class ObservationCompactionTests : IAsyncLifetime
         var specsBefore = await documentJsonAsync<SpecEvidenceState>(SpecEvidenceState.Key);
         (await streamAsync(BobcatRunsState.Key)).Count.ShouldBe(60);
 
-        var results = await compactor.CompactAsync(keep: 0, batch: 25, ct: TestContext.Current.CancellationToken);
+        var results = await compactAsync(keep: 0, batch: 25);
 
         var runs = results.Single(x => x.StreamKey == BobcatRunsState.Key);
         runs.Through.ShouldBe(60);
@@ -89,10 +96,10 @@ public class ObservationCompactionTests : IAsyncLifetime
     public async Task what_is_recorded_after_compacting_still_folds_and_the_next_pass_starts_from_the_mark()
     {
         await recordRunsAsync(30);
-        await compactor.CompactAsync(keep: 0, ct: TestContext.Current.CancellationToken);
+        await compactAsync(keep: 0);
 
         // Nothing new: nothing to do.
-        (await compactor.CompactAsync(keep: 0, ct: TestContext.Current.CancellationToken)).ShouldBeEmpty();
+        (await compactAsync(keep: 0)).ShouldBeEmpty();
 
         await recordRunsAsync(10, offset: 30);
         var stores = await _host.Reader.LoadAsync(TestContext.Current.CancellationToken);
@@ -102,7 +109,7 @@ public class ObservationCompactionTests : IAsyncLifetime
         var specsBefore = await documentJsonAsync<SpecEvidenceState>(SpecEvidenceState.Key);
 
         // Keep the newest four: the Compacted event moves to version 36 and 37..40 stay as they were.
-        var results = await compactor.CompactAsync(keep: 4, ct: TestContext.Current.CancellationToken);
+        var results = await compactAsync(keep: 4);
         var specs = results.Single(x => x.StreamKey == SpecEvidenceState.Key);
         specs.Through.ShouldBe(36);
         specs.Steps.ShouldBe(1);
@@ -126,7 +133,7 @@ public class ObservationCompactionTests : IAsyncLifetime
             await session.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        await compactor.CompactAsync(keep: 0, ct: TestContext.Current.CancellationToken);
+        await compactAsync(keep: 0);
         (await compactor.MismatchesAsync(TestContext.Current.CancellationToken)).ShouldBe([SpecEvidenceState.Key]);
 
         (await compactor.AdoptRebuiltAsync([SpecEvidenceState.Key], TestContext.Current.CancellationToken)).ShouldBe(1);
@@ -141,7 +148,7 @@ public class ObservationCompactionTests : IAsyncLifetime
     {
         await recordRunsAsync(1);
 
-        (await compactor.CompactAsync(keep: 0, ct: TestContext.Current.CancellationToken)).ShouldBeEmpty();
+        (await compactAsync(keep: 0)).ShouldBeEmpty();
         (await streamAsync(BobcatRunsState.Key)).Single().Data.ShouldBeOfType<BobcatRunsChanged>();
     }
 }

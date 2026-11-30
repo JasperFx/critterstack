@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.EventModel.ModelWarningEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.EventModel.ModelWarningEndpoints").SetTag("http.route", "/api/event-model-warnings").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var modelWarningsView_response = Stoat.Console.EventModel.ModelWarningEndpoints.Get(_modelWarningStore);

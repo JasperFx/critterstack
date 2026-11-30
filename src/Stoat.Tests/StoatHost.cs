@@ -121,6 +121,16 @@ public sealed class StoatHost : IAsyncDisposable
 
     public IDocumentStore Store => Host.Services.GetRequiredService<IDocumentStore>();
 
+    /// <summary>
+    /// Wait until the async daemon (the <c>stoat-live</c> subscription, and the vector projection when there is one) has
+    /// processed every event. Fisher 2 refuses to compact a stream an async shard has not processed yet (its migration
+    /// guide, "Stream compaction waits for async projections and subscriptions"), so a test that compacts the events it
+    /// has only just recorded waits here first, as the server's retention pass, compacting events long since processed,
+    /// never has to.
+    /// </summary>
+    public Task WaitForProjectionsAsync()
+        => Host.Services.GetRequiredService<Fisher.IDocumentStore>().Database.WaitForNonStaleProjectionDataAsync(TimeSpan.FromSeconds(30));
+
     public CoordinationChangeSignal Signal => Host.Services.GetRequiredService<CoordinationChangeSignal>();
 
     public SignalRBatchAccumulator Accumulator => Host.Services.GetRequiredService<SignalRBatchAccumulator>();

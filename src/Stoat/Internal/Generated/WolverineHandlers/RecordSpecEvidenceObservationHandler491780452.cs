@@ -23,8 +23,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var recordSpecEvidenceObservation = (Stoat.Coordination.Observations.RecordSpecEvidenceObservation)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Observations.ObservationHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Observations.ObservationHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Observations.ObservationHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Observations.ObservationHandler");
             
             // Try to load the existing saga document
             var current = await documentSession.LoadAsync<Stoat.Coordination.Observations.SpecEvidenceState>(((Stoat.Coordination.Observations.RecordSpecEvidenceObservation)context.Envelope.Message).Id, cancellation).ConfigureAwait(false);
@@ -49,7 +49,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await context.FlushOutgoingMessagesAsync().ConfigureAwait(false);
+            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(context).ConfigureAwait(false);
         }
     }
 

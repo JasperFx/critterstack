@@ -40,6 +40,7 @@ namespace Stoat.Console.Contracts;
 [JsonDerivedType(typeof(TestStarted), "test_started")]
 [JsonDerivedType(typeof(TestFinished), "test_finished")]
 [JsonDerivedType(typeof(RunProgress), "run_progress")]
+[JsonDerivedType(typeof(TrackHealed), "track_healed")]
 public abstract record MonitorEvent(Guid RunId) : WebSocketMessage;
 
 /// <summary>
@@ -135,14 +136,17 @@ public record ScenarioStarted(
 /// the step text with its placeholders UNRESOLVED: at plan time no argument has been evaluated, and
 /// filling them in would describe a run that did not happen. Grammar is the bound step method as
 /// <c>Type.Method</c>; DeclaredStepNumber is the 1-based marker comment the call sits under, or null.
+/// Line is the call site's 1-based source line (bobcat#810, Bobcat 1.2), so a viewer can put the plan and the marker
+/// comments in the order the test wrote them; null from an older publisher.
 /// </summary>
-public record PlannedStepInfo(string Keyword, string Template, string Grammar, int? DeclaredStepNumber = null);
+public record PlannedStepInfo(string Keyword, string Template, string Grammar, int? DeclaredStepNumber = null, int? Line = null);
 
 /// <summary>
 /// One declared step on the wire (issue #304): a marker comment's keyword and sentence, with no
-/// status, duration or id — what ran attaches to it through StepStarted.DeclaredStepNumber.
+/// status, duration or id — what ran attaches to it through StepStarted.DeclaredStepNumber. Line is the comment's
+/// 1-based source line (bobcat#810, Bobcat 1.2); null from an older publisher.
 /// </summary>
-public record DeclaredStepInfo(string Keyword, string Text);
+public record DeclaredStepInfo(string Keyword, string Text, int? Line = null);
 
 /// <summary>
 /// Outcome mirrors RunOutcome: CleanPass / PassOnRetry / Failed / Aborted, plus AcceptanceFailing
@@ -267,7 +271,10 @@ public record StepStarted(
     // Where the INPUT values sit in Text. Travels rather than being recomputed: searching
     // the sentence for a value marks the wrong characters whenever it also occurs in the prose —
     // "3 of them cost 3" would italicise the first 3. Null when nothing was substituted.
-    IReadOnlyList<StepValueSpan>? Values = null) : MonitorEvent(RunId);
+    IReadOnlyList<StepValueSpan>? Values = null,
+    // The step this one ran inside (bobcat#810, Bobcat 1.2): a [Given] helper that calls other steps is their parent.
+    // Null for a step called straight from the test body, and from an older publisher. Carried, not yet nested.
+    string? ParentStepId = null) : MonitorEvent(RunId);
 
 /// <summary>Where one substituted input value sits in a step's rendered sentence.</summary>
 public record StepValueSpan(int Start, int Length);
@@ -524,4 +531,25 @@ public record TestFinished(
     // The spec identity beside the worker's uid (bobcat#515, Bobcat 1.0): the {Feature}/{Scenario}
     // scenario_started carries, when the supervisor could name it from the suite's spec manifest.
     // Null for a plain test. Optional and additive; carried, not yet used by the fold.
-    string? SpecId = null) : MonitorEvent(RunId);
+    string? SpecId = null,
+    // Why the test did not pass (bobcat#825, Bobcat 1.2): the worker's own failure message. Null on a pass or skip, and
+    // from an older publisher. Carried, not yet shown.
+    string? ErrorMessage = null,
+    // The failure's stack trace, capped by the supervisor (first 40 lines or 4 KB, ending "… (truncated)" when cut).
+    string? StackTrace = null) : MonitorEvent(RunId);
+
+/// <summary>
+/// A gate track's service was healed after a supervised run degraded (bobcat#824, Bobcat 1.2): the supervisor paused the
+/// run, the track's heal hook recreated the service, and the run resumed. One per track per heal, carrying the pace
+/// before and after in mean milliseconds per test; each is null where nothing measured it. Carried, not yet shown.
+/// </summary>
+public record TrackHealed(
+    Guid RunId,
+    string Track,
+    string Reason,
+    int Heal,
+    long? PaceBeforeMs,
+    long? PaceAfterMs,
+    DateTimeOffset At,
+    string? Cause = null,
+    long? KnownPaceMs = null) : MonitorEvent(RunId);

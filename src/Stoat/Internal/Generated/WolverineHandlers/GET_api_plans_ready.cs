@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.ClaimEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.ClaimEndpoints").SetTag("http.route", "/api/plans/ready").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var result = await Stoat.Coordination.ClaimEndpoints.Ready(httpContext.Request, _planReader, _observationReader).ConfigureAwait(false);

@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.RunEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.RunEndpoints").SetTag("http.route", "/api/runs/{runId}").SetTag("http.request.method", "DELETE");
             string runId_rawValue = (string?)httpContext.GetRouteValue("runId");
             System.Guid runId = default;
 

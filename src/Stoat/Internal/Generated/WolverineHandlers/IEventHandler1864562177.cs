@@ -25,8 +25,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var eventOfMemoryRestored = (JasperFx.Events.IEvent<Stoat.Coordination.Memories.MemoryRestored>)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Memories.MemoryChangeHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Memories.MemoryChangeHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Memories.MemoryChangeHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Memories.MemoryChangeHandler");
             
             // The actual message execution
             await Stoat.Coordination.Memories.MemoryChangeHandler.Handle(eventOfMemoryRestored, _memoryReader, _memoryChangeSignal, _signalRBatchAccumulator).ConfigureAwait(false);

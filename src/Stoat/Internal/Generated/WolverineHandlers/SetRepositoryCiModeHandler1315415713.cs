@@ -23,12 +23,12 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var setRepositoryCiMode = (Stoat.Coordination.Repositories.SetRepositoryCiMode)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Repositories.RepositoryHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Repositories.RepositoryHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Repositories.RepositoryHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Repositories.RepositoryHandler");
             // Loading Fisher aggregate as part of the aggregate handler workflow
             var stream_stream = await documentSession.Events.FetchForWriting<Stoat.Coordination.Repositories.RepositoryRecord>(((Stoat.Coordination.Repositories.SetRepositoryCiMode)context.Envelope.Message).RepositoryRecordId, cancellation);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Repositories.SetRepositoryCiMode)context.Envelope.Message).RepositoryRecordId);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Repositories.RepositoryRecord");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Repositories.SetRepositoryCiMode)context.Envelope.Message).RepositoryRecordId);
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "Stoat.Coordination.Repositories.RepositoryRecord");
             
             // The actual message execution
             var outgoing1 = Stoat.Coordination.Repositories.RepositoryHandler.Handle(setRepositoryCiMode, stream_stream, now);
@@ -43,7 +43,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await context.FlushOutgoingMessagesAsync().ConfigureAwait(false);
+            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(context).ConfigureAwait(false);
         }
     }
 

@@ -23,12 +23,12 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var acceptStaleGatePass = (Stoat.Coordination.Plans.AcceptStaleGatePass)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Plans.PlanHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Plans.PlanHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Plans.PlanHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Plans.PlanHandler");
             // Loading Fisher aggregate as part of the aggregate handler workflow
             var stream_stream = await documentSession.Events.FetchForWriting<Stoat.Coordination.Plans.PlanRecord>(((Stoat.Coordination.Plans.AcceptStaleGatePass)context.Envelope.Message).PlanRecordId, cancellation);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Plans.AcceptStaleGatePass)context.Envelope.Message).PlanRecordId);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Plans.PlanRecord");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Plans.AcceptStaleGatePass)context.Envelope.Message).PlanRecordId);
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "Stoat.Coordination.Plans.PlanRecord");
             
             // The actual message execution
             var outgoing1 = Stoat.Coordination.Plans.PlanHandler.Handle(acceptStaleGatePass, stream_stream, now);
@@ -43,7 +43,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await context.FlushOutgoingMessagesAsync().ConfigureAwait(false);
+            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(context).ConfigureAwait(false);
         }
     }
 

@@ -29,16 +29,16 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var claimNode = (Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Claims.ClaimHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Claims.ClaimHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Claims.ClaimHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Claims.ClaimHandler");
             // Loading Fisher aggregate as part of the aggregate handler workflow
             var stream_stream = await documentSession.Events.FetchForWriting<Stoat.Coordination.Claims.NodeClaim>(((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).NodeClaimId, cancellation);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).NodeClaimId);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.NodeClaim");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).NodeClaimId);
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.NodeClaim");
             // Loading Fisher aggregate as part of the aggregate handler workflow
             var stream_machine = await documentSession.Events.FetchForWriting<Stoat.Coordination.Claims.MachineSlots>(((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).MachineSlotsId, cancellation);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).MachineSlotsId);
-            System.Diagnostics.Activity.Current?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.MachineSlots");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Claims.ClaimNode)context.Envelope.Message).MachineSlotsId);
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "Stoat.Coordination.Claims.MachineSlots");
             
             // The actual message execution
             var outgoing1 = await Stoat.Coordination.Claims.ClaimHandler.Handle(claimNode, stream_stream, stream_machine, _planReader, _observationReader, now, cancellation).ConfigureAwait(false);
@@ -53,7 +53,7 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await context.FlushOutgoingMessagesAsync().ConfigureAwait(false);
+            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(context).ConfigureAwait(false);
         }
     }
 

@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints").SetTag("http.route", "/api/repositories/icons").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var stringValueIReadOnlyDictionary_response = Stoat.Coordination.RepositoryEndpoints.Icons(_repositoryIconStore);

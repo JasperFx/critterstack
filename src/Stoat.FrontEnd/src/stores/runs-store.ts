@@ -20,6 +20,7 @@ import type {
   StepValueSpan,
   TestFinished,
   TestStalled,
+  TrackHealed,
   TestStarted,
   TouchedType,
   WorkerFaulted,
@@ -899,6 +900,14 @@ export const useRunsStore = defineStore('runs', () => {
     }
   }
 
+  /**
+   * A gate track's service was healed mid-run (bobcat#824, Bobcat 1.2). Carried on the wire and accepted here so the
+   * generated relay has somewhere to send it; nothing shows it yet, and it moves no run.
+   */
+  function handleTrackHealed(e: TrackHealed) {
+    void e
+  }
+
   function handleTestStalled(e: TestStalled) {
     const run = ensureRun(e.runId, e.at)
     // Replay guard: hydration re-announces the archive over live state.
@@ -1034,6 +1043,7 @@ export const useRunsStore = defineStore('runs', () => {
     handleWorkerFaulted,
     handleWorkerStarted,
     handleTestStalled,
+    handleTrackHealed,
     handleTestStarted,
     handleTestFinished,
     handleRunProgress,

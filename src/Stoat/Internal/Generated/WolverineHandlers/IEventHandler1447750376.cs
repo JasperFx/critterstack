@@ -20,8 +20,8 @@ namespace Internal.Generated.WolverineHandlers
             // The actual message body
             var eventOfPackageFeedObserved = (JasperFx.Events.IEvent<Stoat.Coordination.Observations.PackageFeedObserved>)context.Envelope.Message;
 
-            System.Diagnostics.Activity.Current?.SetTag("message.handler", "Stoat.Coordination.Live.CoordinationChangeHandler");
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.Live.CoordinationChangeHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "Stoat.Coordination.Live.CoordinationChangeHandler");
+            Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "Stoat.Coordination.Live.CoordinationChangeHandler");
             
             // The actual message execution
             Stoat.Coordination.Live.CoordinationChangeHandler.Handle(eventOfPackageFeedObserved, _coordinationChangeSignal);

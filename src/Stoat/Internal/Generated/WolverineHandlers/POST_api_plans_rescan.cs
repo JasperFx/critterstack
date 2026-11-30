@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints").SetTag("http.route", "/api/plans/rescan").SetTag("http.request.method", "POST");
             
             // The actual HTTP request handler execution
             var importReport_response = await Stoat.Coordination.PlanEndpoints.Rescan(_planImporter, _configuration, httpContext.RequestAborted).ConfigureAwait(false);

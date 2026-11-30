@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.RunEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.RunEndpoints").SetTag("http.route", "/api/runs").SetTag("http.request.method", "GET");
             var tag = httpContext.Request.Query["tag"];
             
             // The actual HTTP request handler execution

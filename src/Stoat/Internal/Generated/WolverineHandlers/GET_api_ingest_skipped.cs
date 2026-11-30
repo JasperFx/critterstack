@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.IngestionEndpoint");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.IngestionEndpoint").SetTag("http.route", "/api/ingest/skipped").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var ingestSkipsView_response = Stoat.Console.IngestionEndpoint.Skipped(_ingestionSkips);

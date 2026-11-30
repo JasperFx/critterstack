@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints").SetTag("http.route", "/api/plans/{slug}/purge").SetTag("http.request.method", "POST");
             var slug = (string?)httpContext.GetRouteValue("slug");
             if(slug == null)
             {

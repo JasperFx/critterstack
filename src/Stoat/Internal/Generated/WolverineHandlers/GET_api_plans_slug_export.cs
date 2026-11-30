@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.PlanEndpoints").SetTag("http.route", "/api/plans/{slug}/export").SetTag("http.request.method", "GET");
             var slug = (string?)httpContext.GetRouteValue("slug");
             if(slug == null)
             {

@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.NodeDetailEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.NodeDetailEndpoints").SetTag("http.route", "/api/plans/{slug}/nodes/{id}/github").SetTag("http.request.method", "GET");
             var slug = (string?)httpContext.GetRouteValue("slug");
             if(slug == null)
             {

@@ -20,7 +20,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Hosting.AboutEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Hosting.AboutEndpoints").SetTag("http.route", "/api/about").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var aboutStatus_response = Stoat.Hosting.AboutEndpoints.About();

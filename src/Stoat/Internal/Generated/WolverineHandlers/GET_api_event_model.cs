@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.EventModel.EventModelEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.EventModel.EventModelEndpoints").SetTag("http.route", "/api/event-model").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var result = Stoat.Console.EventModel.EventModelEndpoints.Get(_eventModelStore);

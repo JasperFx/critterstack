@@ -47,7 +47,7 @@ function source(overrides: Partial<Source> = {}): Source {
 }
 
 const plan = (...templates: string[]): PlannedStepInfo[] =>
-  templates.map((template) => ({ keyword: 'Then', template, grammar: `G.${template}`, declaredStepNumber: null }))
+  templates.map((template) => ({ keyword: 'Then', template, grammar: `G.${template}`, declaredStepNumber: null, line: null }))
 
 function describeLines(lines: SpecLine[]): string[] {
   return lines.map((line) =>
@@ -147,12 +147,12 @@ describe('specificationFor', () => {
     const spec = specificationFor(
       source({
         declaredSteps: [
-          { keyword: 'Given', text: 'a calculator' },
-          { keyword: 'Then', text: 'the sums add up' },
+          { keyword: 'Given', text: 'a calculator', line: null },
+          { keyword: 'Then', text: 'the sums add up', line: null },
         ],
         plannedSteps: [
-          { keyword: 'Given', template: 'Start with {v}', grammar: 'G.Start', declaredStepNumber: 1 },
-          { keyword: 'Then', template: 'The sum is {s}', grammar: 'G.Sum', declaredStepNumber: 2 },
+          { keyword: 'Given', template: 'Start with {v}', grammar: 'G.Start', declaredStepNumber: 1, line: null },
+          { keyword: 'Then', template: 'The sum is {s}', grammar: 'G.Sum', declaredStepNumber: 2, line: null },
         ],
         steps: [step({ stepId: 'start', plannedStepNumber: 1, declaredStepNumber: 1, status: 'failed' })],
       }),

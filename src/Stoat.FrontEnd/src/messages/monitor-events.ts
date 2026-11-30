@@ -39,6 +39,7 @@ export type MonitorEventType =
   | 'test_started'
   | 'test_finished'
   | 'run_progress'
+  | 'track_healed'
 
 export interface MonitorEvent {
   runId: string
@@ -93,6 +94,7 @@ export interface ScenarioStarted extends MonitorEvent {
 export interface DeclaredStepInfo {
   keyword: string
   text: string
+  line: number | null
 }
 
 export interface PlannedStepInfo {
@@ -100,6 +102,7 @@ export interface PlannedStepInfo {
   template: string
   grammar: string
   declaredStepNumber: number | null
+  line: number | null
 }
 
 /** Envelope type: 'scenario_finished' */
@@ -180,6 +183,7 @@ export interface StepStarted extends MonitorEvent {
   declaredStepNumber?: number | null
   plannedStepNumber?: number | null
   values?: StepValueSpan[] | null
+  parentStepId?: string | null
 }
 
 export interface StepValueSpan {
@@ -282,6 +286,8 @@ export interface TestFinished extends MonitorEvent {
   lane: number | null
   at: string
   specId?: string | null
+  errorMessage?: string | null
+  stackTrace?: string | null
 }
 
 /** Envelope type: 'run_progress' */
@@ -299,6 +305,18 @@ export interface RunProgress extends MonitorEvent {
   failed?: number | null
   retried?: number | null
   workersBusy?: number | null
+}
+
+/** Envelope type: 'track_healed' */
+export interface TrackHealed extends MonitorEvent {
+  track: string
+  reason: string
+  heal: number
+  paceBeforeMs: number | null
+  paceAfterMs: number | null
+  at: string
+  cause?: string | null
+  knownPaceMs?: number | null
 }
 
 export interface BatchedWebSocketPayload {

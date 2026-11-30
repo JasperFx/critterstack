@@ -31,7 +31,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Console.IngestionEndpoint");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Console.IngestionEndpoint").SetTag("http.route", "/api/ingest").SetTag("http.request.method", "POST");
             
             // The actual HTTP request handler execution
             var result = await Stoat.Console.IngestionEndpoint.Ingest(httpContext.Request, _monitorRunRegistry, _signalRBatchAccumulator, _ingestionSkips, _loggerOfMonitorRunRegistry).ConfigureAwait(false);

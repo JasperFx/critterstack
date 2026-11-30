@@ -23,7 +23,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.MemoryEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.MemoryEndpoints").SetTag("http.route", "/api/memories/facets").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var memoryFacets_response = await Stoat.Coordination.MemoryEndpoints.Facets(httpContext.Request, _memoryReader).ConfigureAwait(false);

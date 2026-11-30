@@ -21,6 +21,7 @@ import type {
   TestFinished,
   TestStalled,
   TestStarted,
+  TrackHealed,
   WorkerFaulted,
   WorkerStarted,
 } from './monitor-events'
@@ -109,6 +110,9 @@ export function relayToStore(message: unknown): void {
       break
     case 'test_finished':
       runs.handleTestFinished(envelope.data as TestFinished)
+      break
+    case 'track_healed':
+      runs.handleTrackHealed(envelope.data as TrackHealed)
       break
     // *CASE ABOVE* -- generated cases are inserted above this line; keep it.
     // Issue #169 — hand-written, and deliberately BELOW the marker: EventModelChanged is not a

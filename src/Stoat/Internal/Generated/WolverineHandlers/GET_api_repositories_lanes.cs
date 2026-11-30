@@ -32,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            System.Diagnostics.Activity.Current?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.RepositoryEndpoints").SetTag("http.route", "/api/repositories/lanes").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
             var repositoryLanesView_response = await Stoat.Coordination.RepositoryEndpoints.Lanes(_planReader, _observationReader, _repositoryReader, _monitorRunRegistry, httpContext.RequestAborted).ConfigureAwait(false);
