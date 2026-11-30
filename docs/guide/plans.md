@@ -123,6 +123,15 @@ import_plan(yaml: "…", agent: "my-agent")
 existing one so only what actually changed is recorded. Re-importing the same document records
 nothing.
 
+— or from an Event Model, which writes the slice nodes, their edges, a gate per module or chapter and a review
+node for you, and diffs the plan again when the board changes:
+
+```bash
+critterstack model plan
+```
+
+See [A plan from the model](/guide/event-model#a-plan-from-the-model).
+
 Authoring is guarded rather than trusting. `link_plan_nodes` is refused if it would make a cycle.
 `add_plan_node` is refused, with the reason, for an unknown dependency, a cycle, or a field that
 does not belong to the kind. `remove_plan_node` is refused while anything still depends on it —

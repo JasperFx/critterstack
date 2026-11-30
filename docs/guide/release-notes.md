@@ -30,6 +30,12 @@ with the same flags and `--json` callout codes, and `critterstack model import <
 then the application's own `write-specs` and `scaffold`, stopping at the first that fails. See
 [Importing a board](/guide/event-model#importing-a-board).
 
+**A plan from the Event Model** (critterstack#7). `critterstack model plan` (and `POST /api/plans/from-model`,
+`plan_from_model`) makes a plan from the merged Event Model the server holds: a slice node per slice with its pattern and
+bound specs, edges from the model, a test-run gate per module or chapter and a review node. Run again after the board
+changes, it diffs the plan, and never takes out a node someone worked on. See
+[A plan from the model](/guide/event-model#a-plan-from-the-model).
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

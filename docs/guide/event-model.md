@@ -200,6 +200,103 @@ each step's `command`.
 <!-- JEREMY: what comes after the loop, if you want it said here. Draft: "Then build the spec project, see every spec
 red, and implement slice by slice; the critterstack-sdd-* skills walk through it." -->
 
+## A plan from the model
+
+<!-- JEREMY: why a plan comes from the model, and where it sits in the loop. Draft: "Once the board is imported and the
+specs are written, the model already says what the work is: each slice is a piece to build, and its specs say when it
+is built. `critterstack model plan` turns that into a plan agents work through, so nobody writes the plan by hand and
+the plan follows the board as it changes." -->
+
+```bash
+critterstack model plan
+```
+
+Asks the critterstack server to make a plan from the merged Event Model it holds (the model pushed last, or the one
+`--model` names), or to update the plan made from it before. Nothing is built or run: the server reads the model it
+already received. The plan is an ordinary plan, imported the way `import_plan` imports one, and a person or a
+supervising agent works it. critterstack claims nothing and starts nothing.
+
+| The model has | The plan gets |
+|---|---|
+| A slice | A `slice` node: the slice's name as `slice`, its `pattern`, its module as `domain`, and the `{Feature}/{Scenario}` identities of the specifications bound to it as `specs`. The id is the slice name in kebab case (`SwipeOnDog` → `swipe-on-dog`). |
+| A module, or a chapter | A `test-run-gate` node, `gate-{name}`, depending on that module's or chapter's slices. |
+| The model as a whole | A `review` node, `review`, depending on every gate: the review of the integration branch before its pull request. |
+
+The plan's slug is the model's name in kebab case, its title says which model, and its integration branch (`branch:`)
+is the slug, unless `--slug`, `--title` or `--branch` say otherwise.
+
+### Edges
+
+| Slice pattern | Depends on |
+|---|---|
+| `command` | No slice. |
+| `view` | The slices emitting an event the view reads. |
+| `automation` | The slices emitting the event (or publishing the message) that triggers it. A board's automation names its trigger only as a label (`Dog Liked`), which is matched to an event's name. |
+| `query` | The views projecting the read model it reads. |
+| `translation` | No slice: it sits at the edge, even when it reads an event a slice emits. |
+
+An edge that would close a cycle (two automations, each triggered by what the other emits) is left out, and the run
+says which. Link the two by hand if the work should go that way.
+
+### Gates
+
+`--gates auto` (the default) gives one gate per module when every slice names a module, else one per chapter (a slice
+naming none is in a gate named for the model), else one gate for the whole model. `--gates module` and
+`--gates chapter` choose. A gate's brief says to run the application's spec project through
+`critterstack gate exec {plan}/{gate}`; the model does not name the spec project or its test command, so a gate has no
+`steps` until someone declares them. A gate names the application's repository (`repo:`) when `--repo` gives it, or
+when every half of the model was pushed from the same one.
+
+### Running it again
+
+Run it again after the board changes and the plan is diffed the way `import_plan` diffs a document: a model that has
+not changed records nothing.
+
+- A slice new on the board adds its node, and its gate takes it.
+- A slice gone from the board takes its node out, **unless someone worked on it**: claimed it (released or lapsed
+  claims included, with their reports and steps), ran its gate, or submitted a review on it, or a node another plan
+  owns depends on it. Then it stays, and the run says why. A node you added that depends on it keeps it too.
+- The edges between the model's own nodes (slices, gates, the review) are the model's, so a re-run adds and takes
+  them away. Edges to anything else, such as a `pr` node you added after the review, are kept.
+- What the model has no word on is kept on its nodes: a brief, a gate's steps, `uses`, `model`, `skills`,
+  `assignee`, `exclusive`, `reverify`, `agent`.
+- The plan keeps its title and branch unless `--title` or `--branch` give new ones, and keeps every other header field.
+
+It refuses, and changes nothing, when a node of another kind already holds an id the model derives, or when a plan of
+that slug shares no slice with the model and would lose nodes to it: name another plan with `--slug`.
+
+### Flags
+
+| Flag | |
+|---|---|
+| `[<model.json>]` | A model file, the JSON `GET /api/event-model` serves, sent in place of the one the server holds. |
+| `-m`, `--model <name>` | Which model the server holds; the one pushed last when left out. |
+| `--slug <slug>` | The plan's slug. |
+| `--title <title>` | The plan's title. |
+| `--branch <branch>` | The plan's integration branch. |
+| `--gates <auto\|module\|chapter>` | What each gate covers. |
+| `--repo <owner/name>` | The application's repository, written on each gate. |
+| `--by <name>` | Who is making the plan; your user name when left out. |
+| `--dry-run` | Print what would change and the plan's YAML, and import nothing. With a model file and no server answering, it derives the plan here as a new one and says it was not compared with a stored plan. |
+| `--json` | Write the server's answer as JSON. |
+| `-u`, `--url <url>` | The critterstack server; `CRITTERSTACK_URL`, else `http://localhost:5525`. |
+
+```text
+plan 'k9crush' from model 'K9crush', a gate per chapter
+  + audit-swipes
+  ~ match-list
+  ~ gate-the-swiper
+  = detect-mutual-match: claimed by worker-1, so it stays though the model no longer derives it
+  note: slice 'AuditSwipes' has no bound specification, so its node reads unrealized until write-specs' specs reach the model
+  recorded 4 event(s)
+```
+
+`+` is a node added, `~` a node changed, `-` a node taken out, `=` a node kept, with why. The exit code is 0, or 1 when
+nothing was imported. The same is `POST /api/plans/from-model` over REST and `plan_from_model` over MCP.
+
+<!-- JEREMY: what comes next, if you want it said here. Draft: "Read the plan, give the go-ahead where you want it, and
+point a lead agent at it: next_ready_nodes hands out the slices in the order the model allows." -->
+
 ## What the canvas draws
 
 critterstack, `bobcat ui` and CritterWatch draw the model with the same renderer, so one model looks the same

@@ -1539,13 +1539,39 @@ writer are `Bobcat.EventModel` (pinned with the other Bobcat packages), whose st
   with `PushProvenance` (root, `owner/name` and branch, read with Bobcat.Ui's `GitRemotes`, so the app takes no Bobcat
   core). `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
   `ShortFlagTests` did) on copies of Bobcat's boards (`Stoat.Tests/Fixtures/boards`).
-- **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`): the import, then
+- **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`; `model plan` is the other verb,
+  below): the import, then
   `dotnet run --project <app> -- write-specs <board> …` with the import flags AS GIVEN plus `--store` / `--acts`, then
   `-- scaffold`, as child processes (`ChildRunner`; critterstack references no Wolverine to run them). Stops at the first
   failing step with its exit code (`ModelCommand.RunAsync` returns it in place of JasperFx's 0/1); `--dry-run` prints the
   three commands; `--json` hands `--json` to each step and writes one `{exitCode, failedStep, steps}` object. The verb is a
   string argument, not an enum: JasperFx's generated parser reads an enum case-sensitively. It runs only what a person
   typed (the rule of thumb). `ModelImportLoopTests` fake the children.
+
+### Plan from the model: `model plan` (critterstack#7)
+
+`Coordination/Plans/PlanFromModel.cs`, pure, two halves. `Derive(EventModelDescriptor, options)` → a `DerivedPlan` (the
+document parsed back through `PlanParser`, its YAML with no `color:` so a new plan takes the server's, `GroupedBy`, `Notes`): a
+`slice` node per slice (`IdFor` kebab id, `-2` on a clash in model order; `slice`, `pattern` (read from the shape and said when
+missing), `domain`, `specs` sorted), a `test-run-gate` `gate-{group}` per module or chapter (Auto: module when EVERY slice names
+one, else chapter when any does, else module when any does, else one gate for the model) with a brief and the `--repo`, and a
+`review` depending on every gate. Edges: view → slices emitting an event it consumes; automation → slices emitting or publishing
+its `ConsumedEvents` / `TriggerType`, or an event whose name matches its `TriggerLabel` (a board's automation carries only the
+label); query → views projecting its `ReadsFrom` / `ReadModelTypes`; command and translation → none. An edge closing a cycle is
+left out and noted. `Merge(derived, stored, workedOn, options)` folds it into the stored plan and its YAML goes through the
+ordinary `ImportPlan` diff, so ⚠ an unchanged model appends NOTHING. The model owns slice / gate / review nodes and the edges
+BETWEEN them; a person's nodes, header and edges to non-model nodes stay, and on a model node every field the model has no word on
+(`carry`: brief, steps, repo, uses, agent, model, skills, assignee, exclusive, reverify). ⚠ A model node the model no longer
+derives is removed only when `workedOn` is null and no remaining non-model node depends on it
+(`a_slice_dropped_from_the_board_is_never_removed_once_someone_worked_on_it`). Refused: a node of another kind on a derived id, and
+a stored plan sharing no slice with the model that would lose nodes.
+
+`PlanFromModelRun.RunAsync` (`PlanFromModelEndpoints.cs`) is the one server path: `POST /api/plans/from-model` and the
+`plan_from_model` MCP tool (`FromAgent`). It reads `EventModelStore.Read(model)` (or a `descriptor` in the body), defaults the
+gates' repository from the model's halves when they name one (`RepositoryOf`), and `WorkedOn` is a claim ever (released or
+lapsed: `ClaimSnapshot.Latest`), a gate run, a submitted review, or another plan's qualified dependency. `critterstack model plan`
+(`ModelImport/ModelPlan.cs`, answered before any host like `model import`) posts to it; a model file and `--dry-run` with no
+server derive locally as a new plan. Never builds or runs the application, and starts no work.
 
 ## Not built yet
 
