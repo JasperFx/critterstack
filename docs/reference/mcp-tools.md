@@ -256,4 +256,4 @@ is in flight — which may be another session's supervisor worker. Pass the `run
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the lead and relay tools in use
 - [Supervisor event stream](/reference/events) — the events `await_events` returns, and the cursor
 - [REST API](/reference/rest-api) — the same surface for a client that has no MCP
-- [Ports and wire contracts](/reference/ports) — the run console's wire, on the other port
+- [Ports and wire contracts](/reference/ports) — the one port, and the run console's wire on it

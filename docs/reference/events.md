@@ -82,7 +82,9 @@ The needs are the plan's own (what the plan page's needs panel lists, node by no
 | `broken` | `any` | The node's stance is `broken` (a stalled or orphaned claim, red CI nobody is on). `detail` says why. |
 
 The events derive from the same status the plan page shows (`plan_status`), so the stream never says something the
-page does not.
+page does not. They come from the same derivation too: one per change in the store, shared by the page's live update and
+the stream's pass, and a pass made with nothing changed since reuses the latest one while it is fresh (under 5 seconds
+old), else derives alone. The stream follows the page's 250 ms debounce.
 
 ## Kinds {#kinds}
 

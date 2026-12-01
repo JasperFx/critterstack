@@ -46,8 +46,8 @@ Bobcat's publisher, its runners and the `bobcat` CLI rely on their shapes.
 | Route | |
 |---|---|
 | `GET /api/ping` | The probe. A publisher calls it once at startup with a tight timeout and goes no-op for the whole run if nothing answers. It answers `{"tool":"bobcat",…}`, which is how a later `bobcat ui` knows a console is here. |
-| `POST /api/ingest` | Batches of monitor events. The only ingestion path. |
-| `GET /api/runs`, `GET /api/runs/{runId}`, `GET /api/runs/{runId}/whereabouts` | The run list (`?tag=`), one run's detail, and where a run is (on the board, ejected, unknown). |
+| `POST /api/ingest` | Batches of monitor events, `{ "events": [...] }`. The only ingestion path. Answers **202** when the batch is queued, with no receipt. Strict: an event kind this console has no contract for refuses the batch as a whole (**400**); nothing is skipped and counted. |
+| `GET /api/runs`, `GET /api/runs/{runId}`, `GET /api/runs/{runId}/whereabouts` | The run list (`?tag=`, `?session=`), one run's detail, and where a run is (on the board, ejected, unknown). |
 | `GET /api/runs/{runId}/export` | `?format=ctrf` (default), `junit`, `cucumber` or `ndjson` (the raw archive). |
 | `DELETE /api/runs/{runId}`, `DELETE /api/runs` | Eject one run, or a set (`?olderThan=`, `?exceptRunId=`, `?repository=`, `?unattributed=true`). |
 | `GET /api/retention` | The retention settings in force. |

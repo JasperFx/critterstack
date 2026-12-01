@@ -422,17 +422,18 @@ The events, their fields and the cursor are on [Supervisor event stream](/refere
 | `GET /api/events` | `?since=&wait=&max=&plan=&type=`: `{ events, cursor, timedOut }`, the events after `since`, waiting up to `wait` seconds (default 0, at most 240) for one. The twin of `await_events`. **400** for a cursor it cannot read. |
 | `POST /api/observations/asserted` | `{ kind, subject?, package?, version?, feed?, by, at?, note?, session? }`: an [asserted observation](/reference/events#asserted), the twin of `assert_observation`. **200** `{ recorded, id, assertion }`; **400** `{ error, errors }`. |
 
-## The run monitor's ingest receipt
+## The run console's ingest and run detail
 
-`POST /api/ingest` reads its batch one record at a time. A record whose `type` this console has no
-contract for (a newer Bobcat's additive kind) is skipped and counted, never fatal: the records beside
-it are still recorded, and the 202 carries a receipt, `{ accepted, skipped, unknownKinds, malformed }`.
-A body with no `events` array is still the sender's error (400). `GET /api/ingest/skipped` is the count
-since the console started, by kind, for the question "why are this publisher's events not showing up".
+These routes are Bobcat's, composed in as `Bobcat.Ui` (see [Ports and wire contracts](/reference/ports#the-run-console-s-surface)).
+critterstack adds nothing to them.
 
-`GET /api/runs/{id}` also carries `progress.passed` / `failed` / `retried` / `workersBusy` (the
-verdict split of a supervised run's live count; null from a Bobcat that does not send it) and the
-summary's `droppedEvents` (events the publisher dropped under load; null when none).
+`POST /api/ingest` takes a batch, `{ "events": [...] }`, and answers **202** once it is queued. It is strict: a batch carrying
+an event kind this console has no contract for is refused with **400** as a whole, and no record in it is taken. There is no
+receipt body and no skipped-event count: `GET /api/ingest/skipped` does not exist.
+
+`GET /api/runs/{id}` carries `progress.passed` / `failed` / `retried` / `workersBusy` (the verdict split of a supervised
+run's live count; null from a Bobcat that does not send it) and the summary's `droppedEvents` (events the publisher dropped
+under load; null when none).
 
 ## See also
 
