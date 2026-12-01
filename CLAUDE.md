@@ -308,7 +308,11 @@ store reached 31.8 GB on one box). A running suite's progress is not a change (`
 drops it), `BobcatRunsChanged` is the runs added or changed plus the ids removed, and
 `SpecEvidenceChanged` is only the verdicts that move the fold. `ObservationDeltaTests` pins the one
 property that makes it safe: folding the changes gives back exactly what folding the whole window
-did. The old `BobcatRunsObserved` / `SpecEvidenceObserved` still fold, for streams written before.
+did. The old `BobcatRunsObserved` / `SpecEvidenceObserved` still fold, for streams written before. ⚠️ **Spec evidence is Bobcat specs only** (#18): `BobcatPoller.Evidence` leaves out a forwarded plain test
+(`BobcatScenario.Forwarded`: Bobcat.Ui's public `State` is set and `Feature` empty, since `WorkerPublished` is internal), and the
+fold (`SpecEvidenceObservation.MergedWith`) drops any identity not shaped `{Feature}/{Scenario}` (`SpecVerdict.IsSpecIdentity`), which
+is how a store written before sheds them: at its next recorded change and in the daily `Compacted<SpecEvidenceState>`. The compactor's
+rebuild check compares `SpecEvidenceState.Pruned()`, so that difference is not a mismatch (`SpecEvidenceCompactionTests`).
 
 **When the sweep cannot see GitHub it says so** (`GitHub/GitHubSweepHealth.cs`). With no `CritterStack:GitHubToken`,
 `GITHUB_TOKEN` or `GH_TOKEN` the token is `gh auth token` (`CritterStack:GitHubTokenFromGh` false turns it off; the spec hosts do).

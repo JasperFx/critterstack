@@ -168,7 +168,7 @@ public class SpecEvidenceState
     public void Apply(SpecEvidenceObserved e)
     {
         Id = Key;
-        Latest = Latest is null ? e.Observation : Latest.MergedWith(e.Observation);
+        Latest = (Latest ?? SpecEvidenceObservation.None).MergedWith(e.Observation);
     }
 
     public void Apply(SpecEvidenceChanged e)
@@ -177,6 +177,15 @@ public class SpecEvidenceState
         Latest = (Latest ?? SpecEvidenceObservation.None)
             .MergedWith(new SpecEvidenceObservation(e.Changed, e.Error, e.ObservedAt));
     }
+
+    /// <summary>
+    /// This document as today's fold would hold it: forwarded plain tests left out (critterstack#18). A document written
+    /// before keeps them until the store folds its next change (a sweep that finds anything new, or an error, appends
+    /// one), so this is what <see cref="ObservationCompactor"/> compares with the stream's fold: that difference is the
+    /// prune, not a disagreement.
+    /// </summary>
+    public SpecEvidenceState Pruned()
+        => new() { Id = Id, Latest = Latest is null ? null! : SpecEvidenceObservation.None.MergedWith(Latest) };
 }
 
 public class AgentSessionState

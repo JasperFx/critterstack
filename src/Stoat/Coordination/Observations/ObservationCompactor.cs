@@ -160,7 +160,11 @@ public sealed class ObservationCompactor
         await using var session = _store.QuerySession();
         var stored = await session.LoadAsync<T>(key, ct);
         var rebuilt = await session.Events.AggregateStreamAsync<T>(key, token: ct);
-        return System.Text.Json.JsonSerializer.Serialize(stored) == System.Text.Json.JsonSerializer.Serialize(rebuilt)
+
+        // A spec-evidence document written before critterstack#18 still holds forwarded plain tests the fold now leaves
+        // out; it sheds them at the next change it folds, so it is compared as it will be.
+        object? compared = stored is SpecEvidenceState evidence ? evidence.Pruned() : stored;
+        return System.Text.Json.JsonSerializer.Serialize(compared) == System.Text.Json.JsonSerializer.Serialize(rebuilt)
             ? null
             : rebuilt;
     }

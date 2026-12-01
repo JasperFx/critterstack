@@ -45,7 +45,22 @@ public record BobcatBoardRun(BobcatRun Run, IReadOnlyList<BobcatScenario> Scenar
 /// <param name="ParentSpecId">The method's identity when this scenario is one row of a data-driven
 /// specification (bobcat#569), null otherwise. Evidence keeps each row as its own verdict
 /// and folds them under this for anything bound to the method.</param>
-public record BobcatScenario(string Uid, string? Outcome, DateTimeOffset? FinishedAt, string? ParentSpecId = null);
+/// <param name="Feature">The feature a Bobcat worker named when it started the scenario; empty or null for a test the
+/// supervisor forwarded, which has none.</param>
+/// <param name="State">The worker framework's own word for a FORWARDED test's verdict (Passed, Failed, ...): Bobcat.Ui's
+/// public marker for a test the supervisor forwarded rather than a Bobcat worker published (issue #195), on the projection
+/// and on the run detail wire alike. Null for a Bobcat scenario.</param>
+public record BobcatScenario(string Uid, string? Outcome, DateTimeOffset? FinishedAt, string? ParentSpecId = null,
+    string? Feature = null, string? State = null)
+{
+    /// <summary>
+    /// A plain test the supervisor forwarded (<c>test_finished</c>), never a Bobcat spec: its uid is the worker's test
+    /// id, which no slice can bind, so it is never spec evidence (critterstack#18). Bobcat.Ui's own flag,
+    /// <c>ScenarioProjection.WorkerPublished</c>, is internal; <see cref="State"/> is set only by a forwarded test and
+    /// <see cref="Feature"/> only by a worker's <c>scenario_started</c>, which also wins a uid both streams named.
+    /// </summary>
+    public bool Forwarded => State is not null && string.IsNullOrEmpty(Feature);
+}
 
 /// <summary>
 /// Reads <c>GET /api/runs</c> from a Bobcat viewer. Bobcat is a separate MIT repository and
@@ -146,8 +161,8 @@ public sealed class BobcatPoller
     }
 
     /// <summary>
-    /// Folds every run's completed scenarios to the LATEST verdict per spec identity — the
-    /// evidence a slice node's gate reads. A failed read fails the whole sweep to an error
+    /// Folds every run's completed Bobcat scenarios to the LATEST verdict per spec identity — the
+    /// evidence a slice node's gate reads. A forwarded plain test is left out (<see cref="BobcatScenario.Forwarded"/>). A failed read fails the whole sweep to an error
     /// observation (in <see cref="SweepAsync"/>) rather than recording a partial fold: a partial read
     /// would silently un-prove specs whose evidence simply wasn't fetched, flipping done slices to
     /// waiting. Pure, and run OUTSIDE the console's lock: the board is a copy (critterstack#21).
@@ -166,7 +181,9 @@ public sealed class BobcatPoller
         {
             foreach (var scenario in scenarios)
             {
-                if (scenario.Outcome is null) continue;
+                // A forwarded plain test is never evidence (critterstack#18): it was most of what this kept, and no
+                // slice reads it.
+                if (scenario.Outcome is null || scenario.Forwarded) continue;
 
                 var at = scenario.FinishedAt ?? run.StartedAt ?? DateTimeOffset.MinValue;
                 var key = (scenario.Uid, run.Tag);

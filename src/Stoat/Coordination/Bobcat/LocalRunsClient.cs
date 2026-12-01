@@ -45,7 +45,7 @@ public sealed class LocalRunsClient : IBobcatRunsClient
     /// The sweep used to take the gate once for the summaries and once more per run for its scenarios, and to read
     /// <c>Scenarios</c> two or three times per run per sweep (the finished count, the acceptance count, the detail): each read
     /// rebuilds Bobcat.Ui's forwarded-test mirror (JasperFx/bobcat#885), and ingestion waits on the gate meanwhile. Inside
-    /// the gate this only COPIES: the summary and the finished scenarios' four fields. Folding them into verdicts, sorting and
+    /// the gate this only COPIES: the summary and the finished scenarios' six fields. Folding them into verdicts, sorting and
     /// recording all happen outside it, in <see cref="BobcatPoller"/>. A scenario still running is progress, never evidence,
     /// so it is not copied.
     /// </remarks>
@@ -60,7 +60,7 @@ public sealed class LocalRunsClient : IBobcatRunsClient
                 foreach (var s in scenarios)
                 {
                     if (s.Outcome is null) continue;
-                    finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId));
+                    finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State));
                 }
 
                 board.Add(new BobcatBoardRun(toRun(r, finished.Count, SpecOutcomes.AcceptanceFailingCount(r, scenarios)), finished));
@@ -96,7 +96,7 @@ public sealed class LocalRunsClient : IBobcatRunsClient
 
     public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
         => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios
-            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId))
+            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State))
             .ToList()) ?? []);
 
     /// <summary>

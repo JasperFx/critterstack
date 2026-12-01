@@ -30,6 +30,18 @@ public record SpecVerdict(string Identity, string Outcome, Guid RunId, DateTimeO
 
     /// <summary>An Acceptance spec not yet passing (bobcat#545): not green, and not a failure either.</summary>
     public bool AcceptanceFailing => Stoat.Coordination.Runs.SpecOutcomes.IsAcceptanceFailing(Outcome);
+
+    /// <summary>
+    /// Whether an identity has the shape of a spec identity, <c>{Feature}/{Scenario}</c>: the only kind a slice binds.
+    /// </summary>
+    /// <remarks>
+    /// The sweep no longer records a forwarded plain test (<see cref="BobcatScenario.Forwarded"/>, critterstack#18), but
+    /// verdicts recorded before carry no mark saying where they came from. A forwarded test's uid is the worker framework's
+    /// test id (xUnit's hash of the method, an MTP node id, a dotted name), which has no feature, so no slash before its
+    /// first character; the fold drops those (<see cref="SpecEvidenceObservation.MergedWith"/>). A forwarded uid that
+    /// happens to hold a slash is kept: a few bytes, never a lost spec.
+    /// </remarks>
+    public static bool IsSpecIdentity(string identity) => identity.IndexOf('/') > 0;
 }
 
 /// <summary>
@@ -71,6 +83,11 @@ public record SpecEvidenceObservation(
     /// A verdict is a fact about a run that happened. <c>GET /api/runs</c> is a recent-runs window
     /// — it went from 148 entries to 5 during one chapter run — so a fold that forgets whatever
     /// scrolled off makes finished slices un-finish for no reason a reader can see.
+    ///
+    /// It keeps spec identities only (<see cref="SpecVerdict.IsSpecIdentity"/>, critterstack#18): a store written before
+    /// the sweep left out forwarded plain tests held them as six verdicts in seven, and this is where they go, on the
+    /// first change the store folds and in the daily compaction's <c>Compacted&lt;SpecEvidenceState&gt;</c>. Every verdict
+    /// a slice can bind is a spec identity, so none of those is lost.
     /// </remarks>
     public SpecEvidenceObservation MergedWith(SpecEvidenceObservation newer)
     {
@@ -78,6 +95,8 @@ public record SpecEvidenceObservation(
 
         foreach (var verdict in Verdicts.Concat(newer.Verdicts))
         {
+            if (!SpecVerdict.IsSpecIdentity(verdict.Identity)) continue;
+
             var key = (verdict.Identity, verdict.Tag);
             if (latest.TryGetValue(key, out var known)
                 && (known.FinishedAt ?? DateTimeOffset.MinValue) > (verdict.FinishedAt ?? DateTimeOffset.MinValue))
