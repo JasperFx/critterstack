@@ -124,6 +124,12 @@ path took the same run to a 1.8 GB peak.
 ⚠️ **On macOS measure physical footprint (`top -stats mem,cmprs`), never RSS.** The system compresses and swaps a runaway, so
 RSS FALLS as it grows: one run read 18 GB of RSS at 100 GB of footprint, with swap going from 15 GB to 46 GB in 20 seconds.
 
+**The server's memory and CPU are measured with `build/measure/measure.sh`** (#15; `build/measure/README.md`): a seeded
+synthetic store at a busy box's scale (`src/Stoat.Tests/Measurement/`, explicit tests), a Release server on an ephemeral port
+with every data path in a temp folder, and start-up, steady-state and burst-of-runs phases sampled by physical footprint,
+`dotnet-counters`, `dotnet-gcdump` and `dotnet-trace`. The profile and the fixes it found are on #15 (#18-#22,
+JasperFx/bobcat#885-#887). Re-measure after any of them.
+
 **Every spec is an xUnit test now** (Bobcat 0.41.0, bobcat#471). Bobcat 0.50.0 deletes the Gherkin
 lane, so Stoat went first: the nine `.feature` files are projected specs, `Stoat.Specs` (the Bobcat
 Gherkin runner with its own `Main`, which `dotnet test` silently skipped and CI had to run as its
