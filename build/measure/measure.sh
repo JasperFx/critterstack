@@ -140,12 +140,13 @@ steady() {
 burst() {
   [[ -n "$server_pid" ]] || start_server burst
   local load
-  load=$(sysctl -n vm.loadavg | awk '{print $2}')
+  # vm.loadavg reads "{ 1m 5m 15m }", so the 5-minute average is the third field: the first is the brace.
+  load=$(sysctl -n vm.loadavg | awk '{print $3}')
   if python3 -c "import sys; sys.exit(0 if $load > $max_load else 1)"; then
-    echo "load average $load is over $max_load: the box is busy, so the burst is skipped (MEASURE_MAX_LOAD raises it)" | tee "$results/burst-skipped.txt"
+    echo "5-minute load average $load is over $max_load: the box is busy, so the burst is skipped (MEASURE_MAX_LOAD raises it)" | tee "$results/burst-skipped.txt"
     return
   fi
-  echo "load average $load before the burst" > "$results/burst-load.txt"
+  echo "5-minute load average $load before the burst" > "$results/burst-load.txt"
   dotnet-trace collect -p "$server_pid" --profile dotnet-sampled-thread-time --format Speedscope --duration "00:00:$(printf '%02d' $((burst_seconds / 60))):$(printf '%02d' $((burst_seconds % 60)))" \
     -o "$results/burst.nettrace" > "$results/burst-trace.log" 2>&1 &
   local trace_pid=$!
