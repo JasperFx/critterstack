@@ -24,9 +24,10 @@ namespace Internal.Generated.WolverineHandlers
         public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.Agent.AgentEndpoints").SetTag("http.route", "/api/agent/runs").SetTag("http.request.method", "GET");
+            var session = httpContext.Request.Query["session"];
             
             // The actual HTTP request handler execution
-            var result = Bobcat.Ui.Agent.AgentEndpoints.Runs(_monitorRunRegistry);
+            var result = Bobcat.Ui.Agent.AgentEndpoints.Runs(_monitorRunRegistry, session);
 
             return result.ExecuteAsync(httpContext);
         }

@@ -25,9 +25,10 @@ namespace Internal.Generated.WolverineHandlers
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.RunEndpoints").SetTag("http.route", "/api/runs").SetTag("http.request.method", "GET");
             var tag = httpContext.Request.Query["tag"];
+            var session = httpContext.Request.Query["session"];
             
             // The actual HTTP request handler execution
-            var runSummaryArray_response = Bobcat.Ui.RunEndpoints.All(_monitorRunRegistry, tag);
+            var runSummaryArray_response = Bobcat.Ui.RunEndpoints.All(_monitorRunRegistry, tag, session);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
             await WriteJsonAsync(httpContext, runSummaryArray_response, 404);
