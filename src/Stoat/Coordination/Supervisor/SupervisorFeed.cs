@@ -32,7 +32,7 @@ public sealed class SupervisorFeed : BackgroundService
     private bool _loaded;
     private long _passedSequence;
     private IReadOnlyList<SupervisorFact> _openPrs = [];
-    private IReadOnlyDictionary<string, IReadOnlyList<SupervisorNode>> _sessionNodes = new Dictionary<string, IReadOnlyList<SupervisorNode>>();
+    private IReadOnlyDictionary<string, SupervisorFact> _sessions = new Dictionary<string, SupervisorFact>();
     private readonly Dictionary<string, SupervisorCounts?> _counts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (DateTimeOffset Activity, DateTimeOffset Sent)> _activity = new(StringComparer.Ordinal);
     private DateTimeOffset _trimmedAt = DateTimeOffset.MinValue;
@@ -182,8 +182,8 @@ public sealed class SupervisorFeed : BackgroundService
 
             _log.SetNeeds(SupervisorFacts.OpenNeeds(facts, now));
             _openPrs = facts.Values.Where(x => x.Key.StartsWith("pr/", StringComparison.Ordinal) && x["state"] is "open" or "draft").ToList();
-            _sessionNodes = facts.Values.Where(x => x.Key.StartsWith("session/", StringComparison.Ordinal) && x.Nodes.Count > 0)
-                .ToDictionary(x => x["session"]!, x => x.Nodes, StringComparer.Ordinal);
+            _sessions = facts.Values.Where(x => x.Key.StartsWith("session/", StringComparison.Ordinal) && (x.Nodes.Count > 0 || x.Plans is not null))
+                .ToDictionary(x => x["session"]!, StringComparer.Ordinal);
 
             // Passed only once its baseline is committed: a pass that failed is tried again over the latest derivation.
             Interlocked.Exchange(ref _passedSequence, derivation.Sequence);
@@ -244,8 +244,9 @@ public sealed class SupervisorFeed : BackgroundService
                 _activity[session] = (activity, now);
                 published.Add(_log.Publish(new SupervisorEvent
                 {
-                    Kind = SupervisorKinds.SessionActivity, At = now, Source = "sessions", Session = session,
-                    Nodes = _sessionNodes.GetValueOrDefault(session) ?? [], State = "active", Detail = activity.ToString("O"),
+                    Kind = SupervisorKinds.SessionActivity, At = now, Source = SupervisorFilter.SessionSource, Session = session,
+                    Nodes = _sessions.GetValueOrDefault(session)?.Nodes ?? [], Plans = _sessions.GetValueOrDefault(session)?.Plans,
+                    State = "active", Detail = activity.ToString("O"),
                     Summary = $"session {session} was active at {activity:u}"
                 }, $"session/{session}"));
             }
@@ -265,9 +266,10 @@ public sealed class SupervisorRunSink : INodeActivitySink
     public void Publish(NodeRunActivity activity)
     {
         var run = activity.Run;
-        var counts = run.Progress is { } live
-            ? new SupervisorCounts(live.InFlight, live.Passed ?? 0, live.Failed ?? 0, live.Total ?? live.Done)
-            : new SupervisorCounts(0, run.Passed ?? 0, run.Failed ?? 0, run.Total ?? run.Finished);
+        // A size nobody announced stays unknown: falling back to the count so far read "3 done of 3" … "33 done of 33" (critterstack#25).
+        var (counts, done) = run.Progress is { } live
+            ? (new SupervisorCounts(live.InFlight, live.Passed ?? 0, live.Failed ?? 0, live.Total), live.Done)
+            : (new SupervisorCounts(0, run.Passed ?? 0, run.Failed ?? 0, run.Total ?? (run.State == "running" ? null : run.Finished)), run.Finished);
         _log.Publish(new SupervisorEvent
         {
             Kind = activity.Kind, At = activity.At, Source = "bobcat", Nodes = [new SupervisorNode(activity.Plan, activity.Node)],
@@ -277,7 +279,8 @@ public sealed class SupervisorRunSink : INodeActivitySink
             {
                 NodeRunActivityKinds.Started => $"run of {run.Suite} started for {activity.Plan}/{activity.Node}",
                 NodeRunActivityKinds.Finished => $"run of {run.Suite} for {activity.Plan}/{activity.Node} finished: {run.State}",
-                _ => $"run of {run.Suite} for {activity.Plan}/{activity.Node}: {counts.Passed + counts.Failed} done of {counts.Total}"
+                _ => $"run of {run.Suite} for {activity.Plan}/{activity.Node}: {done} done"
+                     + (counts.Total is { } total ? $" of {total}" : ", size not known yet")
             }
         }, $"run/{run.RunId}", ends: activity.Kind == NodeRunActivityKinds.Finished);
     }

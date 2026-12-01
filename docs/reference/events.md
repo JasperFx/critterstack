@@ -50,6 +50,7 @@ The first eight fields are on every event. The rest are left out when they do no
 | `at` | When critterstack saw it. |
 | `summary` | One line a person can read. |
 | `nodes` | The plan nodes it affects, across plans, each with its status when the event was made. Empty for a fact about no node. |
+| `plans` | On a session's event: the plans the session leads, which it is about with no node of theirs. |
 | `source` | `github`, `feed`, `plans`, `sessions`, `bobcat`, `assertion` or `stream`. |
 | `repository` | `owner/name`. |
 | `pr`, `issue` | The number. |
@@ -63,7 +64,7 @@ The first eight fields are on every event. The rest are left out when they do no
 | `need`, `actor`, `command` | On a need: its kind, who acts on it, and the command when the action is one. |
 | `by` | Who said it: the agent behind an asserted observation, a claim's holder. |
 | `until` | On `sweep-throttled`: when the rate limit resets. |
-| `counts` | `{ running, passed, failed, total }`: a PR's checks, or a run's scenarios. |
+| `counts` | `{ running, passed, failed, total }`: a PR's checks, or a run's scenarios. A run's `total` is `null` while its size is not known (a suite that announces no count until it ends). |
 | `detail` | More words: the failing checks, a sweep's error, what a contradicting sweep saw. |
 | `snapshot` | On a snapshot: the present, as events with no `id`. |
 
@@ -134,13 +135,13 @@ issue or pull requests they are.
 | `node-claimed` | Someone claimed it, or another holder took it. | `by`, `session` |
 | `node-released` | Nobody holds it any more (released, or the lease ran out). | `by` (who held it) |
 | `claim-health` | The holder's session stalled or is gone, or is back. | `state`: `stalled`, `orphaned`, `held`; `by`, `session`, `detail` |
-| `session-state` | A session is blocked on a prompt, is no longer, or stopped. | `session`, `state`, `from`, `detail` (what it waits on, or how it stopped) |
+| `session-state` | A session is blocked on a prompt, is no longer, or stopped. Nodes: the nodes it claims and the nodes its Bobcat runs were tagged for. | `session`, `state`, `from`, `detail` (what it waits on, or how it stopped), `plans` (the plans it leads) |
 
 ### Asserted observations {#kinds-assertions}
 
 | Kind | When | Also |
 |---|---|---|
-| `assertion-recorded` | A supervisor asserted a fact (below). | `by`, `tag` (the assertion's kind), the subject's fields, `session` |
+| `assertion-recorded` | A supervisor asserted a fact (below). Nodes, on this and the two below: the nodes the fact is about, the same ones whatever the verdict. | `by`, `tag` (the assertion's kind), the subject's fields, `session` |
 | `assertion-confirmed` | A sweep observed it. | `detail` |
 | `assertion-contradicted` | A sweep read the subject after the assertion and did not observe it. | `detail` (what the sweep saw) |
 
@@ -152,7 +153,7 @@ Kept only in memory, so `ephemeral: true`, never stored, and never replayed afte
 |---|---|---|
 | `ci-progress` | An open PR's check counts moved. | `counts`, `sha` |
 | `run-started`, `run-progressed`, `run-finished` | A Bobcat run tagged for a node started, moved or finished. | `runId`, `tag`, `session`, `state`, `counts`, `url` |
-| `session-activity` | A session did something; at most once a minute a session. | `session`, `detail` (when) |
+| `session-activity` | A session did something; at most once a minute a session. Nodes and `plans` as on `session-state`. | `session`, `detail` (when) |
 
 ### The stream's own {#kinds-stream}
 
@@ -219,7 +220,7 @@ GET /api/events?since=1843.27.3fa9c2d1&wait=240&max=100&plan=net11-train&type=ne
 | `since` | The cursor. Left out: the snapshot and the end. |
 | `wait` | Seconds to wait when nothing is there yet. Default `0`, at most 240 (`CritterStack:AwaitEventsSeconds`). |
 | `max` | Most events in one answer. Default 100, at most 500. |
-| `plan` | Only events about that plan's nodes, and events about no node. |
+| `plan` | Only events about that plan's nodes, and events about no node, except a session's: `session-state` and `session-activity` come only for a session that claims one of the plan's nodes, started a Bobcat run tagged for one, or leads the plan. |
 | `type` | Only `activity` or only `need`. A `snapshot` or `log` event always comes. |
 
 The answer is `{ events, cursor, timedOut }`. Pass `cursor` as the next `since`: when filtering skipped everything, it
@@ -241,7 +242,7 @@ tells critterstack with `assert_observation`, or `POST /api/observations/asserte
 |---|---|---|
 | `pr-merged` | `subject`: `owner/name#n` | The pr node for it, and an issue node it is a closing PR of. The issue it closes reads closed when its base is the repository's default branch. |
 | `issue-closed` | `subject`: `owner/name#n` | The issue node for it. |
-| `package-published` | `package`, `version`, `feed` (default `nuget.org`) | The publish node for the package on that feed: its feed reads as listing the version. |
+| `package-published` | `package`, `version`, `feed` (default `nuget.org`) | The publish node for the package on that feed: its feed reads as listing the version. The node shows the assertion only when that version would finish it, read as the sweep reads a version (its `version:`, or a `bump` above its baseline), so two publishes of one package at different versions each show only their own. |
 
 Every assertion takes `by` (who is asserting), and optionally `at` (when it happened, ISO 8601; default now),
 `note` and `session`. It is recorded as **asserted**, on its own stream, with who and when.

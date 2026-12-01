@@ -114,4 +114,35 @@ public class SupervisorStreamHttpSpecs(SpecHost spec) : HostedSpec(spec)
         (await client.PostAsJsonAsync("/api/observations/asserted", new { kind = AssertedKinds.PrMerged, subject = "bobcat", by = "supervisor" }, ct))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    private SupervisorEvent activity(string session, params SupervisorNode[] nodes) => log.Publish(new SupervisorEvent
+    {
+        Kind = SupervisorKinds.SessionActivity, At = DateTimeOffset.UtcNow, Source = SupervisorFilter.SessionSource, Session = session,
+        Nodes = nodes, State = "active", Summary = $"session {session} was active"
+    }, $"session/{session}");
+
+    [Fact]
+    public async Task A_program_following_one_plan_hears_only_the_sessions_working_on_it()
+    {
+        // Given two sessions active on the machine, one holding a claim on a node of the plan and one on nothing of it
+        var cursor = (await log.ReadAsync(null, 100, ct)).Cursor;
+        activity("claimer", new SupervisorNode("plan-a", "fix"));
+        activity("bystander");
+        // and then an event about no node, which every plan's reader still gets
+        var marker = log.Publish(new SupervisorEvent { Kind = SupervisorKinds.SweepThrottled, At = DateTimeOffset.UtcNow, Source = "github", Summary = "marker" });
+
+        // When a program follows plan-a's stream from before them
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/events/stream?plan=plan-a");
+        request.Headers.Add("Last-Event-ID", cursor);
+        var received = await frames(request, 2);
+
+        // Then it hears the claimer and the marker, and never the bystander
+        received.Select(x => x.Data["session"]?.GetValue<string>() ?? x.Data["summary"]!.GetValue<string>()).ShouldBe(["claimer", "marker"]);
+        received[1].Id.ShouldBe(marker.Id);
+
+        // And the long poll filters the same way
+        var page = JsonNode.Parse(await Host.Server.CreateClient().GetStringAsync($"/api/events?since={cursor}&plan=plan-a", ct))!;
+        page["events"]!.AsArray().Select(x => x!["session"]?.GetValue<string>() ?? x["summary"]!.GetValue<string>()).ShouldBe(["claimer", "marker"]);
+    }
 }
+

@@ -53,6 +53,18 @@ that missed them gets a snapshot of the present. `assert_observation` (and `POST
 fact the monitors have not seen yet, which advances the waiting node and is confirmed or contradicted by the next
 sweep. See [Supervisor event stream](/reference/events).
 
+**An asserted package version is on the publish it finishes** (critterstack#24). A `package-published` assertion shows only
+on the publish nodes its version would finish (their `version:`, or a `bump` above their baseline), not on every publish of
+the package, and two versions asserted for one package are both laid over the feed. The `assertion-recorded`,
+`-confirmed` and `-contradicted` events name the same nodes whatever the verdict, so a confirmation says which node it was
+about.
+
+**A plan's stream hears only that plan's sessions** (critterstack#25). With `plan`, `await_events` and both HTTP reads pass
+`session-state` and `session-activity` only for a session that claims one of the plan's nodes, started a Bobcat run tagged for
+one, or leads the plan (the plans it leads ride the event's new `plans` field), so other agents on the machine no longer wake
+a supervisor every few seconds. A run whose size is not known yet says `3 done, size not known yet` with a `null` total,
+instead of `3 done of 3`.
+
 **The plan page reads a large plan** (critterstack#13). **✓ Done**, off by default and remembered per browser, folds every done
 card that no unfinished card depends on out of the graph and the table, keeps the ones that unfinished work depends on,
 and says how many it folded.

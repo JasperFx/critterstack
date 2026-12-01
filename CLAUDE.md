@@ -1580,7 +1580,14 @@ never renamed. It reports; nothing here starts, claims or merges.
   confirmed when observed, contradicted when a sweep READ the subject after `at` + grace (30s GitHub, 15 min feeds,
   `CritterStack:AssertedGitHubGraceSeconds` / `AssertedPackageGraceMinutes`) and did not see it. ⚠️ "Read", not "recorded": a sweep that
   sees nothing new appends nothing, so `WolverineObservationRecorder` notes every read in `ObservationReads` (memory). A feed answering
-  with an error reads nothing.
+  with an error reads nothing. ⚠️ A `package-published` assertion is about the publishes its version would FINISH
+  (`PlanStatus.PublishTakes`: `version:`, else a bump above the baseline, else a rehearsal's pack), never every publish of the
+  package (#24, `a_package_assertion_is_only_ever_on_the_publish_its_version_finishes`); `AssertedObservations.Concerns` is the one
+  rule the card's `Asserted` and the `assert/` fact's nodes read, whatever the state, so a confirmation names its node.
+- **A plan filter keeps a session's events only for a session tied to the plan** (#25, `SupervisorFilter.About`): its claims, the
+  nodes its stamped Bobcat runs were tagged for (the `session/` fact's nodes) and the plans it leads (`SupervisorFact.Plans`, the
+  event's `plans`). Every other no-node event still passes. A run's `counts.total` is null while its size is unknown, never the
+  count so far.
 
 ### The Event Model's halves
 

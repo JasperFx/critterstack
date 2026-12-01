@@ -281,4 +281,92 @@ public class AssertedObservationTests : IAsyncLifetime
         AssertedObservations.Judge(assertion, gitHub, new NuGetStatusCache(), _ => null, AssertionGrace.Default)!.Verdict
             .ShouldBe(AssertionStates.Confirmed);
     }
+
+    private const string Releases = """
+        schema: 1
+        plan: releases
+        nodes:
+          - id: publish-1-2-5
+            kind: publish
+            package: Bobcat
+            version: 1.2.5
+          - id: publish-1-2-6
+            kind: publish
+            package: Bobcat
+            version: 1.2.6
+        """;
+
+    private async Task<NodeStatusView> release(string id)
+        => PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["releases"].Nodes.Single(x => x.Id == id);
+
+    [Fact]
+    public async Task a_package_assertion_is_only_ever_on_the_publish_its_version_finishes()
+    {
+        (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("releases", Releases, "seed"), ct)).Succeeded.ShouldBeTrue();
+        await _host.Recorder.RecordAsync(new NuGetObservation("nuget.org", "Bobcat", ["1.2.4"], null, DateTimeOffset.UtcNow.AddMinutes(-1)), ct);
+        await _host.Feed.PassAsync(ct);
+
+        // Two versions of one package asserted: each lands on its own node, and neither on the other's.
+        await assert(AssertedKinds.PackagePublished, package: "Bobcat", version: "1.2.5", at: DateTimeOffset.UtcNow.AddSeconds(-5));
+        await assert(AssertedKinds.PackagePublished, package: "Bobcat", version: "1.2.6", at: DateTimeOffset.UtcNow.AddSeconds(-5));
+
+        var older = await release("publish-1-2-5");
+        var newer = await release("publish-1-2-6");
+        (older.Status, newer.Status).ShouldBe(("done", "done"));
+        older.Asserted!.Single().Version.ShouldBe("1.2.5");
+        newer.Asserted!.Single().Version.ShouldBe("1.2.6");
+
+        var recorded = await _host.Feed.PassAsync(ct);
+        recorded.Single(x => x.Kind == SupervisorKinds.AssertionRecorded && x.Version == "1.2.5").Nodes.Select(x => x.Node).ShouldBe(["publish-1-2-5"]);
+        recorded.Single(x => x.Kind == SupervisorKinds.AssertionRecorded && x.Version == "1.2.6").Nodes.Select(x => x.Node).ShouldBe(["publish-1-2-6"]);
+
+        // The next sweep lists 1.2.5 and not 1.2.6: one confirmed, one contradicted, each on its own node.
+        await _host.Recorder.RecordAsync(new NuGetObservation("nuget.org", "Bobcat", ["1.2.4", "1.2.5"], null, DateTimeOffset.UtcNow), ct);
+        (await judge(TimeSpan.Zero).JudgeAsync(ct)).Select(x => (x.Version, x.State))
+            .ShouldBe([("1.2.5", AssertionStates.Confirmed), ("1.2.6", AssertionStates.Contradicted)], ignoreOrder: true);
+
+        older = await release("publish-1-2-5");
+        newer = await release("publish-1-2-6");
+        (older.Status, older.Asserted).ShouldBe(("done", null));
+        newer.Status.ShouldBe("waiting");
+        var contradicted = newer.Asserted.ShouldHaveSingleItem();
+        (contradicted.Version, contradicted.State).ShouldBe(("1.2.6", AssertionStates.Contradicted));
+
+        var judged = await _host.Feed.PassAsync(ct);
+        judged.Single(x => x.Kind == SupervisorKinds.AssertionConfirmed).Nodes.Select(x => x.Node).ShouldBe(["publish-1-2-5"]);
+        judged.Single(x => x.Kind == SupervisorKinds.AssertionContradicted).Nodes.Select(x => x.Node).ShouldBe(["publish-1-2-6"]);
+    }
+
+    [Fact]
+    public void a_bump_publish_takes_only_a_version_that_satisfies_its_bump_above_its_baseline()
+    {
+        var baselines = new PublishBaselines();
+        baselines.Capture("releases", "minor", "1.2.4");
+        var minor = new PlanNode { Id = "minor", Title = "minor", Kind = PlanNodeKind.Publish, Package = "Bobcat", Feed = "nuget.org", Bump = BumpKind.Minor, DependsOn = [] };
+
+        PlanStatus.PublishTakes("releases", minor, null, "1.3.0", baselines).ShouldBeTrue();
+        PlanStatus.PublishTakes("releases", minor, null, "1.2.5", baselines).ShouldBeFalse();
+        PlanStatus.PublishTakes("releases", minor, null, "1.2.3", baselines).ShouldBeFalse();
+        PlanStatus.PublishTakes("releases", minor with { Id = "unseen" }, null, "1.3.0", baselines).ShouldBeFalse();
+        PlanStatus.PublishTakes("releases", minor with { Bump = null, Version = "1.2.5" }, null, "1.2.5", baselines).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void two_versions_of_one_package_asserted_together_are_both_laid_over_the_feed()
+    {
+        var nuGet = new NuGetStatusCache();
+        var at = DateTimeOffset.UtcNow;
+        nuGet.Upsert(new NuGetObservation("nuget.org", "Bobcat", ["1.2.4"], null, at));
+        var pending = new[] { "1.2.5", "1.2.6" }.Select(version =>
+        {
+            var assertion = new AssertedObservation();
+            assertion.Apply(new ObservationAsserted($"package-published/nuget.org/bobcat@{version}", AssertedKinds.PackagePublished,
+                $"nuget.org/Bobcat@{version}", null, null, "nuget.org", "Bobcat", version, "supervisor", null, null, at, at));
+            return assertion;
+        });
+
+        var (_, laid) = AssertedObservations.Overlay(new GitHubStatusCache(), nuGet, pending);
+        laid.Find("nuget.org", "Bobcat")!.Versions.ShouldBe(["1.2.4", "1.2.5", "1.2.6"]);
+    }
 }
+

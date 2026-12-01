@@ -1,10 +1,13 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
+using System.Text.Json;
 using Stoat.Coordination;
+using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Claims;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Plans;
+using Stoat.Coordination.Sessions;
 using Stoat.Coordination.Supervisor;
 
 namespace Stoat.Tests;
@@ -52,8 +55,13 @@ public class SupervisorFeedTests : IAsyncLifetime
         => _host.Recorder.RecordAsync(new GitHubObservation($"JasperFx/bobcat#{number}", "issue", state, $"issue {number}", [], [], prs, false,
             DateTimeOffset.UtcNow), ct);
 
-    private SupervisorFeed feed(GitHubSweepHealth? health = null, CheckCountsCache? counts = null)
-        => new(_host.Events, _host.Derivations, _host.Store, NullLogger<SupervisorFeed>.Instance, health, counts);
+    private SupervisorFeed feed(GitHubSweepHealth? health = null, CheckCountsCache? counts = null, SessionActivityCache? activity = null)
+        => new(_host.Events, _host.Derivations, _host.Store, NullLogger<SupervisorFeed>.Instance, health, counts, activity);
+
+    private Task<bool> session(string id)
+        => _host.Recorder.RecordAsync(new AgentSessionObservation(id, id, "/code/elsewhere", "/code/elsewhere", "elsewhere", true,
+            "main", 100, "2.1.314", "cli", SessionStates.Running, null, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow, [],
+            DateTimeOffset.UtcNow), ct);
 
     [Fact]
     public async Task the_first_pass_a_store_sees_records_its_baseline_and_says_nothing()
@@ -239,5 +247,65 @@ public class SupervisorFeedTests : IAsyncLifetime
 
         sink.Publish(new NodeRunActivity(Plan, "fix", NodeRunActivityKinds.Finished, run with { State = "passed" }, DateTimeOffset.UtcNow));
         (await _host.Events.ReadAsync(null, 100, ct)).Events.Single().Snapshot!.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task a_plan_filter_passes_only_the_sessions_tied_to_the_plan()
+    {
+        var activity = new SessionActivityCache();
+        var feed = this.feed(activity: activity);
+        await feed.PassAsync(ct);
+        await seed();
+
+        // Four sessions on the machine: one claims a node of the plan, one started a run tagged for one of its nodes, one leads it,
+        // and one has nothing to do with it.
+        foreach (var id in new[] { "claimer", "runner", "leader", "bystander" }) await session(id);
+        (await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor(Plan, "fix"), Plan, "fix", "worker", NodeClaim.DefaultLease,
+            Session: "claimer"), ct)).Succeeded.ShouldBeTrue();
+        await _host.Recorder.RecordAsync(new BobcatObservation([new BobcatRun(Guid.NewGuid(), "Bobcat.Specs", false, false, null,
+            DateTimeOffset.UtcNow, $"{Plan}/after", null, 2, 2, 0, 0, 0, Session: "runner")], null, DateTimeOffset.UtcNow), ct);
+        (await _host.Bus.InvokeAsync<PlanCommandResult>(new TakePlanLead(Plan, "leader", "lead"), ct)).Succeeded.ShouldBeTrue();
+        await feed.PassAsync(ct);
+
+        var cursor = (await _host.Events.ReadAsync(null, 100, ct)).Cursor;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var id in new[] { "claimer", "runner", "leader", "bystander" }) activity.Record(id, now);
+        feed.LookEphemeral(now).Select(x => x.Session).ShouldBe(["claimer", "runner", "leader", "bystander"], ignoreOrder: true);
+
+        async Task<string[]> sessionsSeenBy(string plan)
+        {
+            var answer = JsonDocument.Parse(await SupervisorTools.AwaitEvents(_host.Events, cursor, timeoutSeconds: 0, plan: plan,
+                cancellationToken: ct)).RootElement;
+            return answer.GetProperty("events").EnumerateArray()
+                .Where(x => x.GetProperty("kind").GetString() == SupervisorKinds.SessionActivity)
+                .Select(x => x.GetProperty("session").GetString()!).ToArray();
+        }
+
+        // await_events(plan:) passes the three tied to the plan, and never the bystander, which used to wake a supervisor every few seconds.
+        (await sessionsSeenBy(Plan)).ShouldBe(["claimer", "runner", "leader"], ignoreOrder: true);
+        (await sessionsSeenBy("another-plan")).ShouldBeEmpty();
+
+        // With no plan filter every session still comes.
+        (await sessionsSeenBy("")).Length.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task a_runs_progress_never_reads_as_its_own_size_when_the_size_is_not_known()
+    {
+        await _host.Events.InitializeAsync(ct);
+        var sink = new SupervisorRunSink(_host.Events);
+        var run = new NodeRunView(Guid.NewGuid(), $"{Plan}/fix", null, null, "Bobcat.Specs", "running", null, DateTimeOffset.UtcNow, null, 3, 3, 0,
+            null, new Stoat.Coordination.Gates.LiveRunProgress(Guid.NewGuid(), 3, null, 1, 0, null, Passed: 3, Failed: 0), "/runs/x", "session-1");
+
+        sink.Publish(new NodeRunActivity(Plan, "fix", NodeRunActivityKinds.Progressed, run, DateTimeOffset.UtcNow));
+
+        var progressed = (await _host.Events.ReadAsync(new SupervisorCursor(0, 0, _host.Events.Epoch), 100, ct)).Events.Single();
+        progressed.Counts.ShouldBe(new SupervisorCounts(1, 3, 0, null));
+        progressed.Summary.ShouldEndWith("3 done, size not known yet");
+        progressed.Summary.ShouldNotContain("of 3");
+
+        sink.Publish(new NodeRunActivity(Plan, "fix", NodeRunActivityKinds.Progressed,
+            run with { Progress = run.Progress! with { Done = 4, Total = 10, Passed = 4 } }, DateTimeOffset.UtcNow));
+        (await _host.Events.ReadAsync(new SupervisorCursor(0, 0, _host.Events.Epoch), 100, ct)).Events.Last().Summary.ShouldEndWith("4 done of 10");
     }
 }

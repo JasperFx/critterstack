@@ -93,8 +93,9 @@ public static class NeedActors
 /// <summary>A plan node an event affects, with its status when the event was made.</summary>
 public record SupervisorNode(string Plan, string Node, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null);
 
-/// <summary>CI checks, or a run's scenarios: how many are running, passed and failed, of the total.</summary>
-public record SupervisorCounts(int Running, int Passed, int Failed, int Total);
+/// <summary>CI checks, or a run's scenarios: how many are running, passed and failed, of the total. A run's total is null while
+/// its size is not known (a suite that announces no count until it ends), never the count so far.</summary>
+public record SupervisorCounts(int Running, int Passed, int Failed, int? Total);
 
 /// <summary>
 /// One message on the supervisor stream, contract version <see cref="SupervisorLog.ContractVersion"/>. Every field but the first
@@ -125,6 +126,9 @@ public record SupervisorEvent
 
     /// <summary>The nodes this is about, across plans; empty for a fact about no node (a sweep throttled).</summary>
     public IReadOnlyList<SupervisorNode> Nodes { get; init; } = [];
+
+    /// <summary>On a session's event: the plans the session leads, which it is about with no node of theirs.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? Plans { get; init; }
 
     /// <summary><c>github</c>, <c>feed</c>, <c>plans</c>, <c>sessions</c>, <c>bobcat</c>, <c>assertion</c> or <c>stream</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; init; }

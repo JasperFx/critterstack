@@ -1,4 +1,5 @@
 using System.Globalization;
+using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.GitHub;
 using Stoat.Coordination.NuGet;
 using Stoat.Coordination.Plans;
@@ -7,9 +8,11 @@ namespace Stoat.Coordination.Supervisor;
 
 /// <summary>
 /// One fact the stream reports on, as one pass derived it: its fields (what is compared, and what is kept in the baseline between
-/// passes) and the plan nodes it affects now (which are not compared).
+/// passes) and the plan nodes it affects now (which are not compared). <see cref="Plans"/> names a plan it is about with no node of
+/// it: the plans a session leads.
 /// </summary>
-public record SupervisorFact(string Key, IReadOnlyDictionary<string, string?> Fields, IReadOnlyList<SupervisorNode> Nodes)
+public record SupervisorFact(string Key, IReadOnlyDictionary<string, string?> Fields, IReadOnlyList<SupervisorNode> Nodes,
+    IReadOnlyList<string>? Plans = null)
 {
     public string? this[string field] => Fields.GetValueOrDefault(field);
 }
@@ -188,24 +191,33 @@ public static class SupervisorFacts
             if (x.View.Launch?.Reason == LaunchReasons.Next) need("claim", NeedActors.Agent, "ready for an agent to claim");
         }
 
-        // Asserted observations, and what the sweeps made of them.
+        // Asserted observations, and what the sweeps made of them, on the nodes each is about whatever its state, so a confirmation
+        // names the node it confirmed (a confirmed assertion leaves the card). A package version is about the publishes it finishes.
         foreach (var assertion in stores.Assertions.All)
         {
             add($"assert/{assertion.AssertionId}",
-                own.Where(x => x.View.Asserted?.Any(a => a.Kind == assertion.Kind && a.Subject == assertion.Subject) == true).Select(at).ToList(),
+                where(x => AssertedObservations.Concerns(assertion, x.View, x.Node,
+                    version => PlanStatus.PublishTakes(x.Plan, x.Node, registry.Find(x.Plan)?.Document, version, stores.Baselines))),
                 ("id", assertion.AssertionId), ("kind", assertion.Kind), ("subject", assertion.Subject), ("state", assertion.State),
                 ("by", assertion.By), ("at", stamp(assertion.At)), ("detail", assertion.Detail), ("repo", assertion.Repository),
                 ("number", assertion.Number?.ToString(CultureInfo.InvariantCulture)), ("feed", assertion.Feed), ("package", assertion.Package),
                 ("version", assertion.Version), ("session", assertion.Session));
         }
 
-        // Sessions, by the transitions a supervisor acts on: blocked on a prompt, and gone.
+        // Sessions, by the transitions a supervisor acts on: blocked on a prompt, and gone. A session is about the nodes it claims and
+        // the nodes its Bobcat runs were tagged for (the run stamped with its id, #16/#17), and about the plans it leads, so a plan
+        // filter keeps only the sessions tied to the plan (critterstack#25).
+        var runs = stores.Runs.All().Where(r => r.Session is not null && r.Tag is not null).ToList();
         foreach (var session in stores.Sessions.All())
         {
             if (session.State == "stopped" && session.ObservedAt < now - SessionsFor) continue;
-            add($"session/{session.SessionId}", where(x => x.View.ClaimSession == session.SessionId),
+            var started = runs.Where(r => r.Session == session.SessionId).ToList();
+            var leads = statuses.Values.Where(p => p.Lead?.Session == session.SessionId).Select(p => p.Slug).Distinct(StringComparer.Ordinal).ToList();
+            add($"session/{session.SessionId}",
+                where(x => x.View.ClaimSession == session.SessionId || started.Any(r => RunTag.IsForNode(r.Tag, x.Plan, x.Node.Id))),
                 ("session", session.SessionId), ("state", session.State), ("cause", session.StopCause), ("waiting", session.WaitingFor),
                 ("repo", session.Repository), ("name", session.Name));
+            if (leads.Count > 0) facts[$"session/{session.SessionId}"] = facts[$"session/{session.SessionId}"] with { Plans = leads };
         }
 
         return facts;
@@ -593,7 +605,7 @@ public static class SupervisorFacts
 
         yield return new SupervisorEvent
         {
-            Kind = SupervisorKinds.SessionState, At = at, Source = "sessions", Nodes = fact.Nodes, Session = fact["session"],
+            Kind = SupervisorKinds.SessionState, At = at, Source = "sessions", Nodes = fact.Nodes, Plans = fact.Plans, Session = fact["session"],
             Repository = fact["repo"], State = state, From = before,
             Detail = state == "awaiting-input" ? fact["waiting"] : state == "stopped" ? fact["cause"] : null,
             Summary = state switch

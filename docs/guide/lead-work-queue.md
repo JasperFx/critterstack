@@ -226,7 +226,8 @@ await_events(since: "…", plan: "net11-train", type: "need")
 ```
 
 Each call answers `{ events, cursor, timedOut }`. Pass `cursor` as the next `since`. A timeout is an empty answer
-with the same cursor: call again. Each event names the repository and PR or the package and version, the commit, and
+with the same cursor: call again. With `plan`, a session's activity comes only from the sessions working that plan (a
+claim on one of its nodes, a run tagged for one, or its lead), so other agents on the machine do not wake the lead. Each event names the repository and PR or the package and version, the commit, and
 the plan nodes it affects, so the lead can act on it without a second call:
 
 | The event | What the lead might do |
@@ -256,7 +257,8 @@ assert_observation(kind: "pr-merged", subject: "JasperFx/wolverine#5475", by: "n
 assert_observation(kind: "package-published", package: "WolverineFx", version: "7.0.0", by: "net11-lead")
 ```
 
-The node advances at once and shows the assertion, with who said it and when. The next sweep that reads the PR or the
+The node advances at once and shows the assertion, with who said it and when. A package version shows on the publish
+node it finishes and no other, so a plan with publishes of one package at two versions keeps them apart. The next sweep that reads the PR or the
 feed confirms it, or contradicts it: a contradicted assertion stops counting, the node goes back to what was observed
 and shows the contradiction, and the stream sends `assertion-contradicted` with what the sweep saw. See
 [Asserted observations](/reference/events#asserted).

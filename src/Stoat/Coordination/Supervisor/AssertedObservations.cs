@@ -266,8 +266,9 @@ public static class AssertedObservations
                 }
                 case AssertedKinds.PackagePublished:
                 {
-                    var known = nuGet.Find(assertion.Feed!, assertion.Package!)
-                                ?? feeds.LastOrDefault(x => samePackage(x, assertion));
+                    // What this pass has already laid for the package first: two versions asserted for one package are both laid.
+                    var known = feeds.LastOrDefault(x => samePackage(x, assertion))
+                                ?? nuGet.Find(assertion.Feed!, assertion.Package!);
                     feeds.Add(known is null
                         ? new NuGetObservation(assertion.Feed!, assertion.Package!, [assertion.Version!], null, assertion.At)
                         : lists(known.Versions, assertion.Version!)
@@ -291,12 +292,21 @@ public static class AssertedObservations
         return (laid, laidNuGet);
     }
 
-    /// <summary>The assertions a node shows: those about its issue, its pull requests or the package it publishes.</summary>
-    public static NodeStatusView Stamp(NodeStatusView view, PlanNode node, AssertionCache assertions)
+    /// <summary>The assertions a node shows: those about its issue, its pull requests or the release it publishes.</summary>
+    /// <param name="publishTakes">For a publish node, whether a version would finish it (<see cref="PlanStatus.PublishTakes"/>): a
+    /// package assertion is about the nodes its version finishes, never every publish of the package (critterstack#24). Null takes
+    /// any version.</param>
+    public static NodeStatusView Stamp(NodeStatusView view, PlanNode node, AssertionCache assertions, Func<string, bool>? publishTakes = null)
     {
-        var about = assertions.Shown.Where(a => concerns(a, view, node)).OrderBy(a => a.At).Select(a => a.View()).ToList();
+        var about = assertions.Shown.Where(a => Concerns(a, view, node, publishTakes)).OrderBy(a => a.At).Select(a => a.View()).ToList();
         return about.Count == 0 ? view : view with { Asserted = about };
     }
+
+    /// <summary>Whether an assertion is about this node, whatever its state: the node's issue, its pull requests, or a release
+    /// that would finish its publish (<paramref name="publishTakes"/>; null takes any version of the package).</summary>
+    public static bool Concerns(AssertedObservation assertion, NodeStatusView view, PlanNode node, Func<string, bool>? publishTakes = null)
+        => concerns(assertion, view, node)
+           && (assertion.Kind != AssertedKinds.PackagePublished || publishTakes is null || publishTakes(assertion.Version!));
 
     private static bool concerns(AssertedObservation assertion, NodeStatusView view, PlanNode node)
         => assertion.Kind switch

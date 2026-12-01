@@ -753,7 +753,9 @@ public static class PlanStatus
 
             // What a supervisor asserted about a node and the monitor has not confirmed: said on the node, pending or contradicted.
             if (stores.Assertions.All.Count > 0)
-                own = own.Select(x => document.FindNode(x.Id) is { } node ? Supervisor.AssertedObservations.Stamp(x, node, stores.Assertions) : x).ToArray();
+                own = own.Select(x => document.FindNode(x.Id) is { } node
+                    ? Supervisor.AssertedObservations.Stamp(x, node, stores.Assertions, version => PublishTakes(plan.Slug, node, document, version, stores.Baselines))
+                    : x).ToArray();
 
             stampedPlans.Add((plan, own));
         }
@@ -1660,6 +1662,21 @@ public static class PlanStatus
             Pin = new ConsumePinView(node.Package!, node.Manifest, branch.Name, pin?.Version, rehearsal?.Id, replay, realVersion, pin?.Worktree,
                 node.BumpedBy)
         };
+    }
+
+    /// <summary>
+    /// Whether this one version, were its feed to list it, would make the publish node done: the rule the sweep's observation is
+    /// read by (an exact <c>version:</c>, else a <c>bump</c> above the node's baseline, else a rehearsal's local pack). An asserted
+    /// <c>package-published</c> belongs to the nodes it would finish and no others (critterstack#24).
+    /// </summary>
+    public static bool PublishTakes(string plan, PlanNode node, PlanDocument? document, string version, PublishBaselines baselines)
+    {
+        if (node.Kind != PlanNodeKind.Publish || PackageVersion.TryParse(version) is not { } asserted) return false;
+        PackageVersion[] versions = [asserted];
+
+        return node.Rehearses is { } target
+            ? classifyRehearsal(plan, node, document?.FindNode(target), versions, baselines).DoneVersion is not null
+            : classifyPublish(plan, node, versions, asserted, baselines).DoneVersion is not null;
     }
 
     /// <summary>What a real publish has shipped, read straight off the feed, so a consume node needs no edge to it.</summary>

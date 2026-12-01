@@ -28,15 +28,28 @@ public record SupervisorWait(TimeSpan Limit)
         : TimeSpan.FromSeconds(seconds.Value);
 }
 
-/// <summary>Which events a reader wants: one plan's (and every event about no node), one type.</summary>
+/// <summary>
+/// Which events a reader wants: one plan's, one type. A plan's events are those about one of its nodes, and every event about no
+/// node (a throttled sweep), except a session's: a session is about a plan only when it claims one of its nodes, started one of
+/// its runs or leads it, so a supervisor parked on a plan never wakes for every agent on the machine (critterstack#25).
+/// </summary>
 public static class SupervisorFilter
 {
     public static Func<SupervisorEvent, bool>? Of(string? plan, string? type)
     {
         if (string.IsNullOrWhiteSpace(plan) && string.IsNullOrWhiteSpace(type)) return null;
         return e => (string.IsNullOrWhiteSpace(type) || string.Equals(e.Type, type, StringComparison.OrdinalIgnoreCase))
-                    && (string.IsNullOrWhiteSpace(plan) || e.Nodes.Count == 0 || e.Nodes.Any(n => n.Plan == plan));
+                    && (string.IsNullOrWhiteSpace(plan) || About(e, plan));
     }
+
+    /// <summary>Whether an event is about the plan, as a plan filter reads it.</summary>
+    public static bool About(SupervisorEvent e, string plan)
+        => e.Nodes.Any(n => n.Plan == plan)
+           || e.Plans?.Contains(plan, StringComparer.Ordinal) == true
+           || (e.Nodes.Count == 0 && e.Plans is null && e.Source != SessionSource);
+
+    /// <summary>The source of <c>session-state</c> and <c>session-activity</c>.</summary>
+    public const string SessionSource = "sessions";
 }
 
 /// <summary>
@@ -180,7 +193,7 @@ public class SupervisorTools
         [Description("The cursor from your last call, or an event's id. Leave out to start now.")] string? since = null,
         [Description("Seconds to wait for an event (default and most: about 240).")] int? timeoutSeconds = null,
         [Description("Most events in one answer (default 100, at most 500).")] int max = 100,
-        [Description("Only this plan's events (and those about no node, such as a throttled sweep).")] string? plan = null,
+        [Description("Only this plan's events (and those about no node, such as a throttled sweep). A session's events come only for a session that claims one of its nodes, started one of its runs or leads it.")] string? plan = null,
         [Description("Only 'activity' or only 'need' (snapshots and log events always come).")] string? type = null,
         SupervisorWait? wait = null,
         CancellationToken cancellationToken = default)
