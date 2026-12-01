@@ -133,6 +133,7 @@ public sealed class SpecEvidenceCache
 {
     private readonly Lock _gate = new();
     private SpecEvidenceObservation _latest = new([], null, DateTimeOffset.MinValue);
+    private VerdictIndex? _index;
 
     /// <summary>
     /// Take this observation as what is known. Accumulation is NOT done here — see
@@ -146,6 +147,7 @@ public sealed class SpecEvidenceCache
         {
             var changed = !_latest.SameAs(observation);
             _latest = observation;
+            _index = null;
             return changed;
         }
     }
@@ -191,9 +193,10 @@ public sealed class SpecEvidenceCache
     {
         lock (_gate)
         {
-            var own = entitled(_latest.Verdicts.Where(x => x.Identity == identity).ToList(), plan, nodeId);
-            var rows = _latest.Verdicts
-                .Where(x => x.Parent == identity)
+            var index = _index ??= new VerdictIndex(_latest.Verdicts);
+
+            var own = entitled(index.Of(identity), plan, nodeId);
+            var rows = index.RowsOf(identity)
                 .GroupBy(x => x.Identity, StringComparer.Ordinal)
                 .Select(g => entitled(g.ToList(), plan, nodeId))
                 .OfType<SpecVerdict>()
@@ -212,6 +215,44 @@ public sealed class SpecEvidenceCache
             return own is not null && (own.FinishedAt ?? DateTimeOffset.MinValue) > (folded.FinishedAt ?? DateTimeOffset.MinValue)
                 ? own
                 : folded;
+        }
+    }
+
+    /// <summary>
+    /// The stored verdicts by identity and by parent, built once per filled cache (#19): a derivation
+    /// asks for every bound spec of every slice, and a scan of every stored verdict per ask was 42
+    /// million comparisons on a busy box. Each list keeps the stored order, so ties between equally
+    /// old verdicts break exactly as the scan broke them. Built on first use, under the cache's lock,
+    /// and dropped by <see cref="Upsert"/>, so a plan with no slices never pays for it.
+    /// </summary>
+    private sealed class VerdictIndex
+    {
+        private static readonly IReadOnlyList<SpecVerdict> _none = [];
+
+        private readonly Dictionary<string, List<SpecVerdict>> _byIdentity = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<SpecVerdict>> _byParent = new(StringComparer.Ordinal);
+
+        public VerdictIndex(IReadOnlyList<SpecVerdict> verdicts)
+        {
+            foreach (var verdict in verdicts)
+            {
+                add(_byIdentity, verdict.Identity, verdict);
+                if (verdict.Parent is not null) add(_byParent, verdict.Parent, verdict);
+            }
+        }
+
+        /// <summary>The verdicts recorded under this identity.</summary>
+        public IReadOnlyList<SpecVerdict> Of(string identity)
+            => _byIdentity.TryGetValue(identity, out var found) ? found : _none;
+
+        /// <summary>The verdicts that name this identity as their method.</summary>
+        public IReadOnlyList<SpecVerdict> RowsOf(string identity)
+            => _byParent.TryGetValue(identity, out var found) ? found : _none;
+
+        private static void add(Dictionary<string, List<SpecVerdict>> map, string key, SpecVerdict verdict)
+        {
+            if (!map.TryGetValue(key, out var list)) map[key] = list = [];
+            list.Add(verdict);
         }
     }
 

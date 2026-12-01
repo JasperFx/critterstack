@@ -64,6 +64,11 @@ burst's peak by more than half, at the cost of some latency on ingest posts whil
 registry answering 304 means nothing changed, so the sweep keeps the last observation, records nothing and logs nothing
 above debug, where it used to log a failed sweep with a stack trace. `await_package_version` keeps what it has read.
 
+**A slice reads its specs' verdicts from an index** (critterstack#19). The plan status looked up each bound spec by scanning
+every stored verdict twice, about 42 million comparisons per derivation on a busy box and 5-7% of the server's busy time. The
+verdicts are now indexed by identity and by theory-row parent once per load, so a lookup no longer grows with how much
+evidence is stored. What a slice reads is unchanged.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
