@@ -69,6 +69,12 @@ every stored verdict twice, about 42 million comparisons per derivation on a bus
 verdicts are now indexed by identity and by theory-row parent once per load, so a lookup no longer grows with how much
 evidence is stored. What a slice reads is unchanged.
 
+**Runs are observed at most every few seconds while they arrive** (critterstack#21). A busy gate's batches used to make the
+server re-read every run on the board after each one, about twice a second; now it does so at most once per
+`CritterStack:RunObservationWindowSeconds` (3 by default) while batches keep arriving, at once for the first batch after a quiet
+spell and for a batch that finishes a run, so a gate's verdict is not delayed. Each read takes the run console's lock once and
+computes the verdicts outside it. Live progress was never waiting on it.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

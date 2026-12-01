@@ -62,7 +62,12 @@ public static class SpecOutcomes
     /// Null when neither says anything, so an older run does not read as "0 acceptance failing".
     /// </summary>
     public static int? AcceptanceFailingCount(RunProjection run)
-        => run.AcceptanceFailing ?? (run.Scenarios.Count(s => IsAcceptanceFailing(s.Outcome)) is var seen and > 0 ? seen : null);
+        => run.AcceptanceFailing ?? AcceptanceFailingCount(run, run.Scenarios);
+
+    /// <summary><see cref="AcceptanceFailingCount(RunProjection)"/> over scenarios the caller has already read, since each read
+    /// of <see cref="RunProjection.Scenarios"/> rebuilds Bobcat.Ui's forwarded-test mirror (JasperFx/bobcat#885).</summary>
+    public static int? AcceptanceFailingCount(RunProjection run, IEnumerable<ScenarioProjection> scenarios)
+        => run.AcceptanceFailing ?? (scenarios.Count(s => IsAcceptanceFailing(s.Outcome)) is var seen and > 0 ? seen : null);
 
     /// <summary>
     /// A run's scenarios grouped by the specification they belong to: a row under its

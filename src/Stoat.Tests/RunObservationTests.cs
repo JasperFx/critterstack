@@ -142,6 +142,71 @@ public class RunObservationTests : IDisposable
         seen.ShouldBeTrue("ingestion did not drive a sweep");
     }
 
+    [Fact]
+    public async Task one_read_of_the_board_folds_to_the_verdicts_the_run_by_run_reads_did()
+    {
+        // critterstack#21 moved the fold out of the registry's lock: one ReadAll copies the runs and their finished
+        // scenarios, and the verdicts are computed from the copy. The run-by-run reads (the summary list, then each
+        // run's detail) are the interface's default and the remote console's path, so they are the reference.
+        using var reg = registry();
+        var noon = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var (first, second, untagged, live) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        const string parent = "Discounts/Discount is applied";
+
+        reg.Record(
+        [
+            new RunStarted(first, "Shop.Specs", "/repo", "main", "in-process", noon, 4) { Tag = "plan/a" },
+            new ScenarioFinished(first, "Cart/adds", "Failed", 1, 5, "boom", At: noon.AddSeconds(1)),
+            new ScenarioFinished(first, $"{parent} (Gold)", "CleanPass", 1, 5, null, At: noon.AddSeconds(2), ParentSpecId: parent),
+            new ScenarioFinished(first, "Cart/coupon", "AcceptanceFailing", 1, 5, "not yet", At: noon.AddSeconds(3)),
+            new RunFinished(first, 1, 1, 1, 0, 0, noon.AddMinutes(1))
+        ]);
+        reg.Record(
+        [
+            new RunStarted(second, "Shop.Specs", "/repo", "main", "in-process", noon.AddMinutes(2), 3) { Tag = "plan/a" },
+            new ScenarioFinished(second, "Cart/adds", "PassOnRetry", 2, 5, null, At: noon.AddMinutes(3)),
+            new ScenarioFinished(second, $"{parent} (Silver)", "Failed", 1, 5, "0", At: noon.AddMinutes(3), ParentSpecId: parent),
+            new RunFinished(second, 1, 1, 1, 1, 0, noon.AddMinutes(4))
+        ]);
+        reg.Record(
+        [
+            new RunStarted(untagged, "Shop.Specs", "/repo", "main", "in-process", noon, 1),
+            new ScenarioFinished(untagged, "Cart/adds", "CleanPass", 1, 5, null, At: noon.AddMinutes(9)),
+            new RunFinished(untagged, 0, 1, 0, 0, 0, noon.AddMinutes(10))
+        ]);
+        reg.Record(run(live, "plan/b", ("Cart/adds", "Aborted"), ("Cart/running", null), ("Cart/coupon", null)));
+
+        var local = new LocalRunsClient(reg);
+        var oneRead = await local.FetchBoardAsync(CancellationToken.None);
+        var runByRun = await ((IBobcatRunsClient)new runByRunClient(local)).FetchBoardAsync(CancellationToken.None);
+
+        oneRead.Select(x => x.Run).ShouldBe(runByRun.Select(x => x.Run));
+        oneRead.Select(x => x.Run).ShouldBe(await local.FetchAsync(CancellationToken.None));
+        oneRead.Select(x => x.Scenarios).ShouldBe(runByRun.Select(x => x.Scenarios));
+        oneRead.Single(x => x.Run.RunId == live).Scenarios.ShouldHaveSingleItem().Uid.ShouldBe("Cart/adds");
+
+        var verdicts = BobcatPoller.Evidence(oneRead).Verdicts;
+        verdicts.ShouldBe(BobcatPoller.Evidence(runByRun).Verdicts);
+        verdicts.Select(x => (x.Identity, x.Tag, x.Outcome)).ShouldBe(
+        [
+            ("Cart/adds", null, "CleanPass"),
+            ("Cart/adds", "plan/a", "PassOnRetry"),
+            ("Cart/adds", "plan/b", "Aborted"),
+            ("Cart/coupon", "plan/a", "AcceptanceFailing"),
+            ($"{parent} (Gold)", "plan/a", "CleanPass"),
+            ($"{parent} (Silver)", "plan/a", "Failed")
+        ]);
+    }
+
+    // Only the two run-by-run reads, so FetchBoardAsync is the interface's default: the reference fold.
+    private sealed class runByRunClient(IBobcatRunsClient inner) : IBobcatRunsClient
+    {
+        public Task<IReadOnlyList<BobcatRun>> FetchAsync(CancellationToken ct) => inner.FetchAsync(ct);
+
+        public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
+            => inner.FetchScenariosAsync(runId, ct);
+    }
+
     private static async Task<bool> waitFor(Func<bool> condition, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

@@ -362,6 +362,14 @@ subscriptions"). The retention pass compacts events far older than the newest 10
 logged and tried again at the next interval; a test that compacts what it has just recorded calls
 `StoatHost.WaitForProjectionsAsync()` first.
 
+⚠️ **The run sweep is coalesced** (#21; `RunObservationService`, `RunSweepCadence`): Bobcat.Ui pulses `Changed` after every
+ingested batch and a sweep reads the whole board, so while batches arrive it sweeps at most once per
+`CritterStack:RunObservationWindowSeconds` (3s), at once after a quiet window or when a run finished or was orphaned since the
+last sweep (told by comparing the settled run ids, since `Changed` carries nothing: bobcat#887), and the 5-minute backstop
+stays. `LocalRunsClient.FetchBoardAsync` copies the board in ONE `ReadAll`, reading each run's `Scenarios` once (each read
+rebuilds Bobcat.Ui's forwarded-test mirror, bobcat#885); `BobcatPoller.Evidence` folds the copy outside the lock.
+`RunSweepCoalescingTests` drive it on a manual clock. Still whole-board per sweep: incremental folding waits for bobcat#887.
+
 `BobcatPoller` is the newest. A `test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its
 verdict through `IBobcatRunsClient`: `LocalRunsClient` over the composed console's registry by default, or the
 documented `GET /api/runs` wire shape (`BobcatRun`) from a remote console with `CritterStack:BobcatUrl`. Since #5 the app

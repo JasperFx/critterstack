@@ -16,7 +16,28 @@ public interface IBobcatRunsClient
     /// <c>scenarios</c>, projected to the three fields spec evidence needs. The summary list
     /// carries counts only; identities live on the detail.</summary>
     Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct);
+
+    /// <summary>
+    /// Every run with its FINISHED scenarios (a scenario still running is progress, never evidence): what one sweep
+    /// reads. Over the wire that is the summary list and then each run's detail, as it always was; the composed console
+    /// answers it in one read of its registry (<see cref="LocalRunsClient.FetchBoardAsync"/>, critterstack#21).
+    /// </summary>
+    async Task<IReadOnlyList<BobcatBoardRun>> FetchBoardAsync(CancellationToken ct)
+    {
+        var runs = await FetchAsync(ct);
+        var board = new List<BobcatBoardRun>(runs.Count);
+        foreach (var run in runs)
+        {
+            var scenarios = await FetchScenariosAsync(run.RunId, ct);
+            board.Add(new BobcatBoardRun(run, scenarios.Where(s => s.Outcome is not null).ToList()));
+        }
+
+        return board;
+    }
 }
+
+/// <summary>One run and its finished scenarios, as one sweep read them.</summary>
+public record BobcatBoardRun(BobcatRun Run, IReadOnlyList<BobcatScenario> Scenarios);
 
 /// <summary>One scenario result as evidence: <see cref="Uid"/> is the spec identity
 /// <c>{Feature}/{Scenario}</c>; <see cref="Outcome"/> is null while the scenario is still
@@ -104,9 +125,9 @@ public sealed class BobcatPoller
         SpecEvidenceObservation evidence;
         try
         {
-            var runs = await _client.FetchAsync(ct);
-            observation = new BobcatObservation(runs, null, DateTimeOffset.UtcNow);
-            evidence = await sweepEvidenceAsync(runs, ct);
+            var board = await _client.FetchBoardAsync(ct);
+            observation = new BobcatObservation(board.Select(x => x.Run).ToList(), null, DateTimeOffset.UtcNow);
+            evidence = Evidence(board);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -126,11 +147,12 @@ public sealed class BobcatPoller
 
     /// <summary>
     /// Folds every run's completed scenarios to the LATEST verdict per spec identity — the
-    /// evidence a slice node's gate reads. A failed detail fetch fails the whole sweep to an
-    /// error observation rather than recording a partial fold: a partial read would silently
-    /// un-prove specs whose evidence simply wasn't fetched, flipping done slices to waiting.
+    /// evidence a slice node's gate reads. A failed read fails the whole sweep to an error
+    /// observation (in <see cref="SweepAsync"/>) rather than recording a partial fold: a partial read
+    /// would silently un-prove specs whose evidence simply wasn't fetched, flipping done slices to
+    /// waiting. Pure, and run OUTSIDE the console's lock: the board is a copy (critterstack#21).
     /// </summary>
-    private async Task<SpecEvidenceObservation> sweepEvidenceAsync(IReadOnlyList<BobcatRun> runs, CancellationToken ct)
+    public static SpecEvidenceObservation Evidence(IReadOnlyList<BobcatBoardRun> board)
     {
         // Keyed by identity AND run tag, not identity alone (issue #29). Several agents run the
         // same suite at once, each from a worktree holding only its own slice's work, so a fold
@@ -140,9 +162,9 @@ public sealed class BobcatPoller
         // throwing the others away.
         var latest = new Dictionary<(string Uid, string? Tag), (SpecVerdict Verdict, DateTimeOffset At)>();
 
-        foreach (var run in runs)
+        foreach (var (run, scenarios) in board)
         {
-            foreach (var scenario in await _client.FetchScenariosAsync(run.RunId, ct))
+            foreach (var scenario in scenarios)
             {
                 if (scenario.Outcome is null) continue;
 
