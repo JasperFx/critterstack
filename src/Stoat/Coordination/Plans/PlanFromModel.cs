@@ -63,7 +63,8 @@ public record PlanFromModelMerge(
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="Derive"/> is pure over the model: one <c>slice</c> node per slice, carrying its pattern, module and the
+/// <see cref="Derive"/> is pure over the model: one <c>slice</c> node per slice (except a slice only the code derives
+/// that binds no specification, which no spec could finish, critterstack#23), carrying its pattern, module and the
 /// <c>{Feature}/{Scenario}</c> identities bound to it; one <c>test-run-gate</c> per module or chapter, depending on that
 /// group's slices; and one <c>review</c> node depending on every gate, before the plan's pull request from its integration
 /// branch. Edges come from the model: a view depends on the slices emitting an event it reads, an automation on the slices
@@ -109,6 +110,19 @@ public static class PlanFromModel
         var title = options.Title is { Length: > 0 } t ? t : $"{model.Name}, from its Event Model";
 
         var slices = model.Slices.Where(x => !string.IsNullOrWhiteSpace(x.Name)).ToList();
+
+        // A slice only the code derives (a GET route, a store's snapshot of an aggregate, the handler of a message from
+        // elsewhere) that binds no specification gets no node: no spec could ever finish it, and its gate, and so the
+        // review, would wait on it for good (critterstack#23). A slice anyone declared stays with or without specs, since
+        // write-specs binds them later, and so does any slice a spec binds.
+        var derivedOnly = slices.Where(x => specsOf(x).Count == 0 && !x.HasRung(EventModelProvenance.Declared)).ToList();
+        if (derivedOnly.Count > 0)
+        {
+            slices = slices.Except(derivedOnly, bySlice).ToList();
+            notes.Add($"left out {derivedOnly.Count} slice(s) only the code derives that bind no specification, since no spec "
+                      + $"could finish their nodes: {namesOf(derivedOnly)}");
+        }
+
         var used = new HashSet<string>(StringComparer.Ordinal);
 
         // One node per slice, in the model's order. Ids are the slice names in kebab case; two names that read the same
@@ -122,12 +136,7 @@ public static class PlanFromModel
         var nodes = new List<PlanNode>();
         foreach (var slice in slices)
         {
-            var specs = slice.Specifications
-                .Select(x => x.Identity)
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)
-                .ToList();
+            var specs = specsOf(slice);
 
             if (specs.Count == 0)
                 notes.Add($"slice '{slice.Name}' has no bound specification, so its node reads unrealized until write-specs' specs reach the model");
@@ -245,6 +254,24 @@ public static class PlanFromModel
         var candidate = id;
         for (var n = 2; !used.Add(candidate); n++) candidate = $"{id}-{n}";
         return candidate;
+    }
+
+    /// <summary>The <c>{Feature}/{Scenario}</c> identities bound to a slice, sorted, so halves merged in another order
+    /// write the same node.</summary>
+    private static List<string> specsOf(EventModelSliceDescriptor slice)
+        => slice.Specifications
+            .Select(x => x.Identity)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>Slice names for a note: the first eight, then how many more.</summary>
+    private static string namesOf(IReadOnlyList<EventModelSliceDescriptor> slices)
+    {
+        const int shown = 8;
+        var names = string.Join(", ", slices.Take(shown).Select(x => $"'{x.Name}'"));
+        return slices.Count > shown ? $"{names} and {slices.Count - shown} more" : names;
     }
 
     private static string? blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

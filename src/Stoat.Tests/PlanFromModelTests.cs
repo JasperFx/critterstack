@@ -85,6 +85,60 @@ public class PlanFromModelTests
         plan.Notes.ShouldContain(x => x.Contains("'PlaceOrder' has no bound specification"));
     }
 
+    /// <summary>A slice the code alone claims, as a host's half of the model carries a GET route or a store's snapshot.</summary>
+    private static EventModelSliceDescriptor derived(EventModelSliceDescriptor slice)
+        => slice with { Provenance = EventModelProvenance.Derived };
+
+    [Fact]
+    public void a_slice_only_the_code_derives_with_no_bound_spec_gets_no_node_and_no_gate_waits_on_it()
+    {
+        // critterstack#23: on CritterCrush these were 17 GET routes, 10 inline snapshots (carrying their chapter) and three
+        // handlers for other chapters' events, each unrealized for good, with chapter gates waiting on them
+        var plan = PlanFromModel.Derive(model("Shop",
+            slice("PlaceOrder", SlicePattern.Command, emits: ["OrderPlaced"], specs: ["Ordering/placing an order"], chapter: "Ordering"),
+            derived(slice("Order", SlicePattern.View, reads: ["OrderPlaced"], readModels: ["Order"], chapter: "Ordering")),
+            derived(slice("GET /api/orders/{id}", SlicePattern.Query, readsFrom: ["Order"])),
+            derived(slice("PaymentArrived", null, publishes: ["OrderPaid"]))));
+
+        plan.Document.Nodes.Where(x => x.Kind == PlanNodeKind.Slice).Select(x => x.Id).ShouldBe(["place-order"]);
+        plan.Document.Nodes.Where(x => x.Kind == PlanNodeKind.TestRunGate).Select(x => x.Id).ShouldBe(["gate-ordering"]);
+        node(plan, "gate-ordering").DependsOn.ShouldBe(["place-order"]);
+
+        plan.Notes.ShouldContain(x => x.Contains("left out 3 slice(s) only the code derives that bind no specification")
+                                      && x.Contains("'Order'") && x.Contains("'GET /api/orders/{id}'") && x.Contains("'PaymentArrived'"));
+        // Nothing is said twice: a left-out slice has no "no bound specification" or "no pattern" note of its own
+        plan.Notes.ShouldNotContain(x => x.Contains("has no bound specification") || x.Contains("has no pattern"));
+    }
+
+    [Fact]
+    public void a_slice_the_code_derives_keeps_its_node_once_a_spec_binds_it()
+    {
+        var plan = PlanFromModel.Derive(model("Shop",
+            derived(slice("GetOrder", SlicePattern.Query, readsFrom: ["Order"], specs: ["Ordering/an order is served"]))));
+
+        node(plan, "get-order").Specs.ShouldBe(["Ordering/an order is served"]);
+    }
+
+    [Fact]
+    public void a_declared_slice_the_code_also_derives_keeps_its_node_before_write_specs_binds_its_specs()
+    {
+        // The merge reads Derived once the scaffold's handler exists, but the board's claim on the trigger is still there
+        var scaffolded = slice("PlaceOrder", SlicePattern.Command, emits: ["OrderPlaced"]) with
+        {
+            Provenance = EventModelProvenance.Derived,
+            ClaimedBy = new Dictionary<EventModelRole, EventModelProvenance>
+            {
+                [EventModelRole.TriggerLabel] = EventModelProvenance.Declared,
+                [EventModelRole.CommandType] = EventModelProvenance.Derived
+            }
+        };
+
+        var plan = PlanFromModel.Derive(model("Shop", scaffolded));
+
+        node(plan, "place-order").Specs.ShouldBeEmpty();
+        plan.Notes.ShouldContain(x => x.Contains("'PlaceOrder' has no bound specification"));
+    }
+
     [Fact]
     public void a_slice_with_no_pattern_is_read_from_its_shape_and_is_said()
     {

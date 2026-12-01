@@ -219,6 +219,7 @@ supervising agent works it. critterstack claims nothing and starts nothing.
 | The model has | The plan gets |
 |---|---|
 | A slice | A `slice` node: the slice's name as `slice`, its `pattern`, its module as `domain`, and the `{Feature}/{Scenario}` identities of the specifications bound to it as `specs`. The id is the slice name in kebab case (`SwipeOnDog` → `swipe-on-dog`). |
+| A slice only the code derives, with no specification bound | No node. A GET route, a store's snapshot of an aggregate or the handler of a message from elsewhere is in the model because the code has it, and no spec could ever finish its node, so its gate would wait on it for good. The run names what it left out. A slice the board or an `EventModelDefinition` declared keeps its node with no specs yet, and any slice gets one once a spec binds it. |
 | A module, or a chapter | A `test-run-gate` node, `gate-{name}`, depending on that module's or chapter's slices. |
 | The model as a whole | A `review` node, `review`, depending on every gate: the review of the integration branch before its pull request. |
 
@@ -288,6 +289,7 @@ plan 'k9crush' from model 'K9crush', a gate per chapter
   ~ gate-the-swiper
   = detect-mutual-match: claimed by worker-1, so it stays though the model no longer derives it
   note: slice 'AuditSwipes' has no bound specification, so its node reads unrealized until write-specs' specs reach the model
+  note: left out 2 slice(s) only the code derives that bind no specification, since no spec could finish their nodes: 'GET /api/matches/{id}', 'Match'
   recorded 4 event(s)
 ```
 
