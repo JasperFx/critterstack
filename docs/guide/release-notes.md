@@ -36,6 +36,12 @@ bound specs, edges from the model, a test-run gate per module or chapter and a r
 changes, it diffs the plan, and never takes out a node someone worked on. See
 [A plan from the model](/guide/event-model#a-plan-from-the-model).
 
+**A plan from the model leaves out slices only the code derives** (critterstack#23). A slice nobody declared that binds
+no specification, such as a `GET` route, an inline snapshot or a cross-chapter trigger event, gets no node, so no gate
+and no review waits on a node that can never be done. The run lists what it left out (`leftOut` in JSON), and
+`--include-derived` (`includeDerived`) makes the nodes as before. A re-run takes such a node out of a plan made earlier
+unless someone worked on it. See [Slices only the code derives](/guide/event-model#slices-only-the-code-derives).
+
 **The supervisor event stream** (critterstack#8). One log with a cursor of what happens across the plans and the
 monitors: CI going red or green, PRs opened, pushed, merged or conflicting, a default branch turning red, versions
 on their feeds, pins moving, the GitHub sweep throttled and when it resets, node status, claims stalling, sessions

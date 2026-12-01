@@ -20,19 +20,28 @@ public enum GateGrouping
 /// </summary>
 /// <param name="Repository">The application's <c>owner/name</c>, written on each gate as the checkout its steps run in.
 /// Null: the gates name no repository.</param>
+/// <param name="IncludeDerived">Make a node for every slice, the derived-only ones included (critterstack#23). By default a
+/// slice nobody declared that binds no specification gets no node: see <see cref="PlanFromModel.IsDerivedOnly"/>.</param>
 public record PlanFromModelOptions(
     string? Slug = null,
     string? Title = null,
     string? Branch = null,
     GateGrouping Gates = GateGrouping.Auto,
-    string? Repository = null);
+    string? Repository = null,
+    bool IncludeDerived = false);
 
 /// <summary>A plan derived from a model alone, before it meets any plan already stored.</summary>
 /// <param name="Document">The plan, parsed back through <see cref="PlanParser"/>, so it is exactly what an import reads.</param>
 /// <param name="Yaml">The same plan as the YAML document an import takes.</param>
 /// <param name="GroupedBy">What the gates were grouped by: <c>module</c>, <c>chapter</c> or <c>model</c> (one gate).</param>
 /// <param name="Notes">What the derivation could not take from the model as it is, a line each.</param>
-public record DerivedPlan(PlanDocument Document, string Yaml, string GroupedBy, IReadOnlyList<string> Notes);
+public record DerivedPlan(PlanDocument Document, string Yaml, string GroupedBy, IReadOnlyList<string> Notes)
+{
+    /// <summary>The slices the plan leaves out because they are only derived and bind no specification
+    /// (<see cref="PlanFromModel.IsDerivedOnly"/>), by name in the model's order. Empty with
+    /// <see cref="PlanFromModelOptions.IncludeDerived"/>.</summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
+}
 
 /// <summary>A node the model no longer derives that stays in the plan, and why.</summary>
 public record KeptNode(string Id, string Why);
@@ -71,6 +80,13 @@ public record PlanFromModelMerge(
 /// no slice. An edge that would close a cycle is left out and said.
 /// </para>
 /// <para>
+/// ⚠️ A slice that is only derived from code (no declaration on any rung) and binds no specification gets no node unless
+/// <see cref="PlanFromModelOptions.IncludeDerived"/> asks (critterstack#23): a <c>GET</c> route, an inline snapshot, a
+/// trigger event. No spec is ever written for one, so its node would read <c>unrealized</c> forever and hold its gate and
+/// the review with it (<c>a_derived_slice_no_spec_binds_never_holds_a_gate</c>). It is listed in
+/// <see cref="DerivedPlan.LeftOut"/>, so nothing disappears unsaid.
+/// </para>
+/// <para>
 /// <see cref="Merge"/> is pure over the derived plan, the stored one and what has been worked on, and its YAML goes through
 /// the ordinary <see cref="ImportPlan"/> diff, so a re-run on an unchanged model appends nothing. The model owns the slice,
 /// gate and review nodes and the edges between them; everything else a person put in the plan stays: its other nodes, its
@@ -95,6 +111,15 @@ public static class PlanFromModel
     public static bool IsModelShaped(PlanNode node)
         => node.Kind is PlanNodeKind.Slice or PlanNodeKind.TestRunGate or PlanNodeKind.Review;
 
+    /// <summary>
+    /// Whether a slice is only derived and has nothing to prove (critterstack#23): no claim on it came from the Declared rung
+    /// (an unattributed slice reads as declared) and it binds no specification. What a producer reads out of the code alone,
+    /// such as a <c>GET</c> route, an inline snapshot or a cross-chapter trigger event, for which no spec is ever written.
+    /// </summary>
+    public static bool IsDerivedOnly(EventModelSliceDescriptor slice)
+        => !slice.HasRung(EventModelProvenance.Declared)
+           && !slice.Specifications.Any(x => !string.IsNullOrWhiteSpace(x.Identity));
+
     // ------------------------------------------------------------------------------------------
     // Derive
     // ------------------------------------------------------------------------------------------
@@ -108,13 +133,18 @@ public static class PlanFromModel
         var branch = options.Branch is { Length: > 0 } named ? named : slug;
         var title = options.Title is { Length: > 0 } t ? t : $"{model.Name}, from its Event Model";
 
-        var slices = model.Slices.Where(x => !string.IsNullOrWhiteSpace(x.Name)).ToList();
+        var everySlice = model.Slices.Where(x => !string.IsNullOrWhiteSpace(x.Name)).ToList();
         var used = new HashSet<string>(StringComparer.Ordinal);
 
         // One node per slice, in the model's order. Ids are the slice names in kebab case; two names that read the same
-        // in kebab case take -2, -3 in that order, so the same model always gets the same ids.
+        // in kebab case take -2, -3 in that order, so the same model always gets the same ids. Every slice takes its id,
+        // the ones left out included, so leaving them out never renames a node a plan made with them already has.
         var sliceIds = new Dictionary<EventModelSliceDescriptor, string>(bySlice);
-        foreach (var slice in slices) sliceIds[slice] = unique(IdFor(slice.Name), used);
+        foreach (var slice in everySlice) sliceIds[slice] = unique(IdFor(slice.Name), used);
+
+        // A slice that is only derived and binds no specification has nothing a spec could prove: no node, no gate edge
+        List<EventModelSliceDescriptor> leftOut = options.IncludeDerived ? [] : everySlice.Where(IsDerivedOnly).ToList();
+        var slices = everySlice.Except(leftOut, bySlice).ToList();
 
         var patterns = slices.ToDictionary(x => x, x => patternOf(x, notes), bySlice);
         var edges = edgesOf(slices, patterns, sliceIds, notes);
@@ -200,7 +230,7 @@ public static class PlanFromModel
                 $"the plan derived from model '{model.Name}' does not parse: {string.Join("; ", parsed.Errors)}");
         }
 
-        return new DerivedPlan(parsed.Document!, yaml, groupedBy, notes);
+        return new DerivedPlan(parsed.Document!, yaml, groupedBy, notes) { LeftOut = leftOut.Select(x => x.Name).ToList() };
     }
 
     /// <summary>The slug a model's plan takes when none is given: its name in kebab case.</summary>

@@ -62,6 +62,7 @@ public static class ModelPlan
             Repository = input.RepoFlag,
             Descriptor = descriptor,
             DryRun = input.DryRunFlag,
+            IncludeDerived = input.IncludeDerivedFlag,
             By = input.ByFlag ?? Environment.UserName
         };
 
@@ -154,6 +155,14 @@ public static class ModelPlan
         }
 
         foreach (var kept in result.Kept) text.AppendLine($"  = {kept.Id}: {kept.Why}");
+
+        if (result.LeftOut.Count > 0)
+        {
+            text.AppendLine($"  left out {result.LeftOut.Count} slice(s) only derived from code that bind no specification "
+                            + "(--include-derived makes nodes for them):");
+            foreach (var name in result.LeftOut) text.AppendLine($"    · {name}");
+        }
+
         foreach (var note in result.Notes) text.AppendLine($"  note: {note}");
 
         if (!result.DryRun && result.EventsAppended > 0) text.AppendLine($"  recorded {result.EventsAppended} event(s)");
@@ -185,10 +194,11 @@ public static class ModelPlan
             return 1;
         }
 
-        var derived = PlanFromModel.Derive(descriptor, new PlanFromModelOptions(request.Slug, request.Title, request.Branch, grouping, request.Repository));
+        var derived = PlanFromModel.Derive(descriptor,
+            new PlanFromModelOptions(request.Slug, request.Title, request.Branch, grouping, request.Repository, request.IncludeDerived));
         var merge = PlanFromModel.Merge(derived, null, _ => null);
         await output.WriteAsync(Describe(new PlanFromModelResult(merge.Slug, descriptor.Name, true, true, derived.GroupedBy, merge.Yaml,
-            merge.Added, [], [], [], merge.Notes, 0, [])));
+            merge.Added, [], [], [], merge.Notes, 0, []) { LeftOut = derived.LeftOut }));
         return 0;
     }
 

@@ -218,7 +218,8 @@ supervising agent works it. critterstack claims nothing and starts nothing.
 
 | The model has | The plan gets |
 |---|---|
-| A slice | A `slice` node: the slice's name as `slice`, its `pattern`, its module as `domain`, and the `{Feature}/{Scenario}` identities of the specifications bound to it as `specs`. The id is the slice name in kebab case (`SwipeOnDog` → `swipe-on-dog`). |
+| A slice someone declared, or one with a bound specification | A `slice` node: the slice's name as `slice`, its `pattern`, its module as `domain`, and the `{Feature}/{Scenario}` identities of the specifications bound to it as `specs`. The id is the slice name in kebab case (`SwipeOnDog` → `swipe-on-dog`). |
+| A slice only the code derives, with no bound specification | No node, unless `--include-derived` asks: see [Slices only the code derives](#slices-only-the-code-derives). |
 | A module, or a chapter | A `test-run-gate` node, `gate-{name}`, depending on that module's or chapter's slices. |
 | The model as a whole | A `review` node, `review`, depending on every gate: the review of the integration branch before its pull request. |
 
@@ -238,11 +239,39 @@ is the slug, unless `--slug`, `--title` or `--branch` say otherwise.
 An edge that would close a cycle (two automations, each triggered by what the other emits) is left out, and the run
 says which. Link the two by hand if the work should go that way.
 
+### Slices only the code derives
+
+<!-- JEREMY: why these are left out, if you want it said in your words. Draft: "The application's half of the model
+describes everything the code does, including routes and projections nobody drew on the board. Those are real, but no
+specification will ever be written for them, so a node for one could never be done, and neither could the gate and the
+review that wait on it." -->
+
+By default the plan leaves out a slice that only a producer derived from code, with no claim from a declaration (the
+board import, an `EventModelDefinition`, a spec's binding), and that binds no specification. In a Wolverine and Marten
+application these are typically:
+
+- a `GET` endpoint's route (pattern `query`, no chapter);
+- an inline snapshot aggregate (pattern `view`), which can carry the chapter of the code it sits in;
+- a message that crosses chapters with no pattern of its own.
+
+Such a slice gets no node, and no gate depends on it. Every slice someone declared stays, with or without specs, and so
+does a derived slice that has at least one specification bound to it. The run lists what it left out:
+
+```text
+  left out 3 slice(s) only derived from code that bind no specification (--include-derived makes nodes for them):
+    · GET /api/shifts/{id}
+    · Shift
+    · DogPlacedInFoster
+```
+
+`--json` carries the same names as `leftOut`. `--include-derived` (`includeDerived` over REST and MCP) makes a node for
+every slice, as `model plan` did before critterstack#23; those nodes read `unrealized`, and their gates wait on them.
+
 ### Gates
 
 `--gates auto` (the default) gives one gate per module when every slice names a module, else one per chapter (a slice
 naming none is in a gate named for the model), else one gate for the whole model. `--gates module` and
-`--gates chapter` choose. A gate's brief says to run the application's spec project through
+`--gates chapter` choose. A slice left out (above) is in no gate, and a module or chapter whose slices are all left out gets no gate. A gate's brief says to run the application's spec project through
 `critterstack gate exec {plan}/{gate}`; the model does not name the spec project or its test command, so a gate has no
 `steps` until someone declares them. A gate names the application's repository (`repo:`) when `--repo` gives it, or
 when every half of the model was pushed from the same one.
@@ -256,6 +285,8 @@ not changed records nothing.
 - A slice gone from the board takes its node out, **unless someone worked on it**: claimed it (released or lapsed
   claims included, with their reports and steps), ran its gate, or submitted a review on it, or a node another plan
   owns depends on it. Then it stays, and the run says why. A node you added that depends on it keeps it too.
+- A slice only the code derives is treated the same way: on a plan made with it, a run without `--include-derived`
+  takes its node out unless someone worked on it. A node that stays for that reason is in no gate any more.
 - The edges between the model's own nodes (slices, gates, the review) are the model's, so a re-run adds and takes
   them away. Edges to anything else, such as a `pr` node you added after the review, are kept.
 - What the model has no word on is kept on its nodes: a brief, a gate's steps, `uses`, `model`, `skills`,
@@ -277,6 +308,7 @@ that slug shares no slice with the model and would lose nodes to it: name anothe
 | `--gates <auto\|module\|chapter>` | What each gate covers. |
 | `--repo <owner/name>` | The application's repository, written on each gate. |
 | `--by <name>` | Who is making the plan; your user name when left out. |
+| `--include-derived` | Make a node for every slice, including those only derived from code that bind no specification. |
 | `--dry-run` | Print what would change and the plan's YAML, and import nothing. With a model file and no server answering, it derives the plan here as a new one and says it was not compared with a stored plan. |
 | `--json` | Write the server's answer as JSON. |
 | `-u`, `--url <url>` | The critterstack server; `CRITTERSTACK_URL`, else `http://localhost:5525`. |

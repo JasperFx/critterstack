@@ -88,6 +88,25 @@ public class ModelPlanCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task include_derived_is_sent_and_what_the_server_left_out_is_said()
+    {
+        parse("plan").IncludeDerivedFlag.ShouldBeFalse();
+
+        var server = new Server(HttpStatusCode.OK, JsonSerializer.Serialize(answer() with { LeftOut = ["GET /api/orders/{id}", "Order"] }, Web));
+        var (code, output, _) = await run(parse("plan"), server);
+
+        code.ShouldBe(0);
+        using (var body = JsonDocument.Parse(server.Body!)) body.RootElement.GetProperty("includeDerived").GetBoolean().ShouldBeFalse();
+        output.ShouldContain("  left out 2 slice(s) only derived from code that bind no specification (--include-derived makes nodes for them):");
+        output.ShouldContain("    · GET /api/orders/{id}");
+        output.ShouldContain("    · Order");
+
+        var including = new Server(HttpStatusCode.OK, JsonSerializer.Serialize(answer(), Web));
+        (await run(parse("plan", "--include-derived"), including)).Code.ShouldBe(0);
+        using (var body = JsonDocument.Parse(including.Body!)) body.RootElement.GetProperty("includeDerived").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task a_dry_run_prints_the_yaml_and_the_url_comes_from_the_environment()
     {
         var server = new Server(HttpStatusCode.OK, JsonSerializer.Serialize(answer(dryRun: true, creates: true), Web));

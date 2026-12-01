@@ -39,6 +39,10 @@ public record PlanFromModelRequest
     /// <summary>Say what the import would do, and do nothing.</summary>
     public bool DryRun { get; init; }
 
+    /// <summary>Make a node for every slice, the ones only derived from code that bind no specification included
+    /// (critterstack#23). Left out by default, and listed in <see cref="PlanFromModelResult.LeftOut"/>.</summary>
+    public bool IncludeDerived { get; init; }
+
     public string? By { get; init; }
 }
 
@@ -61,6 +65,10 @@ public record PlanFromModelResult(
     IReadOnlyList<string> Errors)
 {
     public bool Succeeded => Errors.Count == 0;
+
+    /// <summary>The slices that got no node because they are only derived from code and bind no specification
+    /// (critterstack#23), by name; empty when <see cref="PlanFromModelRequest.IncludeDerived"/> asked for them.</summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
 
     public static PlanFromModelResult Failed(string? slug, string? model, params string[] errors)
         => new(slug, model, false, false, null, null, [], [], [], [], [], 0, errors);
@@ -109,7 +117,7 @@ public static class PlanFromModelRun
             return PlanFromModelResult.Failed(request.Slug, request.Model, "the Event Model is empty");
 
         var options = new PlanFromModelOptions(request.Slug, request.Title, request.Branch, grouping,
-            request.Repository ?? RepositoryOf(store.Models(), model.Name, identity.SlugFor));
+            request.Repository ?? RepositoryOf(store.Models(), model.Name, identity.SlugFor), request.IncludeDerived);
 
         DerivedPlan derived;
         try
@@ -132,7 +140,7 @@ public static class PlanFromModelRun
         if (merge.Refusal is { } refusal) return PlanFromModelResult.Failed(slug, model.Name, refusal);
 
         var result = new PlanFromModelResult(slug, model.Name, request.DryRun, merge.Creates, derived.GroupedBy, merge.Yaml,
-            merge.Added, merge.Changed, merge.Removed, merge.Kept, merge.Notes, 0, []);
+            merge.Added, merge.Changed, merge.Removed, merge.Kept, merge.Notes, 0, []) { LeftOut = derived.LeftOut };
         if (request.DryRun) return result;
 
         var imported = await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(slug, merge.Yaml!, by, FromAgent: fromAgent), ct);

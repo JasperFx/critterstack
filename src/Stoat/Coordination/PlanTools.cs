@@ -444,7 +444,9 @@ public class PlanTools
         "slices emitting the events it reads, an automation on the slice emitting its trigger, a query on the views it " +
         "reads, a translation and a command on none), a test-run gate per module or chapter, and a review node before " +
         "the plan's PR from its integration branch. A re-run diffs like import_plan: an unchanged model records nothing, " +
-        "and a node the model no longer derives stays when someone worked on it. Starts no work. dryRun says what would change.")]
+        "and a node the model no longer derives stays when someone worked on it. A slice only derived from code that binds " +
+        "no specification (a GET route, an inline snapshot, a trigger event) gets no node unless includeDerived is true; " +
+        "the answer's leftOut names each one. Starts no work. dryRun says what would change.")]
     public static async Task<string> PlanFromModel(
         IMessageBus bus,
         global::Bobcat.Ui.EventModel.EventModelStore store,
@@ -459,11 +461,13 @@ public class PlanTools
         [Description("Which model the server holds; the one pushed last when omitted.")] string? model = null,
         [Description("The application's owner/name for the gates; the repository the model was pushed from when omitted.")] string? repository = null,
         [Description("Say what would change and change nothing.")] bool dryRun = false,
+        [Description("Make a node for every slice, including those only derived from code that bind no specification; left out by default.")] bool includeDerived = false,
         CancellationToken cancellationToken = default)
     {
         var request = new PlanFromModelRequest
         {
-            Slug = slug, Title = title, Branch = branch, Gates = gates, Model = model, Repository = repository, DryRun = dryRun
+            Slug = slug, Title = title, Branch = branch, Gates = gates, Model = model, Repository = repository, DryRun = dryRun,
+            IncludeDerived = includeDerived
         };
         var result = await PlanFromModelRun.RunAsync(request, store, identity, plans, observations, bus, agent, fromAgent: true, cancellationToken);
         return result.Succeeded ? toJson(result) : toJson(new { error = "refused", errors = result.Errors, notes = result.Notes });

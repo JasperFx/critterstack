@@ -1647,7 +1647,11 @@ one, else chapter when any does, else module when any does, else one gate for th
 its `ConsumedEvents` / `TriggerType`, or an event whose name matches its `TriggerLabel` (a board's automation carries only the
 label); query → views projecting its `ReadsFrom` / `ReadModelTypes`; command and translation → none. An edge closing a cycle is
 left out and noted. `Merge(derived, stored, workedOn, options)` folds it into the stored plan and its YAML goes through the
-ordinary `ImportPlan` diff, so ⚠ an unchanged model appends NOTHING. The model owns slice / gate / review nodes and the edges
+ordinary `ImportPlan` diff, so ⚠ an unchanged model appends NOTHING. ⚠ A slice only derived from code that binds no specification
+(`IsDerivedOnly`: no Declared rung, an unattributed slice counting as declared) gets no node, is in no gate and is listed in
+`DerivedPlan.LeftOut` / `leftOut` (critterstack#23: GET routes, inline snapshots and trigger events read `unrealized` forever and
+held every gate); `IncludeDerived` (`--include-derived`) brings them back. Every slice still takes its id, so leaving some out
+never renames a kept node. The model owns slice / gate / review nodes and the edges
 BETWEEN them; a person's nodes, header and edges to non-model nodes stay, and on a model node every field the model has no word on
 (`carry`: brief, steps, repo, uses, agent, model, skills, assignee, exclusive, reverify). ⚠ A model node the model no longer
 derives is removed only when `workedOn` is null and no remaining non-model node depends on it

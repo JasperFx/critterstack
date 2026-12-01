@@ -57,6 +57,10 @@ public class ModelInput : ImportEventModelInput
     [Description("plan: who is making the plan; your user name when left out")]
     [FlagAlias("by", true)]
     public string? ByFlag { get; set; }
+
+    [Description("plan: make a node for every slice, the ones only derived from code (GET routes, snapshots, trigger events) that bind no specification included; left out by default")]
+    [FlagAlias("include-derived", true)]
+    public bool IncludeDerivedFlag { get; set; }
 }
 
 /// <summary>

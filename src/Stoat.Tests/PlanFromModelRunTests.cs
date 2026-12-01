@@ -201,4 +201,63 @@ public class PlanFromModelRunTests : IAsyncLifetime
         // Nothing claimed: a plan is a work queue, and making one starts nothing
         (await _host.Reader.LoadAsync(ct)).Claims.All().ShouldBeEmpty();
     }
+    // ------------------------------------------------------------------------------------------
+    // critterstack#23: derived-only slices
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>The shop plus the inline snapshot the store derived for the order, binding no specification.</summary>
+    private static EventModelDescriptor shopWithSnapshot()
+        => shop() with
+        {
+            Slices =
+            [
+                .. shop().Slices,
+                new EventModelSliceDescriptor("Order", null, null, null, null, [], [], [type("Order")])
+                {
+                    Pattern = SlicePattern.View, Domain = "Ordering", ConsumedEvents = [type("OrderPlaced")]
+                }.WithProvenance(EventModelProvenance.Derived)
+            ]
+        };
+
+    [Fact]
+    public async Task a_derived_slice_with_no_spec_is_left_out_and_said_and_include_derived_brings_it_in()
+    {
+        var first = await run(new PlanFromModelRequest { Descriptor = json(shopWithSnapshot()) });
+
+        first.Errors.ShouldBeEmpty();
+        first.LeftOut.ShouldBe(["Order"]);
+        var document = (await plan("shop"))!;
+        document.FindNode("order").ShouldBeNull();
+        document.FindNode("gate-ordering")!.DependsOn.ShouldBe(["place-order", "cancel-order", "order-summary"]);
+
+        var included = await run(new PlanFromModelRequest { Descriptor = json(shopWithSnapshot()), IncludeDerived = true });
+
+        included.LeftOut.ShouldBeEmpty();
+        included.Added.ShouldBe(["order"]);
+        (await plan("shop"))!.FindNode("gate-ordering")!.DependsOn.ShouldContain("order");
+
+        // And the default again takes the untouched node back out
+        var again = await run(new PlanFromModelRequest { Descriptor = json(shopWithSnapshot()) });
+        again.Removed.ShouldBe(["order"]);
+        (await plan("shop"))!.FindNode("order").ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task the_mcp_tool_takes_include_derived_and_answers_what_it_left_out()
+    {
+        _store.TryStore(JsonSerializer.Serialize(shopWithSnapshot(), EventModelStore.Wire), "Shop-Specs").ShouldBeNull();
+
+        var byDefault = await PlanTools.PlanFromModel(_host.Bus, _store, new NoRepositories(), _host.Plans, _host.Reader,
+            "lead-agent", dryRun: true, cancellationToken: ct);
+        using (var parsed = JsonDocument.Parse(byDefault))
+            parsed.RootElement.GetProperty("leftOut").EnumerateArray().Select(x => x.GetString()).ShouldBe(["Order"]);
+
+        var included = await PlanTools.PlanFromModel(_host.Bus, _store, new NoRepositories(), _host.Plans, _host.Reader,
+            "lead-agent", dryRun: true, includeDerived: true, cancellationToken: ct);
+        using (var parsed = JsonDocument.Parse(included))
+        {
+            parsed.RootElement.GetProperty("leftOut").GetArrayLength().ShouldBe(0);
+            parsed.RootElement.GetProperty("added").EnumerateArray().Select(x => x.GetString()).ShouldContain("order");
+        }
+    }
 }
