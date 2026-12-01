@@ -106,6 +106,10 @@
       referenced at all since the PostgreSQL memory tier went, so Marten 10 is not here either. Each PRERELEASE pin below
       says the GA it waits for.
 
+      JasperFx / JasperFx.Events 3.20.0 the same day: it carries jasperfx#1315 (a stored event type name tolerates the
+      version of an assembly that is not strong-named, so a Compacted<T> written under another Stoat assembly version still
+      loads). Wolverine, Fisher, Marten and Polecat main all pin 3.20.0. The <AssemblyVersion> 0.6.0.0 pin stays regardless.
+
       Version floors that are load-bearing, not preferences:
        - WolverineFx >= 6.28.2 — below it a handler parameter typed to a
          JasperFx.Events.Documents contract compiles, binds, runs, and SILENTLY DISCARDS the
@@ -114,8 +118,8 @@
        - Fisher >= 1.0.2 — 1.0.1 against Weasel 9.25.0 threw from readForeignKeysAsync for
          any document with a foreign key.
     -->
-    <PackageVersion Include="JasperFx" Version="3.19.1" />
-    <PackageVersion Include="JasperFx.Events" Version="3.19.1" />
+    <PackageVersion Include="JasperFx" Version="3.20.0" />
+    <PackageVersion Include="JasperFx.Events" Version="3.20.0" />
 
     <!--
       The SQLite JasperFx.Events store. Fisher bundles the JasperFx.Events source generator in

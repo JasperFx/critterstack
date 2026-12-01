@@ -155,7 +155,7 @@ fails the build when two specs end up with one identity.
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
   wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does. The critterstack app
   references Bobcat.Ui (the composed console) and Bobcat.EventModel (the board import, #6). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
-  with Bobcat 1.2.4, JasperFx 3.19.1, Fisher 2.0.0-rc.3).
+  with Bobcat 1.2.4, JasperFx 3.20.0, Fisher 2.0.0-rc.3).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
   before Bobcat shipped a projected store vocabulary. It diffs one named stream where `StoatSpec`
