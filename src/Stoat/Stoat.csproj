@@ -49,6 +49,16 @@
       Blazor here: the SPA is embedded resources (BuildFrontend below). The same answer as Wolverine's TracingTests.
     -->
     <EnableHotReloadInRuntimeConfigDevFile>false</EnableHotReloadInRuntimeConfigDevFile>
+
+    <!--
+      Workstation GC (critterstack#20). The Web SDK turns Server GC on, a heap per core with large gen0 budgets whose
+      committed memory is kept after a burst. This is a single-user localhost tool that shares the machine with test suites
+      and a container VM: on the same store, Server GC held about twice the footprint at start-up and at steady state, and a
+      minute after a burst of runs held nine times the live heap. Concurrent GC stays on. ServerGarbageCollectorTests pins the setting.
+      The property is ServerGarbageCollection: the name ServerGarbageCollector is silently ignored.
+    -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

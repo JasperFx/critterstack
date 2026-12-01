@@ -55,6 +55,11 @@ Last activity columns (each node's status carries `activityAt`), lists what need
 opens the node view from a row. **Plans ▾** beside the title narrows its list as you type, and every control on the page
 looks pressable, apart from the round status pills. See [Reading the plan page](/guide/plans#reading-the-plan-page).
 
+**The server runs on workstation GC** (critterstack#20). critterstack is a Web SDK project and so started on Server GC, which on
+a large run history held about twice the memory at start-up and a minute after a burst of runs held nine times the live
+heap. It now uses workstation GC with concurrent collection, which halves the start-up and steady footprint and cuts a
+burst's peak by more than half, at the cost of some latency on ingest posts while a burst lasts.
+
 **A package feed's 304 Not Modified is not a failure** (critterstack#14). A NuGet flat container, a service index or an npm
 registry answering 304 means nothing changed, so the sweep keeps the last observation, records nothing and logs nothing
 above debug, where it used to log a failed sweep with a stack trace. `await_package_version` keeps what it has read.
