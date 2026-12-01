@@ -34,10 +34,36 @@ public interface IBobcatRunsClient
 
         return board;
     }
+
+    /// <summary>
+    /// Every run id on the board, in its order, and the runs <paramref name="read"/> asks for with their FINISHED scenarios:
+    /// what an incremental sweep reads (critterstack#21). Over the wire that is the summary list and then the detail of each
+    /// run asked for; the composed console answers it in one read of its registry that copies only those runs
+    /// (<see cref="LocalRunsClient.FetchBoardDeltaAsync"/>).
+    /// </summary>
+    async Task<BobcatBoardDelta> FetchBoardDeltaAsync(Func<Guid, bool> read, CancellationToken ct)
+    {
+        var runs = await FetchAsync(ct);
+        var board = new List<Guid>(runs.Count);
+        var copied = new List<BobcatBoardRun>();
+        foreach (var run in runs)
+        {
+            board.Add(run.RunId);
+            if (!read(run.RunId)) continue;
+
+            var scenarios = await FetchScenariosAsync(run.RunId, ct);
+            copied.Add(new BobcatBoardRun(run, scenarios.Where(s => s.Outcome is not null).ToList()));
+        }
+
+        return new BobcatBoardDelta(board, copied);
+    }
 }
 
 /// <summary>One run and its finished scenarios, as one sweep read them.</summary>
 public record BobcatBoardRun(BobcatRun Run, IReadOnlyList<BobcatScenario> Scenarios);
+
+/// <summary>What an incremental sweep read: every run id on the board in its order, and the runs it asked for.</summary>
+public record BobcatBoardDelta(IReadOnlyList<Guid> Board, IReadOnlyList<BobcatBoardRun> Read);
 
 /// <summary>One scenario result as evidence: <see cref="Uid"/> is the spec identity
 /// <c>{Feature}/{Scenario}</c>; <see cref="Outcome"/> is null while the scenario is still
@@ -125,6 +151,9 @@ public sealed class BobcatPoller
     private readonly IBobcatRunsClient _client;
     private readonly IObservationRecorder _recorder;
     private readonly ILogger<BobcatPoller> _logger;
+    private readonly RunBoardFold _fold = new();
+    private readonly SemaphoreSlim _sweeping = new(1, 1);
+    private long _runsRead;
 
     public BobcatPoller(IBobcatRunsClient client, IObservationRecorder recorder, ILogger<BobcatPoller> logger)
     {
@@ -133,40 +162,84 @@ public sealed class BobcatPoller
         _logger = logger;
     }
 
-    /// <summary>Returns true when either observation differed from the last one.</summary>
-    public async Task<bool> SweepAsync(CancellationToken ct)
+    /// <summary>The runs a sweep has read and folded with their scenarios, every sweep counted, since this was made: the seam the
+    /// tests count an incremental sweep through (critterstack#21).</summary>
+    public long RunsRead => Interlocked.Read(ref _runsRead);
+
+    /// <summary>A full sweep: every run on the board read and folded afresh. Returns true when either observation differed from
+    /// the last one.</summary>
+    public Task<bool> SweepAsync(CancellationToken ct) => SweepAsync(null, ct);
+
+    /// <summary>
+    /// A sweep. With <paramref name="touched"/> null, or nothing folded yet, or after a sweep that could not read the board,
+    /// it reads the whole board; otherwise it reads only the runs in <paramref name="touched"/> and any the board lists that
+    /// it does not hold yet, drops the runs the board no longer lists, and re-folds just those (critterstack#21). Either way it
+    /// records the WHOLE board's runs and evidence, exactly what a full sweep would: only the reading and folding are
+    /// incremental, so what the store holds and the events it appends cannot tell the two apart. Returns true when either
+    /// observation differed from the last one.
+    /// </summary>
+    /// <param name="touched">The runs the batches since the last sweep named (<c>MonitorRunRegistry.RunsChanged</c>).</param>
+    public async Task<bool> SweepAsync(IReadOnlySet<Guid>? touched, CancellationToken ct)
     {
-        BobcatObservation observation;
-        SpecEvidenceObservation evidence;
+        await _sweeping.WaitAsync(ct);
         try
         {
-            var board = await _client.FetchBoardAsync(ct);
-            observation = new BobcatObservation(board.Select(x => x.Run).ToList(), null, DateTimeOffset.UtcNow);
-            evidence = Evidence(board);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            _logger.LogDebug(e, "Bobcat run sweep failed");
-            observation = new BobcatObservation([], e.Message, DateTimeOffset.UtcNow);
-            evidence = new SpecEvidenceObservation([], e.Message, DateTimeOffset.UtcNow);
-        }
+            BobcatObservation observation;
+            SpecEvidenceObservation evidence;
+            try
+            {
+                if (touched is null || !_fold.Primed)
+                {
+                    var board = await _client.FetchBoardAsync(ct);
+                    _fold.Replace(board);
+                    Interlocked.Add(ref _runsRead, board.Count);
+                }
+                else
+                {
+                    var delta = await _client.FetchBoardDeltaAsync(x => touched.Contains(x) || !_fold.Holds(x), ct);
+                    _fold.Apply(delta.Board, delta.Read);
+                    Interlocked.Add(ref _runsRead, delta.Read.Count);
+                }
 
-        var runsChanged = await _recorder.RecordAsync(observation, ct);
-        var evidenceChanged = await _recorder.RecordAsync(evidence, ct);
-        return runsChanged || evidenceChanged;
+                var now = DateTimeOffset.UtcNow;
+                observation = new BobcatObservation(_fold.Runs(), null, now);
+                evidence = _fold.Evidence(now);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                // What was folded may no longer be the board: the next sweep reads all of it.
+                _fold.Reset();
+                _logger.LogDebug(e, "Bobcat run sweep failed");
+                observation = new BobcatObservation([], e.Message, DateTimeOffset.UtcNow);
+                evidence = new SpecEvidenceObservation([], e.Message, DateTimeOffset.UtcNow);
+            }
+
+            var runsChanged = await _recorder.RecordAsync(observation, ct);
+            var evidenceChanged = await _recorder.RecordAsync(evidence, ct);
+            return runsChanged || evidenceChanged;
+        }
+        finally
+        {
+            _sweeping.Release();
+        }
     }
 
     /// <summary>
     /// Folds every run's completed Bobcat scenarios to the LATEST verdict per spec identity — the
     /// evidence a slice node's gate reads. A forwarded plain test is left out (<see cref="BobcatScenario.Forwarded"/>). A failed read fails the whole sweep to an error
-    /// observation (in <see cref="SweepAsync"/>) rather than recording a partial fold: a partial read
+    /// observation (in <see cref="SweepAsync(IReadOnlySet{Guid}, CancellationToken)"/>) rather than recording a partial fold: a partial read
     /// would silently un-prove specs whose evidence simply wasn't fetched, flipping done slices to
     /// waiting. Pure, and run OUTSIDE the console's lock: the board is a copy (critterstack#21).
     /// </summary>
+    /// <remarks>
+    /// The full rebuild, and the reference <see cref="RunBoardFold"/> is held to. Two verdicts for one identity and tag seen at
+    /// the same moment are decided by run id (<see cref="RunBoardFold.Beats"/>), never by the order the board lists its runs,
+    /// which a fold kept between sweeps cannot know (the registry's dictionary order); within one run the first stands.
+    /// </remarks>
     public static SpecEvidenceObservation Evidence(IReadOnlyList<BobcatBoardRun> board)
     {
         // Keyed by identity AND run tag, not identity alone (issue #29). Several agents run the
@@ -183,14 +256,17 @@ public sealed class BobcatPoller
             {
                 // A forwarded plain test is never evidence (critterstack#18): it was most of what this kept, and no
                 // slice reads it.
-                if (scenario.Outcome is null || scenario.Forwarded) continue;
+                if (!RunBoardFold.IsEvidence(scenario)) continue;
 
-                var at = scenario.FinishedAt ?? run.StartedAt ?? DateTimeOffset.MinValue;
+                var at = RunBoardFold.SeenAt(scenario, run);
                 var key = (scenario.Uid, run.Tag);
-                if (latest.TryGetValue(key, out var existing) && existing.At >= at) continue;
+                if (latest.TryGetValue(key, out var existing) && !RunBoardFold.Beats(at, run.RunId, existing.At, existing.Verdict.RunId))
+                {
+                    continue;
+                }
 
                 latest[key] = (
-                    new SpecVerdict(scenario.Uid, scenario.Outcome, run.RunId, scenario.FinishedAt, run.Tag, scenario.ParentSpecId),
+                    new SpecVerdict(scenario.Uid, scenario.Outcome!, run.RunId, scenario.FinishedAt, run.Tag, scenario.ParentSpecId),
                     at);
             }
         }

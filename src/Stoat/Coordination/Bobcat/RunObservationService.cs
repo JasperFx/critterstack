@@ -58,26 +58,37 @@ public static class RunSweepCadence
 /// arrive the sweep runs at most once per window (default 3 seconds, <c>CritterStack:RunObservationWindowSeconds</c>), the
 /// first at once when the box was quiet for a window, and the last batch of a burst is always swept: a pulse during the wait
 /// or the sweep keeps the next one due. A batch that FINISHES a run (or a pass that orphans one) is swept at once, since a gate's
-/// verdict is what a person or an agent is waiting on; <c>Changed</c> says nothing about the batch (JasperFx/bobcat#887), so
-/// that is told by comparing the runs that are over with those that were at the last sweep, a read with no scenarios in it.
-/// Nothing visible waits on the window for progress: live progress is the registry's, read per load (<c>LiveRunCache</c>),
-/// and a node's run activity has its own watcher (<c>NodeRunActivityService</c>).
+/// verdict is what a person or an agent is waiting on; <c>RunsChanged</c> names the runs a batch finished and the ones the
+/// orphan sweep orphaned (JasperFx/bobcat#887). Nothing visible waits on the window for progress: live progress is the
+/// registry's, read per load (<c>LiveRunCache</c>), and a node's run activity has its own watcher (<c>NodeRunActivityService</c>).
+/// </para>
+/// <para>
+/// ⚠️ <b>Incremental</b> (critterstack#21, fix 2). Every batch's <c>RunsChanged</c> names the runs it touched; the service
+/// gathers them between sweeps (whatever the window coalesced) and hands them to the sweep, which reads and re-folds only those
+/// runs (<see cref="BobcatPoller.SweepAsync(IReadOnlySet{Guid}, CancellationToken)"/>, <see cref="RunBoardFold"/>). The first
+/// sweep, the sweep after one that failed and the backstop's read the whole board, so nothing the events missed can drift.
 /// </para>
 /// <para>
 /// The backstop tick stays and is deliberately slow (default 5 minutes,
-/// <c>CritterStack:RunObservationBackstopSeconds</c>). It is not the mechanism; it covers whatever a pulse missed. (A run going
-/// orphaned pulses since bobcat#784, through <c>MonitorRunRegistry.SweepOrphans</c>.)
+/// <c>CritterStack:RunObservationBackstopSeconds</c>). It is not the mechanism; it covers whatever a pulse missed, and it is
+/// a full reconciliation. (A run going orphaned pulses since bobcat#784, through <c>MonitorRunRegistry.SweepOrphans</c>.)
 /// </para>
 /// </remarks>
 public sealed class RunObservationService : BackgroundService
 {
-    private readonly Func<CancellationToken, Task> _sweep;
+    private readonly Func<IReadOnlySet<Guid>?, CancellationToken, Task> _sweep;
     private readonly MonitorRunRegistry _registry;
     private readonly CoordinationChangeSignal _ingested = new();
     private readonly TimeSpan _window;
     private readonly TimeSpan _backstop;
     private readonly TimeProvider _time;
     private readonly ILogger<RunObservationService> _logger;
+
+    // What the batches since the last sweep touched, and whether one of them settled a run: written by RunsChanged on the
+    // ingestion path, taken by the sweep loop.
+    private readonly Lock _gate = new();
+    private HashSet<Guid> _touched = [];
+    private bool _settled;
 
     public RunObservationService(
         BobcatPoller poller, MonitorRunRegistry registry,
@@ -86,9 +97,10 @@ public sealed class RunObservationService : BackgroundService
     {
     }
 
-    /// <summary>The sweep and the clock as seams, for the tests.</summary>
+    /// <summary>The sweep and the clock as seams, for the tests. The sweep is handed the runs touched since the last one, or
+    /// null for a full sweep.</summary>
     internal RunObservationService(
-        Func<CancellationToken, Task> sweep, MonitorRunRegistry registry,
+        Func<IReadOnlySet<Guid>?, CancellationToken, Task> sweep, MonitorRunRegistry registry,
         IConfiguration configuration, ILogger<RunObservationService> logger, TimeProvider time)
     {
         _sweep = sweep;
@@ -105,22 +117,30 @@ public sealed class RunObservationService : BackgroundService
     {
         // Subscribe BEFORE the first sweep, or a batch landing between the two is only picked up
         // by the backstop.
-        _registry.Changed += onChanged;
+        _registry.RunsChanged += onRunsChanged;
 
         try
         {
+            // The first sweep reads the whole board: nothing is folded yet.
+            var full = true;
             while (!stoppingToken.IsCancellationRequested)
             {
                 // Taken before the sweep, so a change arriving DURING it still wakes the next
-                // one — the same ordering rule CoordinationChangeSignal.Changed documents. The runs
-                // already over are read before it too: one finishing in between costs an extra
-                // sweep, never a missed one.
+                // one — the same ordering rule CoordinationChangeSignal.Changed documents. The touched runs are taken
+                // after the signal: a batch landing in between is in this sweep and pulses one more, never missed.
                 var changed = _ingested.Changed;
-                var settledAtSweep = settledRuns();
+                HashSet<Guid> touched;
+                lock (_gate)
+                {
+                    touched = _touched;
+                    _touched = [];
+                    _settled = false;
+                }
 
                 try
                 {
-                    await _sweep(stoppingToken);
+                    await _sweep(full ? null : touched, stoppingToken);
+                    full = false;
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -128,12 +148,15 @@ public sealed class RunObservationService : BackgroundService
                 }
                 catch (Exception e)
                 {
+                    // The runs it was handed may not have landed: the next sweep reads the whole board.
+                    full = true;
                     _logger.LogError(e, "Run observation sweep failed");
                 }
 
                 try
                 {
-                    await waitForDueAsync(changed, settledAtSweep, _time.GetUtcNow(), stoppingToken);
+                    // The backstop's sweep is a full reconciliation.
+                    if (!await waitForDueAsync(changed, _time.GetUtcNow(), stoppingToken)) full = true;
                 }
                 catch (OperationCanceledException)
                 {
@@ -143,13 +166,13 @@ public sealed class RunObservationService : BackgroundService
         }
         finally
         {
-            _registry.Changed -= onChanged;
+            _registry.RunsChanged -= onRunsChanged;
         }
     }
 
-    // Returns when the next sweep is due: a run settled, a window passed since some batch arrived, or the backstop.
-    private async Task waitForDueAsync(Task changed, IReadOnlySet<(Guid RunId, bool Finished)>? settledAtSweep, DateTimeOffset lastSweep,
-        CancellationToken ct)
+    // Returns when the next sweep is due: true when some batch arrived (a run settled, or a window passed since), false for
+    // the backstop.
+    private async Task<bool> waitForDueAsync(Task changed, DateTimeOffset lastSweep, CancellationToken ct)
     {
         var ingested = false;
         var settled = false;
@@ -160,13 +183,13 @@ public sealed class RunObservationService : BackgroundService
             {
                 ingested = true;
 
-                // Re-armed BEFORE reading the registry, for the same ordering rule as above.
+                // Re-armed BEFORE reading what arrived, for the same ordering rule as above.
                 changed = _ingested.Changed;
-                if (!settled) settled = settledSince(settledAtSweep);
+                lock (_gate) settled = _settled;
             }
 
             var wait = RunSweepCadence.Due(lastSweep, ingested, settled, _window, _backstop) - _time.GetUtcNow();
-            if (wait <= TimeSpan.Zero) return;
+            if (wait <= TimeSpan.Zero) return ingested;
 
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var delay = Task.Delay(wait, _time, timer.Token);
@@ -176,36 +199,17 @@ public sealed class RunObservationService : BackgroundService
         }
     }
 
-    private IReadOnlySet<(Guid RunId, bool Finished)>? settledRuns()
+    // Must not throw: this runs on the ingestion path, after MonitorRunRegistry.Record or SweepOrphans.
+    private void onRunsChanged(RunChanges change)
     {
         try
         {
-            return LocalRunsClient.SettledRuns(_registry);
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "Could not read which runs are over");
-            return null;
-        }
-    }
+            lock (_gate)
+            {
+                _touched.UnionWith(change.Runs);
+                if (change.Finished.Count > 0 || change.Orphaned.Count > 0) _settled = true;
+            }
 
-    // A run over now that was not at the last sweep. Unreadable reads as settled: an early sweep costs one fold.
-    private bool settledSince(IReadOnlySet<(Guid RunId, bool Finished)>? before)
-    {
-        if (before is null || settledRuns() is not { } now) return true;
-        foreach (var id in now)
-        {
-            if (!before.Contains(id)) return true;
-        }
-
-        return false;
-    }
-
-    // Must not throw: this runs on the ingestion path, inside MonitorRunRegistry.Record's caller.
-    private void onChanged()
-    {
-        try
-        {
             _ingested.Pulse();
         }
         catch (Exception e)

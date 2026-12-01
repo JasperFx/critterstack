@@ -53,21 +53,47 @@ public sealed class LocalRunsClient : IBobcatRunsClient
         => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatBoardRun>>(all =>
         {
             var board = new List<BobcatBoardRun>(all.Count);
-            foreach (var r in all)
-            {
-                var scenarios = r.Scenarios;
-                var finished = new List<BobcatScenario>(scenarios.Count);
-                foreach (var s in scenarios)
-                {
-                    if (s.Outcome is null) continue;
-                    finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State));
-                }
-
-                board.Add(new BobcatBoardRun(toRun(r, finished.Count, SpecOutcomes.AcceptanceFailingCount(r, scenarios)), finished));
-            }
-
+            foreach (var r in all) board.Add(copy(r));
             return board;
         }));
+
+    /// <summary>
+    /// The board's run ids and a copy of just the runs <paramref name="read"/> asks for, in ONE acquisition of the registry's
+    /// gate (critterstack#21, fix 2): an incremental sweep's read. Taking the ids and the copies together means the two can
+    /// never disagree about which runs are on the board. Naming a run costs nothing; only the runs asked for have their
+    /// <see cref="RunProjection.Scenarios"/> read and copied, so the time inside the gate follows what changed, not the board.
+    /// </summary>
+    /// <remarks>
+    /// Bobcat.Ui's <c>ReadRuns</c> (bobcat#887) reads named runs alone, but the sweep also needs every id on the board, to drop
+    /// a run ejected by hand or by the archive's age sweep, which raise no event; one <c>ReadAll</c> gives both.
+    /// </remarks>
+    public Task<BobcatBoardDelta> FetchBoardDeltaAsync(Func<Guid, bool> read, CancellationToken ct)
+        => Task.FromResult(_registry.ReadAll(all =>
+        {
+            var board = new List<Guid>(all.Count);
+            var copied = new List<BobcatBoardRun>();
+            foreach (var r in all)
+            {
+                board.Add(r.RunId);
+                if (read(r.RunId)) copied.Add(copy(r));
+            }
+
+            return new BobcatBoardDelta(board, copied);
+        }));
+
+    // Inside the gate: the summary and the finished scenarios' six fields, nothing folded.
+    private static BobcatBoardRun copy(RunProjection r)
+    {
+        var scenarios = r.Scenarios;
+        var finished = new List<BobcatScenario>(scenarios.Count);
+        foreach (var s in scenarios)
+        {
+            if (s.Outcome is null) continue;
+            finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State));
+        }
+
+        return new BobcatBoardRun(toRun(r, finished.Count, SpecOutcomes.AcceptanceFailingCount(r, scenarios)), finished);
+    }
 
     /// <summary>The console's run as critterstack observes it.</summary>
     public static BobcatRun ToRun(RunProjection r)
@@ -98,22 +124,4 @@ public sealed class LocalRunsClient : IBobcatRunsClient
         => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios
             .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State))
             .ToList()) ?? []);
-
-    /// <summary>
-    /// The runs that are over (finished or orphaned), read cheaply under the gate: no scenarios, so no mirror. What
-    /// <see cref="RunObservationService"/> compares against the last sweep to tell a batch that settled a run, whose verdict
-    /// someone is waiting on, from one that only moved progress.
-    /// </summary>
-    /// <remarks>Keyed with <see cref="RunProjection.Finished"/>, so an orphaned run that comes back and finishes is news too.</remarks>
-    public static IReadOnlySet<(Guid RunId, bool Finished)> SettledRuns(MonitorRunRegistry registry)
-        => registry.ReadAll<IReadOnlySet<(Guid RunId, bool Finished)>>(all =>
-        {
-            var settled = new HashSet<(Guid RunId, bool Finished)>();
-            foreach (var r in all)
-            {
-                if (r.Finished || r.Orphaned) settled.Add((r.RunId, r.Finished));
-            }
-
-            return settled;
-        });
 }

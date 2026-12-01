@@ -375,13 +375,19 @@ subscriptions"). The retention pass compacts events far older than the newest 10
 logged and tried again at the next interval; a test that compacts what it has just recorded calls
 `StoatHost.WaitForProjectionsAsync()` first.
 
-⚠️ **The run sweep is coalesced** (#21; `RunObservationService`, `RunSweepCadence`): Bobcat.Ui pulses `Changed` after every
-ingested batch and a sweep reads the whole board, so while batches arrive it sweeps at most once per
-`CritterStack:RunObservationWindowSeconds` (3s), at once after a quiet window or when a run finished or was orphaned since the
-last sweep (told by comparing the settled run ids, since `Changed` carries nothing: bobcat#887), and the 5-minute backstop
-stays. `LocalRunsClient.FetchBoardAsync` copies the board in ONE `ReadAll`, reading each run's `Scenarios` once (each read
-rebuilds Bobcat.Ui's forwarded-test mirror, bobcat#885); `BobcatPoller.Evidence` folds the copy outside the lock.
-`RunSweepCoalescingTests` drive it on a manual clock. Still whole-board per sweep: incremental folding waits for bobcat#887.
+⚠️ **The run sweep is coalesced and incremental** (#21; `RunObservationService`, `RunSweepCadence`, `RunBoardFold`): Bobcat.Ui
+raises `RunsChanged` after every ingested batch (bobcat#887), so while batches arrive it sweeps at most once per
+`CritterStack:RunObservationWindowSeconds` (3s), at once after a quiet window or when a change finished or orphaned a run
+(`RunChanges.Finished` / `Orphaned`), and the 5-minute backstop stays. The service gathers the runs each change names and hands
+them to `BobcatPoller.SweepAsync(touched, ct)`, which reads ONLY those runs and any the board gained, in one `ReadAll` that
+also lists the board's ids (`LocalRunsClient.FetchBoardDeltaAsync`; a run ejected by hand or by the archive's age sweep raises
+no event, and the id list is what drops it), and re-folds just their (identity, tag) keys in the kept `RunBoardFold`. ⚠️ It
+still RECORDS the whole board's runs and evidence, exactly what a full sweep would (`RunBoardFoldTests` pin a 400-step sequence
+against `BobcatPoller.Evidence` after every sweep), so the store and its events cannot tell the two apart. A tie between equally
+late verdicts goes to the greater run id (`RunBoardFold.Beats`), in both, since a kept fold cannot know the registry's
+dictionary order. The first sweep, the backstop's and the one after a sweep that failed read the whole board, so nothing the
+events missed can drift. `BobcatPoller.RunsRead` is the counting seam. Recording is still per sweep: the handler loads the
+evidence document each time (#18's writer-side note).
 
 `BobcatPoller` is the newest. A `test-run-gate` node correlates to a Bobcat run by `BOBCAT_RUN_TAG` and reads its
 verdict through `IBobcatRunsClient`: `LocalRunsClient` over the composed console's registry by default, or the

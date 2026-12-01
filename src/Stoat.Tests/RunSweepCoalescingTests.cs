@@ -24,8 +24,9 @@ public class RunSweepCoalescingTests : IDisposable
     private readonly MonitorRunRegistry _registry;
     private readonly ManualClock _clock = new(T0);
     private readonly List<DateTimeOffset> _sweeps = [];
+    private readonly List<IReadOnlySet<Guid>?> _touched = [];
     private readonly CancellationTokenSource _timeout = new(TimeSpan.FromSeconds(30));
-    private Func<CancellationToken, Task>? _duringSweep;
+    private Func<IReadOnlySet<Guid>?, CancellationToken, Task>? _duringSweep;
     private RunObservationService? _service;
 
     public RunSweepCoalescingTests() => _registry = new MonitorRunRegistry(_dataPath);
@@ -110,7 +111,7 @@ public class RunSweepCoalescingTests : IDisposable
         await ingestAsync(started(run));
 
         // Ingestion goes on while the window's sweep runs: that batch must not wait for the backstop.
-        _duringSweep = _ => { _duringSweep = null; _registry.Record([scenarioFinished(run, "F/late")]); return Task.CompletedTask; };
+        _duringSweep = (_, _) => { _duringSweep = null; _registry.Record([scenarioFinished(run, "F/late")]); return Task.CompletedTask; };
         await advanceAsync(Window);
         _clock.NextDue.ShouldBe(T0 + Window + Window);
 
@@ -145,9 +146,91 @@ public class RunSweepCoalescingTests : IDisposable
         _sweeps.ShouldBe([T0, T0.AddSeconds(3), T0.AddSeconds(6)]);
     }
 
+    [Fact]
+    public async Task each_sweep_is_handed_the_runs_touched_since_the_last_and_the_first_reads_the_whole_board()
+    {
+        await startAsync();
+        var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
+
+        await ingestAsync(started(a));
+        await ingestAsync(started(b));
+        await ingestAsync([scenarioFinished(a, "F/one")]);
+        await advanceAsync(Window);
+        await ingestAsync([scenarioFinished(b, "F/two")]);
+        await advanceAsync(Window);
+
+        var touched = touchedPerSweep();
+        touched.Count.ShouldBe(3);
+        touched[0].ShouldBeNull("nothing is folded yet: the first sweep reads every run");
+        touched[1].ShouldBe(new HashSet<Guid> { a, b }, ignoreOrder: true);
+        touched[2].ShouldBe(new HashSet<Guid> { b }, "only what arrived after the last sweep");
+    }
+
+    [Fact]
+    public async Task an_orphaned_run_is_swept_at_once_and_named()
+    {
+        var registry = new MonitorRunRegistry(_dataPath + "-orphans", orphanAfter: TimeSpan.FromSeconds(30), time: _clock);
+        try
+        {
+            var run = Guid.NewGuid();
+            await startAsync(registry);
+            await ingestAsync(started(run), registry: registry);
+            await advanceAsync(Window);
+
+            // Silent past the orphan limit: the orphan sweep settles the run, and that is swept with the clock not moving.
+            await advanceAsync(TimeSpan.FromSeconds(31));
+            var (created, sweeps) = (_clock.Created, sweepCount());
+            registry.SweepOrphans().Count.ShouldBe(1);
+            await parkedAsync(created, sweeps, expectSweep: true);
+
+            touchedPerSweep()[^1].ShouldBe(new HashSet<Guid> { run });
+        }
+        finally
+        {
+            _service?.StopAsync(CancellationToken.None).GetAwaiter().GetResult();
+            _service?.Dispose();
+            _service = null;
+            registry.Dispose();
+            try { Directory.Delete(_dataPath + "-orphans", recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task the_backstop_sweep_reads_the_whole_board()
+    {
+        await startAsync();
+        await ingestAsync(started(Guid.NewGuid()));
+        await advanceAsync(Window);
+
+        await advanceAsync(Backstop);
+
+        var touched = touchedPerSweep();
+        touched.Count.ShouldBe(3);
+        touched[1].ShouldNotBeNull("a window's sweep is incremental");
+        touched[2].ShouldBeNull("the backstop is a full reconciliation");
+    }
+
+    [Fact]
+    public async Task a_sweep_after_one_that_failed_reads_the_whole_board()
+    {
+        await startAsync();
+        var run = Guid.NewGuid();
+        _duringSweep = (_, _) => { _duringSweep = null; throw new InvalidOperationException("the store said no"); };
+        await ingestAsync(started(run));
+        await advanceAsync(Window);
+
+        await ingestAsync([scenarioFinished(run, "F/s")]);
+        await advanceAsync(Window);
+
+        var touched = touchedPerSweep();
+        touched.Count.ShouldBe(3);
+        touched[1].ShouldNotBeNull();
+        touched[2].ShouldBeNull("what the failed sweep was handed may never have landed");
+    }
+
     // ── the harness ──────────────────────────────────────────────────────────────────────────
 
-    private async Task startAsync()
+    private async Task startAsync(MonitorRunRegistry? registry = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -155,22 +238,32 @@ public class RunSweepCoalescingTests : IDisposable
             ["Stoat:RunObservationBackstopSeconds"] = Backstop.TotalSeconds.ToString()
         }).Build();
 
-        _service = new RunObservationService(sweepAsync, _registry, config, NullLogger<RunObservationService>.Instance, _clock);
+        _service = new RunObservationService(sweepAsync, registry ?? _registry, config, NullLogger<RunObservationService>.Instance, _clock);
         await _service.StartAsync(_timeout.Token);
         await parkedAsync(createdBefore: 0, sweepsBefore: 0, expectSweep: true);
     }
 
-    private async Task sweepAsync(CancellationToken ct)
+    private async Task sweepAsync(IReadOnlySet<Guid>? touched, CancellationToken ct)
     {
-        lock (_sweeps) _sweeps.Add(_clock.GetUtcNow());
-        if (_duringSweep is { } during) await during(ct);
+        lock (_sweeps)
+        {
+            _sweeps.Add(_clock.GetUtcNow());
+            _touched.Add(touched?.ToHashSet());
+        }
+
+        if (_duringSweep is { } during) await during(touched, ct);
+    }
+
+    private List<IReadOnlySet<Guid>?> touchedPerSweep()
+    {
+        lock (_sweeps) return _touched.ToList();
     }
 
     // Record a batch while the service is parked and wait until it has parked again.
-    private async Task ingestAsync(MonitorEvent[] batch, bool expectSweep = false)
+    private async Task ingestAsync(MonitorEvent[] batch, bool expectSweep = false, MonitorRunRegistry? registry = null)
     {
         var (created, sweeps) = (_clock.Created, sweepCount());
-        _registry.Record(batch);
+        (registry ?? _registry).Record(batch);
         await parkedAsync(created, sweeps, expectSweep);
     }
 

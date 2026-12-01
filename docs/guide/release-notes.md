@@ -75,6 +75,12 @@ server re-read every run on the board after each one, about twice a second; now 
 spell and for a batch that finishes a run, so a gate's verdict is not delayed. Each read takes the run console's lock once and
 computes the verdicts outside it. Live progress was never waiting on it.
 
+**A run sweep reads only the runs that changed** (critterstack#21). With Bobcat 1.2.5 saying which runs each batch touched, a
+sweep reads and re-folds just those runs, plus any the board gained, instead of copying and folding every run on the board; a
+run taken off the board, by hand or by the archive's clean-up, still takes its verdicts with it. What is recorded is exactly
+what a full read would record. The first sweep after a start, the 5-minute backstop and the sweep after one that failed still
+read the whole board.
+
 **Spec evidence keeps Bobcat specs only** (critterstack#18). The verdicts a slice reads were stored beside the latest result of
 every plain test the run console forwarded, about six in seven of them, which no slice can bind. The sweep now records only the
 scenarios a Bobcat worker published, a theory row still under its method. A store written before sheds the forwarded tests' verdicts
