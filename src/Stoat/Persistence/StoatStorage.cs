@@ -196,6 +196,7 @@ public static class StoatStorage
         // The read side, written to the JasperFx document contract. IntegrateWithWolverine
         // registers IDocumentSessionFactory as the store itself, so this resolves with no store
         // named anywhere near it.
+        opts.Services.AddSingleton<SpecEvidenceMemory>();
         opts.Services.AddSingleton<IObservationReader, StoatObservationReader>();
         opts.Services.AddSingleton<IPlanReader, StoatPlanReader>();
         opts.Services.AddSingleton<IRepositoryReader, StoatRepositoryReader>();

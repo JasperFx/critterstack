@@ -182,6 +182,12 @@ public sealed class SpecEvidenceCache
         get { lock (_gate) return _latest.Error; }
     }
 
+    /// <summary>Every verdict held, per identity and tag.</summary>
+    public IReadOnlyList<SpecVerdict> Verdicts
+    {
+        get { lock (_gate) return _latest.Verdicts; }
+    }
+
     /// <summary>
     /// The verdict this node is entitled to read for one identity (issue #29).
     /// </summary>

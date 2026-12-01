@@ -21,7 +21,9 @@ public class ObservationCompactionTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _host.DisposeAsync();
 
-    private ObservationCompactor compactor => new(_host.Services.GetRequiredService<IDocumentSessionFactory>());
+    // The server's own, which tells the status reads' spec evidence memory when it adopts that document.
+    private ObservationCompactor compactor => new(_host.Services.GetRequiredService<IDocumentSessionFactory>(),
+        _host.Services.GetRequiredService<SpecEvidenceMemory>());
 
     // Waits for the stoat-live subscription first: Fisher 2 will not compact what it has not processed.
     private async Task<IReadOnlyList<StreamCompaction>> compactAsync(int keep, int batch = ObservationCompactor.DefaultBatch)

@@ -78,7 +78,9 @@ computes the verdicts outside it. Live progress was never waiting on it.
 **Spec evidence keeps Bobcat specs only** (critterstack#18). The verdicts a slice reads were stored beside the latest result of
 every plain test the run console forwarded, about six in seven of them, which no slice can bind. The sweep now records only the
 scenarios a Bobcat worker published, a theory row still under its method. A store written before sheds the forwarded tests' verdicts
-at its next recorded change and at the daily compaction, and keeps every verdict a slice binds.
+at its next recorded change and at the daily compaction, and keeps every verdict a slice binds. A status read no longer loads
+the evidence at all: the server reads it once and then folds only what was recorded since, so a read pays for none of it while
+nothing changes.
 
 **Plan status is derived once per change** (critterstack#22). The page's live updates and the supervisor event stream each
 loaded every plan and every observation and derived every plan's status on their own, so each change in the store paid for it

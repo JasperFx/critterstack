@@ -313,6 +313,15 @@ did. The old `BobcatRunsObserved` / `SpecEvidenceObserved` still fold, for strea
 fold (`SpecEvidenceObservation.MergedWith`) drops any identity not shaped `{Feature}/{Scenario}` (`SpecVerdict.IsSpecIdentity`), which
 is how a store written before sheds them: at its next recorded change and in the daily `Compacted<SpecEvidenceState>`. The compactor's
 rebuild check compares `SpecEvidenceState.Pruned()`, so that difference is not a mismatch (`SpecEvidenceCompactionTests`).
+⚠️ **A status read never loads the spec evidence document** (#18): `StoatObservationReader` takes it from `SpecEvidenceMemory`
+(singleton), which reads the document ONCE (the stream's version first, so a change landing between is folded twice, never missed)
+and on every read after folds only the events `bobcat/specs` gained past that version (`FetchStreamAsync(fromVersion:)`, usually
+none), through `SpecEvidenceState`'s own `Apply`; a `Compacted<SpecEvidenceState>` that overtook it replaces it. A read sees what
+the store holds when it asks, so #22's one derivation and the supervisor stream say nothing the store does not. Persisted shapes
+are unchanged (the sweep's handler and the inline snapshot still write the document). A document written with no event
+(`ObservationCompactor.AdoptRebuiltAsync`) is invisible to the stream, so the compactor calls `SpecEvidenceMemory.Forget()` when it
+adopts `bobcat/specs` (offline `db-compact` has no memory to tell). `SpecEvidenceMemoryTests` counts loads
+through `DocumentLoads` / `EventsFolded`.
 
 **When the sweep cannot see GitHub it says so** (`GitHub/GitHubSweepHealth.cs`). With no `CritterStack:GitHubToken`,
 `GITHUB_TOKEN` or `GH_TOKEN` the token is `gh auth token` (`CritterStack:GitHubTokenFromGh` false turns it off; the spec hosts do).
@@ -1649,8 +1658,8 @@ server derive locally as a new plan. Never builds or runs the application, and s
 ## Not built yet
 
 - **A warm snapshot behind `IObservationReader`.** Every request loads the documents today,
-  which is fine for a localhost tool and honest about where the record lives; the subscription
-  above could maintain a warm copy if it ever matters.
+  which is fine for a localhost tool and honest about where the record lives, except spec evidence,
+  which `SpecEvidenceMemory` keeps level with its stream (#18) because it was the one large document.
 - **Full transcript capture.** Session memory is captured at metadata depth (below); the
   turn-by-turn transcript is a later opt-in, once a projection wants it.
 

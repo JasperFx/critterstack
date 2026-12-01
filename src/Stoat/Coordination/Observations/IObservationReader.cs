@@ -34,6 +34,7 @@ public sealed class StoatObservationReader : IObservationReader
     private readonly NuGet.NuGetFeeds? _feeds;
     private readonly Leads.LeadPresence? _leads;
     private readonly SessionActivityCache? _sessionActivity;
+    private readonly SpecEvidenceMemory _specs;
 
     /// <param name="runs">The run console's registry, when it is composed into this host: the source of
     /// a running gate's live progress. Absent, gates simply carry none.</param>
@@ -43,10 +44,13 @@ public sealed class StoatObservationReader : IObservationReader
     /// <param name="leads">The plans' leads heard from lately, in memory. Absent, no lead is heard from.</param>
     /// <param name="sessionActivity">Each session's latest activity from the session sweep, in memory. Absent, a
     /// session's activity is its last stored transition.</param>
+    /// <param name="specs">The spec evidence folded in memory and kept level with its stream (critterstack#18). Absent, this
+    /// reader keeps its own.</param>
     public StoatObservationReader(IDocumentSessionFactory store, global::Bobcat.Ui.Runs.MonitorRunRegistry? runs = null,
         CheckCountsCache? checkCounts = null, GitHubSweepHealth? gitHubHealth = null, NuGet.NuGetFeeds? feeds = null, Leads.LeadPresence? leads = null,
-        Sessions.SessionActivityCache? sessionActivity = null)
+        Sessions.SessionActivityCache? sessionActivity = null, SpecEvidenceMemory? specs = null)
     {
+        _specs = specs ?? new SpecEvidenceMemory();
         _leads = leads;
         _sessionActivity = sessionActivity;
         _feeds = feeds;
@@ -90,11 +94,9 @@ public sealed class StoatObservationReader : IObservationReader
             runs.Upsert(bobcat.Latest);
         }
 
-        var specs = new SpecEvidenceCache();
-        if (await session.LoadAsync<SpecEvidenceState>(SpecEvidenceState.Key, ct) is { } evidence)
-        {
-            specs.Upsert(evidence.Latest);
-        }
+        // Not the document (critterstack#18): it held every verdict on the board and every read paid for all of it. The
+        // memory folds only what the stream gained since the last read, usually nothing.
+        var specs = await _specs.ReadAsync(session, ct);
 
         var sessions = new AgentSessionCache();
         // A snapshot written while these events folded to nothing (critterstack before #17) holds no observation: skipped, and the

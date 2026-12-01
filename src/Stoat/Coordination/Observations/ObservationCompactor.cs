@@ -44,8 +44,15 @@ public sealed class ObservationCompactor
     public const int DefaultBatch = 25;
 
     private readonly IDocumentSessionFactory _store;
+    private readonly SpecEvidenceMemory? _specs;
 
-    public ObservationCompactor(IDocumentSessionFactory store) => _store = store;
+    /// <param name="specs">The server's spec evidence in memory, told to read the document again when this adopts it
+    /// (critterstack#18). Absent offline (<c>db-compact</c>), where no server holds one.</param>
+    public ObservationCompactor(IDocumentSessionFactory store, SpecEvidenceMemory? specs = null)
+    {
+        _store = store;
+        _specs = specs;
+    }
 
     /// <summary>
     /// Compact every observed stream down to its snapshot plus its newest <paramref name="keep"/>
@@ -128,7 +135,7 @@ public sealed class ObservationCompactor
             var stored = key switch
             {
                 BobcatRunsState.Key => await adoptAsync<BobcatRunsState>(key, ct),
-                SpecEvidenceState.Key => await adoptAsync<SpecEvidenceState>(key, ct),
+                SpecEvidenceState.Key => await adoptAsync<SpecEvidenceState>(key, ct) && forgetSpecs(),
                 _ when key.StartsWith("session/", StringComparison.Ordinal) => await adoptAsync<AgentSessionState>(key, ct),
                 _ when key.StartsWith("github/", StringComparison.Ordinal) => await adoptAsync<GitHubIssueState>(key, ct),
                 _ when key.StartsWith("nuget/", StringComparison.Ordinal) => await adoptAsync<PackageFeedState>(key, ct),
@@ -140,6 +147,13 @@ public sealed class ObservationCompactor
         }
 
         return adopted;
+    }
+
+    // An adopted document is written with no event, so the memory the status reads take it from cannot see it in the stream.
+    private bool forgetSpecs()
+    {
+        _specs?.Forget();
+        return true;
     }
 
     // Generic all the way to Store<T>: a store infers the document type from the argument, and an
