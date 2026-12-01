@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Stoat.Coordination.Observations;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Coordination.Live;
@@ -9,36 +8,29 @@ namespace Stoat.Coordination.Live;
 public record PlanStatusUpdated(string Slug, PlanStatusView Status) : StoatEvent;
 
 /// <summary>
-/// Turns pulses on <see cref="CoordinationChangeSignal"/> into <see cref="PlanStatusUpdated"/>
-/// events on the SignalR batch: wait for a change, debounce a burst (a GitHub sweep can record
-/// a dozen observations in a row), re-derive every valid plan from one snapshot, and push only
-/// the plans whose derived status actually differs from what was last pushed. Pushing the full
-/// derived view rather than a "something changed" nudge keeps the frontend's fold trivial —
-/// the payload is byte-for-byte what <c>GET /api/plans/{slug}/status</c> returns.
+/// Turns each derivation <see cref="PlanStatusDerivations"/> makes into <see cref="PlanStatusUpdated"/> events on the SignalR
+/// batch, pushing only the plans whose derived status actually differs from what was last pushed. It derives nothing itself
+/// (critterstack#22): the change signal, the debounce and the one <see cref="PlanStatus.ForAll"/> per change are the shared
+/// derivation's, which the supervisor stream reads too. Pushing the full derived view rather than a "something changed" nudge
+/// keeps the frontend's fold trivial — the payload is byte-for-byte what <c>GET /api/plans/{slug}/status</c> returns.
 /// </summary>
 public sealed class PlanStatusBroadcaster : BackgroundService
 {
     private static readonly JsonSerializerOptions jsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly CoordinationChangeSignal _signal;
-    private readonly IPlanReader _plans;
-    private readonly IObservationReader _observations;
+    private readonly PlanStatusDerivations _derivations;
     private readonly SignalRBatchAccumulator _accumulator;
     private readonly ILogger<PlanStatusBroadcaster> _logger;
+    private readonly Lock _gate = new();
     private readonly Dictionary<string, string> _lastPushed = new();
-
-    public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(250);
+    private long _pushedSequence;
 
     public PlanStatusBroadcaster(
-        CoordinationChangeSignal signal,
-        IPlanReader plans,
-        IObservationReader observations,
+        PlanStatusDerivations derivations,
         SignalRBatchAccumulator accumulator,
         ILogger<PlanStatusBroadcaster> logger)
     {
-        _signal = signal;
-        _plans = plans;
-        _observations = observations;
+        _derivations = derivations;
         _accumulator = accumulator;
         _logger = logger;
     }
@@ -49,10 +41,10 @@ public sealed class PlanStatusBroadcaster : BackgroundService
         {
             try
             {
-                var changed = _signal.Changed;
-                await CoordinationChangeSignal.WaitAsync(changed, Timeout.InfiniteTimeSpan, stoppingToken);
-                await Task.Delay(Debounce, stoppingToken);
-                await BroadcastAsync(stoppingToken);
+                // Next is taken before Latest is read, so a derivation landing in between still wakes the loop.
+                var next = _derivations.Next;
+                if (_derivations.Latest is { } latest && latest.Sequence > Interlocked.Read(ref _pushedSequence)) Push(latest);
+                else await next.WaitAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -65,27 +57,33 @@ public sealed class PlanStatusBroadcaster : BackgroundService
         }
     }
 
-    /// <summary>Re-derive and push what changed. Returns how many plans were pushed. Public so
-    /// tests can drive it deterministically.</summary>
-    public async Task<int> BroadcastAsync(CancellationToken ct)
+    /// <summary>Push what <paramref name="derivation"/> changed since the last push. Returns how many plans were pushed. A
+    /// derivation older than one already pushed pushes nothing, so the page never steps back.</summary>
+    public int Push(PlanDerivation derivation)
     {
-        var registry = await _plans.LoadAsync(ct);
-        if (registry.All().All(x => !x.IsValid)) return 0;
-
-        var all = PlanStatus.ForAll(registry, await _observations.LoadAsync(ct));
         var pushed = new List<StoatEvent>();
-
-        foreach (var (slug, status) in all)
+        lock (_gate)
         {
-            var json = JsonSerializer.Serialize(status, jsonOptions);
+            if (derivation.Sequence < _pushedSequence) return 0;
+            Interlocked.Exchange(ref _pushedSequence, derivation.Sequence);
 
-            if (_lastPushed.TryGetValue(slug, out var last) && last == json) continue;
+            foreach (var (slug, status) in derivation.Statuses)
+            {
+                var json = JsonSerializer.Serialize(status, jsonOptions);
 
-            _lastPushed[slug] = json;
-            pushed.Add(new PlanStatusUpdated(slug, status));
+                if (_lastPushed.TryGetValue(slug, out var last) && last == json) continue;
+
+                _lastPushed[slug] = json;
+                pushed.Add(new PlanStatusUpdated(slug, status));
+            }
+
+            if (pushed.Count > 0) _accumulator.Enqueue(pushed);
         }
 
-        if (pushed.Count > 0) _accumulator.Enqueue(pushed);
         return pushed.Count;
     }
+
+    /// <summary>Derive now and push what changed. Returns how many plans were pushed. Public so tests can drive it
+    /// deterministically.</summary>
+    public async Task<int> BroadcastAsync(CancellationToken ct) => Push(await _derivations.DeriveAsync(ct));
 }

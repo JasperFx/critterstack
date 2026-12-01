@@ -80,6 +80,11 @@ every plain test the run console forwarded, about six in seven of them, which no
 scenarios a Bobcat worker published, a theory row still under its method. A store written before sheds the forwarded tests' verdicts
 at its next recorded change and at the daily compaction, and keeps every verdict a slice binds.
 
+**Plan status is derived once per change** (critterstack#22). The page's live updates and the supervisor event stream each
+loaded every plan and every observation and derived every plan's status on their own, so each change in the store paid for it
+twice. One derivation per change now serves both, and the stream's 30-second pass reuses it when nothing has changed since. What
+the page and the stream say is unchanged; the stream's passes follow the page's 250 ms debounce rather than their own 500 ms.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

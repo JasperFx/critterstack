@@ -53,7 +53,7 @@ public class SupervisorFeedTests : IAsyncLifetime
             DateTimeOffset.UtcNow), ct);
 
     private SupervisorFeed feed(GitHubSweepHealth? health = null, CheckCountsCache? counts = null)
-        => new(_host.Events, _host.Plans, _host.Reader, _host.Store, _host.Signal, NullLogger<SupervisorFeed>.Instance, health, counts);
+        => new(_host.Events, _host.Derivations, _host.Store, NullLogger<SupervisorFeed>.Instance, health, counts);
 
     [Fact]
     public async Task the_first_pass_a_store_sees_records_its_baseline_and_says_nothing()

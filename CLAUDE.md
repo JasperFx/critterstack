@@ -1517,10 +1517,17 @@ chain's generated code really ends in `SaveChangesAsync`.
 (`PublishEventsToWolverine("stoat-live", ...)`) that relays every coordination event
 (`CoordinationEvents.All`) as an `IEvent<T>` message. `Coordination/Live/CoordinationChangeHandler`
 turns each into a pulse on `CoordinationChangeSignal`; the `await_*` MCP tools park on that
-signal (5s backstop tick) instead of a timer, and `PlanStatusBroadcaster` waits on it, debounces
-250ms, re-derives every valid plan from one snapshot and pushes `PlanStatusUpdated` — the same
+signal (5s backstop tick) instead of a timer, and `PlanStatusDerivations` waits on it, debounces
+250ms and re-derives every valid plan from one snapshot, ONCE per change (critterstack#22): the
+derivation (`PlanDerivation`: the registry, the observations, the statuses) goes to every consumer
+through `Next` / `Latest`. `PlanStatusBroadcaster` pushes `PlanStatusUpdated` — the same
 shape as `GET /api/plans/{slug}/status` — through `SignalRBatchAccumulator` for any plan whose
-derived status changed. Going through the store rather than the recording handler is what makes
+derived status changed, and `SupervisorFeed` passes the same derivation. ⚠️ Never give a consumer
+a load and a `PlanStatus.ForAll` of its own: two used to cost about 10% of busy time under a burst.
+Every loop compares versions and sequences rather than only waiting on the next pulse, since
+`BackgroundService` runs `ExecuteAsync` off the starting thread and a pulse can land before it waits.
+`PlanStatusDerivationTests` count derivations through `PlanStatusDerivations.Count` on a rig with its
+own signal and a `FakeTimeProvider`. Going through the store rather than the recording handler is what makes
 it fire for events written by anyone (another process, a replay, the CritterWatch host). Wire
 type names are the event's snake_case simple name (`SignalRBatchAccumulator.WireTypeName`);
 `relayToStore.ts` folds `plan_status_updated` with `plansStore.applyStatus`, and `PlanView.vue`
@@ -1533,9 +1540,10 @@ keeps a 60s backstop poll only because a claim lease expiring is time, not an ev
 `ask_person`'s reason). Reference: `docs/reference/events.md`; contract version 1 (`SupervisorLog.ContractVersion`), a kind is added,
 never renamed. It reports; nothing here starts, claims or merges.
 
-- **Stored events are DERIVED, by diff** (`SupervisorFacts`, pure). A pass (`SupervisorFeed`, on the coordination signal debounced
-  500ms, and every 30s for what moves with no event: a red default branch, a spent rate limit, a lease running out) takes
-  `PlanStatus.ForAll` and the observations into a set of facts (`pr/`, `issue/`, `base/`, `feed/`, `pin/`, `sweep/`, `node/`, `need/`,
+- **Stored events are DERIVED, by diff** (`SupervisorFacts`, pure). A pass (`SupervisorFeed`, over every derivation the shared
+  `PlanStatusDerivations` makes, and after 30s with none for what moves with no event: a red default branch, a spent rate limit, a
+  lease running out; that pass reuses the latest derivation while it is fresh, `FreshFor` 5s with no change since, else derives
+  alone) takes the derivation's `PlanStatus.ForAll` and observations into a set of facts (`pr/`, `issue/`, `base/`, `feed/`, `pin/`, `sweep/`, `node/`, `need/`,
   `assert/`, `session/`), diffs them against `SupervisorBaseline` and appends the events. Same derivation as the page, so the stream
   cannot say what the page does not, and it sees writes from anyone. ⚠️ The first pass a store ever sees is silent (everything would be
   "new"). Monitor facts are read from `ObservationStores.ObservedGitHub` / `ObservedNuGet`, never the assertion overlay, so a

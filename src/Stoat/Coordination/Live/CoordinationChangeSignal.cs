@@ -4,8 +4,8 @@ namespace Stoat.Coordination.Live;
 /// "Something in the coordination store changed" — the in-process fan-out of the store's event
 /// stream. Pulsed by <see cref="CoordinationChangeHandler"/> for every coordination event the
 /// Fisher → Wolverine subscription relays, awaited by the <c>await_*</c> MCP tools (which used to
-/// sleep on a timer) and by <see cref="PlanStatusBroadcaster"/> (which pushes the re-derived
-/// status to the browser). Deliberately carries no payload: the waiters re-derive from the
+/// sleep on a timer) and by <see cref="PlanStatusDerivations"/> (which re-derives plan status once
+/// for the browser's push and the supervisor stream alike). Deliberately carries no payload: the waiters re-derive from the
 /// snapshot, so a missed pulse costs one extra check and a spurious one costs nothing.
 /// </summary>
 public sealed class CoordinationChangeSignal

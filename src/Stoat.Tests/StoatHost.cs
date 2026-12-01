@@ -88,6 +88,8 @@ public sealed class StoatHost : IAsyncDisposable
                 opts.Services.AddSingleton<CoordinationChangeSignal>();
                 opts.Services.AddSingleton<MemoryChangeSignal>();
                 opts.Services.AddSingleton<SignalRBatchAccumulator>();
+                opts.Services.AddSingleton<PlanStatusDerivations>();
+                opts.Services.AddHostedService(sp => sp.GetRequiredService<PlanStatusDerivations>());
                 opts.Services.AddSingleton<PlanStatusBroadcaster>();
                 opts.Services.AddHostedService(sp => sp.GetRequiredService<PlanStatusBroadcaster>());
 
@@ -141,6 +143,8 @@ public sealed class StoatHost : IAsyncDisposable
     /// </summary>
     public Task WaitForProjectionsAsync()
         => Host.Services.GetRequiredService<Fisher.IDocumentStore>().Database.WaitForNonStaleProjectionDataAsync(TimeSpan.FromSeconds(30));
+
+    public PlanStatusDerivations Derivations => Host.Services.GetRequiredService<PlanStatusDerivations>();
 
     public CoordinationChangeSignal Signal => Host.Services.GetRequiredService<CoordinationChangeSignal>();
 

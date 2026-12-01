@@ -313,17 +313,20 @@ builder.Services.AddSingleton(sp => new Stoat.Coordination.EventModel.ModelWarni
     sp.GetRequiredService<Bobcat.Ui.Runs.MonitorRunRegistry>().DataPath));
 
 // Live updates (issue #3): the store's event subscription pulses the change signal (see
-// Coordination/Live); the await_* tools park on it, and the broadcaster re-derives plan status
-// and pushes plan_status_updated through the accumulator above.
+// Coordination/Live); the await_* tools park on it, the shared derivation re-derives plan status
+// once per change (critterstack#22), and the broadcaster pushes plan_status_updated from it
+// through the accumulator above.
 builder.Services.AddSingleton<CoordinationChangeSignal>();
 // How long one ask_person call parks before it answers pending: under a client's tool timeout.
 builder.Services.AddSingleton(Stoat.Coordination.Claims.AskPersonWait.From(builder.Configuration));
 
 builder.Services.AddSingleton<MemoryChangeSignal>();
+builder.Services.AddSingleton<PlanStatusDerivations>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PlanStatusDerivations>());
 builder.Services.AddHostedService<PlanStatusBroadcaster>();
 
-// The supervisor event stream (critterstack#8): one log with a cursor, stored and ephemeral, fed by derivation over the same status the
-// plan page shows and the monitors' observations. SSE at /api/events/stream, await_events over MCP. It reports; it starts nothing.
+// The supervisor event stream (critterstack#8): one log with a cursor, stored and ephemeral, fed by the same derivation the plan page
+// is pushed from (critterstack#22) and the monitors' observations. SSE at /api/events/stream, await_events over MCP. It reports; it starts nothing.
 builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorRetention.From(builder.Configuration));
 builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorWait.From(builder.Configuration));
 builder.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorLog>();

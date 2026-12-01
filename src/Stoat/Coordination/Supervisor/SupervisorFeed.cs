@@ -7,52 +7,56 @@ using Stoat.Coordination.Sessions;
 namespace Stoat.Coordination.Supervisor;
 
 /// <summary>
-/// Feeds the supervisor stream (critterstack#8). A PASS derives every plan's status and the monitors' facts, as the plan page does,
-/// and appends what changed since the last pass as stored events, with the new baseline in the same commit. It runs when the store
-/// changes (the coordination signal, debounced) and on an interval, which catches what is only in memory and moves with no event: a
-/// default branch's CI, the sweep's rate limit, a claim's lease running out. Between passes an EPHEMERAL look, every few seconds,
-/// sends the facts kept only in memory: CI counts and session activity. Reads only; it starts nothing.
+/// Feeds the supervisor stream (critterstack#8). A PASS takes every plan's derived status, the one the plan page shows, and the
+/// monitors' facts, and appends what changed since the last pass as stored events, with the new baseline in the same commit. The
+/// derivation is the shared one (<see cref="PlanStatusDerivations"/>, critterstack#22): every derivation a change makes is handed
+/// here as well as to the page, so a change costs one load and one <see cref="PlanStatus.ForAll"/>. With no derivation for
+/// <see cref="Interval"/>, a pass catches what is only in memory and moves with no event (a default branch's CI, the sweep's rate
+/// limit, a claim's lease running out): it reuses the latest derivation while that is fresh, and derives alone only when none is.
+/// Between passes an EPHEMERAL look, every few seconds, sends the facts kept only in memory: CI counts and session activity. Reads
+/// only; it starts nothing.
 /// </summary>
 public sealed class SupervisorFeed : BackgroundService
 {
     private readonly SupervisorLog _log;
-    private readonly IPlanReader _plans;
-    private readonly IObservationReader _observations;
+    private readonly PlanStatusDerivations _derivations;
     private readonly IDocumentSessionFactory _store;
-    private readonly CoordinationChangeSignal _signal;
     private readonly ILogger<SupervisorFeed> _logger;
     private readonly GitHubSweepHealth? _health;
     private readonly CheckCountsCache? _checkCounts;
     private readonly SessionActivityCache? _sessionActivity;
+    private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _pass = new(1, 1);
 
     private SupervisorBaseline? _baseline;
     private bool _loaded;
+    private long _passedSequence;
     private IReadOnlyList<SupervisorFact> _openPrs = [];
     private IReadOnlyDictionary<string, IReadOnlyList<SupervisorNode>> _sessionNodes = new Dictionary<string, IReadOnlyList<SupervisorNode>>();
     private readonly Dictionary<string, SupervisorCounts?> _counts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (DateTimeOffset Activity, DateTimeOffset Sent)> _activity = new(StringComparer.Ordinal);
     private DateTimeOffset _trimmedAt = DateTimeOffset.MinValue;
 
-    public SupervisorFeed(SupervisorLog log, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store,
-        CoordinationChangeSignal signal, ILogger<SupervisorFeed> logger, GitHubSweepHealth? health = null, CheckCountsCache? checkCounts = null,
-        SessionActivityCache? sessionActivity = null)
+    public SupervisorFeed(SupervisorLog log, PlanStatusDerivations derivations, IDocumentSessionFactory store, ILogger<SupervisorFeed> logger,
+        GitHubSweepHealth? health = null, CheckCountsCache? checkCounts = null, SessionActivityCache? sessionActivity = null,
+        TimeProvider? clock = null)
     {
         _log = log;
-        _plans = plans;
-        _observations = observations;
+        _derivations = derivations;
         _store = store;
-        _signal = signal;
         _logger = logger;
         _health = health;
         _checkCounts = checkCounts;
         _sessionActivity = sessionActivity;
+        _clock = clock ?? TimeProvider.System;
     }
 
-    /// <summary>The longest a pass waits with no change in the store.</summary>
+    /// <summary>The longest the feed goes without a pass when no derivation arrives.</summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(30);
 
-    public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(500);
+    /// <summary>How old a derivation the interval pass takes rather than deriving alone, when the store has not changed since it
+    /// was made. Short beside <see cref="Interval"/>, so what moves with no event is still caught within about an interval.</summary>
+    public TimeSpan FreshFor { get; set; } = TimeSpan.FromSeconds(5);
 
     public TimeSpan EphemeralInterval { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -64,18 +68,24 @@ public sealed class SupervisorFeed : BackgroundService
         var ephemeral = ephemeralLoopAsync(stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
-            var changed = _signal.Changed;
             try
             {
-                await PassAsync(stoppingToken);
-                if (DateTimeOffset.UtcNow - _trimmedAt > TimeSpan.FromHours(1))
+                // Next is taken before Latest is read, so a derivation landing in between still wakes the loop.
+                var next = _derivations.Next;
+                if (_derivations.Latest is { } latest && latest.Sequence > Interlocked.Read(ref _passedSequence))
+                    await PassAsync(latest, stoppingToken);
+                else if (_derivations.Latest is null || !await arrivedAsync(next, stoppingToken))
+                    // Nothing derived yet, or nothing for an interval: a pass of its own, over the latest derivation while it is
+                    // fresh. One it has to make comes back through Next already passed.
+                    await IntervalPassAsync(stoppingToken);
+                else continue;
+
+                var now = _clock.GetUtcNow();
+                if (now - _trimmedAt > TimeSpan.FromHours(1))
                 {
-                    _trimmedAt = DateTimeOffset.UtcNow;
+                    _trimmedAt = now;
                     await _log.TrimAsync(_trimmedAt, stoppingToken);
                 }
-
-                await CoordinationChangeSignal.WaitAsync(changed, Interval, stoppingToken);
-                await Task.Delay(Debounce, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -84,7 +94,7 @@ public sealed class SupervisorFeed : BackgroundService
             catch (Exception e)
             {
                 _logger.LogError(e, "The supervisor stream's pass failed");
-                try { await Task.Delay(Interval, stoppingToken); }
+                try { await Task.Delay(Interval, _clock, stoppingToken); }
                 catch (OperationCanceledException) { break; }
             }
         }
@@ -93,14 +103,26 @@ public sealed class SupervisorFeed : BackgroundService
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>True when a derivation arrived within <see cref="Interval"/>, false when the interval ran out first.</summary>
+    private async Task<bool> arrivedAsync(Task<PlanDerivation> next, CancellationToken ct)
+    {
+        if (next.IsCompleted) return true;
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var first = await Task.WhenAny(next, Task.Delay(Interval, _clock, timeout.Token));
+        ct.ThrowIfCancellationRequested();
+        timeout.Cancel();
+        return first == next;
+    }
+
     private async Task ephemeralLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(EphemeralInterval, ct);
-                LookEphemeral(DateTimeOffset.UtcNow);
+                await Task.Delay(EphemeralInterval, _clock, ct);
+                LookEphemeral(_clock.GetUtcNow());
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -113,13 +135,25 @@ public sealed class SupervisorFeed : BackgroundService
         }
     }
 
-    /// <summary>One pass: what changed since the last one, appended. The first pass a store ever sees records the baseline and says
-    /// nothing, since everything would be "new". Public so tests can drive it.</summary>
+    /// <summary>A pass over a derivation made now (it goes to the page too). Public so tests can drive it.</summary>
     public async Task<IReadOnlyList<SupervisorEvent>> PassAsync(CancellationToken ct)
+        => await PassAsync(await _derivations.DeriveAsync(ct), ct);
+
+    /// <summary>The pass the interval makes when no derivation arrived: over the latest one while it is fresh
+    /// (<see cref="FreshFor"/>), else over one of its own.</summary>
+    public async Task<IReadOnlyList<SupervisorEvent>> IntervalPassAsync(CancellationToken ct)
+        => await PassAsync(await _derivations.CurrentAsync(FreshFor, ct), ct);
+
+    /// <summary>One pass over <paramref name="derivation"/>: what changed since the last pass, appended with the new baseline in
+    /// one commit. The first pass a store ever sees records the baseline and says nothing, since everything would be "new". A
+    /// derivation older than one already passed is skipped, so the stream never steps back.</summary>
+    public async Task<IReadOnlyList<SupervisorEvent>> PassAsync(PlanDerivation derivation, CancellationToken ct)
     {
         await _pass.WaitAsync(ct);
         try
         {
+            if (derivation.Sequence < Interlocked.Read(ref _passedSequence)) return [];
+
             await _log.InitializeAsync(ct);
             if (!_loaded)
             {
@@ -128,13 +162,9 @@ public sealed class SupervisorFeed : BackgroundService
                 _loaded = true;
             }
 
-            var now = DateTimeOffset.UtcNow;
-            var registry = await _plans.LoadAsync(ct);
-            var stores = await _observations.LoadAsync(ct);
-            var statuses = registry.All().Any(x => x.IsValid)
-                ? PlanStatus.ForAll(registry, stores)
-                : new Dictionary<string, PlanStatusView>();
-            var facts = SupervisorFacts.Of(registry, statuses, stores, _health?.State(now) ?? GitHubSweepState.Healthy, now);
+            var now = _clock.GetUtcNow();
+            var stores = derivation.Stores;
+            var facts = SupervisorFacts.Of(derivation.Registry, derivation.Statuses, stores, _health?.State(now) ?? GitHubSweepState.Healthy, now);
 
             var drafts = _baseline is null ? [] : SupervisorFacts.Diff(_baseline.Facts, facts, now, _baseline.At);
             var next = new SupervisorBaseline
@@ -154,6 +184,9 @@ public sealed class SupervisorFeed : BackgroundService
             _openPrs = facts.Values.Where(x => x.Key.StartsWith("pr/", StringComparison.Ordinal) && x["state"] is "open" or "draft").ToList();
             _sessionNodes = facts.Values.Where(x => x.Key.StartsWith("session/", StringComparison.Ordinal) && x.Nodes.Count > 0)
                 .ToDictionary(x => x["session"]!, x => x.Nodes, StringComparer.Ordinal);
+
+            // Passed only once its baseline is committed: a pass that failed is tried again over the latest derivation.
+            Interlocked.Exchange(ref _passedSequence, derivation.Sequence);
             return appended;
         }
         finally

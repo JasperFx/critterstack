@@ -8,6 +8,7 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- The SPA's TypeScript types of Bobcat.Ui's wire records are generated here (Contracts/TypeScriptContracts.cs,
          TypeScriptContractTests), from the pinned package: nothing at run time needs the generator. -->
     <PackageReference Include="NJsonSchema" />
