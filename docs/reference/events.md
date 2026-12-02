@@ -1,9 +1,9 @@
 # Supervisor event stream
 
-<!-- JEREMY: what the stream is for, in a sentence or two. Draft: "A supervisor, whether a program or a lead agent, takes
-what happens across the plans and the monitors as one stream instead of polling plan_status: CI going red, a version
+A supervisor, whether a program or a lead agent, takes
+what happens across the plans and the monitors as one stream instead of polling `plan_status`: CI going red, a version
 shipping, a session stalling, and the things waiting on someone as they appear and clear. critterstack reports; the
-supervisor decides and acts through the tools it already has." -->
+supervisor decides and acts through the tools it already has.
 
 One log, read three ways:
 

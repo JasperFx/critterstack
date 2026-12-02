@@ -81,10 +81,10 @@ still the most authoritative half there is, so dropping a half is never automati
 
 ## Importing a board
 
-<!-- JEREMY: why the import lives in critterstack. Draft: "The import writes code into a project, so it must not need
+The import writes code into a project, so it must not need
 that project to compile; and what it writes is JasperFx.Events Event Model definitions, so it is Critter Stack
 specific. It moved here from Bobcat (`bobcat import-event-model`), which keeps the library that reads and writes
-the stubs, because `write-specs` reads those stubs too." -->
+the stubs, because `write-specs` reads those stubs too.
 
 ### `critterstack import-event-model`
 
@@ -213,15 +213,15 @@ A step's `output` is its own `--json` body when it wrote one, else its text; `er
 `failedStep` names the step that stopped the loop. `--dry-run --json` writes `{ "dryRun": true, "steps": [...] }` with
 each step's `command`.
 
-<!-- JEREMY: what comes after the loop, if you want it said here. Draft: "Then build the spec project, see every spec
-red, and implement slice by slice; the critterstack-sdd-* skills walk through it." -->
+Then build the spec project, see every spec
+red, and implement slice by slice; the `critterstack-sdd-*` skills walk through it.
 
 ## A plan from the model
 
-<!-- JEREMY: why a plan comes from the model, and where it sits in the loop. Draft: "Once the board is imported and the
+Once the board is imported and the
 specs are written, the model already says what the work is: each slice is a piece to build, and its specs say when it
 is built. `critterstack model plan` turns that into a plan agents work through, so nobody writes the plan by hand and
-the plan follows the board as it changes." -->
+the plan follows the board as it changes.
 
 ```bash
 critterstack model plan
@@ -257,10 +257,10 @@ says which. Link the two by hand if the work should go that way.
 
 ### Slices only the code derives
 
-<!-- JEREMY: why these are left out, if you want it said in your words. Draft: "The application's half of the model
+The application's half of the model
 describes everything the code does, including routes and projections nobody drew on the board. Those are real, but no
 specification will ever be written for them, so a node for one could never be done, and neither could the gate and the
-review that wait on it." -->
+review that wait on it.
 
 By default the plan leaves out a slice that only a producer derived from code, with no claim from a declaration (the
 board import, an `EventModelDefinition`, a spec's binding), and that binds no specification. In a Wolverine and Marten
@@ -342,8 +342,8 @@ plan 'k9crush' from model 'K9crush', a gate per chapter
 `+` is a node added, `~` a node changed, `-` a node taken out, `=` a node kept, with why. The exit code is 0, or 1 when
 nothing was imported. The same is `POST /api/plans/from-model` over REST and `plan_from_model` over MCP.
 
-<!-- JEREMY: what comes next, if you want it said here. Draft: "Read the plan, give the go-ahead where you want it, and
-point a lead agent at it: next_ready_nodes hands out the slices in the order the model allows." -->
+Read the plan, give the go-ahead where you want it, and
+point a lead agent at it: `next_ready_nodes` hands out the slices in the order the model allows.
 
 ## What the canvas draws
 

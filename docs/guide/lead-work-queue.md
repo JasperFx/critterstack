@@ -208,10 +208,10 @@ The decision is still yours. The relay is a record of what you said, not a way f
 
 ## Supervising with the event stream {#event-stream}
 
-<!-- JEREMY: why a supervisor watches one stream rather than polling, in your words. Draft: "A lead that polls
-plan_status every few minutes either polls too often or hears about red CI too late. The event stream is the other
+A lead that polls
+`plan_status` every few minutes either polls too often or hears about red CI too late. The event stream is the other
 way round: critterstack's monitors already watch GitHub, the feeds and the sessions, and the stream hands the lead each
-change as it is seen, with what it needs to act on it in the event itself." -->
+change as it is seen, with what it needs to act on it in the event itself.
 
 `await_events` is one open request that comes back when anything changes across the plans and the monitors: a PR
 opened, pushed or merged, CI going red or green, a default branch turning red, a version on its feed, GitHub's rate
@@ -242,8 +242,8 @@ the plan nodes it affects, so the lead can act on it without a second call:
 
 critterstack only reports. Every action in the right-hand column is the lead's, through the tools it already has.
 
-<!-- JEREMY: where this sits against merging, if you want it said. Draft: "critterstack never merges. A lead that merges a
-merge-on-green PR when its checks pass does it itself, on GitHub, because the node's policy says it may." -->
+critterstack never merges. A lead that merges a
+`merge-on-green` PR when its checks pass does it itself, on GitHub, because the node's policy says it may.
 
 ### Telling critterstack what you just did
 
