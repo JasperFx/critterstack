@@ -173,11 +173,6 @@ The tools that matter most to an agent are the ones that let it **stop**:
 Each is one open request, not a loop. An agent waiting on an upstream publish costs a socket; an
 agent polling every fifteen seconds costs a sweep for every one of them, forever.
 
-<!-- JEREMY: underneath this line, a status read got much cheaper (critterstack#18, #19, #22): the spec evidence is held in
-memory, a slice's verdicts are looked up by index, and the plan page and the event stream share one derivation per change.
-"Costs a sweep" is still true in kind (each poll loads the plans and observations and derives their status) but smaller in
-size. Reword the cost if you want a number in it. -->
-
 ::: tip
 With several publishers on the box, a no-runId `await_run_completion` latches whichever run is in
 flight — which may be another session's worker. Pass the `runId` from `list_runs`.
