@@ -108,6 +108,16 @@ public class ModelImportLoopTests : IDisposable
     }
 
     [Fact]
+    public void the_import_step_pushes_under_the_source_it_was_given_and_write_specs_is_told_nothing_of_it()
+    {
+        var input = shop("--url", "http://console.test", "--source", "wallet-board");
+
+        ModelLoop.ImportFor(input).SourceFlag.ShouldBe("wallet-board");
+        ModelLoop.ImportDisplay(ModelLoop.ImportFor(input)).ShouldContain("--url http://console.test --source wallet-board");
+        ModelLoop.ChildrenFor(input, _directory).SelectMany(x => x.Arguments).ShouldNotContain("--source");
+    }
+
+    [Fact]
     public async Task a_failing_write_specs_stops_the_loop_with_its_exit_code()
     {
         var (code, _, error) = await run(shop(), answering((ModelLoop.WriteSpecsStep, new ChildResult(3, null, null))));

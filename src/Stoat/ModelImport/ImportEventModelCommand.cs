@@ -55,6 +55,10 @@ public class ImportEventModelInput
     [Description("Base URL of a run console to push the assembled model to (e.g. http://localhost:5525, critterstack's own)")]
     [FlagAlias("url", 'u')]
     public string? UrlFlag { get; set; }
+
+    [Description("With --url: the source name the model is pushed under, `import` when left out. A console keeps one half per source and model and a push replaces only its own, so the application's own export (source `default`) and the spec runs' halves are left as they were (critterstack#27)")]
+    [FlagAlias("source", true)]
+    public string? SourceFlag { get; set; }
 }
 
 /// <summary>

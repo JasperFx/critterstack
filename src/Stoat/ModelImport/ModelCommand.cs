@@ -265,7 +265,8 @@ public static class ModelLoop
         ChapterFlag = input.ChapterFlag,
         JsonFlag = input.JsonFlag,
         ForceFlag = input.ForceFlag,
-        UrlFlag = input.UrlFlag
+        UrlFlag = input.UrlFlag,
+        SourceFlag = input.SourceFlag
     };
 
     /// <summary>The project's directory: the project itself when it is one, else the directory holding the .csproj named.</summary>
@@ -325,6 +326,7 @@ public static class ModelLoop
         if (import.StrongTypedIdsFlag) arguments.Add("--strong-typed-ids");
         if (import.ForceFlag) arguments.Add("--force");
         if (import.UrlFlag is { } url) arguments.AddRange(["--url", url]);
+        if (import.SourceFlag is { } source) arguments.AddRange(["--source", source]);
         if (import.JsonFlag) arguments.Add("--json");
         return new ChildCommand(ImportStep, "critterstack", arguments, "").Display;
     }

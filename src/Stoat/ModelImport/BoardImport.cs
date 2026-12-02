@@ -79,7 +79,7 @@ public static class BoardImport
 
         // The checkout the stubs were written into is where this half came from
         var pushed = input.UrlFlag is null
-                     || await pushAsync(input.UrlFlag, descriptor, PushProvenance.Discover(outDirectory), run, http);
+                     || await pushAsync(input.UrlFlag, SourceOf(input), descriptor, PushProvenance.Discover(outDirectory), run, http);
 
         if (input.JsonFlag)
         {
@@ -279,11 +279,27 @@ public static class BoardImport
         run.Callouts = run.Callouts.Concat(files.Callouts).ToList();
     }
 
-    private static async Task<bool> pushAsync(string baseUrl, JasperFx.Events.EventModeling.EventModelDescriptor descriptor,
+    /// <summary>
+    /// The source name a board import pushes under when <c>--source</c> says none. <c>PUT /api/event-model/{source}</c> replaces
+    /// one source's half, and a push to the bare route is source <c>default</c>, which is the application's own export
+    /// (<c>event-model --url</c>): the import's one-chapter half used to replace the host's whole one (critterstack#27). So the
+    /// import has a name of its own, beside the host's and a spec run's <c>{Model}-Specs</c>. It is fixed rather than made
+    /// from the file name, because a board exported again under a new name is the same import: the new push replaces the old
+    /// half, where a file-named source would leave the old board's slices in the model for good. A console keeps a half
+    /// per source AND model, so two models imported this way never replace each other.
+    /// </summary>
+    public const string DefaultSource = "import";
+
+    /// <summary>The source an import pushes under: <c>--source</c>, else <see cref="DefaultSource"/>.</summary>
+    public static string SourceOf(ImportEventModelInput input)
+        => string.IsNullOrWhiteSpace(input.SourceFlag) ? DefaultSource : input.SourceFlag.Trim();
+
+    private static async Task<bool> pushAsync(string baseUrl, string source, JasperFx.Events.EventModeling.EventModelDescriptor descriptor,
         PushProvenance? provenance, ImportRun run, HttpClient? http)
     {
-        // The PUT goes to the full endpoint, not the console's base URL: the base URL answers 404
-        var url = $"{baseUrl.TrimEnd('/')}/api/event-model";
+        // The PUT goes to the full endpoint, not the console's base URL: the base URL answers 404. And to the import's own
+        // source, never the bare route, which is the host's
+        var url = $"{baseUrl.TrimEnd('/')}/api/event-model/{Uri.EscapeDataString(source)}";
         var target = url + provenance?.ToQueryString();
         var json = JsonSerializer.Serialize(descriptor, EventModelWire.Json);
 
@@ -294,7 +310,7 @@ public static class BoardImport
             using var response = await client.PutAsync(target, new StringContent(json, Encoding.UTF8, "application/json"));
             if (response.IsSuccessStatusCode)
             {
-                await run.Out.WriteLineAsync($"Pushed to {url} — open {baseUrl.TrimEnd('/')}/event-model");
+                await run.Out.WriteLineAsync($"Pushed to {url} (source '{source}') — open {baseUrl.TrimEnd('/')}/event-model");
                 return true;
             }
 

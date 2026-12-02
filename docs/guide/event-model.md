@@ -47,7 +47,7 @@ bobcat watch-event-model src/MyApp
 
 **From a board export**, with `critterstack import-event-model`. The import writes the model into your codebase as C#:
 stub types in `Features/{Chapter}/{Slice}.cs` and an `EventModelDefinition` per chapter. It reaches critterstack the next
-time the application pushes its model. See [Importing a board](#importing-a-board) for the command, and for
+time the application pushes its model, or at once with `--url`, as a half of its own named `import`. See [Importing a board](#importing-a-board) for the command, and for
 `critterstack model import`, which runs the import, the specs and the scaffold in one go.
 
 **From a spec run**: a Bobcat run publishes its spec assembly's half of the model to every address
@@ -69,6 +69,11 @@ clone, or a worktree nobody builds any more. That needs the producer to say wher
 optional `root`, `repository` and `branch` query parameters on the push
 (`PUT /api/event-model/{source}?root=/code/wallets&branch=main`). critterstack works out the repository from the
 checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way.
+
+A half is replaced only by its own producer's next push, and the application's own export is the source `default`. A board
+import pushed with `--url` is its own source, `import` (`--source` renames it), so it sits beside the application's half
+the way a spec run's half does, and the canvas shows the union. A slice both halves carry is one slice, with the facts
+of each, and a re-import replaces only the import's half.
 
 A flagged half is **still merged**. A host export is often pushed far less often than the spec halves and is
 still the most authoritative half there is, so dropping a half is never automatic. **Remove** takes one out
@@ -106,7 +111,17 @@ Reads a board export and writes C# into `--out`. The input is any of:
 | `--single-definition` | One `EventModelDefinition` for the whole model instead of one per chapter. |
 | `-f`, `--force` | Overwrite existing files. Without it an existing file is merged into: new slices and types are added and nothing already there changes. |
 | `--json` | Write the import to stdout as JSON (below) instead of the text report. |
-| `-u`, `--url <url>` | Push the assembled model to a console, such as critterstack's own `http://localhost:5525`. |
+| `-u`, `--url <url>` | Push the assembled model to a console, such as critterstack's own `http://localhost:5525`, as the half named by `--source`. |
+| `--source <name>` | With `--url`: the source the model is pushed under. `import` when left out. See below. |
+
+**What `--url` replaces.** A console keeps one half per source and model, and `PUT /api/event-model/{source}` replaces only
+that one. The application's own `event-model --url` export is the source `default`, so an import pushed under that name
+would replace the application's whole half with the board's chapters. The import therefore pushes under `import`, and
+`--source <name>` picks another, for two boards of one model that should stay apart. Importing the same board again
+replaces the `import` half and nothing else; two models imported with no `--source` each keep their own `import` half. The
+name is fixed rather than made from the file's name so that a board exported again under a new name replaces the old half
+instead of leaving its slices in the model. A model that is only imported and never exported by the application is
+the `import` half alone.
 
 The exit code is 0 when the import wrote its files (and the push, with `--url`, was taken), and 1 otherwise: a missing
 file, a file of no known shape, a curated `.emodel.yaml` (no longer read), a malformed `--aggregate` or
@@ -163,7 +178,8 @@ Steps 2 and 3 run as child processes in the application, so the application must
 `WolverineFx.Bobcat.EventModel` and end `Program.cs` with `return await app.RunJasperFxCommands(args);`.
 critterstack runs nothing else: it starts no agent session and claims nothing.
 
-It takes every flag `import-event-model` takes, and hands `write-specs` the ones given (`--model`, `--namespace`,
+It takes every flag `import-event-model` takes (`--url` and `--source` push the import's half, as above; `write-specs` is
+told neither), and hands `write-specs` the ones given (`--model`, `--namespace`,
 `--out`, `--chapter`, `--aggregate`, `--starts-stream`, `--strong-typed-ids`, `--single-definition`, `--force`), since
 `write-specs` re-reads the board and must place each example the same way. Its own:
 

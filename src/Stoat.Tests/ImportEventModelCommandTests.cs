@@ -70,7 +70,7 @@ public class ImportEventModelCommandTests : IDisposable
         FlagsOf(typeof(ImportEventModelCommand)).Select(x => x.Long).ShouldBe(
         [
             "--model", "--namespace", "--out", "--single-definition", "--strong-typed-ids", "--aggregate",
-            "--starts-stream", "--chapter", "--json", "--force", "--url"
+            "--starts-stream", "--chapter", "--json", "--force", "--url", "--source"
         ], ignoreOrder: true);
     }
 
@@ -92,6 +92,7 @@ public class ImportEventModelCommandTests : IDisposable
     [InlineData("--starts-stream")]
     [InlineData("--chapter")]
     [InlineData("--json")]
+    [InlineData("--source")]
     public void a_long_only_flag_stays_long_only(string longForm)
     {
         FlagsOf(typeof(ImportEventModelCommand)).Single(x => x.Long == longForm).Short.ShouldBeEmpty();
@@ -284,10 +285,44 @@ public class ImportEventModelCommandTests : IDisposable
 
         outcome.Succeeded.ShouldBeTrue();
         handler.Method.ShouldBe(HttpMethod.Put);
-        handler.Uri!.AbsolutePath.ShouldBe("/api/event-model");
+        handler.Uri!.AbsolutePath.ShouldBe("/api/event-model/import");
         handler.Uri.Query.ShouldContain("root=");
         handler.Body!.ShouldContain("\"PlaceOrder\"");
-        output.ShouldContain("Pushed to http://console.test/api/event-model");
+        output.ShouldContain("Pushed to http://console.test/api/event-model/import (source 'import')");
+    }
+
+    [Fact]
+    public async Task url_never_pushes_to_the_bare_route_which_is_the_applications_own_source()
+    {
+        // critterstack#27: the bare PUT /api/event-model is source `default`, the application's own export, and it replaces that half
+        var handler = new Recording(HttpStatusCode.NoContent);
+        await import(shop("--url", "http://console.test"), new HttpClient(handler));
+
+        handler.Uri!.AbsolutePath.ShouldNotBe("/api/event-model");
+        BoardImport.DefaultSource.ShouldBe("import");
+        BoardImport.DefaultSource.ShouldNotBe("default");
+    }
+
+    [Fact]
+    public async Task source_names_the_half_the_model_is_pushed_under()
+    {
+        var handler = new Recording(HttpStatusCode.NoContent);
+        var (outcome, output, _) = await import(shop("--url", "http://console.test", "--source", "wallet board/v2"), new HttpClient(handler));
+
+        outcome.Succeeded.ShouldBeTrue();
+        handler.Uri!.AbsolutePath.ShouldBe("/api/event-model/wallet%20board%2Fv2");
+        output.ShouldContain("(source 'wallet board/v2')");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task an_empty_source_is_the_default_name(string source)
+    {
+        var handler = new Recording(HttpStatusCode.NoContent);
+        await import(shop("--url", "http://console.test", "--source", source), new HttpClient(handler));
+
+        handler.Uri!.AbsolutePath.ShouldBe("/api/event-model/import");
     }
 
     [Fact]
@@ -296,7 +331,7 @@ public class ImportEventModelCommandTests : IDisposable
         var (outcome, _, error) = await import(shop("--url", "http://console.test"), new HttpClient(new Recording(HttpStatusCode.BadRequest)));
 
         outcome.Succeeded.ShouldBeFalse();
-        error.ShouldContain("http://console.test/api/event-model answered 400");
+        error.ShouldContain("http://console.test/api/event-model/import answered 400");
     }
 
     [Fact]

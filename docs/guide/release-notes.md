@@ -124,6 +124,12 @@ lane (`trigger-inherited`, bobcat#896), which the Event Model page's warnings li
 pages' live bar takes no total from an earlier run and counts acceptance specs apart (bobcat#893), and a plan card's live
 count, and the server's, now drop a total the run has already passed, reading `16 finished` rather than `16 / 6`.
 
+**`critterstack import-event-model --url` no longer replaces the application's half** (critterstack#27). The import pushed under
+the source `default`, the one the application's own `event-model --url` export uses, so a one-chapter import replaced the whole
+export until the application pushed again (a model of 115 slices read 84). It now pushes under `import`, beside the application's
+half and a spec run's `{Model}-Specs` half, and `--source <name>` picks another name; `critterstack model import` takes the same
+flag. Importing a board again replaces the `import` half and nothing else.
+
 **Wolverine 7.0.0-rc.4**, with Fisher 2.0.0-rc.4 and JasperFx 3.20.1. A REST route that takes a body now answers 400 to a
 body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
 added beside what is there, and a store an earlier Stoat wrote still loads.

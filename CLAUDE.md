@@ -1633,7 +1633,11 @@ writer are `Bobcat.EventModel` (pinned with the other Bobcat packages), whose st
   codes and `--json` body (the library's `ImportJson`, so every callout code is Bobcat's). `BoardImport.RunAsync` writes to
   the writers it is handed, never the console, so tests read it and `model import` captures it. `--url` pushes the model
   with `PushProvenance` (root, `owner/name` and branch, read with Bobcat.Ui's `GitRemotes`, so the app takes no Bobcat
-  core). `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
+  core). ⚠️ **It pushes under its OWN source, `import` (`BoardImport.DefaultSource`; `--source <name>` renames it), never the
+  bare `PUT /api/event-model`, which is source `default`, the application's own export**: a push replaces only its own
+  (source, model) half, and the import's one chapter used to replace the host's whole half (#27, 115 slices read 84). Fixed, not
+  file-named, so a board exported again under a new name replaces its old half. `model import` passes `--source` to the import
+  step only. `EventModelImportHttpSpecs` runs the import against the booted host: the halves list both and the canvas is the union. `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
   `ShortFlagTests` did) on copies of Bobcat's boards (`Stoat.Tests/Fixtures/boards`).
 - **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`; `model plan` is the other verb,
   below): the import, then
