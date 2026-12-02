@@ -117,6 +117,13 @@ against that aggregate (`stream-start-overridden`), an event after a screen is a
 (`event-attached-from-example`, or `orphan-event`), and a command's board `{Aggregate}Id` is its identity. The console reads
 a run's scenarios once per change, and says which runs changed, which a later change can use to fold only those.
 
+**Bobcat 1.2.6.** `critterstack import-event-model` names itself in every file it writes (``// Imported from an
+eventmodelers.ai board by `critterstack import-event-model`.``, bobcat#894), and a re-import still knows definitions an
+earlier `bobcat import-event-model` wrote. A command with no screen right before it is triggered by the last screen in its
+lane (`trigger-inherited`, bobcat#896), which the Event Model page's warnings list like any other import callout. The run
+pages' live bar takes no total from an earlier run and counts acceptance specs apart (bobcat#893), and a plan card's live
+count, and the server's, now drop a total the run has already passed, reading `16 finished` rather than `16 / 6`.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

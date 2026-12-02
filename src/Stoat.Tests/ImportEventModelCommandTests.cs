@@ -145,6 +145,24 @@ public class ImportEventModelCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task every_written_files_header_names_critterstack_import_event_model_not_bobcats()
+    {
+        var (outcome, _, error) = await import(shop("--strong-typed-ids"));
+        outcome.Succeeded.ShouldBeTrue(error);
+
+        // bobcat#894: the library names the command it was told to, in every file it writes
+        var written = Directory.EnumerateFiles(Path.Combine(_directory, "App"), "*.cs", SearchOption.AllDirectories).ToList();
+        written.ShouldContain(x => Path.GetFileName(x) == "Identities.cs");
+        var headers = written.Select(File.ReadAllText).Where(x => x.Contains("Imported from")).ToList();
+        headers.Count.ShouldBe(written.Count);
+        headers.ShouldAllBe(x => x.Contains("`critterstack import-event-model") && !x.Contains("bobcat import-event-model"));
+
+        // and a re-import still knows the definitions it wrote under that name
+        var (again, _, againError) = await import(shop("--strong-typed-ids"));
+        again.Succeeded.ShouldBeTrue(againError);
+    }
+
+    [Fact]
     public async Task json_puts_nothing_but_the_json_on_stdout_with_the_librarys_callout_codes()
     {
         var (outcome, output, _) = await import(shop("--json"));

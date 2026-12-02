@@ -35,6 +35,11 @@ describe('gateProgress', () => {
     expect(live).toMatchObject({ done: 37, total: 120, stalled: 0, inFlight: 4 })
   })
 
+  it('drops a total the run has already passed rather than reading 16 / 6 (bobcat#893)', () => {
+    expect(gateProgress(run({ progress: heartbeat({ completed: 16, total: 6 }) }), null)).toMatchObject({ done: 16, total: null })
+    expect(describeProgress(gateProgress(run({ progress: heartbeat({ completed: 16, total: 6 }) }), null)!)).toContain('16 finished')
+  })
+
   it('carries the heartbeat’s verdict split, busy workers and clock', () => {
     const live = gateProgress(run({ progress: heartbeat({ elapsedMs: 252_000, completed: 143, total: 275, passed: 140, failed: 3, retried: 2, workersBusy: 4 }) }), null)
     expect(live).toMatchObject({ done: 143, total: 275, passed: 140, failed: 3, retried: 2, workersBusy: 4, elapsedMs: 252_000, startedAt: '2026-10-14T12:00:00Z' })

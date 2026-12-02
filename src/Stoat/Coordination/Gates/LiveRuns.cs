@@ -27,11 +27,15 @@ public record LiveRunProgress(Guid RunId, int Done, int? Total, int InFlight, in
         var scenarios = run.Scenarios;
         var progress = run.Progress;
         var settled = scenarios.Where(s => s.Outcome is not null).ToList();
+        var done = progress?.Completed ?? settled.Count;
+        // A total the run has already passed was the wrong one (a whole project's count under a filter): unknown, as the run
+        // console reads it since bobcat#893, never "16 of 6"
+        var total = progress?.Total ?? run.TotalScenarios;
 
         return new LiveRunProgress(
             run.RunId,
-            progress?.Completed ?? settled.Count,
-            progress?.Total ?? run.TotalScenarios,
+            done,
+            total is { } known && done > known ? null : total,
             progress?.InFlight ?? 0,
             run.Stalls.Count(stall => scenarios.FirstOrDefault(s => s.Uid == stall.Uid)?.Outcome is null),
             progress?.LongestRunningDisplayName,

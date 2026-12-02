@@ -30,6 +30,9 @@ public record BoardImportOutcome(bool Succeeded, string? Model, string OutDirect
 /// </remarks>
 public static class BoardImport
 {
+    /// <summary>The command a written file's header names (bobcat#894), where Bobcat's own import says <c>bobcat import-event-model</c>.</summary>
+    public const string CommandName = "critterstack import-event-model";
+
     public static async Task<BoardImportOutcome> RunAsync(ImportEventModelInput input, TextWriter output, TextWriter error,
         HttpClient? http = null)
     {
@@ -204,7 +207,11 @@ public static class BoardImport
         {
             import = importer(new EventModelImportOptions(
                 model, input.NamespaceFlag, overrides, input.ChapterFlag,
-                SingleDefinition: input.SingleDefinitionFlag, StrongTypedIds: input.StrongTypedIdsFlag, Force: input.ForceFlag), OutDirectoryOf(input));
+                SingleDefinition: input.SingleDefinitionFlag, StrongTypedIds: input.StrongTypedIdsFlag, Force: input.ForceFlag)
+            {
+                // Every written file's header names the command that wrote it (bobcat#894)
+                CommandName = CommandName
+            }, OutDirectoryOf(input));
         }
         catch (ArgumentException e) when (e.ParamName == "chapters")
         {

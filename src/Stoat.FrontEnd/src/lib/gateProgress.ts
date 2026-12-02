@@ -52,7 +52,10 @@ export function gateProgress(run: RunState | undefined, fallback: LiveRunProgres
     const scenarios = Object.values(run.scenarios)
     const heartbeat = run.progress
     const done = heartbeat?.completed ?? scenarios.filter((s) => settled.has(s.status)).length
-    const total = heartbeat?.total ?? run.totalScenarios
+    // A total the run has already passed was the wrong one (a whole project's count under a filter): no denominator,
+    // as the run console reads it since bobcat#893
+    const declared = heartbeat?.total ?? run.totalScenarios
+    const total = declared !== null && declared !== undefined && done > declared ? null : declared
     const finished = new Set(scenarios.filter((s) => settled.has(s.status)).map((s) => s.uid))
     const stalled = run.stalls.filter((s) => !finished.has(s.uid)).length
     // The heartbeat is the authority when there is one, even when it predates the split: the scenarios

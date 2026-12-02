@@ -58,6 +58,22 @@ public class LiveRunProgressTests
     }
 
     [Fact]
+    public void a_total_the_run_has_already_passed_is_never_read_as_its_size()
+    {
+        // bobcat#893: a declared total smaller than what already finished was the wrong one (a filter it did not say)
+        var run = fold(
+            started(1),
+            new ScenarioStarted(runId, "Orders/a", "Orders", "a", 1, at("2026-10-22T10:00:01Z")),
+            new ScenarioFinished(runId, "Orders/a", "CleanPass", 1, 10, null),
+            new ScenarioStarted(runId, "Orders/b", "Orders", "b", 1, at("2026-10-22T10:00:01Z")),
+            new ScenarioFinished(runId, "Orders/b", "CleanPass", 1, 10, null));
+
+        var live = LiveRunProgress.From(run);
+        live.Done.ShouldBe(2);
+        live.Total.ShouldBeNull();
+    }
+
+    [Fact]
     public void an_in_process_run_with_no_supervisor_is_counted_off_its_scenarios()
     {
         var run = fold(
