@@ -32,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.EventModel.ModelWarningEndpoints").SetTag("http.route", "/api/event-model-warnings/dismissals").SetTag("http.request.method", "POST");
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             // Reading the request body via JSON deserialization
-            var (request, jsonContinue) = await ReadJsonAsync<Stoat.Coordination.EventModel.DismissModelWarningRequest>(httpContext);
+            var (request, jsonContinue) = await ReadNonNullJsonAsync<Stoat.Coordination.EventModel.DismissModelWarningRequest>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution

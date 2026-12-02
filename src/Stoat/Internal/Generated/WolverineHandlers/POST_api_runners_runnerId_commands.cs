@@ -32,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             }
 
             // Reading the request body via JSON deserialization
-            var (request, jsonContinue) = await ReadJsonAsync<Bobcat.Ui.Runners.RunnerCommandRequest>(httpContext);
+            var (request, jsonContinue) = await ReadNonNullJsonAsync<Bobcat.Ui.Runners.RunnerCommandRequest>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution

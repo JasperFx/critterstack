@@ -43,7 +43,7 @@ namespace Internal.Generated.WolverineHandlers
             }
 
             // Reading the request body via JSON deserialization
-            var (request, jsonContinue) = await ReadJsonAsync<Stoat.Coordination.NodeApprovalRequest>(httpContext);
+            var (request, jsonContinue) = await ReadNonNullJsonAsync<Stoat.Coordination.NodeApprovalRequest>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution

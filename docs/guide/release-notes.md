@@ -124,6 +124,10 @@ lane (`trigger-inherited`, bobcat#896), which the Event Model page's warnings li
 pages' live bar takes no total from an earlier run and counts acceptance specs apart (bobcat#893), and a plan card's live
 count, and the server's, now drop a total the run has already passed, reading `16 finished` rather than `16 / 6`.
 
+**Wolverine 7.0.0-rc.4**, with Fisher 2.0.0-rc.4 and JasperFx 3.20.1. A REST route that takes a body now answers 400 to a
+body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
+added beside what is there, and a store an earlier Stoat wrote still loads.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

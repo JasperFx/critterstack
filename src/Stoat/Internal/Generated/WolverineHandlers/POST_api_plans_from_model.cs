@@ -41,7 +41,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Stoat.Coordination.Plans.PlanFromModelEndpoints").SetTag("http.route", "/api/plans/from-model").SetTag("http.request.method", "POST");
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             // Reading the request body via JSON deserialization
-            var (request, jsonContinue) = await ReadJsonAsync<Stoat.Coordination.Plans.PlanFromModelRequest>(httpContext);
+            var (request, jsonContinue) = await ReadNonNullJsonAsync<Stoat.Coordination.Plans.PlanFromModelRequest>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution

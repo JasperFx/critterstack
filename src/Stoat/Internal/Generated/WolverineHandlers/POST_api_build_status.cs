@@ -28,7 +28,7 @@ namespace Internal.Generated.WolverineHandlers
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.Builds.BuildStatusEndpoints").SetTag("http.route", "/api/build-status").SetTag("http.request.method", "POST");
             // Reading the request body via JSON deserialization
-            var (report, jsonContinue) = await ReadJsonAsync<Bobcat.Ui.Builds.BuildStatusReported>(httpContext);
+            var (report, jsonContinue) = await ReadNonNullJsonAsync<Bobcat.Ui.Builds.BuildStatusReported>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution

@@ -31,7 +31,7 @@ namespace Internal.Generated.WolverineHandlers
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.IngestionEndpoint").SetTag("http.route", "/api/ingest").SetTag("http.request.method", "POST");
             // Reading the request body via JSON deserialization
-            var (batch, jsonContinue) = await ReadJsonAsync<Bobcat.Ui.IngestBatch>(httpContext);
+            var (batch, jsonContinue) = await ReadNonNullJsonAsync<Bobcat.Ui.IngestBatch>(httpContext);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
