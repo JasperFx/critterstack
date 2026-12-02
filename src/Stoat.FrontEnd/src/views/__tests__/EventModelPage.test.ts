@@ -147,6 +147,54 @@ describe('EventModelPage', () => {
     expect(wrapper.find('[data-testid="undeclared-touches"]').text()).toContain('1 touched type(s)')
   })
 
+  it('shows each bound specification as written, with the run folded under it when it ran', async () => {
+    seedStores()
+    const model = useEventModelStore()
+    const slice = model.descriptor!.slices![0]!
+    // jasperfx#1300: the model carries the example each spec states; a spec that never ran still reads as one.
+    ;(slice.specifications as unknown[]) = [
+      {
+        identity: 'Wallet/Crediting a wallet',
+        resolvedTypes: [],
+        body: {
+          givenEvents: [{ event: 'WalletOpened', values: { owner: 'Ann' } }],
+          act: { kind: 'MessageReceived', subject: 'CreditWallet', values: { amount: 10 } },
+          outcomes: [{ kind: 'EventEmitted', subject: 'WalletCredited' }],
+        },
+      },
+      {
+        identity: 'Wallet/Crediting a closed wallet',
+        resolvedTypes: [],
+        rule: 'a closed wallet takes nothing',
+        body: {
+          status: 'Pending',
+          givenEvents: [{ event: 'WalletClosed' }],
+          act: { kind: 'MessageReceived', subject: 'CreditWallet' },
+          outcomes: [{ kind: 'Refusal', reason: 'the wallet is closed' }],
+        },
+      },
+    ]
+    const wrapper = await mountPage()
+
+    await wrapper.find('.em-slice-name').trigger('click')
+    const drilldown = wrapper.find('[data-testid="slice-drilldown"]')
+    const ran = drilldown.find('[data-spec="Wallet/Crediting a wallet"]')
+    const unrun = drilldown.find('[data-spec="Wallet/Crediting a closed wallet"]')
+
+    // As written, for both.
+    expect(ran.find('[data-testid="spec-preview"]').text()).toContain('WalletOpened { owner: Ann }')
+    expect(ran.find('[data-testid="spec-preview"]').text()).toContain('CreditWallet { amount: 10 } received')
+    expect(unrun.find('[data-testid="spec-preview"]').text()).toContain('refused: the wallet is closed')
+    expect(unrun.find('[data-testid="spec-preview-rule"]').text()).toContain('a closed wallet takes nothing')
+
+    // The last run's verdict on each, and what the run observed, one click away under the one that ran.
+    expect(ran.find('[data-testid="spec-verdict"]').text()).toContain('CleanPass')
+    expect(unrun.find('[data-testid="spec-verdict"]').text()).toContain('not run')
+    expect(ran.find('[data-testid="spec-as-run"]').text()).toContain('CreditWallet is received')
+    expect(unrun.find('[data-testid="spec-as-run"]').exists()).toBe(false)
+    expect(ran.find('[data-testid="open-spec"]').exists()).toBe(true)
+  })
+
   it('draws a Query slice and labels it a read, with the roles its pattern rules out', async () => {
     // Wolverine 6.50's read-only GET (jasperfx#1003), here one that appends an event anyway.
     const model = useEventModelStore()

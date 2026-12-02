@@ -4,8 +4,8 @@
  * @jasperfx/event-model-vue renderer — the same component CritterWatch consumes, which is what
  * makes "the same descriptor renders identically in both viewers" true by construction —
  * colours slices from a run's evidence (issue #107), and drills down from a clicked slice to
- * its bound scenarios — each rendered as a whole specification through the same component the run
- * page uses, and linked to its own page.
+ * its bound scenarios — each shown as it is written (the given / when / then its body states, when the model
+ * carries one) and as it ran (the same component the run page uses), and linked to its own page.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -30,6 +30,8 @@ import {
 } from '@/stores/event-model-store'
 import { useRunsStore, type RunState, type ScenarioState } from '@/stores/runs-store'
 import SpecificationView from '@/components/SpecificationView.vue'
+import SpecificationPreview from '@/components/SpecificationPreview.vue'
+import { bodyOf, ruleOf, type SpecificationBody } from '@/lib/specificationBody'
 import ModelWarningItem from '@/components/ModelWarningItem.vue'
 import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
 import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
@@ -180,6 +182,9 @@ interface BoundSpec {
   /** The verdict: the rows' folded when there are any, else the scenario's own. */
   outcome: string | null
   undeclared: string[]
+  /** The example the specification states (jasperfx#1300), when the model carries it: a preview needing no run. */
+  body: SpecificationBody | null
+  rule: string | null
 }
 
 const boundSpecs = computed<BoundSpec[]>(() =>
@@ -191,7 +196,9 @@ const boundSpecs = computed<BoundSpec[]>(() =>
       scenario,
       rows: rowsOf(scenarios, spec.identity),
       outcome: outcomeOf(scenarios, spec.identity),
-      undeclared: drilled.value ? undeclaredTouches(drilled.value, scenario) : []
+      undeclared: drilled.value ? undeclaredTouches(drilled.value, scenario) : [],
+      body: bodyOf(spec),
+      rule: ruleOf(spec)
     }
   })
 )
@@ -414,7 +421,15 @@ onBeforeUnmount(() => {
             </li>
           </ul>
 
-          <SpecificationView v-if="bound.scenario" :scenario="bound.scenario" />
+          <!-- As written: the given / when / then the specification states, whether or not it has run. -->
+          <SpecificationPreview v-if="bound.body" :body="bound.body" :rule="bound.rule" />
+
+          <!-- As it ran: folded under the preview when there is one, so the drawer reads as the specs first. -->
+          <details v-if="bound.scenario && bound.body" class="bm-em-ran" data-testid="spec-as-run">
+            <summary>as it ran<template v-if="evidenceRun"> in {{ evidenceRun.suite }}</template></summary>
+            <SpecificationView :scenario="bound.scenario" />
+          </details>
+          <SpecificationView v-else-if="bound.scenario" :scenario="bound.scenario" />
 
           <div v-if="bound.scenario && bound.scenario.touchedTypes.length > 0" class="bm-em-touched">
             <span class="bm-em-touched-label">touched:</span>
@@ -611,6 +626,16 @@ onBeforeUnmount(() => {
 
 .bm-em-undeclared {
   color: var(--el-color-warning);
+}
+
+.bm-em-ran {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.bm-em-ran > summary {
+  cursor: pointer;
+  opacity: 0.75;
 }
 
 .bm-em-nospec {

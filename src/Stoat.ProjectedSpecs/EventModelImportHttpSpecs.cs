@@ -129,6 +129,26 @@ public class EventModelImportHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     [Fact]
+    public async Task A_board_example_reaches_the_canvas_as_the_given_when_then_its_drill_down_previews()
+    {
+        var model = $"Shop{Guid.NewGuid():N}";
+
+        // When the board is imported with --url, its one example (an order is cancelled) under CancelOrder
+        var (pushed, _, error) = await import(model);
+        pushed.ShouldBeTrue(error);
+
+        // Then the slice that binds the example carries what it states: the event given, the command received, the event emitted
+        var spec = (await mergedSlices(model))
+            .SelectMany(x => x!["specifications"]?.AsArray() ?? [])
+            .Single(x => x!["identity"]!.GetValue<string>() == "CancelOrder/an order is cancelled")!;
+        var body = spec["body"]!;
+        body["givenEvents"]!.AsArray().Select(x => x!["event"]!.GetValue<string>()).ShouldBe(["OrderPlaced"]);
+        body["act"]!["kind"]!.GetValue<string>().ShouldBe("MessageReceived");
+        body["act"]!["subject"]!.GetValue<string>().ShouldBe("CancelOrder");
+        body["outcomes"]!.AsArray().Select(x => $"{x!["kind"]} {x["subject"]}").ShouldBe(["EventEmitted OrderCancelled"]);
+    }
+
+    [Fact]
     public async Task A_re_import_replaces_only_the_imports_own_half()
     {
         var model = $"Shop{Guid.NewGuid():N}";
