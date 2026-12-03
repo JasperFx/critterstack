@@ -223,6 +223,9 @@ GET /api/events?since=1843.27.3fa9c2d1&wait=240&max=100&plan=net11-train&type=ne
 | `plan` | Only events about that plan's nodes, and events about no node, except a session's: `session-state` and `session-activity` come only for a session that claims one of the plan's nodes, started a Bobcat run tagged for one, or leads the plan. |
 | `type` | Only `activity` or only `need`. A `snapshot` or `log` event always comes. |
 
+A snapshot under a filter carries only what the stream under that filter would: with `plan`, that plan's needs and the
+activity of the sessions tied to it, never another plan's needs or every session on the machine.
+
 The answer is `{ events, cursor, timedOut }`. Pass `cursor` as the next `since`: when filtering skipped everything, it
 has moved past what was skipped.
 

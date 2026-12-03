@@ -317,7 +317,10 @@ public sealed class SupervisorLog
             var page = await ReadAsync(position, max, ct);
             var kept = keep is null
                 ? page.Events
-                : page.Events.Where(x => x.Type is SupervisorTypes.Snapshot or SupervisorTypes.Log || keep(x)).ToList();
+                : page.Events
+                    .Where(x => x.Type is SupervisorTypes.Snapshot or SupervisorTypes.Log || keep(x))
+                    .Select(x => x.Type == SupervisorTypes.Snapshot ? narrowed(x, keep) : x)
+                    .ToList();
             if (kept.Count > 0) return page with { Events = kept };
 
             SupervisorCursor.TryParse(page.Cursor, out position);
@@ -337,15 +340,35 @@ public sealed class SupervisorLog
             present = (withNeeds ? _needs : []).Concat(_present.Values.OrderBy(x => x.At)).ToList();
         }
 
-        var needs = withNeeds ? present.Count(x => x.Type == SupervisorTypes.Need) : 0;
         return new SupervisorEvent
         {
             Type = SupervisorTypes.Snapshot, Kind = SupervisorKinds.Snapshot, Ephemeral = true, At = now, Source = "stream",
-            Summary = withNeeds
-                ? $"the present: {needs} open need{(needs == 1 ? "" : "s")} and {present.Count - needs} fact{(present.Count - needs == 1 ? "" : "s")} kept in memory"
-                : $"the present in memory: {present.Count} fact{(present.Count == 1 ? "" : "s")} in place of the ephemeral events missed",
-            Snapshot = present
+            Summary = summaryOf(present, withNeeds), Snapshot = present
         };
+    }
+
+    /// <summary>
+    /// A snapshot under a filter keeps what the live stream under that filter would (critterstack#37): a plan's needs, and the
+    /// activity of the sessions tied to the plan (<see cref="SupervisorFilter.About"/>), never another plan's needs or every
+    /// session on the machine.
+    /// </summary>
+    private static SupervisorEvent narrowed(SupervisorEvent snapshot, Func<SupervisorEvent, bool> keep)
+    {
+        if (snapshot.Snapshot is not { } present) return snapshot;
+
+        var kept = present.Where(keep).ToList();
+        var withNeeds = snapshot.Summary?.StartsWith(PresentWithNeeds, StringComparison.Ordinal) == true;
+        return snapshot with { Snapshot = kept, Summary = summaryOf(kept, withNeeds) };
+    }
+
+    private const string PresentWithNeeds = "the present: ";
+
+    private static string summaryOf(IReadOnlyList<SupervisorEvent> present, bool withNeeds)
+    {
+        var needs = withNeeds ? present.Count(x => x.Type == SupervisorTypes.Need) : 0;
+        return withNeeds
+            ? $"{PresentWithNeeds}{needs} open need{(needs == 1 ? "" : "s")} and {present.Count - needs} fact{(present.Count - needs == 1 ? "" : "s")} kept in memory"
+            : $"the present in memory: {present.Count} fact{(present.Count == 1 ? "" : "s")} in place of the ephemeral events missed";
     }
 
     /// <summary>Drop stored events older than the retention allows. Returns how many went.</summary>

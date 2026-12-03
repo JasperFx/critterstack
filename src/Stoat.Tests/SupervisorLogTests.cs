@@ -240,4 +240,34 @@ public class SupervisorLogTests : IAsyncLifetime
         var answer = JsonDocument.Parse(await SupervisorTools.AwaitEvents(_host.Events, "yesterday", cancellationToken: ct)).RootElement;
         answer.GetProperty("error").GetString()!.ShouldContain("not a cursor");
     }
+
+    [Fact]
+    public async Task a_plan_filtered_snapshot_keeps_only_what_the_live_stream_under_that_filter_would()
+    {
+        // critterstack#37: the snapshot carried another plan's needs and every session's activity on the machine.
+        _host.Events.SetNeeds([
+            new SupervisorEvent { Type = SupervisorTypes.Need, Kind = SupervisorKinds.NeedAppeared, Summary = "ours", Nodes = [new("ours", "fix")] },
+            new SupervisorEvent { Type = SupervisorTypes.Need, Kind = SupervisorKinds.NeedAppeared, Summary = "theirs", Nodes = [new("theirs", "fix")] }
+        ]);
+        _host.Events.Publish(session("a session on our node", nodes: [new("ours", "fix")]), "session/a");
+        _host.Events.Publish(session("a session leading our plan", plans: ["ours"]), "session/b");
+        _host.Events.Publish(session("a session nobody planned"), "session/c");
+        _host.Events.Publish(progress("CI on a repository"), "ci/JasperFx/x#1");
+
+        var page = await _host.Events.WaitAsync(null, TimeSpan.Zero, 100, SupervisorFilter.Of("ours", null), ct);
+
+        var snapshot = page.Events.ShouldHaveSingleItem();
+        snapshot.Snapshot!.Select(x => x.Summary).ShouldBe(["ours", "a session on our node", "a session leading our plan", "CI on a repository"]);
+        snapshot.Summary.ShouldBe("the present: 1 open need and 3 facts kept in memory");
+
+        // With no filter, the snapshot is the whole present, as before.
+        (await _host.Events.WaitAsync(null, TimeSpan.Zero, 100, null, ct)).Events.Single().Snapshot!.Count.ShouldBe(6);
+    }
+
+    private static SupervisorEvent session(string summary, IReadOnlyList<SupervisorNode>? nodes = null, IReadOnlyList<string>? plans = null)
+        => new()
+        {
+            Kind = SupervisorKinds.SessionActivity, At = DateTimeOffset.UtcNow, Source = SupervisorFilter.SessionSource, Summary = summary,
+            Nodes = nodes ?? [], Plans = plans
+        };
 }
