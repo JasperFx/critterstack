@@ -3,9 +3,11 @@ using Stoat.Coordination.Sessions;
 namespace Stoat.Coordination.Repositories;
 
 /// <summary>A run as a lane shows it. <c>Verdict</c> is passed / failed / orphaned / running.</summary>
+/// <param name="Framework">The target framework it ran, when its unit tag or its command says one (<c>net11.0</c>): what tells apart
+/// two runs of one suite (critterstack#50, #55). Null when neither says.</param>
 public record LaneRunView(
     Guid RunId, string Suite, string? Branch, string Verdict, int? Passed, int? Failed,
-    DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt);
+    DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt, string? Framework = null);
 
 /// <summary>A run the console holds, with the repository it resolved to — the lanes' input.</summary>
 public record RunSighting(string? RepositorySlug, LaneRunView Run);
@@ -52,7 +54,7 @@ public record RepositoryLanesView(IReadOnlyList<RepositoryLaneView> Lanes, IRead
 /// repository that is registered, owns a plan item, has an agent in it, or ran a suite. Slices and gates name no repository and
 /// appear in no lane.
 /// </remarks>
-public static class RepositoryLanes
+public static partial class RepositoryLanes
 {
     /// <summary>Runs per lane — the recent ones; the run board has the rest.</summary>
     public const int RunsPerLane = 5;
@@ -175,8 +177,29 @@ public static class RepositoryLanes
     /// <summary>A console run, reduced to what a lane shows.</summary>
     public static LaneRunView Verdict(
         Guid runId, string suite, string? branch, bool finished, bool orphaned, int? exitCode,
-        int? passed, int? failed, DateTimeOffset? startedAt, DateTimeOffset? finishedAt)
+        int? passed, int? failed, DateTimeOffset? startedAt, DateTimeOffset? finishedAt, string? command = null, string? tag = null)
         => new(runId, suite, branch,
             orphaned ? "orphaned" : !finished ? "running" : exitCode == 0 ? "passed" : "failed",
-            passed, failed, startedAt, finishedAt);
+            passed, failed, startedAt, finishedAt, FrameworkOf(tag, command));
+
+    /// <summary>
+    /// The target framework a run ran, from what it carries: a Bobcat Gate unit's tag ends <c>{project}.{framework}</c>; else the command's
+    /// <c>-f</c> / <c>--framework</c>; else a <c>netN.N</c> word in it. Null when none says, never a guess.
+    /// </summary>
+    public static string? FrameworkOf(string? tag, string? command)
+    {
+        if (tag is { Length: > 0 } && FrameworkAtEnd().Match(tag) is { Success: true } unit) return unit.Groups[1].Value;
+        if (command is not { Length: > 0 }) return null;
+        if (FrameworkFlag().Match(command) is { Success: true } flag) return flag.Groups[1].Value;
+        return FrameworkWord().Match(command) is { Success: true } word ? word.Value : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.(net\d+\.\d+(?:-[a-z0-9]+)?)$")]
+    private static partial System.Text.RegularExpressions.Regex FrameworkAtEnd();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:^|\s)(?:-f|--framework)[\s=]+(\S+)")]
+    private static partial System.Text.RegularExpressions.Regex FrameworkFlag();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bnet\d+\.\d+\b")]
+    private static partial System.Text.RegularExpressions.Regex FrameworkWord();
 }

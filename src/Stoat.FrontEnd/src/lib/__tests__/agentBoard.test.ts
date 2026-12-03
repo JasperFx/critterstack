@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentBoard, missingPlans, quietWords, stepLine, type AgentRoster, type RosterClaim, type RosterSession } from '../agentBoard'
+import { agentBoard, durationWords, missingPlans, quietWords, stepLine, type AgentRoster, type RosterClaim, type RosterSession } from '../agentBoard'
 import type { GateStepView, NodeStatus, PlanStatus } from '@/stores/plans-store'
 
 /**
@@ -164,6 +164,14 @@ describe('agentBoard', () => {
 
 })
 
+describe('durationWords', () => {
+  it('says hours and minutes under a day and days past it (critterstack#50)', () => {
+    expect(durationWords(23 * 3600_000 + 59 * 60_000)).toBe('23h 59m')
+    expect(durationWords(24 * 3600_000)).toBe('1 day')
+    expect(durationWords(874 * 3600_000 + 19 * 60_000)).toBe('36 days')
+  })
+})
+
 describe('quietWords', () => {
   it('a quiet agent is labelled, never given a new health state', () => {
     const quiet = session('q', { state: 'running', activeAt: ago(47 * MIN), claims: [claim('p', 'n', { sessionId: 'q', health: 'held' })] })
@@ -178,7 +186,19 @@ describe('quietWords', () => {
     expect(quietWords(session('y', { state: 'stopped', activeAt: ago(60 * MIN) }), NOW)).toBeNull()
     // An idle session holding nothing already says it is not working: no "quiet 74h" on every forgotten terminal.
     const forgotten = agentBoard(roster([session('z', { state: 'idle', activeAt: ago(74 * 60 * MIN) })]), {}, NOW)
-    expect(forgotten.idle[0]!.quiet).toBeNull()
+    expect(forgotten.quiet[0]!.quiet).toBeNull()
+    expect(forgotten.quiet[0]!.active).toBe('active 3 days ago')
+  })
+
+  it('folds a live session holding nothing and idle for more than a day, never one waiting on a prompt or at work (critterstack#50)', () => {
+    const board = agentBoard(roster([
+      session('stale', { state: 'idle', activeAt: ago(25 * 60 * MIN) }),
+      session('fresh', { state: 'idle', activeAt: ago(60 * MIN) }),
+      session('asking', { state: 'awaiting-input', activeAt: ago(48 * 60 * MIN) }),
+    ]), {}, NOW)
+
+    expect(board.quiet.map((r) => r.session.sessionId)).toEqual(['stale'])
+    expect(board.idle.map((r) => r.session.sessionId).sort()).toEqual(['asking', 'fresh'])
   })
 })
 

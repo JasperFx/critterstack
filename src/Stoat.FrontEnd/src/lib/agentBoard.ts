@@ -177,20 +177,27 @@ export interface AgentBoard {
   leads: LeadRow[]
   working: SessionRow[]
   idle: SessionRow[]
+  /** Live sessions holding nothing and quiet past {@link QUIET_FOLD_MS}: folded at the bottom, like the ended ones. */
+  quiet: SessionRow[]
   ended: SessionRow[]
   unlinkedClaims: BoardCard[]
   trees: RosterTree[]
 }
 
-/** A duration in the page's words: `20s`, `41m`, `2h 14m`. */
+/** A duration in the page's words: `20s`, `41m`, `2h 14m`, and past a day in days (`36 days`, critterstack#50: "874h 19m" said nothing). */
 export function durationWords(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
   if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
-  return `${hours}h ${minutes % 60}m`
+  if (hours < 24) return `${hours}h ${minutes % 60}m`
+  const days = Math.floor(hours / 24)
+  return `${days} day${days === 1 ? '' : 's'}`
 }
+
+/** How long a live session holding nothing may be quiet before it folds into the page's quiet group (critterstack#50). */
+export const QUIET_FOLD_MS = 24 * 60 * 60 * 1000
 
 function parse(at: string | null | undefined): number | null {
   if (!at) return null
@@ -358,6 +365,7 @@ export function agentBoard(roster: AgentRoster, statuses: Record<string, PlanSta
   // 2-4. The rest of the sessions, by what they hold and whether they live.
   const working: SessionRow[] = []
   const idle: SessionRow[] = []
+  const quiet: SessionRow[] = []
   const ended: SessionRow[] = []
   for (const session of roster.sessions) {
     if (placed.has(session.sessionId)) continue
@@ -376,17 +384,20 @@ export function agentBoard(roster: AgentRoster, statuses: Record<string, PlanSta
       activeAt: activeAtOf(session),
     }
     if (cards.length > 0) working.push(row)
+    // Only an idle one: a session waiting on a prompt needs a person, however long it has waited.
+    else if (session.state === 'idle' && row.activeAt !== null && now - row.activeAt > QUIET_FOLD_MS) quiet.push(row)
     else if (alive) idle.push(row)
     else ended.push(row)
   }
   working.sort(byAttentionThenActivity)
   idle.sort(byAttentionThenActivity)
+  quiet.sort((a, b) => (b.activeAt ?? -Infinity) - (a.activeAt ?? -Infinity))
   ended.sort((a, b) => (b.activeAt ?? -Infinity) - (a.activeAt ?? -Infinity))
 
   const unlinkedClaims = roster.unlinkedClaims
     .map((c) => card({ plan: c.plan, node: c.node, claim: c, session: null }, statuses, now))
 
-  return { leads, working, idle, ended, unlinkedClaims, trees: roster.trees }
+  return { leads, working, idle, quiet, ended, unlinkedClaims, trees: roster.trees }
 }
 
 /**

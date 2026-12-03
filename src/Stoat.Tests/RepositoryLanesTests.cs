@@ -203,3 +203,17 @@ public class RepositoryLanesTests
         RepositoryLanes.Verdict(Guid.NewGuid(), "s", null, true, false, 1, null, null, null, null).Verdict.ShouldBe("failed");
     }
 }
+
+/// <summary>critterstack#50 and #55: two runs of one suite are told apart by the framework each ran.</summary>
+public class RunFrameworkTests
+{
+    [Theory]
+    [InlineData("net11/gate/core/Stoat.Tests.net11.0", null, "net11.0")]
+    [InlineData(null, "dotnet test --project src/Stoat.Tests -f net10.0", "net10.0")]
+    [InlineData(null, "dotnet test --framework=net11.0", "net11.0")]
+    [InlineData(null, "bobcat run --target net10.0", "net10.0")]
+    [InlineData("net11/gate", "dotnet test", null)]
+    [InlineData(null, null, null)]
+    public void a_runs_framework_comes_from_its_unit_tag_or_its_command(string? tag, string? command, string? framework)
+        => Stoat.Coordination.Repositories.RepositoryLanes.FrameworkOf(tag, command).ShouldBe(framework);
+}

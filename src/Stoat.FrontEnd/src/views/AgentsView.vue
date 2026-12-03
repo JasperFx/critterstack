@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import AgentCard from '@/components/AgentCard.vue'
 import SessionRuns from '@/components/SessionRuns.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
@@ -9,7 +10,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 /**
  * The Agents page (issue #11, rebuilt as #246's board): who is doing what, and how far along it is. Every live agent once
- * (`lib/agentBoard.ts`): a plan's lead, the sessions holding claims, the idle ones, and the ended ones folded away. Each claim is the plan board's own card
+ * (`lib/agentBoard.ts`): a plan's lead, the sessions holding claims, the idle ones, and the quiet and ended ones folded away. Each claim is the plan board's own card
  * (`NodeCardBody` over the plans store's `NodeStatus`, through `AgentCard`), so the two pages cannot disagree about a node.
  *
  * Read-mostly: `? answer`, and eject on an ended session. Everything else a person decides stays on the plan page. A card's click opens the node
@@ -58,6 +59,7 @@ function restoreDismissed(): void {
 }
 
 const showEnded = ref(false)
+const showQuiet = ref(false)
 
 const board = computed(() => (roster.value ? agentBoard(roster.value, plans.statuses, now.value) : null))
 
@@ -66,6 +68,9 @@ const activeRows = computed(() => [...(board.value?.working ?? []), ...(board.va
   .filter((row) => !dismissed.value.has(row.session.sessionId)))
 
 const endedRows = computed(() => (board.value?.ended ?? []).filter((row) => !dismissed.value.has(row.session.sessionId)))
+
+/** Live sessions holding nothing and quiet for more than a day: folded at the bottom (critterstack#50). */
+const quietRows = computed(() => (board.value?.quiet ?? []).filter((row) => !dismissed.value.has(row.session.sessionId)))
 
 const dismissedCount = computed(
   () => (roster.value?.sessions ?? []).filter((x) => dismissed.value.has(x.sessionId)).length,
@@ -220,17 +225,22 @@ function location(session: RosterSession): string {
       </section>
 
       <div
-        v-for="row in activeRows"
+        v-for="(row, index) in activeRows"
         :key="row.session.sessionId"
         class="bm-agent"
+        :class="{ 'is-zebra': index % 2 === 1 }"
         :data-state="row.session.state"
+        data-testid="session-row"
       >
         <div class="bm-agent-head">
           <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
-          <router-link
-            :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
-            class="bm-agent-name"
-          >{{ row.session.name ?? shortId(row.session.sessionId) }}</router-link>
+          <IndicatorTip :tip="location(row.session)">
+            <router-link
+              :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
+              class="bm-agent-name"
+              data-testid="session-name"
+            >{{ row.session.name ?? shortId(row.session.sessionId) }}</router-link>
+          </IndicatorTip>
           <span v-if="row.session.repository ?? row.session.project" class="bm-agent-project" :title="row.session.repository ? `${row.session.repository} — from the checkout's git remote` : 'folder name — no git remote could be read'"><RepoIcon :repository="row.session.repository" :size="12" />{{ row.session.repository ?? row.session.project }}</span>
           <span v-if="row.session.branch" class="bm-agent-branch">{{ row.session.branch }}</span>
           <span
@@ -248,10 +258,8 @@ function location(session: RosterSession): string {
             data-testid="gone-holding"
             :title="`${row.session.stopCause ?? 'gone'}: its claim holds until its lease lapses`"
           >gone, still holding</span>
-          <span v-if="row.cards.length === 0" class="bm-muted" data-testid="no-plan-work">no plan work</span>
           <span class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
         </div>
-        <div class="bm-agent-cwd">{{ location(row.session) }}</div>
         <!-- The agent's own word, set apart: what it says it is doing, never a verdict. -->
         <div v-if="row.session.declaration?.activity" class="bm-agent-activity" data-testid="declared-activity">
           “{{ row.session.declaration.activity }}”
@@ -265,6 +273,30 @@ function location(session: RosterSession): string {
         <SessionRuns v-if="roster?.runs?.[row.session.sessionId]?.length" :runs="roster.runs[row.session.sessionId]!" compact data-testid="agent-runs" />
       </div>
 
+      <!-- Live, holding nothing, and quiet for more than a day: folded like the ended ones, so the few at work are not lost among them. -->
+      <section v-if="quietRows.length > 0" class="bm-agent-section" data-testid="quiet-sessions">
+        <button class="bm-ended-toggle" type="button" data-testid="quiet-toggle" @click="showQuiet = !showQuiet">
+          {{ showQuiet ? '▾' : '▸' }} {{ quietRows.length }} quiet session{{ quietRows.length === 1 ? '' : 's' }}
+          <span class="bm-muted">— alive, holding nothing, nothing done for more than a day</span>
+        </button>
+
+        <div v-if="showQuiet">
+          <div v-for="(row, index) in quietRows" :key="row.session.sessionId" class="bm-agent is-quiet" :class="{ 'is-zebra': index % 2 === 1 }" :data-state="row.session.state">
+            <div class="bm-agent-head">
+              <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
+              <IndicatorTip :tip="location(row.session)">
+                <router-link :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }" class="bm-agent-name">
+                  {{ row.session.name ?? shortId(row.session.sessionId) }}
+                </router-link>
+              </IndicatorTip>
+              <span v-if="row.session.repository ?? row.session.project" class="bm-agent-project"><RepoIcon :repository="row.session.repository" :size="12" />{{ row.session.repository ?? row.session.project }}</span>
+              <span v-if="row.session.branch" class="bm-agent-branch">{{ row.session.branch }}</span>
+              <span v-if="row.active" class="bm-agent-active">{{ row.active }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section v-if="endedRows.length > 0" class="bm-agent-section">
         <button class="bm-ended-toggle" type="button" @click="showEnded = !showEnded">
           {{ showEnded ? '▾' : '▸' }} {{ endedRows.length }} ended session{{ endedRows.length === 1 ? '' : 's' }}
@@ -274,10 +306,12 @@ function location(session: RosterSession): string {
           <div v-for="row in endedRows" :key="row.session.sessionId" class="bm-agent is-ended" :data-state="row.session.state">
             <div class="bm-agent-head">
               <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
-              <router-link
-                :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
-                class="bm-agent-name"
-              >{{ row.session.name ?? shortId(row.session.sessionId) }}</router-link>
+              <IndicatorTip :tip="location(row.session)">
+                <router-link
+                  :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
+                  class="bm-agent-name"
+                >{{ row.session.name ?? shortId(row.session.sessionId) }}</router-link>
+              </IndicatorTip>
               <span v-if="row.session.repository ?? row.session.project" class="bm-agent-project" :title="row.session.repository ? `${row.session.repository} — from the checkout's git remote` : 'folder name — no git remote could be read'"><RepoIcon :repository="row.session.repository" :size="12" />{{ row.session.repository ?? row.session.project }}</span>
               <span v-if="row.session.stopCause" class="bm-agent-stop">{{ row.session.stopCause }}</span>
               <span class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
@@ -285,7 +319,6 @@ function location(session: RosterSession): string {
                 eject
               </button>
             </div>
-            <div class="bm-agent-cwd">{{ location(row.session) }}</div>
           </div>
         </div>
       </section>
@@ -327,8 +360,17 @@ function location(session: RosterSession): string {
 
 <style scoped>
 .bm-agent {
-  padding: 10px 0;
+  padding: 10px 8px;
   border-bottom: 1px solid var(--bm-divider);
+}
+
+/* Zebra rows: where one agent, with its runs under it, ends and the next begins (critterstack#50). */
+.bm-agent.is-zebra {
+  background: var(--stoat-surface-soft);
+}
+
+.bm-agent.is-quiet {
+  opacity: 0.8;
 }
 
 .bm-agent.is-ended {

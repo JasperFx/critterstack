@@ -163,6 +163,14 @@ and a web page open in a browser on that machine is on loopback too. Every route
 now refuses a request whose `Origin` is not critterstack's own page, and one whose `Host` is not a loopback name (a page that
 renamed itself to reach the port). MCP clients, `curl` and the `critterstack` commands send no `Origin` and are unaffected.
 
+**The Agents page reads on a busy machine** (critterstack#50). A live session holding nothing and idle for more than a day
+folds into a **quiet** group at the bottom, the way ended sessions fold; one waiting on a prompt never does. The rows are
+striped, ages past a day read in days (`active 36 days ago`), a session holding nothing no longer says "no plan work", and
+the folder, pid and session id are the name's tooltip, with the repository and branch still in view. Each run under a
+session names the framework it ran when its unit tag or command says (`net10.0`), and links to the run. A worktree is
+contested only while more than one of its sessions is running or active in the last 30 minutes, so two sessions idle for
+days in one checkout no longer mark it.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

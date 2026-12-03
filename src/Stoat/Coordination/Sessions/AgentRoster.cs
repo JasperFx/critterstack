@@ -132,8 +132,9 @@ public record DeclarationView(
 /// Who holds a working tree. Resource locks were the coordination primitive the day this was
 /// needed, and violating one was silent — two sessions in one tree simply overwrote each other.
 /// </summary>
-/// <param name="Owners">Sessions currently alive in the tree. More than one is
-/// <paramref name="Contested"/>.</param>
+/// <param name="Owners">Sessions currently alive in the tree.</param>
+/// <param name="Contested">More than one of the owners is at work: running, or active within <see cref="AgentRoster.ContestedWindow"/>.
+/// Two sessions idle for days in one folder contest nothing (critterstack#50).</param>
 /// <param name="Released">Sessions that held it and are gone.</param>
 /// <param name="NeedsCleanup">Nobody is left, it is a <c>.claude/worktrees</c> tree, and it is
 /// still on disk — a worktree an agent died inside.</param>
@@ -217,7 +218,8 @@ public static class AgentRoster
             .OrderByDescending(x => x.ActiveAt ?? x.StartedAt ?? x.ObservedAt)
             .ToArray();
 
-        return new AgentRosterView(sessions, trees(observed), unlinked);
+        var activeAt = sessions.ToDictionary(x => x.SessionId, x => x.ActiveAt, StringComparer.Ordinal);
+        return new AgentRosterView(sessions, trees(observed, activeAt, now), unlinked);
     }
 
     /// <summary>One session's slice of the roster, or null when nothing has observed it.</summary>
@@ -322,7 +324,11 @@ public static class AgentRoster
         return repos;
     }
 
-    private static IReadOnlyList<TreeOwnershipView> trees(IReadOnlyList<AgentSessionObservation> sessions)
+    /// <summary>How recently an alive session must have done something to count toward a contested tree, when it is not running.</summary>
+    public static readonly TimeSpan ContestedWindow = TimeSpan.FromMinutes(30);
+
+    private static IReadOnlyList<TreeOwnershipView> trees(IReadOnlyList<AgentSessionObservation> sessions,
+        IReadOnlyDictionary<string, DateTimeOffset?> activeAt, DateTimeOffset now)
         => sessions
             .Where(x => x.Tree is { Length: > 0 })
             .GroupBy(x => x.Tree!, StringComparer.Ordinal)
@@ -331,12 +337,16 @@ public static class AgentRoster
                 var owners = group.Where(x => SessionStates.IsAlive(x.State)).Select(x => x.SessionId).Order(StringComparer.Ordinal).ToArray();
                 var released = group.Where(x => !SessionStates.IsAlive(x.State)).Select(x => x.SessionId).Order(StringComparer.Ordinal).ToArray();
 
+                var atWork = group.Count(x => SessionStates.IsAlive(x.State)
+                                              && (x.State == SessionStates.Running
+                                                  || (activeAt.GetValueOrDefault(x.SessionId) ?? x.LastActivityAt) is { } at && now - at <= ContestedWindow));
+
                 return new TreeOwnershipView(
                     group.Key,
                     group.Select(x => x.Project).FirstOrDefault(x => x is { Length: > 0 }),
                     owners,
                     released,
-                    owners.Length > 1,
+                    atWork > 1,
                     owners.Length == 0 && released.Length > 0 && IsWorktree(group.Key) && group.Any(x => x.TreeExists));
             })
             .OrderBy(x => x.Tree, StringComparer.Ordinal)

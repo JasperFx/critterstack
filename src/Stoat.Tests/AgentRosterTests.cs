@@ -220,6 +220,23 @@ public class AgentRosterTests
     }
 
     [Fact]
+    public void two_sessions_idle_for_days_in_one_folder_contest_nothing()
+    {
+        // critterstack#50: nearly every checkout read CONTESTED because two desktop sessions idle for days shared it.
+        AgentSessionObservation idle(string id, int daysAgo) => session(id, SessionStates.Idle) with
+        {
+            LastActivityAt = DateTimeOffset.UtcNow.AddDays(-daysAgo)
+        };
+
+        var quiet = AgentRoster.For(registry(), stores([idle("s1", 3), idle("s2", 5)], [])).Trees.ShouldHaveSingleItem();
+        quiet.Owners.ShouldBe(["s1", "s2"]);
+        quiet.Contested.ShouldBeFalse();
+
+        // One of them back at work is still one: it takes two at work.
+        AgentRoster.For(registry(), stores([session("s1", SessionStates.Running), idle("s2", 5)], [])).Trees.Single().Contested.ShouldBeFalse();
+    }
+
+    [Fact]
     public void a_worktree_whose_only_session_died_needs_cleanup()
     {
         var roster = AgentRoster.For(

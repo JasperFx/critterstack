@@ -140,6 +140,39 @@ describe('AgentsView', () => {
     expect(agent(page, 'sess-waiting…').find('[data-testid="session-run"]').exists()).toBe(false)
   })
 
+  it('folds a live session idle for more than a day into a quiet group, stripes the rows and names each run’s framework (critterstack#50)', async () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
+    const sessions = (roster as { sessions: Record<string, unknown>[] }).sessions
+    sessions.push(
+      session('sess-stale-000006', { name: 'stale-desk', state: 'idle', lastActivityAt: ago(36 * 24 * 3600_000) }),
+      session('sess-fresh-000007', { name: 'fresh-desk', state: 'idle', lastActivityAt: ago(5 * 60_000) }),
+    )
+    ;(roster as { runs?: unknown }).runs = {
+      'sess-running-0001': [
+        { run: { runId: 'a', suite: 'Stoat.ProjectedSpecs', branch: 'main', verdict: 'passed', failed: null, startedAt: null, finishedAt: null, framework: 'net10.0' }, link: 'session', href: '/runs/a' },
+        { run: { runId: 'b', suite: 'Stoat.ProjectedSpecs', branch: 'main', verdict: 'passed', failed: null, startedAt: null, finishedAt: null, framework: 'net11.0' }, link: 'session', href: '/runs/b' },
+      ],
+    }
+    const page = await render()
+
+    const quiet = page.find('[data-testid="quiet-sessions"]')
+    expect(quiet.find('[data-testid="quiet-toggle"]').text()).toContain('▸ 1 quiet session')
+    expect(page.findAll('.bm-agent').some((a) => a.find('.bm-agent-name').text() === 'stale-desk')).toBe(false)
+    expect(agent(page, 'fresh-desk').exists()).toBe(true)
+
+    await quiet.find('[data-testid="quiet-toggle"]').trigger('click')
+    expect(agent(page, 'stale-desk').classes()).toContain('is-quiet')
+    expect(agent(page, 'stale-desk').text()).toContain('active 36 days ago')
+
+    const rows = page.findAll('[data-testid="session-row"]')
+    expect(rows.map((r) => r.classes().includes('is-zebra'))).toEqual(rows.map((_, i) => i % 2 === 1))
+    expect(page.text()).not.toContain('no plan work')
+
+    const runs = agent(page, 'stoat-build').findAll('[data-testid="session-run"]')
+    expect(runs.map((r) => r.find('[data-testid="run-framework"]').text())).toEqual(['net10.0', 'net11.0'])
+    expect(runs.map((r) => r.find('a').attributes('href'))).toEqual(['/runs/a', '/runs/b'])
+  })
+
   it('lists the live sessions — running, idle or waiting on a prompt — and folds the ended ones away', async () => {
     const page = await render()
 
@@ -156,7 +189,9 @@ describe('AgentsView', () => {
     expect(linkTarget(build.find('.bm-agent-name'))).toEqual({ name: 'agent', params: { sessionId: 'sess-running-0001' } })
     expect(build.find('.bm-agent-project').text()).toBe('JasperFx/stoat')
     expect(build.find('.bm-agent-branch').text()).toBe('main')
-    expect(build.find('.bm-agent-cwd').text()).toBe('/Users/me/code/stoat · pid 4242 · sess-running…')
+    // Where it runs is the name's tooltip, not a line of its own (critterstack#50).
+    expect(build.find('.bm-agent-cwd').exists()).toBe(false)
+    expect(build.find('[data-tip]').attributes('data-tip')).toBe('/Users/me/code/stoat · pid 4242 · sess-running…')
 
     // No name: the short id stands in. No git remote: the folder name, and the tooltip says so.
     const waiting = agent(page, 'sess-waiting…')
@@ -189,8 +224,8 @@ describe('AgentsView', () => {
 
     const remote = agent(page, 'codex-on-buildbox')
     expect(remote.find('[data-testid="declared-badge"]').text()).toBe('declared · buildbox')
-    expect(remote.find('.bm-agent-cwd').text()).toBe('/srv/code/marten · on buildbox · decl-remote-…')
-    expect(remote.find('.bm-agent-cwd').text()).not.toContain('pid')
+    expect(remote.find('[data-tip]').attributes('data-tip')).toBe('/srv/code/marten · on buildbox · decl-remote-…')
+    expect(remote.find('[data-tip]').attributes('data-tip')).not.toContain('pid')
     expect(remote.find('[data-testid="declared-activity"]').text()).toBe('“running the gate”')
     expect(agent(page, 'stoat-build').find('[data-testid="declared-badge"]').exists()).toBe(false)
   })

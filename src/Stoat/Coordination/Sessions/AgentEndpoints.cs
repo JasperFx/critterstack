@@ -109,7 +109,8 @@ public static class AgentEndpoints
     /// Read under the registry's gate: a run mutates under live ingestion.</summary>
     public static IReadOnlyList<AgentRunSighting> Sightings(MonitorRunRegistry runs)
         => runs.ReadAll<IReadOnlyList<AgentRunSighting>>(all => all.Select(r => new AgentRunSighting(
-            RepositoryLanes.Verdict(r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt),
+            RepositoryLanes.Verdict(r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt,
+                r.Command, r.Tag),
             r.Repository, r.Tag, r.Session, r.Finished || r.Orphaned ? null : Gates.LiveRunProgress.From(r))).ToList());
 
     /// <summary>

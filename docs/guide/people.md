@@ -113,13 +113,19 @@ session appears once:
   oldest one's age, how many it escalated, and the plan's needs. A lead whose session runs but whose
   declaration lapsed says `declaration lapsed: report_activity will be refused`. A lead that is gone
   says so, and its questions are a person's.
-- **Sessions** holding claims, then the live ones holding nothing ("no plan work"), then the ended
-  ones, folded. An ended session still holding a claim is not folded: it reads **gone, still holding**
-  until its lease lapses.
+- **Sessions** holding claims, then the live ones holding nothing, then two folded groups: the **quiet** ones
+  (alive, holding nothing, idle for more than a day; a session waiting on a prompt is never folded) and the
+  ended ones. An ended session still holding a claim is not folded: it reads **gone, still holding** until its
+  lease lapses. Each row names the session, its repository and branch; hover the name for its folder, its
+  pid (or the host a declared agent named) and its id. Ages past a day read in days.
+
+**Worktrees needing a look** marks a checkout **contested** only while more than one of its sessions is running
+or did something in the last 30 minutes, and lists `.claude/worktrees` checkouts whose sessions are all gone.
 
 Under a session, its latest Bobcat runs (at most three; a session's own page lists ten): the runs Bobcat stamped with
 the session (it reads `CLAUDE_CODE_SESSION_ID` on its own), those tagged for a node it holds, and, said as a guess, those
-from its checkout, each with a live bar while it is going and a link to the run. A run's page on the console links back
+from its checkout, each with a live bar while it is going and a link to the run. A run names the framework it ran
+(`net10.0`) when its unit tag or command says, so two runs of one suite tell apart. A run's page on the console links back
 to the session that started it, and so does the run in a node's view.
 
 Under each card a strip says how recently the session did anything. A running gate step says which

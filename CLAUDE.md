@@ -952,7 +952,10 @@ body's own elements, so a rule for them belongs there; `PlanViewCards.test.ts` p
 **The Agents page** (pure in `lib/agentBoard.ts`, `views/AgentsView.vue`, `components/AgentCard.vue`, guide `people.md#watching-the-agents-work`):
 `agentBoard(roster, plans.statuses, now)` places every session ONCE, in the first group that claims it: a plan's lead (read off `PlanStatusView.Lead`, so the page loads every valid
 plan's status), a session holding claims (an ended one too, as "gone, still holding" while its lease holds: claims on the roster are live ones), a live one holding
-nothing, an ended one. Within a group, attention (a `you` / `broken` stance, a stalled or orphaned claim) first, then `activeAt`. ⚠️ A card IS the plans store's own `NodeStatus`
+nothing, an ended one. Within a group, attention (a `you` / `broken` stance, a stalled or orphaned claim) first, then `activeAt`. An `idle` session holding nothing
+and quiet past `QUIET_FOLD_MS` (a day) folds into the `quiet` group (#50; never one awaiting input); the rows are striped, the folder, pid
+and id are the name's `IndicatorTip`, and a run carries `LaneRunView.Framework` (`RepositoryLanes.FrameworkOf`, from its unit tag, else
+its command's `-f`). A tree is `Contested` only by sessions running or active within `AgentRoster.ContestedWindow` (30 minutes). ⚠️ A card IS the plans store's own `NodeStatus`
 ("a card on the Agents page is the plan store's own node status"), through `NodeCardBody`; the page fetches any claimed plan the store lacks, and shows the
 roster's one line until it lands. The strip: `active Ns ago`, `quiet 47m` past ten minutes (not on an idle session holding nothing; a label,
 never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). Read-mostly:

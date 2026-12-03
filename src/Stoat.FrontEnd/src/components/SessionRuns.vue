@@ -12,7 +12,11 @@ import { useRunsStore } from '@/stores/runs-store'
  * of it, else the server's count. Each links to the run on the console, which is another page on this origin.
  */
 export interface SessionRun {
-  run: { runId: string; suite: string; branch: string | null; verdict: string; failed: number | null; startedAt: string | null; finishedAt: string | null }
+  run: {
+    runId: string; suite: string; branch: string | null; verdict: string; failed: number | null; startedAt: string | null; finishedAt: string | null
+    /** The target framework it ran, when its unit tag or command says (critterstack#50): what tells two runs of one suite apart. */
+    framework?: string | null
+  }
   link: 'session' | 'claim' | 'inferred'
   progress?: LiveRunProgress | null
   tag?: string | null
@@ -44,6 +48,7 @@ function when(at: string | null | undefined): string {
       <a :href="entry.href ?? consoleHref(`/runs/${entry.run.runId}`)" class="bm-agent-run" :data-verdict="entry.run.verdict">
         <span class="bm-agent-run-verdict">{{ entry.run.verdict }}</span>
         <span class="bm-agent-run-suite">{{ entry.run.suite }}</span>
+        <span v-if="entry.run.framework" class="bm-agent-run-framework" data-testid="run-framework">{{ entry.run.framework }}</span>
         <span v-if="entry.tag" class="bm-agent-run-tag" :title="`BOBCAT_RUN_TAG ${entry.tag}`">{{ entry.tag }}</span>
         <span v-if="entry.run.failed" class="bm-agent-run-failed">{{ entry.run.failed }} failed</span>
         <span class="bm-agent-when">{{ when(entry.run.finishedAt ?? entry.run.startedAt) }}</span>
@@ -55,6 +60,12 @@ function when(at: string | null | undefined): string {
 </template>
 
 <style scoped>
+.bm-agent-run-framework {
+  font-family: var(--el-font-family-mono, monospace);
+  font-size: 11px;
+  color: var(--stoat-neutral-400);
+}
+
 .bm-session-run + .bm-session-run {
   margin-top: 2px;
 }
