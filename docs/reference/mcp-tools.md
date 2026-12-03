@@ -145,7 +145,9 @@ relay is accepted from it.
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
 the session that took `lead_plan`, while it is alive: the session probe sees it running, idle or awaiting input, or,
-where no probe here sees it, it was heard from within ten minutes.
+where no probe here sees it, it was heard from within ten minutes. So a lead that waited on something else for
+longer is refused: call `lead_plan` right before relaying (from the lead's own session it renews the lead and records
+nothing) and relay in the same burst.
 The lead relays what the person decided in its conversation; it holds no checkpoint of its own. Each takes
 `agent` and `session` (the lead's) and `relayFor` (the person, as they would sign it), sends the very command the
 REST endpoint sends, and records the person as `by` and the lead as `relayedBy` on the event. The plan's

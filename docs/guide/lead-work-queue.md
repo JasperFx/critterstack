@@ -195,7 +195,10 @@ Those twelve are the whole list; each is described in the [MCP reference](/refer
 Each of these is refused, with a test named for it:
 
 - **Only the plan's live lead relays.** Any other agent is refused, and so is a lead critterstack neither sees alive
-  nor has heard from lately. A gone lead's questions are yours at once.
+  nor has heard from lately. A gone lead's questions are yours at once. A lead no probe here can see (another
+  machine, the cloud) is alive only within ten minutes of its last call, so one that has been waiting on something
+  else for longer has its relay refused. **Take or renew the lead with `lead_plan` right before relaying**, and relay
+  in the same burst: from the lead's own session it records nothing and counts as a call.
 - **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green or accept
   it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
   first, or release the node before relaying.
