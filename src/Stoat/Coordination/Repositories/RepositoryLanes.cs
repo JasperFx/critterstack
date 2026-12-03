@@ -5,9 +5,10 @@ namespace Stoat.Coordination.Repositories;
 /// <summary>A run as a lane shows it. <c>Verdict</c> is passed / failed / orphaned / running.</summary>
 /// <param name="Framework">The target framework it ran, when its unit tag or its command says one (<c>net11.0</c>): what tells apart
 /// two runs of one suite (critterstack#50, #55). Null when neither says.</param>
+/// <param name="Tag">Its <c>BOBCAT_RUN_TAG</c>, when it carried one: the plan node, gate step or unit it ran for (critterstack#55).</param>
 public record LaneRunView(
     Guid RunId, string Suite, string? Branch, string Verdict, int? Passed, int? Failed,
-    DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt, string? Framework = null);
+    DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt, string? Framework = null, string? Tag = null);
 
 /// <summary>A run the console holds, with the repository it resolved to — the lanes' input.</summary>
 public record RunSighting(string? RepositorySlug, LaneRunView Run);
@@ -21,7 +22,20 @@ public record LaneAgentView(
 public record LaneItemView(
     string Plan, string PlanColor, string Node, string Kind, string Title, string Status, bool Ready,
     string? Ref, string? ClaimedBy, string? ClaimHealth, string? ClaimSession, string? Note,
-    IReadOnlyList<ClaimStepView>? Steps);
+    IReadOnlyList<ClaimStepView>? Steps)
+{
+    /// <summary>What a person owes on it, the node's own <see cref="NodeStatusView.Needs"/>: the needs panel's words (critterstack#55).</summary>
+    public IReadOnlyList<string> Needs { get; init; } = [];
+
+    /// <summary>Why it stands where it does, the node's own <see cref="NodeStatusView.StanceWhy"/>: "waits on p0-sdk", "ready for an agent to claim".</summary>
+    public string? Why { get; init; }
+
+    /// <summary>The node's open pull request, when it has one: what a "waiting on merge" item waits on (critterstack#55).</summary>
+    public LanePrView? OpenPr { get; init; }
+}
+
+/// <summary>A pull request as a lane names it.</summary>
+public record LanePrView(int Number, string Url);
 
 /// <summary>
 /// One repository's lane: who is in it, what every plan wants of it, and what it last ran.
@@ -37,7 +51,14 @@ public record RepositoryLaneView(
     IReadOnlyList<LaneItemView> Waiting,
     int Done,
     IReadOnlyList<LaneRunView> Runs,
-    IReadOnlyList<RepositoryGate>? Gates = null);
+    IReadOnlyList<RepositoryGate>? Gates = null)
+{
+    /// <summary>
+    /// Issue nodes whose pull request is open and nobody holds: they wait on a merge, not on an agent (critterstack#55), so they are
+    /// not <see cref="Ready"/>, which keeps what an agent is free to take.
+    /// </summary>
+    public IReadOnlyList<LaneItemView> Merging { get; init; } = [];
+}
 
 /// <summary>Every lane, busiest first, plus the live agents no repository could be read for — shown
 /// rather than dropped, because an agent the board cannot place is still an agent.</summary>
@@ -91,9 +112,15 @@ public static partial class RepositoryLanes
                 }
 
                 var claim = claims.GetValueOrDefault((plan.Slug, node.Id));
+                var openPr = view.OpenPrs is { Count: > 0 } open
+                    ? view.Prs?.FirstOrDefault(p => open.Contains(p.Number)) is { } pr ? new LanePrView(pr.Number, pr.Url) : null
+                    : null;
                 list(items, slug).Add(new LaneItemView(
                     plan.Slug, plan.Document.Color, node.Id, view.Kind, view.Title, view.Status, view.Ready, view.Ref,
-                    view.ClaimedBy, view.ClaimHealth, view.ClaimSession, view.Note, claim?.Steps));
+                    view.ClaimedBy, view.ClaimHealth, view.ClaimSession, view.Note, claim?.Steps)
+                {
+                    Needs = view.Needs, Why = view.StanceWhy, OpenPr = openPr
+                });
             }
         }
 
@@ -101,8 +128,10 @@ public static partial class RepositoryLanes
         var unplaced = new List<LaneAgentView>();
         foreach (var session in roster.Sessions)
         {
-            // A stopped session holding nothing is history, not a presence in the repository.
+            // A stopped session holding nothing is history, not a presence in the repository; nor is an idle one holding nothing
+            // and quiet for more than a day (critterstack#55, the Agents page's fold from #50), so a lane only it made goes with it.
             if (session.State == SessionStates.Stopped && session.Claims.Count == 0) continue;
+            if (AgentRoster.IsQuiet(session, now)) continue;
 
             var agent = new LaneAgentView(
                 session.SessionId, session.Declaration?.Agent ?? session.Name, session.State, session.Provenance,
@@ -132,16 +161,21 @@ public static partial class RepositoryLanes
         {
             var laneItems = items.GetValueOrDefault(slug) ?? [];
             var working = laneItems.Where(isWorked).ToArray();
+            var merging = laneItems.Where(i => !isWorked(i) && isMerging(i)).ToArray();
+            var rest = laneItems.Where(i => !isWorked(i) && !isMerging(i)).ToArray();
             return new RepositoryLaneView(
                 repositories.Find(slug)?.Slug ?? slug,
                 repositories.Find(slug) is not null,
                 (agents.GetValueOrDefault(slug) ?? []).OrderBy(a => presence(a.State)).ThenByDescending(a => a.LastActivityAt).ToArray(),
                 working,
-                laneItems.Where(i => !isWorked(i) && i.Ready).ToArray(),
-                laneItems.Where(i => !isWorked(i) && !i.Ready).ToArray(),
+                rest.Where(i => i.Ready).ToArray(),
+                rest.Where(i => !i.Ready).ToArray(),
                 done.GetValueOrDefault(slug),
                 recentRuns.GetValueOrDefault(slug) ?? [],
-                repositories.Find(slug)?.Gates);
+                repositories.Find(slug)?.Gates)
+            {
+                Merging = merging
+            };
         });
 
         // Busiest first: someone there, then work in hand, then work to pick up.
@@ -158,6 +192,9 @@ public static partial class RepositoryLanes
 
     /// <summary>Someone holds it, or it is observably in flight.</summary>
     private static bool isWorked(LaneItemView item) => item.ClaimedBy is not null || item.Status == "running";
+
+    /// <summary>An issue whose pull request is open: what it waits on is a merge.</summary>
+    private static bool isMerging(LaneItemView item) => item.Status == "pr-open";
 
     private static int presence(string state) => state switch
     {
@@ -180,7 +217,7 @@ public static partial class RepositoryLanes
         int? passed, int? failed, DateTimeOffset? startedAt, DateTimeOffset? finishedAt, string? command = null, string? tag = null)
         => new(runId, suite, branch,
             orphaned ? "orphaned" : !finished ? "running" : exitCode == 0 ? "passed" : "failed",
-            passed, failed, startedAt, finishedAt, FrameworkOf(tag, command));
+            passed, failed, startedAt, finishedAt, FrameworkOf(tag, command), tag is { Length: > 0 } ? tag : null);
 
     /// <summary>
     /// The target framework a run ran, from what it carries: a Bobcat Gate unit's tag ends <c>{project}.{framework}</c>; else the command's

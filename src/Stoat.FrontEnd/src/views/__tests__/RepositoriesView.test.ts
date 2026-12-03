@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import RepositoriesView from '../RepositoriesView.vue'
-import { stepProgress } from '@/lib/repositoryLanes'
+import { statusWords, stepProgress } from '@/lib/repositoryLanes'
 
 /** The lanes as the server derives them; this pins only what the screen does with them. */
 const routerLinkStub = { template: '<a><slot /></a>', props: ['to'] }
@@ -14,7 +14,9 @@ function item(node: string, overrides: Record<string, unknown> = {}) {
   }
 }
 
-const lanes = {
+let lanes: Record<string, unknown>
+
+const busy = () => ({
   lanes: [
     {
       slug: 'JasperFx/stoat', registered: true,
@@ -27,10 +29,11 @@ const lanes = {
     },
   ],
   unplaced: [],
-}
+})
 
 describe('RepositoriesView', () => {
   beforeEach(() => {
+    lanes = busy()
     setActivePinia(createPinia())
     vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(lanes) } as Response))
   })
@@ -58,6 +61,59 @@ describe('RepositoriesView', () => {
 
     await page.find('.bm-lane-more').trigger('click')
     expect(page.findAll('[data-column="waiting"] .bm-lane-item')).toHaveLength(6)
+  })
+
+  it('leaves out an empty section, says registered only where it is true, and draws a lane with nothing as its header (critterstack#55)', async () => {
+    ;(lanes.lanes as unknown[]).push({ slug: 'JasperFx/weasel', registered: false, agents: [], working: [], ready: [], merging: [], waiting: [], done: 2, runs: [] })
+    const page = await render()
+
+    const stoat = page.find('[data-slug="JasperFx/stoat"]')
+    expect(stoat.find('[data-testid="lane-registered"]').exists()).toBe(true)
+    expect(stoat.findAll('[data-column]').map((c) => c.attributes('data-column'))).toEqual(['agents', 'working', 'waiting', 'runs'])
+    expect(stoat.text()).not.toContain('nothing')
+
+    const weasel = page.find('[data-slug="JasperFx/weasel"]')
+    expect(weasel.text()).not.toContain('unregistered')
+    expect(weasel.find('[data-testid="lane-registered"]').exists()).toBe(false)
+    expect(weasel.find('.bm-lane-grid').exists()).toBe(false)
+    expect(weasel.find('.bm-lane-counts').text()).toBe('2 done')
+  })
+
+  it('puts an issue whose PR is open under waiting on merge, linked to the PR, and says why a waiting item waits (critterstack#55)', async () => {
+    const lane = (lanes.lanes as Record<string, unknown>[])[0]!
+    lane.merging = [item('fix', { status: 'pr-open', ready: true, needs: ['merge'], why: 'a PR to review', openPr: { number: 80, url: 'https://github.com/JasperFx/stoat/pull/80' } })]
+    lane.waiting = [item('later', { status: 'unrealized', why: 'waits on fix' })]
+    const page = await render()
+
+    const merging = page.find('[data-column="merging"]')
+    expect(merging.find('h4').text()).toBe('Waiting on merge')
+    expect(merging.find('[data-testid="lane-item-pr"]').text()).toBe('PR #80 open')
+    expect(merging.find('[data-testid="lane-item-pr"]').attributes('href')).toBe('https://github.com/JasperFx/stoat/pull/80')
+
+    const waiting = page.find('[data-column="waiting"]')
+    expect(waiting.find('[data-testid="lane-item-status"]').text()).toBe('no issue yet')
+    expect(waiting.find('[data-testid="lane-item-why"]').text()).toBe('waits on fix')
+  })
+
+  it('tells a lane’s runs apart by framework and tag (critterstack#55)', async () => {
+    const lane = (lanes.lanes as Record<string, unknown>[])[0]!
+    lane.runs = ['net10.0', 'net11.0'].map((framework, i) => ({
+      runId: `r${i}`, suite: 'CoreTests', branch: 'main', verdict: 'passed', passed: 9, failed: 0, startedAt: null, finishedAt: null,
+      framework, tag: `train/gate/core/CoreTests.${framework}`,
+    }))
+    const page = await render()
+
+    const runs = page.findAll('.bm-lane-run')
+    expect(runs.map((r) => r.find('[data-testid="lane-run-framework"]').text())).toEqual(['net10.0', 'net11.0'])
+    expect(runs[1]!.find('[data-testid="lane-run-tag"]').text()).toBe('train/gate/core/CoreTests.net11.0')
+  })
+})
+
+describe('statusWords', () => {
+  it('says "no issue yet" for an issue with none, never unrealized', () => {
+    expect(statusWords({ kind: 'issue', status: 'unrealized' })).toBe('no issue yet')
+    expect(statusWords({ kind: 'issue', status: 'pr-open', openPr: { number: 3, url: 'u' } })).toBe('PR #3 open')
+    expect(statusWords({ kind: 'consume', status: 'waiting' })).toBe('waiting')
   })
 })
 

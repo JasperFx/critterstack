@@ -43,6 +43,12 @@ export interface LaneItem {
   claimSession: string | null
   note: string | null
   steps: LaneStep[] | null
+  /** What a person owes on it: the needs panel's kinds (critterstack#55). */
+  needs?: string[]
+  /** Why it stands where it does, the card's own words: "waits on p0-sdk". */
+  why?: string | null
+  /** Its open pull request, for an item waiting on a merge. */
+  openPr?: { number: number; url: string } | null
 }
 
 export interface LaneRun {
@@ -54,6 +60,10 @@ export interface LaneRun {
   failed: number | null
   startedAt: string | null
   finishedAt: string | null
+  /** The framework it ran, from its unit tag or command (critterstack#50, #55). */
+  framework?: string | null
+  /** Its BOBCAT_RUN_TAG: the node, step or unit it ran for. */
+  tag?: string | null
 }
 
 export interface RepositoryLane {
@@ -62,6 +72,8 @@ export interface RepositoryLane {
   agents: LaneAgent[]
   working: LaneItem[]
   ready: LaneItem[]
+  /** Issues whose PR is open: they wait on a merge, not an agent, so they are not ready (critterstack#55). */
+  merging?: LaneItem[]
   waiting: LaneItem[]
   done: number
   runs: LaneRun[]
@@ -94,6 +106,23 @@ export async function setGateStandIn(slug: string, gate: string, standsIn: boole
     method: standsIn ? 'POST' : 'DELETE',
   })
   return response.ok
+}
+
+/** An item's status in a person's words: an issue no GitHub issue backs yet is "no issue yet", never `unrealized` (critterstack#55). */
+export function statusWords(item: Pick<LaneItem, 'kind' | 'status' | 'openPr'>): string {
+  if (item.status === 'unrealized') return item.kind === 'issue' ? 'no issue yet' : 'nothing to prove it yet'
+  if (item.status === 'pr-open') return item.openPr ? `PR #${item.openPr.number} open` : 'PR open'
+  return item.status
+}
+
+/** The work columns a lane shows: only those with something in them, so "nothing" never fills the page (critterstack#55). */
+export function laneColumns(lane: RepositoryLane): { key: string; title: string; items: LaneItem[] }[] {
+  return [
+    { key: 'working', title: 'Being worked', items: lane.working },
+    { key: 'ready', title: 'Ready', items: lane.ready },
+    { key: 'merging', title: 'Waiting on merge', items: lane.merging ?? [] },
+    { key: 'waiting', title: 'Waiting', items: lane.waiting },
+  ].filter((column) => column.items.length > 0)
 }
 
 /** "2 of 4 steps" — the holder's own word on its progress, never a status. */

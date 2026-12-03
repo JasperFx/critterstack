@@ -141,6 +141,16 @@ health: whether the agent is there is still the session probe's word, on the cla
 The page is read-mostly. It offers **? answer** and **eject** on an ended
 session (a hide in this browser). Everything else stays on the plan page.
 
+## Where each repository stands
+
+The **Repositories** page is one lane per repository: the agents in it, the plans' work attributed to it and what it last
+ran. A lane shows only the sections it has something in: **Being worked**, **Ready** (free for an agent to take, as
+`next_ready_nodes` hands it out), **Waiting on merge** (an issue whose pull request is open, linked to the PR) and
+**Waiting**, each item saying why it stands where it does, as its card does. An issue with no GitHub issue yet reads
+**no issue yet**. A run names its framework and tag, and links to the run. A lane with nothing in any section is its
+header alone, and **registered** marks only a repository that is. A session idle for more than a day and holding
+nothing is left out, as the Agents page folds it, and a lane only it made goes with it.
+
 ## The controls on a card
 
 | Control | What it does | More |

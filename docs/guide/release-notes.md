@@ -171,6 +171,11 @@ session names the framework it ran when its unit tag or command says (`net10.0`)
 contested only while more than one of its sessions is running or active in the last 30 minutes, so two sessions idle for
 days in one checkout no longer mark it.
 
+**The Repositories page says what is free to take** (critterstack#55). **Ready** is what an agent can take; an issue
+whose pull request is open moves to **Waiting on merge**, with the PR. An issue with no GitHub issue yet reads "no issue
+yet", a run names its framework and tag, empty sections are left out, "unregistered" is gone, and a session idle for days
+no longer keeps a lane on the page.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

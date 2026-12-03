@@ -374,7 +374,10 @@ the repository has none. An SVG is served sandboxed, with no scripts allowed, so
 own never runs in critterstack's origin.
 
 `GET /api/repositories/lanes` — one lane per repository: its agents, every plan's items
-attributed to it (being worked, ready, waiting; done counted), and its five most recent runs.
+attributed to it (`working`, `ready`, `merging`, `waiting`; done counted), and its five most recent runs. `ready` is what an
+agent is free to take; an issue whose pull request is open is in `merging`, with the PR as `openPr`, since it waits on a merge.
+Each item carries the node's `needs` and the card's `why`, and each run its `framework` and `tag` when it has them. A session
+idle for more than a day and holding nothing is left out, and so is a lane only such a session made.
 
 Two repository facts are a person's, each with `by` (and `reason`) as a query string or a JSON body,
 relayed over MCP only by a plan's live lead:

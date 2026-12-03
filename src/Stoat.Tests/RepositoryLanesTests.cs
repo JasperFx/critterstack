@@ -162,6 +162,45 @@ public class RepositoryLanesTests
     }
 
     [Fact]
+    public void an_issue_whose_pr_is_open_waits_on_a_merge_and_is_never_offered_as_ready_work()
+    {
+        var gitHub = new GitHubStatusCache();
+        gitHub.Upsert(new GitHubObservation("JasperFx/stoat#74", "issue", "open", "t", [], [],
+            [new ClosingPr(80, "open", false, "success", HeadSha: "aaa", Base: "main")], false, Now));
+
+        var view = RepositoryLanes.For(plans(), ObservationStores.Empty() with { GitHub = gitHub }, repositories(), [], Now);
+
+        var stoat = lane(view, "JasperFx/stoat");
+        stoat.Ready.ShouldNotContain(i => i.Node == "build");
+        var merging = stoat.Merging.ShouldHaveSingleItem();
+        merging.Node.ShouldBe("build");
+        merging.OpenPr!.Number.ShouldBe(80);
+        merging.Needs.ShouldContain("merge");
+    }
+
+    [Fact]
+    public void a_lane_made_only_by_a_session_idle_for_days_goes_with_it()
+    {
+        var stale = session("stale", SessionStates.Idle, "JasperFx/marten", "/code/marten") with { LastActivityAt = Now.AddDays(-3) };
+        var waiting = session("asking", SessionStates.AwaitingInput, "JasperFx/weasel", "/code/weasel") with { LastActivityAt = Now.AddDays(-3) };
+
+        var view = RepositoryLanes.For(plans(), stores([stale, waiting]), repositories(), [], Now);
+
+        view.Lanes.ShouldNotContain(l => l.Slug == "JasperFx/marten");
+        lane(view, "JasperFx/weasel").Agents.Single().SessionId.ShouldBe("asking");
+    }
+
+    [Fact]
+    public void a_lane_run_carries_its_tag()
+    {
+        var tagged = RepositoryLanes.Verdict(Guid.NewGuid(), "CoreTests", "main", true, false, 0, 1, 0, Now, Now,
+            "dotnet test -f net11.0", "train/gate/core/CoreTests.net11.0");
+
+        tagged.Tag.ShouldBe("train/gate/core/CoreTests.net11.0");
+        tagged.Framework.ShouldBe("net11.0");
+    }
+
+    [Fact]
     public void a_lane_shows_its_five_most_recent_runs_and_a_run_no_repository_resolved_for_is_in_none()
     {
         var runs = Enumerable.Range(1, 7).Select(i => run("JasperFx/stoat", $"Run {i}", minutesAgo: i * 10))

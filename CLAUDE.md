@@ -1231,7 +1231,10 @@ the roster or the per-plan agents about status, readiness or claim health. One l
 slug that is registered, owns a plan item, has an agent in it, or ran a suite (case never splits a
 lane). Items split into being worked / ready / waiting, with done only counted. A stopped session
 holding nothing is not a presence, and a live one with no readable remote is listed as unplaced,
-not dropped. Slices and gates name no repository and are in no lane.
+not dropped. Slices and gates name no repository and are in no lane. ⚠️ `Ready` is what an agent may take: an issue that is
+`pr-open` (and nobody holds) is `Merging` with its `OpenPr`, since it waits on a merge (#55). An `AgentRoster.IsQuiet` session (idle,
+holding nothing, quiet past `QuietAfter`, a day; the Agents page's fold) is no presence, so a lane only it made is gone. Items carry
+the node's `Needs` and `StanceWhy` (`Why`), runs their `Framework` and `Tag`; the page draws only non-empty sections.
 
 ### Session journals: session memory at metadata depth
 

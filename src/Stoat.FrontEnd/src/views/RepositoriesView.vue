@@ -4,7 +4,7 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import { externalLink } from '@/lib/nodeLinks'
 import { currentActor } from '@/lib/actor'
-import { loadLanes, setGateStandIn, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
+import { laneColumns, loadLanes, setGateStandIn, statusWords, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
 import { usePlansStore } from '@/stores/plans-store'
 import { formatRelative, useNow } from '@/composables/time'
 
@@ -64,13 +64,14 @@ function expand(slug: string): void {
   expanded.value = new Set([...expanded.value, slug])
 }
 
-/** The lane's three work columns: in hand, next, later. */
+/** The lane's work columns with something in them: in hand, free to take, waiting on a merge, later (critterstack#55). */
 function columnsOf(lane: RepositoryLane): { key: string; title: string; items: LaneItem[] }[] {
-  return [
-    { key: 'working', title: 'Being worked', items: lane.working },
-    { key: 'ready', title: 'Ready', items: lane.ready },
-    { key: 'waiting', title: 'Waiting', items: waitingShown(lane.slug, lane.waiting) },
-  ]
+  return laneColumns(lane).map((column) => column.key === 'waiting' ? { ...column, items: waitingShown(lane.slug, column.items) } : column)
+}
+
+/** How many columns a lane draws: agents and runs only when it has some (critterstack#55). A lane with none is its header alone. */
+function columnCount(lane: RepositoryLane): number {
+  return (lane.agents.length > 0 ? 1 : 0) + columnsOf(lane).length + (lane.runs.length > 0 ? 1 : 0)
 }
 
 function agentName(agent: LaneAgent): string {
@@ -97,7 +98,7 @@ function githubUrl(slug: string): string {
     <section v-for="lane in lanes?.lanes ?? []" :key="lane.slug" class="bm-lane" :data-slug="lane.slug">
       <header class="bm-lane-head">
         <a :href="githubUrl(lane.slug)" target="_blank" rel="noopener" class="bm-lane-slug"><RepoIcon :repository="lane.slug" :size="16" />{{ lane.slug }}</a>
-        <span v-if="!lane.registered" class="bm-lane-unregistered" title="Named by a plan, a session or a run, but never registered">unregistered</span>
+        <span v-if="lane.registered" class="bm-lane-registered" data-testid="lane-registered" title="Registered: its packages, CI, gates and notes are recorded">registered</span>
         <span class="bm-lane-counts">
           <span v-if="lane.working.length">{{ lane.working.length }} in progress</span>
           <span v-if="lane.ready.length">{{ lane.ready.length }} ready</span>
@@ -114,10 +115,9 @@ function githubUrl(slug: string): string {
         </span>
       </div>
 
-      <div class="bm-lane-grid">
-        <div class="bm-lane-col">
+      <div v-if="columnCount(lane) > 0" class="bm-lane-grid" :style="{ '--bm-lane-cols': columnCount(lane) }">
+        <div v-if="lane.agents.length > 0" class="bm-lane-col" data-column="agents">
           <h4>Agents</h4>
-          <p v-if="lane.agents.length === 0" class="bm-lane-none">nobody here</p>
           <router-link
             v-for="agent in lane.agents"
             :key="agent.sessionId"
@@ -140,7 +140,6 @@ function githubUrl(slug: string): string {
 
         <div v-for="column in columnsOf(lane)" :key="column.key" class="bm-lane-col" :data-column="column.key">
           <h4>{{ column.title }}</h4>
-          <p v-if="column.items.length === 0" class="bm-lane-none">nothing</p>
           <div v-for="item in column.items" :key="`${item.plan}/${item.node}`" class="bm-lane-item" :style="{ '--plan-color': item.planColor }">
             <span class="bm-lane-item-head">
               <a v-if="externalLink(item)" :href="externalLink(item)!" target="_blank" rel="noopener" class="bm-lane-kind" :title="item.ref ?? ''">
@@ -152,8 +151,11 @@ function githubUrl(slug: string): string {
               </router-link>
             </span>
             <span class="bm-lane-muted">
-              <span class="bm-lane-plan">{{ item.plan }}</span> · {{ item.status }}
+              <span class="bm-lane-plan">{{ item.plan }}</span> ·
+              <a v-if="item.openPr" :href="item.openPr.url" target="_blank" rel="noopener" data-testid="lane-item-pr">{{ statusWords(item) }}</a>
+              <span v-else data-testid="lane-item-status">{{ statusWords(item) }}</span>
             </span>
+            <span v-if="column.key !== 'working' && item.why" class="bm-lane-why" data-testid="lane-item-why">{{ item.why }}</span>
             <span v-if="item.claimedBy" class="bm-lane-claim" :data-health="item.claimHealth ?? 'unlinked'">
               <span class="bm-state-dot" />
               <router-link v-if="item.claimSession" :to="{ name: 'agent', params: { sessionId: item.claimSession } }">{{ item.claimedBy }}</router-link>
@@ -172,9 +174,8 @@ function githubUrl(slug: string): string {
           </button>
         </div>
 
-        <div class="bm-lane-col">
+        <div v-if="lane.runs.length > 0" class="bm-lane-col" data-column="runs">
           <h4>Recent runs</h4>
-          <p v-if="lane.runs.length === 0" class="bm-lane-none">none observed</p>
           <router-link
             v-for="run in lane.runs"
             :key="run.runId"
@@ -184,6 +185,8 @@ function githubUrl(slug: string): string {
           >
             <span class="bm-state-dot" />
             <span class="bm-lane-run-suite">{{ run.suite }}</span>
+            <span v-if="run.framework" class="bm-lane-run-framework" data-testid="lane-run-framework">{{ run.framework }}</span>
+            <span v-if="run.tag" class="bm-lane-muted bm-lane-run-tag" data-testid="lane-run-tag" :title="`BOBCAT_RUN_TAG ${run.tag}`">{{ run.tag }}</span>
             <span class="bm-lane-muted">
               {{ run.verdict }}<span v-if="run.failed"> ({{ run.failed }} failed)</span> · {{ ago(run.finishedAt ?? run.startedAt) }}
             </span>
@@ -242,7 +245,7 @@ a.bm-lane-slug:hover {
   color: var(--bm-link);
 }
 
-.bm-lane-unregistered {
+.bm-lane-registered {
   font-size: 11px;
   color: var(--stoat-neutral-500);
 }
@@ -265,7 +268,7 @@ a.bm-lane-slug:hover {
 
 .bm-lane-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--bm-lane-cols, 5), minmax(0, 1fr));
 }
 
 @media (max-width: 1100px) {
@@ -299,10 +302,21 @@ a.bm-lane-slug:hover {
   color: var(--stoat-neutral-500);
 }
 
-.bm-lane-none {
-  margin: 0;
+.bm-lane-why {
   font-size: 12px;
-  color: var(--stoat-neutral-600);
+  color: var(--stoat-neutral-400);
+}
+
+.bm-lane-run-framework {
+  font-size: 11px;
+  font-family: var(--bm-mono, monospace);
+  color: var(--stoat-neutral-300);
+}
+
+.bm-lane-run-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bm-lane-muted {

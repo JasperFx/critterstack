@@ -327,6 +327,17 @@ public static class AgentRoster
     /// <summary>How recently an alive session must have done something to count toward a contested tree, when it is not running.</summary>
     public static readonly TimeSpan ContestedWindow = TimeSpan.FromMinutes(30);
 
+    /// <summary>How long an idle session holding nothing may go without doing anything before the pages fold it as quiet (critterstack#50, #55).</summary>
+    public static readonly TimeSpan QuietAfter = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// An idle session holding nothing that has done nothing for <see cref="QuietAfter"/>: folded on the Agents page and left out of the
+    /// repository lanes. Never a session waiting on a prompt (it needs a person), running, or holding a claim.
+    /// </summary>
+    public static bool IsQuiet(AgentSessionView session, DateTimeOffset now)
+        => session.State == SessionStates.Idle && session.Claims.Count == 0
+           && (session.ActiveAt ?? session.LastActivityAt) is { } at && now - at > QuietAfter;
+
     private static IReadOnlyList<TreeOwnershipView> trees(IReadOnlyList<AgentSessionObservation> sessions,
         IReadOnlyDictionary<string, DateTimeOffset?> activeAt, DateTimeOffset now)
         => sessions
