@@ -440,7 +440,10 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   (it draws the canvas). The console's pages (`/runs`, a run, a spec, `/runners/:id`) are Bobcat.Ui's embedded page,
   through its public `UseBobcatUiSpa` in a `MapWhen` branch, reshaped on the way out: Bobcat's dark class removed,
   `public/console-shell.css` (Bobcat's `--bc-*`/`--bm-*` tokens mapped onto CritterWatch's palette, Bobcat's `.bm-topbar`
-  hidden) linked last, and critterstack's bar (`ConsoleShell.Bar`, plain links) first in the body. Its asset files are
+  hidden) linked last, and critterstack's bar (`ConsoleShell.Bar`, plain links) first in the body. The bar carries App.vue's tabs
+  (`ConsoleShellTests` reads App.vue to pin them), ⚑, You and ⓘ (#56), filled in by `/console-bar.js`: a second Vite entry
+  (`src/consoleBar.ts`, fixed name in `vite.config.ts`; the count is `lib/consoleAlert.ts`) calling the SPA's own `buildNeedsHuman` / `alertItems`, actor and about code;
+  its ⚑ links to `/?waiting=open`, which opens `NeedsHumanAlert`'s list. Its asset files are
   served by `UseConsoleAssets` after critterstack's own static files (Vite hashes every name). The SPA keeps the run
   routes by name and leaves for the console's page with a full load (`lib/runConsole.ts`); the dev server proxies
   `/runs`, `/runners` and `/assets` to the host. ⚠️ Bobcat.Ui offers no path base, route subset, shell or theme hook, so

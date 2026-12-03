@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { buildNeedsHuman, type NeedsHumanItem, type RosterSession } from '@/lib/needsHuman'
 import { alertCount, alertItems, alertTone } from '@/lib/personAlerts'
 import { usePlansStore } from '@/stores/plans-store'
@@ -18,6 +19,12 @@ const sessions = ref<RosterSession[]>([])
 const open = ref(false)
 const queueOpen = ref(false)
 const queueStart = ref<string | null>(null)
+
+// The run console's bar links its ⚑ here with ?waiting=open (critterstack#56): the list opens, as a click on this one would.
+const route = useRoute()
+watch(() => route?.query.waiting, (waiting) => {
+  if (waiting === 'open') open.value = true
+}, { immediate: true })
 
 const POLL_MS = 15_000
 let timer: ReturnType<typeof setInterval> | null = null

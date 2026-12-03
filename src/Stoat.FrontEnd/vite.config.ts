@@ -48,6 +48,19 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      // The run console's pages are Bobcat.Ui's own application; critterstack's bar on them (ConsoleShell.Bar) loads this second
+      // entry by a fixed name to fill in the ⚑ count, "You" and About (critterstack#56). Everything else keeps Vite's hashed names.
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        "console-bar": fileURLToPath(new URL("./src/consoleBar.ts", import.meta.url)),
+      },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === "console-bar" ? "console-bar.js" : "assets/[name]-[hash].js"),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

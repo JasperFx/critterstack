@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Shouldly;
 using Stoat.Hosting;
@@ -76,6 +77,32 @@ public class ConsoleShellTests
         html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" title="the agent session that started this run">↩ session sess-123</a>""");
         ConsoleShell.Reshape(Page, "/runs").ShouldNotContain("cs-shell-session");
         html.ShouldContain("""<a class="cs-shell-tab" href="/agents">Agents</a>""");
+    }
+
+    [Fact]
+    public void the_bar_carries_the_spas_tabs_its_waiting_count_you_and_about()
+    {
+        // critterstack#56: moving between Runs and the rest must not look like leaving the app.
+        var html = ConsoleShell.Bar("/runs");
+
+        var spa = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "Stoat.FrontEnd", "src", "App.vue"));
+        var spaTabs = Regex.Matches(spa, """class="bm-tab"[^>]*>([^<]+)</""").Select(m => m.Groups[1].Value).ToArray();
+        var barTabs = Regex.Matches(html, """class="cs-shell-tab[^"]*" href="[^"]*">([^<]+)</a>""").Select(m => m.Groups[1].Value).ToArray();
+        spaTabs.ShouldNotBeEmpty();
+        barTabs.ShouldBe(spaTabs);
+
+        html.ShouldContain("""href="/?waiting=open" data-cs-alert""");
+        html.ShouldContain("data-cs-alert-count");
+        html.ShouldContain("data-cs-actor");
+        html.ShouldContain("data-cs-about");
+        html.ShouldContain($"""<script type="module" src="{ConsoleShell.ConsoleBarScript}"></script>""");
+    }
+
+    private static string repositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "stoat.slnx"))) directory = directory.Parent;
+        return directory?.FullName ?? throw new InvalidOperationException("no stoat.slnx above the test assembly");
     }
 
     [Fact]

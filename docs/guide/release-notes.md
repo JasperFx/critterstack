@@ -176,6 +176,9 @@ whose pull request is open moves to **Waiting on merge**, with the PR. An issue 
 yet", a run names its framework and tag, empty sections are left out, "unregistered" is gone, and a session idle for days
 no longer keeps a lane on the page.
 
+**The run console's pages carry critterstack's whole bar** (critterstack#56): the ⚑ count of what waits on you, counted as
+critterstack's own pages count it, **You** and ⓘ About, beside the same tabs, so going to Runs no longer looks like leaving.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

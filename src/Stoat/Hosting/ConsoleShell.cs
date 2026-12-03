@@ -33,6 +33,12 @@ public static partial class ConsoleShell
     /// <summary>critterstack's stylesheet for the console's pages, from its own front end's <c>public/</c> folder.</summary>
     public const string ThemeStylesheet = "/console-shell.css";
 
+    /// <summary>
+    /// The script that fills in the bar's ⚑ count, "You" and About (critterstack#56): a second entry of critterstack's own front end,
+    /// built under a fixed name, reading what the SPA's top bar reads with the SPA's own code.
+    /// </summary>
+    public const string ConsoleBarScript = "/console-bar.js";
+
     /// <summary>A console page: <c>/runs</c>, a run, a specification, a runner.</summary>
     public static bool IsPage(PathString path) => Pages.Any(x => path.StartsWithSegments(x, StringComparison.OrdinalIgnoreCase));
 
@@ -127,7 +133,13 @@ public static partial class ConsoleShell
             ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" title="the agent session that started this run">↩ session {WebUtility.HtmlEncode(session.Length > 8 ? session[..8] : session)}</a>"""
             : "";
 
-        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav>{back}<a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a></header>""";
+        // The rest of App.vue's bar (critterstack#56): the ⚑ count, "You" and About. They are filled in by ConsoleBarScript, built from the
+        // SPA's own code; without it they stay as drawn here: a link to what waits on you, an empty name, a closed dialog.
+        var alert = """<a class="cs-shell-alert" href="/?waiting=open" data-cs-alert data-tone="clear" title="What waits on you"><span class="cs-shell-alert-icon">⚑</span><span class="cs-shell-alert-count" data-cs-alert-count>·</span></a>""";
+        var actor = """<label class="cs-shell-actor" title="Who your decisions, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">You <input type="text" placeholder="your name" data-cs-actor /></label>""";
+        var about = """<button type="button" class="cs-shell-about" title="About critterstack" aria-label="About critterstack" data-cs-about>ⓘ</button><dialog class="cs-shell-about-dialog" data-cs-about-dialog><h3>About critterstack</h3><div data-cs-about-body></div><button type="button" data-cs-about-close>Close</button></dialog>""";
+
+        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav>{back}{alert}{actor}<a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a>{about}<script type="module" src="{ConsoleBarScript}"></script></header>""";
     }
 
     [GeneratedRegex("""(<html\b[^>]*?)\s+class="dark"(?=[^>]*>)""", RegexOptions.IgnoreCase)]

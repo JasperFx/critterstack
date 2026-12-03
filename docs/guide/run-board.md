@@ -3,7 +3,9 @@
 **critterstack is your run console.** It serves the run board, a page per run and per specification, and the runners
 on <http://localhost:5525>, the address every Bobcat suite publishes to: open **Runs** in critterstack's top bar. These
 pages are Bobcat's own console (the `Bobcat.Ui` package, the same pages `bobcat ui` serves), in critterstack's colours and
-under critterstack's bar. See [The Bobcat UI](https://bobcat.jasperfx.net/bobcat-ui) for what they show.
+under critterstack's bar. See [The Bobcat UI](https://bobcat.jasperfx.net/bobcat-ui) for what they show. The bar is the one on
+critterstack's other pages: the same tabs, the ⚑ count of what waits on you (it opens the list on critterstack's own page),
+**You** and ⓘ About.
 
 You do not need `bobcat ui` as well. Started after critterstack, it sees a console on 5525 and stands aside; started
 before, it holds the port and critterstack says so and does not start. See
