@@ -107,8 +107,9 @@ public static class PlanNeeds
         add(NodeNeeds.Findings, "Decide findings", owing(NodeNeeds.Findings)
             .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
 
+        // The line's own words never say its leverage: the panel's badge does, from Holds (critterstack#47, it said it twice).
         add(NodeNeeds.Person, "Ready for you", owing(NodeNeeds.Person)
-            .Select(x => new PlanNeedItem(x.Unblocks > 0 ? $"{x.Title}: unblocks {x.Unblocks}" : x.Title, x.Id)).ToList());
+            .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
 
         add(NodeNeeds.Publish, "Publish to the real feed", owing(NodeNeeds.Publish)
             .Select(x => new PlanNeedItem($"{x.Title} ({x.Ref}): its rehearsal '{x.RehearsedBy}' is packed", x.Id)).ToList());

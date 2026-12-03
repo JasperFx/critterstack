@@ -65,7 +65,22 @@ public class PlanNeedsTests
 
         needs.Actions.Select(x => (x.Kind, x.Count)).ShouldBe([("partial", 1), ("person", 1), ("bump", 2), ("bind", 1)]);
         needs.Actions.Single(x => x.Kind == "bump").Items[0].Label.ShouldContain("2.97.0 has shipped");
-        needs.Actions.Single(x => x.Kind == "person").Items[0].Label.ShouldContain("unblocks 6");
+        needs.Actions.Single(x => x.Kind == "person").Items[0].Label.ShouldBe("Title of review");
+    }
+
+    [Fact]
+    public void no_need_line_says_its_leverage_in_its_own_words_since_the_badge_says_it()
+    {
+        // critterstack#47: a person's line read "…: unblocks 2  unblocks 2", its text and the panel's badge both saying it.
+        var needs = PlanNeeds.For(
+        [
+            node("review", "open") with { ForPerson = true, Unblocks = 2, Holds = 2 },
+            node("unbound", "unrealized") with { Unblocks = 3, Holds = 3 },
+            node("half", "partial", ready: false) with { Unblocks = 4, Holds = 4 },
+        ])!;
+
+        needs.Actions.SelectMany(x => x.Items).ShouldAllBe(x => !x.Label.Contains("unblocks"));
+        needs.Actions.SelectMany(x => x.Items).Select(x => x.Holds).ShouldAllBe(x => x > 0);
     }
 
     [Fact]
