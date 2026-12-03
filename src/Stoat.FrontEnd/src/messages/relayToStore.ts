@@ -126,6 +126,7 @@ export function relayToStore(message: unknown): void {
       const model = useEventModelStore()
       void model.refresh()
       void model.loadHalves()
+      void model.loadChoices()
       break
     }
     // A tool's warnings were pushed, or one was dismissed or restored. Same shape as the model: a name, and

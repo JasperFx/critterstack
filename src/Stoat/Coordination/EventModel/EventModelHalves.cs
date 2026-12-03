@@ -15,6 +15,17 @@ namespace Stoat.Coordination.EventModel;
 public record EventModelHalf(string Source, string Model, DateTimeOffset PublishedAt, int Slices, bool Merged, string? Stale,
     string? Root = null, string? Repository = null, string? Branch = null);
 
+/// <summary>One model the console holds, as the Event Model page's picker lists it (critterstack#58).</summary>
+/// <param name="Name">The model's stored name. critterstack's own is still <c>Stoat</c> (an identity a store keys on); the page shows it as critterstack.</param>
+/// <param name="Slices">The merged model's slice count.</param>
+/// <param name="Halves">How many producers' halves it is merged from.</param>
+/// <param name="LastPushedAt">The newest push of any of its halves.</param>
+/// <param name="Repositories">The repositories its halves were pushed from, when they said.</param>
+/// <param name="Current">It is the model the bare <c>GET /api/event-model</c> serves: the one pushed last.</param>
+/// <param name="Stale">How many of its halves are flagged stale.</param>
+public record EventModelChoice(string Name, int Slices, int Halves, DateTimeOffset LastPushedAt, IReadOnlyList<string> Repositories,
+    bool Current, int Stale);
+
 /// <summary>
 /// critterstack's layer over the composed console's Event Model store: every producer's half, which model it names,
 /// when it was pushed and from where, and whether it looks stale. The store and the push are Bobcat.Ui's
@@ -39,17 +50,44 @@ public static class EventModelHalves
     [WolverineGet("/api/event-model/halves")]
     public static IReadOnlyList<EventModelHalf> Get([NotBody] EventModelStore store, [NotBody] IRepositoryIdentity identity,
         [NotBody] IConfiguration configuration)
-        => For(store.Models(), store.Name,
-            configuration.GetValue<double?>(StaleAfterSetting) is { } days ? TimeSpan.FromDays(days) : DefaultStaleAfter,
-            identity.SlugFor);
+        => For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere);
+
+    /// <summary>Every model the console holds, for the page's picker (critterstack#58): newest push first.</summary>
+    [WolverineGet("/api/event-model/models")]
+    public static IReadOnlyList<EventModelChoice> GetModels([NotBody] EventModelStore store, [NotBody] IRepositoryIdentity identity,
+        [NotBody] IConfiguration configuration)
+        => Choices(store.Models(), store.Name, For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere));
+
+    /// <summary>The models, each with its slices, its halves, its newest push, where its halves came from and how many are stale.</summary>
+    public static IReadOnlyList<EventModelChoice> Choices(IReadOnlyList<EventModelSummary> models, string? current, IReadOnlyList<EventModelHalf> halves)
+        => models.Select(model =>
+            {
+                var own = halves.Where(x => x.Model == model.Name).ToList();
+                return new EventModelChoice(model.Name, model.Slices, model.Sources.Count,
+                    model.Sources.Count == 0 ? DateTimeOffset.MinValue : model.Sources.Max(x => x.PushedAt),
+                    own.Select(x => x.Repository).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                    string.Equals(model.Name, current, StringComparison.Ordinal), own.Count(x => x.Stale is not null));
+            })
+            .OrderByDescending(x => x.LastPushedAt)
+            .ToList();
 
     /// <summary>
-    /// The halves of <paramref name="models"/>, judged against the newest half of each: older than
-    /// <paramref name="staleAfter"/> behind it, or pushed from another repository or checkout. Only halves of the model
-    /// the bare read serves (<paramref name="current"/>) are merged, and only those are judged.
+    /// Whether a half's checkout is still on this machine. Only a rooted path is asked: a half pushed from another machine names
+    /// a path this one cannot judge, and a root that is not rooted is no path at all.
+    /// </summary>
+    public static bool RootIsHere(string root) => !Path.IsPathRooted(root) || Directory.Exists(root);
+
+    private static TimeSpan staleAfterOf(IConfiguration configuration)
+        => configuration.GetValue<double?>(StaleAfterSetting) is { } days ? TimeSpan.FromDays(days) : DefaultStaleAfter;
+
+    /// <summary>
+    /// The halves of <paramref name="models"/>, each judged against the newest half of its own model: older than
+    /// <paramref name="staleAfter"/> behind it, pushed from another repository or checkout, or (with <paramref name="rootIsHere"/>)
+    /// pushed from a checkout no longer on this machine (critterstack#58: a temp folder, a deleted worktree). Only halves of the
+    /// model the bare read serves (<paramref name="current"/>) are <c>Merged</c>; every model is judged, since the page shows any.
     /// </summary>
     public static IReadOnlyList<EventModelHalf> For(IReadOnlyList<EventModelSummary> models, string? current, TimeSpan staleAfter,
-        Func<string, string?>? repositoryOf = null)
+        Func<string, string?>? repositoryOf = null, Func<string, bool>? rootIsHere = null)
     {
         var halves = new List<EventModelHalf>();
 
@@ -66,8 +104,9 @@ public static class EventModelHalves
                 var behind = newest is null ? TimeSpan.Zero : newest.PushedAt - source.PushedAt;
 
                 var reasons = new List<string>();
-                if (merged && behind > staleAfter) reasons.Add($"last pushed {wholeDays(behind)} before the newest half of {model.Name}");
-                if (merged && !ReferenceEquals(source, newest) && elsewhere(from, newestFrom) is { } where) reasons.Add(where);
+                if (behind > staleAfter) reasons.Add($"last pushed {wholeDays(behind)} before the newest half of {model.Name}");
+                if (!ReferenceEquals(source, newest) && elsewhere(from, newestFrom) is { } where) reasons.Add(where);
+                if (from?.Root is { } root && rootIsHere is not null && !rootIsHere(root)) reasons.Add($"pushed from {root}, which is no longer on this machine");
 
                 halves.Add(new EventModelHalf(source.Source, model.Name, source.PushedAt, source.Slices, merged,
                     reasons.Count == 0 ? null : string.Join(", and ", reasons),

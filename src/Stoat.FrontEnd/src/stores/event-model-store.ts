@@ -8,7 +8,8 @@ import type {
 } from '@jasperfx/event-model-vue'
 import { foldRows, type ScenarioState } from '@/stores/runs-store'
 import { fetchModelWarnings, NO_WARNINGS, type ModelWarnings } from '@/lib/modelWarnings'
-import { fetchHalves, type EventModelHalf } from '@/lib/modelHalves'
+import { fetchHalves, removeHalf, type EventModelHalf } from '@/lib/modelHalves'
+import { fetchModelChoices, type ModelChoice } from '@/lib/modelChoices'
 
 /**
  * The design-time Event Model (issue #108), read from GET /api/event-model — the descriptor a
@@ -22,10 +23,17 @@ export const useEventModelStore = defineStore('event-model', () => {
   /** 'idle' until the first load; 'absent' is a clean 404 — nothing published, not an error. */
   const status = ref<'idle' | 'loading' | 'loaded' | 'absent' | 'error'>('idle')
 
+  /** The model a person picked (critterstack#58), or null for the one the server serves bare: the model pushed last. */
+  const chosen = ref<string | null>(null)
+
+  function modelUrl(): string {
+    return chosen.value ? `/api/event-model?name=${encodeURIComponent(chosen.value)}` : '/api/event-model'
+  }
+
   async function load(fetchImpl: typeof fetch = fetch) {
     status.value = 'loading'
     try {
-      const response = await fetchImpl('/api/event-model')
+      const response = await fetchImpl(modelUrl())
       if (response.status === 404) {
         descriptor.value = null
         status.value = 'absent'
@@ -53,7 +61,7 @@ export const useEventModelStore = defineStore('event-model', () => {
    */
   async function refresh(fetchImpl: typeof fetch = fetch) {
     try {
-      const response = await fetchImpl('/api/event-model')
+      const response = await fetchImpl(modelUrl())
       if (response.status === 404) {
         descriptor.value = null
         status.value = 'absent'
@@ -88,7 +96,45 @@ export const useEventModelStore = defineStore('event-model', () => {
     if (read) halves.value = read
   }
 
-  return { descriptor, status, load, refresh, slices, warnings, loadWarnings, halves, loadHalves }
+  /** Every model the console holds, for the picker. */
+  const choices = ref<ModelChoice[]>([])
+
+  async function loadChoices(fetchImpl: typeof fetch = fetch) {
+    const read = await fetchModelChoices(fetchImpl)
+    if (read) choices.value = read
+  }
+
+  /** Show another model: null goes back to the one the server serves bare. */
+  async function choose(name: string | null, fetchImpl: typeof fetch = fetch) {
+    chosen.value = name
+    await load(fetchImpl)
+  }
+
+  /** The halves of the model on screen, and only those (critterstack#58: the count was every model's). */
+  const shownHalves = computed(() => {
+    const name = descriptor.value?.name ?? chosen.value
+    return name ? halves.value.filter((half) => half.model === name) : halves.value.filter((half) => half.merged)
+  })
+
+  /**
+   * A person forgets a whole model: every half of it is taken out, as one half is (critterstack#58). A producer that pushes
+   * again brings its half back. Answers the halves that would not go.
+   */
+  async function forget(name: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+    const failed: string[] = []
+    for (const half of halves.value.filter((x) => x.model === name)) {
+      const sent = await removeHalf(half, fetchImpl)
+      if (!sent.ok) failed.push(`${half.source}: ${sent.reason}`)
+    }
+    if (chosen.value === name) chosen.value = null
+    await Promise.all([load(fetchImpl), loadHalves(fetchImpl), loadChoices(fetchImpl)])
+    return failed
+  }
+
+  return {
+    descriptor, status, load, refresh, slices, warnings, loadWarnings, halves, loadHalves,
+    chosen, choose, choices, loadChoices, shownHalves, forget,
+  }
 })
 
 /**

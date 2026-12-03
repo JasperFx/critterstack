@@ -34,7 +34,8 @@ import SpecificationPreview from '@/components/SpecificationPreview.vue'
 import { bodyOf, ruleOf, type SpecificationBody } from '@/lib/specificationBody'
 import ModelWarningItem from '@/components/ModelWarningItem.vue'
 import { bySlice, forSlice, open as openWarnings, toolLabel } from '@/lib/modelWarnings'
-import { halfLabel, halfOrigin, removeHalf, staleBanner, staleHalves, type EventModelHalf } from '@/lib/modelHalves'
+import { halfLabel, halfOrigin, removeHalf, staleBanner, type EventModelHalf } from '@/lib/modelHalves'
+import { displayModelName, groupChoices, runSpeaksFor } from '@/lib/modelChoices'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { specHref } from '@/lib/specLinks'
 
@@ -51,15 +52,52 @@ function queryString(name: string): string | null {
 }
 
 onMounted(() => {
-  if (model.status === 'idle') void model.load()
+  // `?model=` names the model a link or the picker chose (critterstack#58); else the one the server serves bare.
+  const named = queryString('model')
+  if (named !== model.chosen) void model.choose(named)
+  else if (model.status === 'idle') void model.load()
   void model.loadWarnings()
   void model.loadHalves()
+  void model.loadChoices()
 })
+
+// ---------------------------------------------------------------- the model picker (critterstack#58)
+
+const pickerGroups = computed(() => groupChoices(model.choices))
+
+function halvesWord(count: number): string {
+  return `${count} ${count === 1 ? 'half' : 'halves'}`
+}
+
+async function pickModel(name: string) {
+  selectedRunId.value = null
+  drilled.value = null
+  await router.replace({ query: { ...route.query, model: name, run: undefined, spec: undefined, slice: undefined } })
+  await model.choose(name)
+}
+
+async function forgetModel() {
+  const name = model.descriptor?.name
+  if (!name) return
+  try {
+    await ElMessageBox.confirm(
+      `Every half of ${displayModelName(name)} (${halvesWord(model.shownHalves.length)}) is taken out, and the model leaves this list. A producer that pushes again brings its half back.`,
+      'Forget this model?',
+      { confirmButtonText: 'Forget it', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
+    )
+  } catch {
+    return
+  }
+  const failed = await model.forget(name)
+  if (failed.length > 0) ElMessage.error(`Not every half went: ${failed.join('; ')}`)
+  showHalves.value = false
+  await router.replace({ query: { ...route.query, model: undefined } })
+}
 
 // ---------------------------------------------------------------- the producers' halves
 
 const showHalves = ref(false)
-const banner = computed(() => staleBanner(staleHalves(model.halves)))
+const banner = computed(() => staleBanner(model.shownHalves.filter((half) => half.stale !== null)))
 
 async function dropHalf(half: EventModelHalf) {
   try {
@@ -99,8 +137,12 @@ function openSliceNamed(name: string) {
 // A link from a run names it with `?run=`, so the canvas is coloured from the run the
 // reader came from rather than whichever happens to be newest.
 const selectedRunId = ref<string | null>(queryString('run'))
+// Only runs that are evidence for the model on screen: one of their scenarios is a specification it binds (critterstack#58).
+const boundIdentities = computed(() => new Set(model.slices.flatMap((slice) => (slice.specifications ?? []).map((spec) => spec.identity))))
 const runChoices = computed<RunState[]>(() =>
-  [...runs.allRuns].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
+  [...runs.allRuns]
+    .filter((run) => runSpeaksFor(run.scenarios, boundIdentities.value))
+    .sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''))
 )
 const evidenceRun = computed<RunState | undefined>(() =>
   selectedRunId.value ? runs.runById(selectedRunId.value) : runChoices.value[0]
@@ -285,7 +327,33 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <div class="bm-em-header">
-      <h2>Event Model<span v-if="model.descriptor"> — {{ model.descriptor.name }}</span></h2>
+      <h2>Event Model<span v-if="model.descriptor" data-testid="model-name"> — {{ displayModelName(model.descriptor.name) }}</span></h2>
+      <!-- Which model: grouped by the repository its halves came from, each with its slices, halves and last push (critterstack#58). -->
+      <el-select
+        v-if="model.choices.length > 1"
+        :model-value="model.descriptor?.name ?? null"
+        placeholder="model"
+        size="small"
+        filterable
+        class="bm-em-model-select"
+        data-testid="model-picker"
+        @update:model-value="(v: string) => void pickModel(v)"
+      >
+        <el-option-group v-for="group in pickerGroups" :key="group.label" :label="group.label">
+          <el-option
+            v-for="choice in group.models"
+            :key="`${group.label}/${choice.name}`"
+            :value="choice.name"
+            :label="displayModelName(choice.name)"
+          >
+            <span>{{ displayModelName(choice.name) }}</span>
+            <span class="bm-em-model-facts">
+              {{ choice.slices }} slice{{ choice.slices === 1 ? '' : 's' }} · {{ halvesWord(choice.halves) }} · {{ new Date(choice.lastPushedAt).toLocaleString() }}<template v-if="choice.stale > 0"> · {{ choice.stale }} stale</template>
+            </span>
+          </el-option>
+        </el-option-group>
+      </el-select>
+      <!-- Which run's evidence colours it: only this model's runs. -->
       <el-select
         v-if="runChoices.length > 0"
         :model-value="evidenceRun?.runId ?? null"
@@ -304,14 +372,14 @@ onBeforeUnmount(() => {
       </el-select>
       <!-- the producers' halves this model is merged from. -->
       <el-button
-        v-if="model.halves.length > 0"
+        v-if="model.shownHalves.length > 0"
         size="small"
         :type="banner ? 'warning' : 'default'"
         plain
         data-testid="open-halves"
         @click="showHalves = true"
       >
-        {{ model.halves.length }} half{{ model.halves.length === 1 ? '' : 'ves' }}
+        {{ halvesWord(model.shownHalves.length) }}
       </el-button>
       <!-- what the scaffold and the import could not decide, to work through and clear. -->
       <el-button
@@ -460,13 +528,13 @@ onBeforeUnmount(() => {
         Each producer pushes its own half (the host's <code>event-model</code> export, each spec assembly's run), and the
         halves naming the same model are merged. A half not pushed for a week while another half was is flagged, and so is
         one pushed from another repository or checkout than the newest half, when the producers say where they pushed
-        from. It is never dropped on its own: removing one is your call, and its producer's next push brings it back.
+        from, and one pushed from a checkout no longer on this machine (a temporary folder, a deleted worktree). It is never
+        dropped on its own: removing one is your call, and its producer's next push brings it back.
       </p>
-      <div v-for="half in model.halves" :key="`${half.model}/${half.source}`" class="bm-em-half" :class="{ 'is-stale': half.stale, 'is-unmerged': !half.merged }" data-testid="model-half">
+      <div v-for="half in model.shownHalves" :key="`${half.model}/${half.source}`" class="bm-em-half" :class="{ 'is-stale': half.stale }" data-testid="model-half">
         <div class="bm-em-half-head">
           <strong>{{ halfLabel(half) }}</strong>
-          <el-tag v-if="!half.merged" size="small" type="info">model {{ half.model }}, not shown</el-tag>
-          <el-tag v-else-if="half.stale" size="small" type="warning">stale?</el-tag>
+          <el-tag v-if="half.stale" size="small" type="warning">stale?</el-tag>
           <span class="bm-mw-spacer" />
           <el-button size="small" text data-testid="remove-half" @click="dropHalf(half)">remove</el-button>
         </div>
@@ -476,6 +544,10 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="half.stale" class="bm-em-half-stale">{{ half.stale }}</div>
       </div>
+      <!-- A model nothing pushes any more (a sample, a deleted worktree's): a person takes all of it out at once. -->
+      <el-button v-if="model.descriptor" size="small" type="danger" plain class="bm-em-forget" data-testid="forget-model" @click="forgetModel">
+        Forget {{ displayModelName(model.descriptor.name) }}
+      </el-button>
     </el-drawer>
 
     <el-drawer v-model="showWarnings" title="What the tools could not decide" size="40%" data-testid="warnings-drawer">
@@ -574,6 +646,20 @@ onBeforeUnmount(() => {
 
 .bm-em-run-select {
   width: 320px;
+}
+
+.bm-em-model-select {
+  width: 240px;
+}
+
+.bm-em-model-facts {
+  margin-left: 10px;
+  font-size: 11px;
+  color: var(--stoat-neutral-500);
+}
+
+.bm-em-forget {
+  margin-top: 16px;
 }
 
 .bm-em-hint {

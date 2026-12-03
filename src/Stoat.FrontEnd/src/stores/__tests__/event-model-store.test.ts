@@ -144,3 +144,33 @@ describe('undeclaredTouches', () => {
     expect(undeclaredTouches(descriptor().slices![0]!, undefined)).toEqual([])
   })
 })
+
+describe('choosing and forgetting a model (critterstack#58)', () => {
+  it('reads the chosen model by name, and forgets a model by taking out every half of it', async () => {
+    setActivePinia(createPinia())
+    const store = useEventModelStore()
+    const asked: string[] = []
+    const fetchImpl = ((url: string, init?: { method?: string }) => {
+      asked.push(`${init?.method ?? 'GET'} ${url}`)
+      const body = url === '/api/event-model/halves'
+        ? [{ source: 'Sample-Specs', model: 'Sample', publishedAt: '2026-12-01T00:00:00Z', slices: 1, merged: false, stale: null },
+           { source: 'default', model: 'Sample', publishedAt: '2026-12-01T00:00:00Z', slices: 1, merged: false, stale: null }]
+        : url === '/api/event-model/models' ? [] : { name: 'Sample', slices: [] }
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as Response)
+    }) as unknown as typeof fetch
+
+    await store.choose('Sample', fetchImpl)
+    expect(asked).toEqual(['GET /api/event-model?name=Sample'])
+
+    await store.loadHalves(fetchImpl)
+    asked.length = 0
+    expect(await store.forget('Sample', fetchImpl)).toEqual([])
+
+    expect(asked.filter((x) => x.startsWith('DELETE'))).toEqual([
+      'DELETE /api/event-model/Sample-Specs?name=Sample',
+      'DELETE /api/event-model/default?name=Sample',
+    ])
+    expect(store.chosen).toBeNull()
+    expect(asked).toContain('GET /api/event-model')
+  })
+})

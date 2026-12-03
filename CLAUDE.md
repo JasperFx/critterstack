@@ -422,7 +422,7 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   type, critterstack's keeps its `StoatEvent`s in order. Never call `UseBobcatUiSpa()` at the root (below).
 - **Its stores are public, and critterstack layers on them**: `MonitorRunRegistry` (gates, `LocalRunsClient`, the run MCP
   tools, live progress, failing tests), `EventModelStore` (`EventModelHalves`: `GET /api/event-model/halves`, judged
-  over `Models()`), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
+  over `Models()`; `GET /api/event-model/models`, the page's model picker, #58), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
   (`Coordination/EventModel/ModelWarnings.cs`), the halves. Do not reach into Bobcat.Ui's internals: a missing member
   is a Bobcat issue.
 - **Theory rows and acceptance counts are the projection's** since Bobcat.Ui 1.2.4 (bobcat#878):
@@ -1600,7 +1600,10 @@ its model is flagged, with a banner. ⚠️ A FLAG, never a drop (`a_stale_half_
 pushed far less often than the spec halves. A merged half from another repository than the newest half, or another root
 of the same one (`repository` resolved from `root` through `IRepositoryIdentity` when only the root came), is flagged in
 the same `Stale` reason. ⚠️ Judged only on what BOTH pushes said: a half naming no provenance, or a newest half naming
-none, is never flagged by it. Each half carries its own slice count (`EventModelSourceSummary.Slices`), and a person removes
+none, is never flagged by it. Every model's halves are judged within their own model (the page picks any model, #58), and a
+half whose rooted `root` is gone from this machine is flagged (`EventModelHalves.RootIsHere`); `Merged` still means the model the
+bare read serves. The page shows `Stoat` as critterstack (`lib/modelChoices.ts`), counts `shownHalves` only, and **Forget** removes
+every half of a model through the same DELETE. Each half carries its own slice count (`EventModelSourceSummary.Slices`), and a person removes
 one through Bobcat.Ui's `DELETE /api/event-model/{source}?name={model}` (the drawer sends the model: one source may push
 halves of several models); its next push brings it back.
 

@@ -10,6 +10,14 @@ pushes by default. critterstack composes Bobcat's run console, so there is no se
 adds what only critterstack has: the tools' [warnings](#what-the-tools-could-not-decide), the producers'
 [halves](#the-halves-and-a-stale-one), and the slice a plan card's ⚠ badge opens.
 
+## Choosing a model
+
+The console keeps every model pushed to it, and the page shows one. The **model** picker beside the title lists them by the
+repository their halves came from, each with its slice count, its halves and when it was last pushed; the page opens on
+the model pushed last, and `?model=` names one in a link. critterstack's own model is stored under its earlier name,
+`Stoat`, and shown as critterstack. The **run** picker beside it colours the canvas from one run's evidence, and lists
+only runs of the model on screen: runs that ran a specification the model binds.
+
 ## Where the model comes from
 
 Nobody draws it by hand in critterstack. The model is **assembled from producers that each see part of the
@@ -60,7 +68,7 @@ Each producer pushes its own **half** of the model, and every half naming the sa
 canvas. A half stays until its producer pushes it again, so an old build's half (a renamed spec assembly, a host
 export from last month) can keep merging into today's model.
 
-**N halves** on the canvas lists them: the source, the model it names, when it was last pushed, from where, and how
+**N halves** on the canvas lists the shown model's halves: the source, when it was last pushed, from where, and how
 many slices it carries. A half not pushed for a week while another half of the same model was is flagged, and a
 banner names it. The threshold is `CritterStack:EventModelStaleAfterDays` (default 7).
 
@@ -68,7 +76,9 @@ A half is also flagged when it was pushed from **another repository or checkout*
 clone, or a worktree nobody builds any more. That needs the producer to say where it pushed from, with the
 optional `root`, `repository` and `branch` query parameters on the push
 (`PUT /api/event-model/{source}?root=/code/wallets&branch=main`). critterstack works out the repository from the
-checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way.
+checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way. And a
+half is flagged when the checkout it was pushed from is **no longer on this machine**: a temporary folder, a deleted
+worktree.
 
 A half is replaced only by its own producer's next push, and the application's own export is the source `default`. A board
 import pushed with `--url` is its own source, `import` (`--source` renames it), so it sits beside the application's half
@@ -77,7 +87,11 @@ of each, and a re-import replaces only the import's half.
 
 A flagged half is **still merged**. A host export is often pushed far less often than the spec halves and is
 still the most authoritative half there is, so dropping a half is never automatic. **Remove** takes one out
-(`DELETE /api/event-model/{source}?name={model}`), and its producer's next push brings it back.
+(`DELETE /api/event-model/{source}?name={model}`), and its producer's next push brings it back. **Forget** takes out a whole
+model, every half of it, for a model nothing pushes any more, such as a sample a test suite pushed.
+
+An empty stream lane still takes a full band on the canvas: the renderer draws it, and a thinner empty lane is the
+renderer's to do.
 
 ## Importing a board
 

@@ -303,4 +303,21 @@ describe('EventModelPage — viewport in the URL (#296)', () => {
     expect(wrapper.find('[data-testid="event-model-crumbs"]').exists()).toBe(false)
     expect(wrapper.find('.em-zoom-level').text()).toBe('100%')
   })
+
+  it('names the shown model, critterstack for its own, and counts only that model’s halves (critterstack#58)', async () => {
+    seedStores()
+    const model = useEventModelStore()
+    model.descriptor = { ...descriptor(), name: 'Stoat' }
+    const half = (source: string, name: string) => ({ source, model: name, publishedAt: '2026-12-01T00:00:00Z', slices: 1, merged: name === 'Stoat', stale: null })
+    model.halves = [half('default', 'Stoat'), half('Stoat-Specs', 'Stoat'), half('Wallets-Specs', 'Wallets')]
+    vi.spyOn(model, 'loadHalves').mockResolvedValue()
+    vi.spyOn(model, 'loadChoices').mockResolvedValue()
+    vi.spyOn(model, 'loadWarnings').mockResolvedValue()
+
+    const wrapper = await mountPage()
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="model-name"]').text()).toBe('— critterstack')
+    expect(wrapper.find('[data-testid="open-halves"]').text()).toBe('2 halves')
+  })
 })

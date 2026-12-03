@@ -67,7 +67,8 @@ Bobcat's publisher, its runners and the `bobcat` CLI rely on their shapes.
 
 | Route | |
 |---|---|
-| `GET /api/event-model/halves` | Each producer's half of each model: when it was pushed, from where, how many slices it carries, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model, or pushed from another repository or checkout). A flag, never a drop. |
+| `GET /api/event-model/halves` | Each producer's half of each model: when it was pushed, from where, how many slices it carries, and whether it is flagged stale (more than `CritterStack:EventModelStaleAfterDays`, default 7, older than the newest half of its model, pushed from another repository or checkout, or from a checkout no longer on this machine). A flag, never a drop. |
+| `GET /api/event-model/models` | Every model held, newest push first: its slice count, how many halves, its newest push, the repositories its halves came from, whether it is the one a bare read serves, and how many halves are stale. The Event Model page's picker. |
 | `PUT /api/event-model-warnings[/{source}]` | What `wolverine scaffold --json` or `critterstack import-event-model --json` could not decide; `critterstack warnings push` sends it. A push replaces its source's warnings. `GET` reads them all. |
 | `POST /api/event-model-warnings/dismissals` · `DELETE …/dismissals/{key}` | A person's dismissal of one warning, and taking it back. A push that no longer reports the warning drops its dismissal. |
 | `GET /api/about` | The version, and where the docs and release notes are. See [Version](/reference/rest-api#version). |

@@ -95,17 +95,58 @@ public class EventModelHalvesTests : IDisposable
     }
 
     [Fact]
-    public void a_half_naming_another_model_is_listed_unmerged_and_never_judged_stale()
+    public void a_half_naming_another_model_is_listed_unmerged_and_judged_within_its_own_model()
     {
+        // critterstack#58: the page picks any model, so each is judged against its own newest half, never another model's.
         var halves = EventModelHalves.For([
             model("Wallets", half("Wallets-Specs", Monday.AddDays(30))),
             model("Shop", half("default", Monday), half("Shop-Specs", Monday.AddDays(20), "/code/shop", "JasperFx/shop"))], "Wallets", Week);
 
         var shop = halves.Where(x => x.Model == "Shop").ToList();
         shop.Count.ShouldBe(2);
-        shop.ShouldAllBe(x => !x.Merged && x.Stale == null);
+        shop.ShouldAllBe(x => !x.Merged);
+        shop.Single(x => x.Source == "default").Stale.ShouldBe("last pushed 20 days before the newest half of Shop");
+        shop.Single(x => x.Source == "Shop-Specs").Stale.ShouldBeNull();
         halves.Single(x => x.Model == "Wallets").Merged.ShouldBeTrue();
     }
+
+    [Fact]
+    public void a_half_pushed_from_a_checkout_no_longer_on_this_machine_is_flagged_and_still_merged()
+    {
+        var halves = EventModelHalves.For([model("Wallets",
+            half("Wallets-Specs", Monday, "/tmp/wallets-scratch"),
+            half("host", Monday))], "Wallets", Week, rootIsHere: root => root == "/code/wallets");
+
+        var gone = halves.Single(x => x.Source == "Wallets-Specs");
+        gone.Stale!.ShouldContain("pushed from /tmp/wallets-scratch, which is no longer on this machine");
+        gone.Merged.ShouldBeTrue();
+        halves.Single(x => x.Source == "host").Stale.ShouldBeNull();
+    }
+
+    [Fact]
+    public void the_picker_lists_every_model_with_its_slices_halves_newest_push_and_where_it_came_from()
+    {
+        var models = new[]
+        {
+            model("Wallets", half("Wallets-Specs", Monday.AddDays(3), "/code/wallets", "JasperFx/wallets"), half("default", Monday)),
+            model("Stoat", half("Stoat-Specs", Monday.AddDays(5), "/code/critterstack", "JasperFx/critterstack")),
+        };
+
+        var choices = EventModelHalves.Choices(models, "Stoat", EventModelHalves.For(models, "Stoat", Week));
+
+        choices.Select(x => x.Name).ShouldBe(["Stoat", "Wallets"]);
+        var wallets = choices.Single(x => x.Name == "Wallets");
+        wallets.Halves.ShouldBe(2);
+        wallets.Slices.ShouldBe(2);
+        wallets.LastPushedAt.ShouldBe(Monday.AddDays(3));
+        wallets.Repositories.ShouldBe(["JasperFx/wallets"]);
+        wallets.Current.ShouldBeFalse();
+        choices.Single(x => x.Name == "Stoat").Current.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void a_root_on_another_machine_or_no_path_at_all_is_never_judged_gone()
+        => EventModelHalves.RootIsHere("not-a-rooted-path").ShouldBeTrue();
 
     [Fact]
     public void halves_list_newest_first()

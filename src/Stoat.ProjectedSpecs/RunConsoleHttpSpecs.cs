@@ -27,6 +27,7 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
     [InlineData("/api/build-status")]
     [InlineData("/api/agent/runs")]
     [InlineData("/api/event-model/halves")]
+    [InlineData("/api/event-model/models")]
     [InlineData("/api/event-model-warnings")]
     public async Task Every_console_route_and_critterstacks_own_are_served_by_the_one_host(string route)
     {

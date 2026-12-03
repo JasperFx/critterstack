@@ -187,6 +187,12 @@ nothing in it, it says what a memory is and how agents record one. The memory to
 `note` that YAML cut short at a ` #`, where it reads a comment, as it already did for a brief: quote the title. A parse
 error names the node it is in, and says to quote a value with `: ` in it or write it as a `|` block.
 
+**The Event Model page picks a model** (critterstack#58). A model picker, by repository with each model's slices, halves
+and last push, reaches every model the console holds (`GET /api/event-model/models`, `?model=` in a link); the run picker
+lists only that model's runs. The halves button counts the shown model's halves, and says "halves". critterstack's own
+model reads as critterstack. A half pushed from a checkout no longer on this machine is flagged stale, every model's halves are
+judged within their model, and **Forget** takes out a whole model.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
