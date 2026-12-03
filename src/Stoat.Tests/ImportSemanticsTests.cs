@@ -299,4 +299,77 @@ public class ImportSemanticsTests : IAsyncLifetime
             Directory.Delete(plansPath, recursive: true);
         }
     }
+
+    // ------------------------------------------------------------------- critterstack#35
+
+    private const string DocWithPr =
+        """
+        schema: 1
+        plan: landing
+        repos:
+          bobcat: JasperFx/bobcat
+        nodes:
+          - id: fix
+            kind: pr
+            repo: bobcat
+            pr: 12
+        """;
+
+    [Fact]
+    public async Task a_reimport_that_leaves_merge_out_never_undoes_a_persons_merge_on_green()
+    {
+        (await send(new ImportPlan("landing", DocWithPr, "jeremy"))).Succeeded.ShouldBeTrue();
+        (await send(new SetNodeMergePolicy("landing", "fix", "merge-on-green", "jeremy"))).Succeeded.ShouldBeTrue();
+
+        // The same source document, with an unrelated node added: the person's decision stands.
+        var grown = DocWithPr + "\n  - id: more\n    kind: test-run-gate\n";
+        var result = await send(new ImportPlan("landing", grown, "jeremy"));
+
+        result.Succeeded.ShouldBeTrue();
+        result.EventsAppended.ShouldBe(1);
+        result.Warnings.ShouldHaveSingleItem().ShouldContain("node 'fix': kept merge: merge-on-green");
+        (await load("landing"))!.Document!.Nodes.Single(x => x.Id == "fix").Merge.ShouldBe(MergePolicy.MergeOnGreen);
+
+        // From an agent too: passing back what a person set is no move to merge-on-green.
+        (await send(new ImportPlan("landing", grown, "agent-a", FromAgent: true))).EventsAppended.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task a_merge_policy_the_document_states_still_changes_the_node()
+    {
+        (await send(new ImportPlan("landing", DocWithPr, "jeremy"))).Succeeded.ShouldBeTrue();
+        (await send(new SetNodeMergePolicy("landing", "fix", "merge-on-green", "jeremy"))).Succeeded.ShouldBeTrue();
+
+        var stated = DocWithPr.Replace("    pr: 12", "    pr: 12\n    merge: manual-review");
+        var result = await send(new ImportPlan("landing", stated, "jeremy"));
+
+        result.EventsAppended.ShouldBe(1);
+        result.Warnings.ShouldBeEmpty();
+        (await load("landing"))!.Document!.Nodes.Single(x => x.Id == "fix").Merge.ShouldBe(MergePolicy.ManualReview);
+    }
+
+    [Fact]
+    public async Task an_agents_document_stating_merge_on_green_is_still_refused()
+    {
+        (await send(new ImportPlan("landing", DocWithPr, "jeremy"))).Succeeded.ShouldBeTrue();
+
+        var stated = DocWithPr.Replace("    pr: 12", "    pr: 12\n    merge: merge-on-green");
+        var result = await send(new ImportPlan("landing", stated, "agent-a", FromAgent: true));
+
+        result.Succeeded.ShouldBeFalse();
+        result.Errors.ShouldHaveSingleItem().ShouldContain("only a person can set merge-on-green");
+    }
+
+    [Fact]
+    public async Task an_export_with_a_persons_merge_on_green_imports_as_nothing()
+    {
+        (await send(new ImportPlan("landing", DocWithPr, "jeremy"))).Succeeded.ShouldBeTrue();
+        (await send(new SetNodeMergePolicy("landing", "fix", "merge-on-green", "jeremy"))).Succeeded.ShouldBeTrue();
+
+        var exported = PlanParser.Export((await load("landing"))!.Document!);
+        var result = await send(new ImportPlan("landing", exported, "jeremy"));
+
+        result.EventsAppended.ShouldBe(0);
+        result.Warnings.ShouldBeEmpty();
+    }
 }

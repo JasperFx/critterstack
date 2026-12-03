@@ -303,7 +303,8 @@ public static class PlanEndpoints
         if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
         if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
 
-        var detail = PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with { Warnings = warnings is { Count: > 0 } ? warnings : null };
+        var all = result.Warnings.Concat(warnings ?? []).ToList();
+        var detail = PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with { Warnings = all.Count > 0 ? all : null };
         return created && result.EventsAppended > 0 ? Results.Created($"/api/plans/{result.Plan.Slug}", detail) : Results.Ok(detail);
     }
 }

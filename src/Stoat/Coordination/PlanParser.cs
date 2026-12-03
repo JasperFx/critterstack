@@ -15,6 +15,10 @@ namespace Stoat.Coordination;
 public record PlanParseResult(PlanDocument? Document, IReadOnlyList<string> Errors)
 {
     public bool Succeeded => Document is not null;
+
+    /// <summary>What the document says that is probably not what its author meant, and parses anyway: a
+    /// one-line <c>brief:</c> cut short at a <c> #</c> YAML comment. Never a refusal.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
 }
 
 /// <summary>
@@ -202,6 +206,11 @@ public static partial class PlanParser
             Model = blankToNull(dto.Model)?.Trim(),
             Skills = skills,
             Nodes = nodes,
+            MergeUnstated = dto.Nodes
+                .Where(raw => raw.Merge is null && raw.Id is not null)
+                .Select(raw => raw.Id!)
+                .Where(id => nodes.Any(n => n.Id == id && n.Merge is not null))
+                .ToHashSet(StringComparer.Ordinal),
             InDependencyOrder = ordered
         };
 

@@ -87,6 +87,14 @@ public record PlanDocument
     public required IReadOnlyList<PlanNode> Nodes { get; init; }
 
     /// <summary>
+    /// The issue and pr nodes whose document said nothing about <c>merge:</c>, by id: the parser fills in
+    /// manual review, and an import into a stored plan keeps the policy the node already has instead
+    /// (critterstack#35), since a person may have turned on merge-on-green after the document was written.
+    /// Empty for a document read back from the store.
+    /// </summary>
+    public IReadOnlySet<string> MergeUnstated { get; init; } = new HashSet<string>();
+
+    /// <summary>
     /// Nodes in dependency order (a node always follows everything it depends on). Computed
     /// during parsing — a document with a dependency cycle never parses.
     /// </summary>

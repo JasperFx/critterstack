@@ -422,7 +422,8 @@ public class PlanTools
         "Import a whole plan as a YAML document (schema 1) — bulk authoring, or moving a plan " +
         "in. Creates the plan, or diffs the document into the existing one so only what changed " +
         "is recorded; importing the same document twice records nothing. A document that moves " +
-        "any node to merge: merge-on-green is refused whole: only a person sets that.")]
+        "any node to merge: merge-on-green is refused whole: only a person sets that. A node whose " +
+        "document says nothing about merge keeps the policy it has (a warning says so).")]
     public static async Task<string> ImportPlan(
         IMessageBus bus,
         [Description("The YAML document.")] string yaml,
@@ -1045,7 +1046,7 @@ public class PlanTools
             ? toJson(new
             {
                 changed = result.EventsAppended > 0, eventsRecorded = result.EventsAppended,
-                warnings = warnings is { Count: > 0 } ? warnings : null,
+                warnings = result.Warnings.Concat(warnings ?? []).ToList() is { Count: > 0 } all ? all : null,
                 plan = PlanViews.Detail(result.Plan!.ToRegisteredPlan())
             })
             : toJson(new { error = result.NotFound ? "no such plan" : "refused", errors = result.Errors });

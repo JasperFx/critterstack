@@ -216,6 +216,10 @@ public record PlanCommandResult(PlanRecord? Plan, IReadOnlyList<string> Errors, 
     /// not bring it back. The store has no plan, and that is what it should keep having.</summary>
     public bool Purged { get; init; }
 
+    /// <summary>What a person should know about a command that succeeded: an import that kept a node's
+    /// merge policy the document left out, or a brief the document cut short. Never a refusal.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     public static PlanCommandResult Refused(params string[] errors) => new(null, errors, 0);
 
     public static PlanCommandResult NoSuchPlan(string slug)
@@ -857,16 +861,40 @@ public static class PlanHandler
             if (!incoming.ContainsKey(current.Id)) events.Add(new NodeRemoved(current.Id, command.By, now));
         }
 
-        foreach (var node in document.Nodes)
+        var warnings = parsed.Warnings.ToList();
+        foreach (var stated in document.Nodes)
         {
-            var current = plan.Nodes.FirstOrDefault(x => x.Id == node.Id);
+            var current = plan.Nodes.FirstOrDefault(x => x.Id == stated.Id);
+            var node = keepingMergePolicy(stated, current, document, warnings);
             if (current is null) events.Add(new NodeAdded(node, command.By, now));
             else if (!PlanParser.SameNode(current, node)) events.Add(new NodeChanged(node, command.By, now));
         }
 
-        return events.Count == 0
+        var result = events.Count == 0
             ? new PlanCommandResult(plan, [], 0)
             : await decide(stream, plan, events, plans, ct);
+        return result.Succeeded ? result with { Warnings = warnings } : result;
+    }
+
+    /// <summary>
+    /// A document that says nothing about a node's <c>merge:</c> leaves the stored policy as it is
+    /// (critterstack#35). The parser fills in manual review, and a re-import of the document a plan
+    /// started from used to undo the merge-on-green a person turned on since, without a word. Only a
+    /// policy the document STATES changes it, so an agent's document still cannot move a node to
+    /// merge-on-green (<see cref="AgentAutoMerge"/> reads what it states), and an export, which writes
+    /// every policy but the default, still imports as nothing.
+    /// </summary>
+    private static PlanNode keepingMergePolicy(PlanNode stated, PlanNode? current, PlanDocument document, List<string> warnings)
+    {
+        if (current?.Merge is not { } kept || stated.Merge is null || stated.Merge == kept
+            || !document.MergeUnstated.Contains(stated.Id))
+        {
+            return stated;
+        }
+
+        warnings.Add($"node '{stated.Id}': kept merge: {PlanWire.ToWire(kept)}, which the document does not state " +
+                     $"(write merge: {PlanWire.ToWire(stated.Merge.Value)} to change it)");
+        return stated with { Merge = kept };
     }
 
     /// <summary>

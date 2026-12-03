@@ -123,6 +123,11 @@ import_plan(yaml: "…", agent: "my-agent")
 existing one so only what actually changed is recorded. Re-importing the same document records
 nothing.
 
+A node whose document says nothing about `merge` keeps the policy it has. A person may turn on
+merge-on-green after the document was written, and re-importing that document leaves the decision alone;
+the answer's `warnings` name each node it kept. To change a node's policy from a document, state it
+(`merge: manual-review`). A document from an agent still cannot move a node to merge-on-green.
+
 — or from an Event Model, which writes the slice nodes, their edges, a gate per module or chapter and a review
 node for you, and diffs the plan again when the board changes:
 
