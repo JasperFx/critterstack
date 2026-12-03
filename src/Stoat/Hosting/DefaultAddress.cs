@@ -8,7 +8,9 @@ namespace Stoat.Hosting;
 /// <summary>What already listens on an address critterstack was about to bind, in words a person can act on.</summary>
 /// <param name="Url">The address.</param>
 /// <param name="What">Who answers there: another critterstack, <c>bobcat ui</c>, or something else.</param>
-public sealed record AddressHolder(string Url, string What);
+/// <param name="ProcessId">The listening process, when this machine could say (critterstack#31); null otherwise.</param>
+/// <param name="BobcatUi">It is a <c>bobcat ui</c>, whose every page and route critterstack serves too.</param>
+public sealed record AddressHolder(string Url, string What, int? ProcessId = null, bool BobcatUi = false);
 
 /// <summary>
 /// critterstack's default address, 5525, is also <c>bobcat ui</c>'s, and every Bobcat publisher sends to it. A server
@@ -46,27 +48,51 @@ public static class DefaultAddress
 
         var critterstack = await critterstackVersion(address, cancellation);
         var console = critterstack is null ? await ConsoleProbe.Find(url, cancellation) : null;
-        return new AddressHolder(url, Describe(critterstack, console));
+        var pid = await ListeningProcess.FindAsync(address.Port, cancellation);
+        return new AddressHolder(url, Describe(critterstack, console, pid), pid, BobcatUi: console is not null);
     }
 
     /// <summary>
     /// Who answers: <paramref name="critterstack"/> is the version another critterstack's <c>/api/about</c> gave, and
     /// <paramref name="console"/> what a <c>/api/ping</c> said when no critterstack answered.
     /// </summary>
-    public static string Describe(string? critterstack, ListeningConsole? console)
+    public static string Describe(string? critterstack, ListeningConsole? console, int? pid = null)
     {
-        if (critterstack is not null) return $"another critterstack server ({critterstack})";
+        var process = pid is { } id ? $" (process {id})" : "";
+        if (critterstack is not null) return $"another critterstack server ({critterstack}){process}";
         if (console is not null)
-            return console.Version.Length > 0 ? $"`{console.Tool} ui` {console.Version}" : $"`{console.Tool} ui`";
-        return "a process that is neither critterstack nor `bobcat ui`";
+            return (console.Version.Length > 0 ? $"`{console.Tool} ui` {console.Version}" : $"`{console.Tool} ui`") + process;
+        return $"a process that is neither critterstack nor `bobcat ui`{process}";
     }
 
     /// <summary>What the start says before it stops.</summary>
-    public static string Refusal(AddressHolder holder)
-        => $"{holder.Url} is taken: {holder.What} is listening there. critterstack serves its pages, its API and the run console " +
-           $"on {holder.Url}, the address every Bobcat publisher sends to, so it did not start. Nothing was stopped. Stop what holds " +
-           "the address and start critterstack again, or start it elsewhere with ASPNETCORE_URLS (runs then reach it only where " +
-           "BOBCAT_MONITOR_URL names it).";
+    public static string Refusal(AddressHolder holder) => Refusal(holder, OperatingSystem.IsWindows());
+
+    /// <summary>What the start says before it stops, with the stop command for Windows or for everything else.</summary>
+    public static string Refusal(AddressHolder holder, bool windows)
+    {
+        var refusal = $"{holder.Url} is taken: {holder.What} is listening there. critterstack serves its pages, its API and the run console " +
+                      $"on {holder.Url}, the address every Bobcat publisher sends to, so it did not start. Nothing was stopped.";
+
+        // critterstack#31: a `bobcat ui` left up for weeks took lsof to find, and nothing said stopping it was safe.
+        if (holder.BobcatUi)
+        {
+            refusal += " critterstack serves everything `bobcat ui` does (the run board, the Event Model canvas and the ingest route runs " +
+                       "post to), so stopping it loses nothing: " +
+                       (holder.ProcessId is { } pid ? $"{StopCommand(pid, windows)}, or " : "") +
+                       "Ctrl+C in the terminal it runs in. Then start critterstack again.";
+        }
+        else
+        {
+            refusal += " Stop what holds the address" + (holder.ProcessId is { } pid ? $" ({StopCommand(pid, windows)})" : "") +
+                       " and start critterstack again.";
+        }
+
+        return refusal + " Or start critterstack elsewhere with ASPNETCORE_URLS (runs then reach it only where BOBCAT_MONITOR_URL names it).";
+    }
+
+    /// <summary>The command that stops a process by its id.</summary>
+    public static string StopCommand(int pid, bool windows) => windows ? $"`Stop-Process -Id {pid}`" : $"`kill {pid}`";
 
     private static async Task<string?> critterstackVersion(Uri address, CancellationToken cancellation)
     {

@@ -22,12 +22,16 @@ everything critterstack adds, so the two never run side by side:
 - **`bobcat ui` started first**: critterstack says what holds 5525 and stops, leaving it running:
 
   ```text
-  http://localhost:5525 is taken: `bobcat ui` 1.2.4 is listening there. critterstack serves its pages, its API and
-  the run console on http://localhost:5525, the address every Bobcat publisher sends to, so it did not start.
-  Nothing was stopped. ...
+  http://localhost:5525 is taken: `bobcat ui` 1.2.8 (process 48213) is listening there. critterstack serves its
+  pages, its API and the run console on http://localhost:5525, the address every Bobcat publisher sends to, so it
+  did not start. Nothing was stopped. critterstack serves everything `bobcat ui` does (the run board, the Event Model
+  canvas and the ingest route runs post to), so stopping it loses nothing: `kill 48213`, or Ctrl+C in the terminal
+  it runs in. Then start critterstack again. ...
   ```
 
-  Stop `bobcat ui` and start critterstack again. The same goes for another critterstack, or anything else, on 5525.
+  The process id comes from `lsof` (macOS, Linux) or `netstat -ano` (Windows), and is left out when neither can say.
+  Stop `bobcat ui` and start critterstack again. The same goes for another critterstack, or anything else, on 5525:
+  each is named with its process id.
 
 A Bobcat publisher sends to every URL in `BOBCAT_MONITOR_URL` and to 5525 when it is unset. `critterstack gate exec`
 and `critterstack gate run` leave the variable as the command inherited it. If you move critterstack off 5525, name its
