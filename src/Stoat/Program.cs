@@ -30,6 +30,11 @@ if (Stoat.Coordination.Gates.GateRunCommand.Matches(args)) return await Stoat.Co
 // `critterstack warnings push` hands Stoat a scaffold's or an import's --json from a pipe: one HTTP put, no host.
 if (Stoat.Hosting.WarningsPush.Matches(args)) return await Stoat.Hosting.WarningsPush.RunAsync(args);
 
+// `critterstack mcp list|call` and `critterstack events` (critterstack#32): the MCP tools and the supervisor stream from a script,
+// one HTTP call (or a long-poll loop) to the running server each, so no host.
+if (Stoat.Hosting.McpCommand.Matches(args)) return await Stoat.Hosting.McpCommand.RunAsync(args);
+if (Stoat.Hosting.EventsCommand.Matches(args)) return await Stoat.Hosting.EventsCommand.RunAsync(args);
+
 // `critterstack import-event-model` turns a board export into C# (critterstack#6, from `bobcat import-event-model`): files
 // into files, so no host. It is why the command moved here: the application it writes into need not compile.
 if (args is ["import-event-model", ..]) return await JasperFx.CommandLine.CommandExecutor.ExecuteCommandAsync<Stoat.ModelImport.ImportEventModelCommand>(args);

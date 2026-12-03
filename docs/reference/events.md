@@ -237,6 +237,27 @@ has moved past what was skipped.
 | `await_events` | `since`, `timeoutSeconds`, `max`, `plan`, `type`, as the long poll. Waits at most 240 seconds, under the time an MCP client commonly lets a tool call run, and answers `{ events, cursor, timedOut }`; on a timeout, call again with the cursor. |
 | `assert_observation` | Record a fact the monitors have not seen yet (below). |
 
+## From a script {#cli}
+
+`critterstack events` runs the long poll in a loop with the cursor it hands back, and prints each event as one JSON line
+(`--text` for a line a person reads). With `--until` it stops at the first event of one of the kinds named, narrowed by
+`--pr` and `--node`: the "wake me when this PR's CI finishes" watcher.
+
+```bash
+critterstack events --plan net11-train --pr JasperFx/wolverine#6150 --until checks-passed,checks-failed --timeout 2h
+```
+
+| Option | |
+|---|---|
+| `--plan`, `--type`, `--since` | As the long poll's `plan`, `type` and `since`. |
+| `--until <kind>[,<kind>…]` | Stop at the first event of one of these [kinds](#kinds) (never at a snapshot); exit 0. |
+| `--pr <owner/name#n>` | With `--until`: only that pull request's event counts. |
+| `--node <id>` or `<plan>/<id>` | With `--until`: only an event about that node counts. |
+| `--timeout <20m>` | Stop after this long: exit 1 when `--until` was still waiting, else 0. Without it, it runs until Ctrl+C. |
+| `--url` | The server, else `CRITTERSTACK_URL`, else `http://localhost:5525`. |
+
+As it stops it says on standard error the cursor to resume from with `--since`. It only reads.
+
 ## Asserted observations {#asserted}
 
 A supervisor that knows a fact before the monitor does (it merged the PR a minute ago; the GitHub API is throttled)

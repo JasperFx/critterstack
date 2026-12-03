@@ -28,6 +28,23 @@ several agents share one server with no sessions to keep straight.
 The endpoint has no authentication. By default it answers this machine only; see
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
+## From a script {#cli}
+
+A script, or a session with no critterstack MCP server registered, calls the same tools from the command line, one
+stateless request each to the running server:
+
+```bash
+critterstack mcp list
+critterstack mcp call plan_status '{"slug": "net11-train"}'
+echo '{"plan": "net11-train"}' | critterstack mcp call next_ready_nodes -
+```
+
+`list` names each tool with the first sentence of its description (`--json` prints the schemas). `call` prints the
+tool's answer, JSON written with its apostrophes and dashes as themselves, and exits 1 when the tool refused (an
+answer with an `error`) or no server answered, 2 when the arguments are not a JSON object. `--url` names the server,
+else `CRITTERSTACK_URL`, else `http://localhost:5525`. To wait on the event stream, see
+[From a script](/reference/events#cli).
+
 ## Plans — 30 tools {#plans}
 
 A plan is a cross-repository DAG. Nodes are GitHub issues, PRs, NuGet and npm publishes and consumes,
