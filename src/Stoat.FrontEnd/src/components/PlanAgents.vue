@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { agentsOn } from '@/lib/planActivity'
 import type { PlanStatus } from '@/stores/plans-store'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 
 /**
  * Who is working a plan: each agent holding one of its nodes, its health dot, and the
@@ -24,19 +25,22 @@ const HEALTH_WORDS: Record<string, string> = {
 
 <template>
   <div v-if="agents.length > 0" class="bm-plan-agents">
-    <component
-      :is="agent.sessionId ? 'router-link' : 'span'"
+    <IndicatorTip
       v-for="agent in agents"
       :key="agent.sessionId ?? agent.agent"
-      :to="agent.sessionId ? { name: 'agent', params: { sessionId: agent.sessionId } } : undefined"
-      class="bm-plan-agent"
-      :data-health="agent.health"
-      :title="`${agent.agent}: ${HEALTH_WORDS[agent.health] ?? agent.health}`"
+      :tip="`${agent.agent}: ${HEALTH_WORDS[agent.health] ?? agent.health}, holding ${agent.nodes.join(', ')}`"
     >
-      <span class="bm-health-dot" />
-      {{ agent.agent }}
-      <span class="bm-plan-agent-nodes">on {{ agent.nodes.join(', ') }}</span>
-    </component>
+      <component
+        :is="agent.sessionId ? 'router-link' : 'span'"
+        :to="agent.sessionId ? { name: 'agent', params: { sessionId: agent.sessionId } } : undefined"
+        class="bm-plan-agent"
+        :data-health="agent.health"
+      >
+        <span class="bm-health-dot" />
+        {{ agent.agent }}
+        <span class="bm-plan-agent-nodes">on {{ agent.nodes.join(', ') }}</span>
+      </component>
+    </IndicatorTip>
   </div>
 </template>
 

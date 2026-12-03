@@ -499,6 +499,13 @@ they are empty for up to a minute after critterstack restarts. While GitHub reco
 the base branch moves, critterstack keeps the last answer it had. A PR turning conflicting, or a review
 decision, is a line in the plan's Activity.
 
+## The Plans page
+
+The Plans page lists every active plan, most recently active first, as cards or as a table. A card shows its title, how
+long ago it last moved, its slug and node count, a pill per repository (`2/10 wolverine`: done of total there; `plan` for the
+slices, gates and publishes no one repository claims; a spinner while an agent is working one), and the agents holding its
+nodes with their health. Every one of those indicators says what it means when you hover or tab to it.
+
 ## Reading the plan page
 
 A plan's page is built to answer "what needs me, and what is everything else waiting on" before

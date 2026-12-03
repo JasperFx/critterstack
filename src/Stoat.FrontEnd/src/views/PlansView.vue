@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { usePlansStore, type RepositoryPill } from '@/stores/plans-store'
 import RepoIcon from '@/components/RepoIcon.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import PlansTable from '@/components/PlansTable.vue'
 import ArchivedPlans from '@/components/ArchivedPlans.vue'
 import { byRecentActivity } from '@/lib/planActivity'
@@ -39,9 +40,10 @@ function pillName(pill: RepositoryPill): string {
   return pill.repository.split('/').pop() ?? pill.repository
 }
 
+/** What a pill says, in words: its repository (shown by its icon and name), done of total, and the spinner. */
 function pillTitle(pill: RepositoryPill): string {
   const what = pill.repository ?? 'plan-level: slices, gates, and publishes no one repository claims'
-  return `${what}: ${pill.done} of ${pill.total} done${pill.live ? ', an agent is working one now' : ''}`
+  return `${what}: ${pill.done} of ${pill.total} done${pill.live ? '; the spinner: an agent is working one of them now' : ''}`
 }
 
 function activeAgo(slug: string): string | null {
@@ -95,14 +97,15 @@ const archives = ref(0)
         >
           {{ plan.title }}
         </router-link>
-        <span v-else class="bm-plan-title bm-plan-broken">{{ plan.title }}</span>
-        <span
+        <IndicatorTip v-else tip="This plan's document has errors, listed below: nothing about it can be derived until they are fixed">
+          <span class="bm-plan-title bm-plan-broken" data-testid="plan-errors">{{ plan.title }}</span>
+        </IndicatorTip>
+        <IndicatorTip
           v-if="activeAgo(plan.slug)"
-          class="bm-plan-active"
-          :title="formatAbsolute(plans.statusOf(plan.slug)?.lastActivityAt) ?? ''"
+          :tip="`Its last change: ${formatAbsolute(plans.statusOf(plan.slug)?.lastActivityAt) ?? 'unknown'}, an edit, an observation or a claim`"
         >
-          {{ activeAgo(plan.slug) }}
-        </span>
+          <span class="bm-plan-active" data-testid="plan-active">{{ activeAgo(plan.slug) }}</span>
+        </IndicatorTip>
       </div>
 
       <div class="bm-plan-meta">
@@ -124,16 +127,16 @@ const archives = ref(0)
            working one of its nodes — never merely because a claim exists: a stalled or orphaned
            claim shows as its health dot below instead. -->
       <div v-if="plans.statusOf(plan.slug)?.repositories?.length" class="bm-plan-pills">
-        <span
-          v-for="pill in plans.statusOf(plan.slug)!.repositories"
-          :key="pill.repository ?? '(plan)'"
-          class="bm-plan-pill"
-          :class="{ 'is-done': pill.done === pill.total, 'is-plan-level': pill.repository === null }"
-          :title="pillTitle(pill)"
-        >
-          <span v-if="pill.live" class="bm-plan-live" />
-          {{ pill.done }}/{{ pill.total }} <RepoIcon :repository="pill.repository" :size="12" /><span class="bm-plan-pill-name">{{ pillName(pill) }}</span>
-        </span>
+        <IndicatorTip v-for="pill in plans.statusOf(plan.slug)!.repositories" :key="pill.repository ?? '(plan)'" :tip="pillTitle(pill)">
+          <span
+            class="bm-plan-pill"
+            data-testid="plan-pill"
+            :class="{ 'is-done': pill.done === pill.total, 'is-plan-level': pill.repository === null }"
+          >
+            <span v-if="pill.live" class="bm-plan-live" data-testid="plan-live" />
+            {{ pill.done }}/{{ pill.total }} <RepoIcon :repository="pill.repository" :size="12" /><span class="bm-plan-pill-name">{{ pillName(pill) }}</span>
+          </span>
+        </IndicatorTip>
       </div>
 
       <PlanAgents v-if="plans.statusOf(plan.slug)" :status="plans.statusOf(plan.slug)!" />

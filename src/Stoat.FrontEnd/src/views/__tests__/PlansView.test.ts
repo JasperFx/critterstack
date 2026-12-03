@@ -88,6 +88,12 @@ function deletes() {
   return requests.filter((r) => r.method === 'DELETE').map((r) => r.url)
 }
 
+/** The tooltip an indicator sits in: the shared component's `data-tip`. */
+type Closest = { closest(selector: string): { getAttribute(name: string): string | null } | null }
+function tipOf(wrapper: { element: unknown }): string | null {
+  return (wrapper.element as Closest).closest('[data-tip]')?.getAttribute('data-tip') ?? null
+}
+
 describe('PlansView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -169,10 +175,10 @@ describe('PlansView', () => {
       const pills = page.findAll('.bm-plan-card')[0].findAll('.bm-plan-pill')
       expect(pills.map((p) => p.text())).toEqual(['1/2 marten', '0/1 plan'])
       expect(pills[0].find('.bm-plan-live').exists()).toBe(true)
-      expect(pills[0].attributes('title')).toBe('JasperFx/marten: 1 of 2 done, an agent is working one now')
+      expect(tipOf(pills[0])).toBe('JasperFx/marten: 1 of 2 done; the spinner: an agent is working one of them now')
       expect(pills[1].find('.bm-plan-live').exists()).toBe(false)
       expect(pills[1].classes()).toContain('is-plan-level')
-      expect(pills[1].attributes('title')).toContain('plan-level')
+      expect(tipOf(pills[1])).toContain('plan-level')
 
       const done = page.findAll('.bm-plan-card')[1].find('.bm-plan-pill')
       expect(done.classes()).toContain('is-done')
@@ -188,11 +194,27 @@ describe('PlansView', () => {
       expect(claude[0].attributes('data-health')).toBe('orphaned')
       expect(claude[0].text()).toContain('on bump, gate')
       expect(claude[0].attributes('href')).toBe('/agents/sess-a')
-      expect(claude[0].attributes('title')).toBe('claude: orphaned — its session is gone')
+      expect(tipOf(claude[0])).toBe('claude: orphaned — its session is gone, holding bump, gate')
 
       const codex = docs.find('.bm-plan-agent')
       expect(codex.element.tagName).toBe('SPAN')
       expect(codex.attributes('data-health')).toBe('unlinked')
+    })
+
+    it('gives every indicator on a card its tooltip, through the one shared component (critterstack#48)', async () => {
+      const page = await render()
+      const [train, , broken] = page.findAll('.bm-plan-card')
+
+      // The pills (a repository's and the plan-level one, the spinner and the icon inside), "active N ago", the agents and the errors.
+      expect(tipOf(train.get('[data-testid="plan-pill"]'))).toContain('1 of 2 done')
+      expect(tipOf(train.get('[data-testid="plan-live"]'))).toContain('an agent is working one of them now')
+      expect(tipOf(train.get('.bm-plan-pill .bm-repo-icon, .bm-plan-pill img, .bm-plan-pill svg, .bm-plan-pill-name'))).toContain('JasperFx/marten')
+      expect(tipOf(train.get('[data-testid="plan-active"]'))).toMatch(/^Its last change: /)
+      expect(tipOf(train.get('.bm-plan-agent'))).toContain('claude')
+      expect(tipOf(broken.get('[data-testid="plan-errors"]'))).toContain('document has errors')
+
+      // Each is focusable, so the tip shows on the keyboard too, not only on a steady hover.
+      for (const tip of page.findAll('.bm-plan-card .bm-tip')) expect(tip.attributes('tabindex')).toBe('0')
     })
 
     it('archives a plan once the popconfirm is confirmed, and drops it from the page', async () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { computed, nextTick, ref } from 'vue'
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus'
 import { usePlansStore } from '@/stores/plans-store'
@@ -186,6 +187,7 @@ async function archiveAll(): Promise<void> {
               <span v-else class="bm-plans-title is-broken">{{ row.title }}</span>
               <div class="bm-plans-slug">{{ row.slug }}</div>
               <div v-if="failures[row.slug]" class="bm-plans-failure">⚠ {{ failures[row.slug] }}</div>
+              <IndicatorTip v-if="!row.valid" tip="This plan's document has errors: open the card view to read them"><span class="bm-plans-failure">⚠ errors</span></IndicatorTip>
             </div>
           </div>
         </template>
@@ -193,10 +195,12 @@ async function archiveAll(): Promise<void> {
 
       <el-table-column label="Done" prop="progress" sortable :sort-method="byProgress" width="150">
         <template #default="{ row }">
-          <div v-if="row.done !== null" class="bm-plans-progress" :title="`${row.done} of ${row.nodes} nodes done`">
-            <el-progress :percentage="Math.round((row.progress ?? 0) * 100)" :show-text="false" :stroke-width="6" />
-            <span>{{ row.done }}/{{ row.nodes }}</span>
-          </div>
+          <IndicatorTip v-if="row.done !== null" :tip="`${row.done} of ${row.nodes} nodes done`">
+            <div class="bm-plans-progress">
+              <el-progress :percentage="Math.round((row.progress ?? 0) * 100)" :show-text="false" :stroke-width="6" />
+              <span>{{ row.done }}/{{ row.nodes }}</span>
+            </div>
+          </IndicatorTip>
           <span v-else class="bm-plans-muted">{{ row.nodes }} nodes</span>
         </template>
       </el-table-column>
@@ -207,14 +211,14 @@ async function archiveAll(): Promise<void> {
 
       <el-table-column label="Claimed" prop="claimed" sortable width="90" align="right">
         <template #default="{ row }">
-          <span v-if="row.live" class="bm-plans-live" title="An agent is working it now" />
+          <IndicatorTip v-if="row.live" tip="An agent is working one of its nodes now"><span class="bm-plans-live" /></IndicatorTip>
           {{ row.claimed ?? '—' }}
         </template>
       </el-table-column>
 
       <el-table-column label="Last active" prop="lastActivityAt" sortable :sort-method="byTime" width="130">
         <template #default="{ row }">
-          <span :title="formatAbsolute(row.lastActivityAt) ?? ''">{{ activeAgo(row) }}</span>
+          <IndicatorTip :tip="`Its last change: ${formatAbsolute(row.lastActivityAt) ?? 'unknown'}`"><span>{{ activeAgo(row) }}</span></IndicatorTip>
         </template>
       </el-table-column>
 

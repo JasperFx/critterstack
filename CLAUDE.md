@@ -981,7 +981,9 @@ repository, needs, PR and CI, last activity (`NodeStatusView.ActivityAt`: the ne
 what is only stuck. Every control on the page carries the global `.bm-press` (styles/variables.css: square, a white face, a shadow,
 pushed in when `aria-pressed`); a round pill is a status.
 
-**Controls read as controls**. Below 1280px the top bar's
+**Indicators say what they mean** (critterstack#48): `components/IndicatorTip.vue` is the one tooltip for an indicator (Element Plus
+`ElTooltip`, on hover and on focus, `tabindex="0"`, the text also on `data-tip` for tests, since a native `title` shows late and never on
+touch). The Plans page wraps every indicator in it; other pages take it as they are reviewed. **Controls read as controls**. Below 1280px the top bar's
 tabs and gaps tighten and the connection is a dot. A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
 ⚑ menu and queue. A card shows ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Heavy` /
 `Exclusive`): they are set where the plan is authored (`uses`, `exclusive`). A `NodeMachineUseChanged` from earlier versions' card toggle still
