@@ -121,7 +121,6 @@ public static class NodeStances
 
     private static string? heldWhy(NodeStatusView node)
     {
-        if (node.Cloud is not null && node.ClaimedBy is null) return "kept for a cloud agent";
         if (node.WaitingOn is { Count: > 0 } waits) return $"waiting on {string.Join(", ", waits)}";
 
         return node.Launch?.Reason is { } reason && heldLaunches.Contains(reason)

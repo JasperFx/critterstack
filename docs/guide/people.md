@@ -128,11 +128,9 @@ Repositories are named with their own [icon](/guide/plans#repository-icons) wher
 on the plan page, the ready board and the Repositories page.
 
 `quiet 47m` marks an agent at work (holding a claim, or running) with no tool call for ten minutes or more. It is a label, never a
-health: whether the agent is there is still the session probe's word, on the claim. A resume command
-(`cd <directory> && claude --resume <session>`) is offered only for a session that is gone; never for
-one alive, idle or waiting, since two processes on one session are two writers.
+health: whether the agent is there is still the session probe's word, on the claim.
 
-The page is read-mostly. It offers **? answer**, copying a resume command and **eject** on an ended
+The page is read-mostly. It offers **? answer** and **eject** on an ended
 session (a hide in this browser). Everything else stays on the plan page.
 
 ## The controls on a card
@@ -158,10 +156,9 @@ ready and that nobody holds is free for an agent to take (`launch: next`). Decid
 is yours to say to the agent, not a control here. A store from an earlier version keeps its go-aheads in
 its history, and they decide nothing.
 
-A card also shows what the plan says about the node, as marks rather than controls: ☁ for a node the
-plan keeps for a cloud agent (`agent: cloud`), ⛰ for heavy work and 🔒 for a node that keeps the machine
-to itself (`uses: [heavy]`, `exclusive: machine`). They are set where the plan is authored; see
-[Shared resources](/guide/plans#shared-resources) and [Cloud agents](#cloud-agents).
+A card also shows what the plan says about the node, as marks rather than controls: ⛰ for heavy work and 🔒 for a
+node that keeps the machine to itself (`uses: [heavy]`, `exclusive: machine`). They are set where the plan is
+authored; see [Shared resources](/guide/plans#shared-resources).
 
 ### The merge policy
 
@@ -180,16 +177,11 @@ moving to it.
 
 ### Cloud agents
 
-Some work suits a **cloud agent** better than this machine: long-running, self-contained work, work in
-another repository, or anything that would compete for the box's databases. The plan says so with
-`agent: cloud` on the node (the card shows ☁), exported like any field and changed by editing the node.
-
-- **Not for a session on this machine.** The node's status carries `cloud`, its card reads held ("kept
-  for a cloud agent"), and it is given no `launch`. A person or the lead starts the cloud agent.
-- **Tracked like any claim.** The cloud agent claims with `where: "cloud"` and its session's page as
-  `link`, and the card says `☁ cloud` beside the holder and links the session. Nothing on the critterstack
-  machine can see it, so it renews its own lease with `report_node` (up to 240 minutes), and its claim's
-  health reads `unlinked`, which says why.
+A cloud agent works a node like any agent, and its claim says where it runs: it claims with `where: "cloud"` and
+its session's page as `link`, and the card says `☁ cloud` beside the holder and links the session. Nothing on the
+critterstack machine can see it, so it renews its own lease with `report_node` (up to 240 minutes), and its claim's
+health reads `unlinked`, which says why. A plan no longer keeps a node back for one: `agent: cloud` is read and
+ignored, with a warning (critterstack starts no session, so it says nothing about where one should run).
 
 ## Changing a plan
 

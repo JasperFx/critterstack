@@ -109,7 +109,7 @@ public record PlanFromModelMerge(
 /// the ordinary <see cref="ImportPlan"/> diff, so a re-run on an unchanged model appends nothing. The model owns the slice,
 /// gate and review nodes and the edges between them; everything else a person put in the plan stays: its other nodes, its
 /// header, their edges, and on the model's own nodes every field the model says nothing about (a brief, gate steps,
-/// resources, the model and skills, an assignee). ⚠️ A node the model no longer derives is removed only when nobody worked
+/// resources, an assignee). ⚠️ A node the model no longer derives is removed only when nobody worked
 /// on it (claimed, reported, ran its gate, reviewed) and nothing else in the plan depends on it
 /// (<c>a_slice_dropped_from_the_board_is_never_removed_once_someone_worked_on_it</c>).
 /// </para>
@@ -710,7 +710,7 @@ public static class PlanFromModel
 
     /// <summary>
     /// The model's node, keeping what a person set on the stored one that the model has no word on: a brief, gate steps,
-    /// the checkout, resources, placement, the model and skills, an assignee, exclusivity and the re-verify policy.
+    /// the checkout, resources, an assignee, exclusivity and the re-verify policy.
     /// </summary>
     private static PlanNode carry(PlanNode fresh, PlanNode current) => fresh with
     {
@@ -718,9 +718,6 @@ public static class PlanFromModel
         Steps = current.Steps.Count > 0 ? current.Steps : fresh.Steps,
         Repo = fresh.Repo ?? current.Repo,
         Uses = current.Uses,
-        Agent = current.Agent,
-        Model = current.Model,
-        Skills = current.Skills,
         Assignee = current.Assignee,
         Exclusive = current.Exclusive,
         Reverify = current.Reverify

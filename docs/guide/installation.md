@@ -38,7 +38,7 @@ critterstack
 `critterstack setup` is run from your repository. It writes the critterstack MCP server into the repository's
 `.mcp.json`, installs the session hooks into Claude Code's `~/.claude/settings.json`, checks whether a critterstack
 server answers, and says what to do next. With a server answering, it also registers the server's local folder feeds
-with NuGet on this machine and says which skills your plans use that are not installed. Restart Claude Code in that
+with NuGet on this machine. Restart Claude Code in that
 repository afterwards so it reads both files, and approve the `critterstack` MCP server when it asks.
 
 **Commit `.mcp.json`.** It gives everyone who clones the repository the critterstack server, and until it is committed,

@@ -13,14 +13,6 @@ import type { GateStepView, NodeStatus, PlanStatus } from '@/stores/plans-store'
  * claim included, as "gone, still holding": decision 8), a live session holding nothing, an ended one.
  */
 
-/** How a person resumes a session that is gone, in its own context. */
-export interface AgentResume {
-  session: string
-  worktree: string
-  /** `cd <worktree> && claude --resume <session>`, quoted for the shell. */
-  command: string
-}
-
 /** One claim on the roster (`SessionClaimView`). */
 export interface RosterClaim {
   plan: string
@@ -119,8 +111,6 @@ export interface WorkerStrip {
   session: string | null
   /** Its session is alive: the probe's word. False for a session gone or never seen. */
   alive: boolean
-  /** How to resume the agent in its own context, only when its session is gone: never for one alive. */
-  resume: AgentResume | null
 }
 
 /** One card on the Agents page. */
@@ -231,24 +221,6 @@ export function quietWords(session: RosterSession | null | undefined, now: numbe
   return `quiet ${durationWords(now - at)}`
 }
 
-/** A word as a POSIX shell reads it. */
-function shellWord(word: string): string {
-  return word.length > 0 && /^[A-Za-z0-9\-_./:=@%+,]+$/.test(word) ? word : `'${word.split("'").join("'\\''")}'`
-}
-
-/**
- * How to resume an agent in its own context, or null. ⚠️ Only for a session that is GONE: an alive one, idle or
- * waiting, is never offered one, since two processes on one session are two writers. `cd <cwd> && claude --resume <session>`
- * from the session this box observed; a declared session from another machine has nothing here to resume.
- */
-export function resumeOf(session: RosterSession | null): AgentResume | null {
-  if (!session || session.state !== 'stopped') return null
-  if (session.provenance !== 'observed') return null
-  const where = session.cwd
-  if (!where) return null
-  return { session: session.sessionId, worktree: where, command: `cd ${shellWord(where)} && claude --resume ${shellWord(session.sessionId)}` }
-}
-
 /**
  * The running step of a gate, as the strip says it (case 5): which step and for how long, counted from the step's own start
  * (`GateStepView.at`, its exec run's start), never the claim's. A step with no Bobcat run reports no count, so it says it will
@@ -303,7 +275,6 @@ function card(input: CardInput, statuses: Record<string, PlanStatus>, now: numbe
     step: stepLine(status, now),
     session: session?.sessionId ?? claim?.sessionId ?? null,
     alive: isAlive(session),
-    resume: resumeOf(session),
   }
   return { plan: input.plan, node: input.node, status, claim, strip, attention: attentionOf(status, claim) }
 }

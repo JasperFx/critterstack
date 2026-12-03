@@ -31,10 +31,13 @@ public record ReportNode(string NodeClaimId, string Agent, string? Note, TimeSpa
 /// <summary>Where a claim's holder runs: the one rule every wire checks a <c>where</c> and a <c>link</c> by.</summary>
 public static class ClaimPlacement
 {
+    /// <summary>A claim whose holder is a cloud agent (Claude Code's remote agents): it says where the holder runs, nothing more.</summary>
+    public const string Cloud = "cloud";
+
     /// <summary>Why this placement is refused, or null.</summary>
     public static string? Problem(string? where, string? link)
     {
-        if (where is not null && where != AgentPlacement.Cloud) return $"where '{where}' is not one of: {AgentPlacement.Cloud} (leave it out for a local agent)";
+        if (where is not null && where != Cloud) return $"where '{where}' is not one of: {Cloud} (leave it out for a local agent)";
         if (link is not null && !(Uri.TryCreate(link, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http"))
             return $"link '{link}' is not an http(s) URL";
         return null;

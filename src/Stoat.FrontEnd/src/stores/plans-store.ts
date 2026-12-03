@@ -279,8 +279,6 @@ export interface NodeStatus {
   heavy?: boolean
   /** Keeps the machine to itself while it runs. Marked on the card. */
   exclusive?: boolean
-  /** Kept for a cloud agent: the plan's own `agent: cloud` (`declared`, by 'plan'). Null once the node is done. */
-  cloud?: { by: string; at: string | null; declared: boolean } | null
   /** `cloud` when the claim's holder is a cloud agent: no probe here sees it, so its lease is its health. */
   claimWhere?: string | null
   /** Where a person watches the claim's holder: a cloud session's page. */
@@ -330,8 +328,6 @@ export interface NodeStatus {
   stalePassAccepted?: { by: string; at: string; relayedBy?: string | null } | null
   /** On a node a person owes a merge: its place in the plan's merge order and what open PR upstream it should follow. */
   mergeOrder?: MergeOrder | null
-  /** The skills this node's work uses, resolved from the node, its plan and its kind. */
-  skills?: string[] | null
   /** What the holder asked and is parked on. */
   question?: import('@/lib/planQuestions').ClaimQuestion | null
   /** Where the question waits: `lead` (the plan's live lead agent) or `person`. A person can answer either. */

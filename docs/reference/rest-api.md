@@ -288,7 +288,6 @@ Reads:
 | `GET /api/plans/archived` | Archived plans, newest archive first: slug, title, colour, node count, when and by whom. |
 | `GET /api/plans/{slug}/nodes/{id}` | One node, zoomed in ([below](#one-node)). |
 | `GET /api/plans/{slug}/nodes/{id}/github` | The GitHub text the node is about, on demand ([below](#one-node)). |
-| `GET /api/plans/skills` | Every skill the active plans' nodes use: what `critterstack setup` checks this machine for. |
 | `GET /api/plans/feeds` | The local folder feeds this server watches, by name: what `critterstack setup` registers with NuGet. |
 
 Authoring — the same commands the MCP tools send, with `by` (in the body, or `?by=`) naming who:

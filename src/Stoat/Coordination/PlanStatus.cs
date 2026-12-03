@@ -281,10 +281,6 @@ public record NodeStatusView(
     /// <summary>The person who marked this node of theirs done, and when.</summary>
     public Plans.AgentApproval? MarkedDone { get; init; }
 
-    /// <summary>The skills this node's work uses, resolved from the node, its plan and its kind: what a session that takes
-    /// the node is told to load. Null for none.</summary>
-    public IReadOnlyList<string>? Skills { get; init; }
-
     /// <summary>A review node's findings and the decisions on them: what the plan page shows a person to decide.</summary>
     public Reviews.ReviewRecord? Review { get; init; }
 
@@ -294,10 +290,6 @@ public record NodeStatusView(
 
     /// <summary>The node keeps the machine to itself while it runs (<c>exclusive: machine</c>). Shown on the card.</summary>
     public bool Exclusive { get; init; }
-
-    /// <summary>The node is kept for a cloud agent: the plan's own <c>agent: cloud</c>.
-    /// No session on this machine should take it. Null once the node is done.</summary>
-    public Plans.CloudMark? Cloud { get; init; }
 
     /// <summary><c>cloud</c> when the claim's holder is a cloud agent, which no probe here can see: its
     /// health is its lease. Null for a local holder or no claim.</summary>
@@ -596,7 +588,7 @@ public static class PlanStatus
                     : (Sessions.ClaimHealth.Unlinked,
                         // A cloud agent is unlinked by construction: no probe here can see it, so its lease is
                         // the only sign of life, and saying so beats an unexplained "unlinked".
-                        claim.Where == AgentPlacement.Cloud ? $"a cloud agent: nothing on this machine can see it, so its lease (until {claim.ExpiresAt:u}) is its sign of life" : null);
+                        claim.Where == Claims.ClaimPlacement.Cloud ? $"a cloud agent: nothing on this machine can see it, so its lease (until {claim.ExpiresAt:u}) is its sign of life" : null);
 
                 view = view with
                 {
@@ -668,10 +660,6 @@ public static class PlanStatus
                         && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);
-            view = view with
-            {
-                Cloud = Plans.CloudAgent.Of(node, view.Status),
-            };
             var ciOff = node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && repositoryOf[plan.Slug][node.Id] is { } ciRepository
                 ? Repositories.CiOffView.Of(stores.Repositories.Find(ciRepository))
                 : null;
@@ -694,12 +682,11 @@ public static class PlanStatus
                 // A conflict resolution under CI off waits for the commit gate on its head; with CI on this changes nothing.
                 Prs = ciOff is null ? view.Prs
                     : view.Prs?.Select(pr => pr.WithResolutionTested(ciOff, head => Gates.LocalGates.PassedOn(ciOff.Gate, stores.Gates.For(plan.Slug, node.Id), head))).ToList(),
-                Skills = Plans.WorkerSkills.For(node, plan.Document!.Skills) is { Count: > 0 } skills ? skills : null,
                 ForPerson = Plans.PersonNode.Is(node),
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
-            // Read last, over everything stamped above: the claim and the plan's agent: cloud.
+            // Read last, over everything stamped above: the claim.
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a need is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
             // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need.

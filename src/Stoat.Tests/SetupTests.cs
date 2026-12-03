@@ -576,30 +576,4 @@ public class SetupServerTests
 
         output.ToString().ShouldContain("`bobcat ui` is answering at http://localhost:5525, not critterstack");
     }
-
-    // A worker is only told about the skills it can load, so setup says which ones this machine lacks.
-    [Fact]
-    public void setup_says_which_skills_the_plans_use_that_are_not_installed()
-    {
-        var root = Path.Combine(Path.GetTempPath(), "stoat-setup-skills-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root, "skills", "here"));
-        try
-        {
-            var output = new StringWriter();
-            SetupCommand.PrintSkills(["here", "gone"], root, output);
-            output.ToString().ShouldContain("1 of 2 that plans here use not installed: gone");
-
-            output = new StringWriter();
-            SetupCommand.PrintSkills(["here"], root, output);
-            output.ToString().ShouldContain("all 1 that plans here use are installed");
-
-            output = new StringWriter();
-            SetupCommand.PrintSkills([], root, output);
-            output.ToString().ShouldBeEmpty();
-        }
-        finally
-        {
-            Directory.Delete(root, true);
-        }
-    }
 }

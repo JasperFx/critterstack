@@ -199,12 +199,10 @@ public class PlanTools
         [Description("Plan colour on the board, #rrggbb; the server assigns a distinct one when omitted.")] string? color = null,
         [Description("The plan's integration branch: where its finished work is gathered before one PR to the default branch (never main); omit for none.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch; omit for the default branch.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model a session working this plan's nodes is asked to use, e.g. claude-sonnet-5-5; omit to leave it to the session.")] string? model = null,
-        [Description("The skills this plan's work uses, by name, for a node that names none.")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(
-            new Plans.CreatePlan(slug, title ?? slug, anchor, repos, agent, color, branch, repoBranches, model, skills), cancellationToken));
+            new Plans.CreatePlan(slug, title ?? slug, anchor, repos, agent, color, branch, repoBranches), cancellationToken));
     }
 
     [McpServerTool(Name = "change_plan")]
@@ -219,12 +217,10 @@ public class PlanTools
         [Description("Plan colour on the board, #rrggbb.")] string? color = null,
         [Description("Integration branch (never main); \"\" clears it, omit to leave it.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch, replacing what the plan had; {} clears them, omit to leave them.")] Dictionary<string, string>? repoBranches = null,
-        [Description("The model a session working this plan's nodes is asked to use, e.g. claude-sonnet-5-5; \"\" clears it, omit to leave it.")] string? model = null,
-        [Description("The skills this plan's work uses, by name, replacing what the plan had; [] clears them.")] List<string>? skills = null,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(
-            new ChangePlanHeader(slug, title, anchor, repos, agent, color, branch, repoBranches, model, skills), cancellationToken));
+            new ChangePlanHeader(slug, title, anchor, repos, agent, color, branch, repoBranches), cancellationToken));
     }
 
     [McpServerTool(Name = "declare_plan_resources")]
@@ -286,10 +282,7 @@ public class PlanTools
         [Description("The author's instructions for the node, markdown, any kind: what a session that takes the node reads with get_node. Use it instead of filing an issue only to hold a brief.")] string? brief = null,
         [Description("test-run-gate nodes: 'on-branch-change' says the gate verifies the whole branch, so its pass stands only for the tree it ran on and it is due again when the branch moves. critterstack watches no branch: whoever works the plan runs it again, or a person asks with re-verify. Leave it out for a gate that verifies its own slice.")] string? reverify = null,
         [Description("The plan's declared resources this node holds while it runs, e.g. ['postgres'] (declare_plan_resources first). 'heavy' needs no declaration: a node using it runs one at a time on the whole machine, across every plan.")] string[]? uses = null,
-        [Description("'cloud' for work that suits a cloud agent (long-running, self-contained, in another repository): no session on this machine should take it. Leave it out otherwise.")] string? placement = null,
         [Description("The branch this node's pin is read from — consume nodes; over the repo's declared branch, default the remote's default branch.")] string? branch = null,
-        [Description("The model a session working this node is asked to use — issue, slice, test-run-gate and review nodes; over the plan's model. For a hard node that needs a bigger one.")] string? model = null,
-        [Description("The skills this node's work uses, by name — issue, slice, test-run-gate and review nodes; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
         [Description("'person' keeps the node for a person: no agent claims it.")] string? assignee = null,
         [Description("Publish nodes on a local folder feed: the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships their pins are due to move to it. Leave it out for a local pack that stays local.")] string? rehearses = null,
         [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test: its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
@@ -298,7 +291,7 @@ public class PlanTools
         CancellationToken cancellationToken = default)
     {
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
-            slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, placement, branch, model, skills, assignee, rehearses, exclusive, bumpedBy);
+            slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, branch, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new AddPlanNode(slug, node, agent, FromAgent: true), cancellationToken);
         return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
     }
@@ -333,10 +326,7 @@ public class PlanTools
         [Description("The author's instructions for the node, markdown; omitted clears it, like every field here.")] string? brief = null,
         [Description("test-run-gate nodes: 'on-branch-change', or omitted for none.")] string? reverify = null,
         [Description("The plan's declared resources this node holds while it runs; omitted clears them. 'heavy' needs no declaration (one at a time on the machine).")] string[]? uses = null,
-        [Description("'cloud' to keep the node for a cloud agent; omitted clears it.")] string? placement = null,
         [Description("The branch a consume node's pin is read from; omitted clears it, back to the repo's declared branch or the default.")] string? branch = null,
-        [Description("The model this node's worker asks for; omitted clears it, back to the run's or the plan's.")] string? model = null,
-        [Description("The skills this node's work uses; omitted clears them, back to the plan's.")] string[]? skills = null,
         [Description("'person' keeps the node for a person. An agent cannot take it off once it is set: pass it back when editing such a node.")] string? assignee = null,
         [Description("The real publish a local publish rehearses; omitted clears it.")] string? rehearses = null,
         [Description("'machine' when the node runs alone on the machine; omitted clears it.")] string? exclusive = null,
@@ -345,7 +335,7 @@ public class PlanTools
         CancellationToken cancellationToken = default)
     {
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
-            slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, placement, branch, model, skills, assignee, rehearses, exclusive, bumpedBy);
+            slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, branch, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, node, agent, FromAgent: true), cancellationToken);
         return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
     }
@@ -1002,7 +992,7 @@ public class PlanTools
         string? package, string? feed, string? bump, string? version, string[]? dependsOn,
         string? slice = null, string? pattern = null, string? domain = null, string[]? specs = null,
         string? manifest = null, GateStepSpec[]? steps = null, string? brief = null, string? reverify = null, string[]? uses = null,
-        string? placement = null, string? branch = null, string? model = null, string[]? skills = null, string? assignee = null,
+        string? branch = null, string? assignee = null,
         string? rehearses = null, string? exclusive = null, string? bumpedBy = null) => new()
     {
         Id = id,
@@ -1028,9 +1018,6 @@ public class PlanTools
         Brief = brief,
         Reverify = reverify,
         Uses = uses?.ToList(),
-        Agent = placement,
-        Model = model,
-        Skills = skills?.ToList(),
         Assignee = assignee,
         Exclusive = exclusive,
         DependsOn = dependsOn?.ToList()

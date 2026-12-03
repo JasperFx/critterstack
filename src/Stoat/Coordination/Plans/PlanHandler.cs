@@ -10,18 +10,16 @@ namespace Stoat.Coordination.Plans;
 
 /// <summary>Color null = the server assigns one (see <see cref="PlanColors"/>).</summary>
 /// <summary>RepoBranches: the branch a repository's pins are read from, keyed by alias or "org/name".</summary>
-/// <summary>Model and Skills: what the plan's workers start with; null for none.</summary>
 public record CreatePlan(string Slug, string Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
-    IReadOnlyDictionary<string, string>? RepoBranches = null, string? Model = null, IReadOnlyList<string>? Skills = null)
+    IReadOnlyDictionary<string, string>? RepoBranches = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
 /// <summary>Null members keep their current value.</summary>
 /// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared.</summary>
-/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared.</summary>
 public record ChangePlanHeader(string Slug, string? Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
-    IReadOnlyDictionary<string, string>? RepoBranches = null, string? Model = null, IReadOnlyList<string>? Skills = null)
+    IReadOnlyDictionary<string, string>? RepoBranches = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
@@ -226,16 +224,12 @@ public static class PlanHandler
         if (string.IsNullOrWhiteSpace(command.By)) errors.Add("'by' (who is creating the plan) is required");
         if (command.Color is not null && !PlanColors.IsValid(command.Color)) errors.Add($"color '{command.Color}' must look like #rrggbb");
         PlanParser.ValidateBranch(command.Branch, errors);
-        if (!string.IsNullOrWhiteSpace(command.Model)) PlanParser.ValidateModel(command.Model, "the plan's model", errors);
-        var skills = PlanParser.SkillsFrom(command.Skills, errors);
         if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
 
         var title = string.IsNullOrWhiteSpace(command.Title) ? command.Slug : command.Title;
         var color = command.Color ?? await assignColor(command.Slug, plans, ct);
         List<object> events = [new PlanCreated(command.Slug, title, command.Anchor, repos, command.By, now, color,
             string.IsNullOrWhiteSpace(command.Branch) ? null : command.Branch, repoBranches)];
-        var model = string.IsNullOrWhiteSpace(command.Model) ? null : command.Model.Trim();
-        if (model is not null || skills.Count > 0) events.Add(new PlanWorkersDeclared(model, skills, command.By, now));
         return commit(stream, events);
     }
 
@@ -253,8 +247,6 @@ public static class PlanHandler
         var repoBranches = command.RepoBranches is null ? plan.RepoBranches : PlanParser.ResolveRepoBranches(command.RepoBranches, repos, errors);
         if (command.Color is not null && !PlanColors.IsValid(command.Color)) errors.Add($"color '{command.Color}' must look like #rrggbb");
         PlanParser.ValidateBranch(command.Branch, errors);
-        if (!string.IsNullOrEmpty(command.Model)) PlanParser.ValidateModel(command.Model, "the plan's model", errors);
-        var skills = command.Skills is null ? (IReadOnlyList<string>)plan.Skills : PlanParser.SkillsFrom(command.Skills, errors);
         if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
 
         var colorChanges = command.Color is not null && !string.Equals(command.Color, plan.Color, StringComparison.OrdinalIgnoreCase);
@@ -262,17 +254,10 @@ public static class PlanHandler
         var headerChanges = title != plan.Title || anchor != plan.Anchor || !sameRepos(repos, plan.Repos) || !sameRepos(repoBranches, plan.RepoBranches)
                             || colorChanges || branchChanges;
 
-        // What the workers start with: its own event, like the resources, so the header's stays as it was.
-        var model = command.Model is null ? plan.Model : command.Model.Trim().Length == 0 ? null : command.Model.Trim();
-        var workersChange = model != plan.Model || !skills.SequenceEqual(plan.Skills, StringComparer.Ordinal);
+        if (!headerChanges) return new PlanCommandResult(plan, [], 0);
 
-        if (!headerChanges && !workersChange) return new PlanCommandResult(plan, [], 0);
-
-        var events = new List<object>();
-        if (headerChanges)
-            events.Add(new PlanHeaderChanged(title, anchor, repos, command.By, now, command.Color, branchChanges ? command.Branch : null, repoBranches));
-        if (workersChange) events.Add(new PlanWorkersDeclared(model, skills.ToList(), command.By, now));
-        return commit(stream, events, plan);
+        return commit(stream, [new PlanHeaderChanged(title, anchor, repos, command.By, now, command.Color, branchChanges ? command.Branch : null, repoBranches)],
+            plan);
     }
 
     public static async Task<PlanCommandResult> Handle(
@@ -735,7 +720,6 @@ public static class PlanHandler
                 document.RepoBranches));
             if (document.Resources.Count > 0)
                 events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineScoped(document.MachineResources) is { Count: > 0 } machine ? machine : null));
-            if (document.Model is not null || document.Skills.Count > 0) events.Add(new PlanWorkersDeclared(document.Model, document.Skills, command.By, now));
             events.AddRange(document.Nodes.Select(node => new NodeAdded(node, command.By, now)));
             var created = await decide(stream, new PlanRecord(), events, plans, ct);
             return created.Succeeded ? created with { Warnings = parsed.Warnings } : created;
@@ -764,10 +748,6 @@ public static class PlanHandler
         var machineInDocument = machineScoped(document.MachineResources);
         if (!sameResources(document.Resources, plan.Resources) || !machineInDocument.SequenceEqual(machineScoped(plan.MachineResources)))
             events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineInDocument.Count > 0 ? machineInDocument : null));
-
-        // ...and on what its workers start with: absent means the defaults.
-        if (document.Model != plan.Model || !document.Skills.SequenceEqual(plan.Skills, StringComparer.Ordinal))
-            events.Add(new PlanWorkersDeclared(document.Model, document.Skills, command.By, now));
 
         var incoming = document.Nodes.ToDictionary(x => x.Id);
         foreach (var current in plan.Nodes)
@@ -957,7 +937,6 @@ public static class PlanHandler
             case GateStalePassAcceptWithdrawn x: record.Apply(x); break;
             case PlanNoteAdded x: record.Apply(x); break;
             case PlanResourcesDeclared x: record.Apply(x); break;
-            case PlanWorkersDeclared x: record.Apply(x); break;
             case NodeMergePolicyChanged x: record.Apply(x); break;
             case NodeMachineUseChanged x: record.Apply(x); break;
             default: throw new ArgumentOutOfRangeException(nameof(e), e.GetType().Name);

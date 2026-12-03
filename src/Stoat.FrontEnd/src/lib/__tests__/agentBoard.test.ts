@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentBoard, missingPlans, quietWords, resumeOf, stepLine, type AgentRoster, type RosterClaim, type RosterSession } from '../agentBoard'
+import { agentBoard, missingPlans, quietWords, stepLine, type AgentRoster, type RosterClaim, type RosterSession } from '../agentBoard'
 import type { GateStepView, NodeStatus, PlanStatus } from '@/stores/plans-store'
 
 /**
@@ -102,15 +102,6 @@ describe('agentBoard', () => {
     expect(board.working).toEqual([])
   })
 
-  it('a stalled agent is never offered a resume command', () => {
-    const stalled = session('idle-1', { state: 'idle', claims: [claim('p', 'n', { sessionId: 'idle-1', health: 'stalled' })] })
-    const board = agentBoard(roster([stalled]), { p: plan('p', [node('p', 'n')]) }, NOW)
-
-    expect(board.working[0]!.cards[0]!.strip.resume).toBeNull()
-    expect(resumeOf(stalled)).toBeNull()
-    expect(resumeOf(session('wait', { state: 'awaiting-input' }))).toBeNull()
-  })
-
   it("a running step's time is counted from the step's start, never the claim's", () => {
     const gate = node('p', 'gate', {
       kind: 'test-run-gate', status: 'running',
@@ -156,8 +147,6 @@ describe('agentBoard', () => {
     expect(board.working.map((r) => r.session.sessionId)).toEqual(['gone-1'])
     expect(board.working[0]!.goneHolding).toBe(true)
     expect(board.ended.map((r) => r.session.sessionId)).toEqual(['quit'])
-    // Gone, so the way back into its context is offered.
-    expect(board.working[0]!.cards[0]!.strip.resume?.command).toBe('cd /code/gone-1 && claude --resume gone-1')
   })
 
   it('puts the rows worth a look first, then the most recently active', () => {

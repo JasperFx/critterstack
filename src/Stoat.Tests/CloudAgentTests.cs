@@ -9,8 +9,8 @@ using Stoat.Coordination.Plans;
 namespace Stoat.Tests;
 
 /// <summary>
-/// A node the plan keeps for a cloud agent (its own <c>agent: cloud</c>), and a claim that says where its holder
-/// runs. Each test refuses one way it could quietly be wrong.
+/// A claim that says where its holder runs: a cloud agent claims <c>where: cloud</c> with its session's page. A plan's
+/// <c>agent: cloud</c> no longer holds a node back (critterstack#42). Each test refuses one way it could quietly be wrong.
 /// </summary>
 public class CloudAgentTests : IAsyncLifetime
 {
@@ -52,28 +52,18 @@ public class CloudAgentTests : IAsyncLifetime
 
     private async Task seed() => (await send(new ImportPlan("fanout", Document, "seed"))).Succeeded.ShouldBeTrue();
 
-    // ------------------------------------------------------------------- the plan's word
+    // ------------------------------------------------------------------- the plan's word, gone (critterstack#42)
 
     [Fact]
-    public async Task only_the_plans_own_agent_cloud_keeps_a_node_for_a_cloud_agent()
+    public async Task a_plans_agent_cloud_holds_nothing_back_and_the_export_drops_it()
     {
         await seed();
 
-        var declared = (await node("weasel-tests")).Cloud.ShouldNotBeNull();
-        declared.Declared.ShouldBeTrue();
-        declared.By.ShouldBe("plan");
-        (await node("weasel-tests")).Launch.ShouldBeNull();
-
-        (await node("polecat-tests")).Cloud.ShouldBeNull();
-    }
-
-    [Fact]
-    public async Task the_export_carries_the_plans_agent_cloud_and_imports_back_as_no_change()
-    {
-        await seed();
+        (await node("weasel-tests")).Launch.ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Next);
+        (await node("weasel-tests")).Stance.ShouldNotBe("held");
 
         var yaml = PlanParser.Export((await _host.Plans.LoadAsync(ct)).Find("fanout")!.Document!);
-        yaml.Split("agent: cloud").Length.ShouldBe(2);
+        yaml.ShouldNotContain("agent: cloud");
         (await send(new ImportPlan("fanout", yaml, "file"))).EventsAppended.ShouldBe(0);
     }
 
@@ -85,7 +75,7 @@ public class CloudAgentTests : IAsyncLifetime
         await seed();
 
         var claimed = await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor("fanout", "weasel-tests"), "fanout", "weasel-tests",
-            "worker", NodeClaim.MaxLease, Where: AgentPlacement.Cloud), ct);
+            "worker", NodeClaim.MaxLease, Where: ClaimPlacement.Cloud), ct);
         claimed.Succeeded.ShouldBeTrue();
 
         var view = await node("weasel-tests");
@@ -102,32 +92,18 @@ public class CloudAgentTests : IAsyncLifetime
 
 }
 
-/// <summary>The cloud agent's rules that need no host: the YAML word and the placement.
+/// <summary>The cloud agent's rules that need no host: the YAML word, ignored, and the claim's placement.
 /// Apart from <see cref="CloudAgentTests"/> so they boot no host each (every host-backed test boots one).</summary>
 public class CloudAgentRuleTests
 {
     private const string Document = CloudAgentTests.Document;
 
     [Fact]
-    public void agent_is_only_cloud_and_only_on_a_node_an_agent_works()
+    public void agent_on_a_node_is_read_and_ignored_with_a_warning()
     {
-        PlanParser.Parse(Document.Replace("agent: cloud", "agent: laptop")).Errors.ShouldContain(x => x.Contains("agent 'laptop' is not one of: cloud"));
-        PlanParser.Parse(Document.Replace("    bump: minor", "    bump: minor\n    agent: cloud")).Errors
-            .ShouldContain(x => x.Contains("'agent' is for the nodes an agent works"));
-    }
-
-    [Fact]
-    public void a_done_node_is_never_marked_for_the_cloud()
-    {
-        var document = PlanParser.Parse(Document).Document!;
-        var cache = new GitHubStatusCache();
-        cache.Upsert(new GitHubObservation("JasperFx/bobcat#566", "issue", "closed", "t", [], [], [], false, DateTimeOffset.UtcNow));
-
-        var nodes = PlanStatus.For(new RegisteredPlan("fanout", PlanSource.Store, document, null, DateTimeOffset.UtcNow, []),
-            ObservationStores.Empty() with { GitHub = cache }).Nodes.ToDictionary(x => x.Id);
-
-        nodes["weasel-tests"].Status.ShouldBe("done");
-        nodes["weasel-tests"].Cloud.ShouldBeNull();
+        var parsed = PlanParser.Parse(Document.Replace("agent: cloud", "agent: laptop"));
+        parsed.Errors.ShouldBeEmpty();
+        parsed.Warnings.ShouldContain(x => x.StartsWith("node 'weasel-tests': 'agent' is ignored"));
     }
 
     [Fact]

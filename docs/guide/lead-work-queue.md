@@ -84,7 +84,7 @@ the session it observes on the machine, never from what the lead says.
 `mergeOrder` for a PR waiting on a merge, and the plan's grouped `needs` with its stalled flag.
 `next_ready_nodes` is the queue itself, sorted by how much each node unblocks, and each entry carries its
 `launch`: `next` when nothing holds it, or what does (`machine-resource`, `exclusive`).
-`get_node` is one node in full: why it is or is not ready, its brief, the skills its work uses, its claim
+`get_node` is one node in full: why it is or is not ready, its brief, its claim
 and questions, people's notes, and the memories and repository notes that apply. Read those before claiming.
 
 A node of yours (`kind: person`, `assignee: person`) is never claimable; the lead reminds you of it instead. What an

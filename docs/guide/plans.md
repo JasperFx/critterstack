@@ -61,8 +61,6 @@ The header:
 | `repos` | Aliases for repositories, `alias: org/name`, or the mapping form with the branch a pin is read from; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
 | `branch` | The plan's integration branch: where its finished work is gathered before one PR to the default branch. Never `main`. Consume pins are read from it; see [Repositories](#repositories-and-the-branch-a-pin-is-read-from). |
 | `resources` | Infrastructure parallel nodes take turns on, `postgres: { capacity: 1 }`, or the whole machine's with `scope: machine`; see [Shared resources](#shared-resources). |
-| `model` | The model a session working the plan's nodes is asked to use, under a node's own. |
-| `skills` | The skills the plan's work uses, for a node that names none. See [Which skills a node's work uses](#which-skills-a-node-s-work-uses). |
 
 ## Node kinds
 
@@ -106,20 +104,16 @@ Every kind also takes:
   as every example here does: on one line, a `: ` in the text fails the whole document, and a ` #` cuts
   the brief short where YAML starts a comment (`issues #327-#329 are closed` keeps only `issues`). The
   import says which node a parse error is in, and warns about a brief a ` #` cut short.
-- **`agent: cloud`**: keep the node for a [cloud agent](/guide/people#cloud-agents).
 - **`uses`**: the [shared resources](#shared-resources) it holds while it is worked.
-- **`model`** (issue, slice, test-run-gate, review): the model a session working this node is asked to
-  use, over the plan's `model:`. For a hard node that needs a bigger one. `get_plan` carries it; the
-  session decides.
-- **`skills`**: the skills this node's work uses, over the plan's `skills:`.
 - **`assignee: person`** (issue, slice, test-run-gate, review): keep the node for a person. No agent
   claims it; see [Nodes a person does](#nodes-a-person-does).
 - **`exclusive: machine`** (issue, slice, test-run-gate, review): the node keeps the machine to itself
   while it is claimed; see [A node that runs alone](#a-node-that-runs-alone). `uses: [heavy]` is the
   lighter form: heavy work runs one at a time across every plan, while light work carries on.
 
-The plan's header takes **`model:`** and **`skills:`** the same way, through `create_plan` / `change_plan`
-and the plan routes too.
+A document written for an earlier version may still say **`model:`**, **`skills:`** (on the plan or a node) or
+**`agent: cloud`**. They told whoever started a session how to start it; critterstack starts no session, so each is
+read, ignored, and named in the import's warnings, and the export no longer writes them.
 
 An issue, pr or consume node takes **`merge`** (`manual-review` or `merge-on-green`; a consume's applies to
 the [pin-bump PR](#local-packs-and-the-replay) it rides), a consume takes **`bumped_by: <node>`** when another
@@ -517,7 +511,7 @@ reading `plan_status` (`stance` and `stanceWhy` on each node) agree:
 |---|---|---|
 | ✋ | `you` | A person owes it something: an answer, a merge, a review, a partial to accept, a bump, a node of yours. Exactly the cards the needs panel lists. |
 | ⨯ | `broken` | A failed gate, red CI, a conflict, a stalled or orphaned claim, or a node GitHub cannot be read for. |
-| ⏸ | `held` | Held by a control: kept for a cloud agent, waiting on a machine resource, or the machine reserved for an exclusive node. |
+| ⏸ | `held` | Held by a control: waiting on a machine resource, or the machine reserved for an exclusive node. |
 | ⟳ | `moving` | Being worked: a live claim, a running gate, CI running. An agent still on a red PR reads moving. |
 | | `waiting` | Waiting on its dependencies, or ready for an agent to claim. |
 
@@ -578,8 +572,8 @@ flat pill is a status: the lead, a status in the table, a repository's name.
 The difference matters on a crowded board: a control that looks like a label never gets pressed, and a label
 that looks like a button gets clicked and does nothing.
 
-**On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, ☁ a node
-kept for a cloud agent, and 👤 a person's step.
+**On a card**, 🔎 is manual review and 🤖 merge-on-green, ⛰ marks heavy work, 🔒 exclusive work, and 👤 a person's
+step.
 
 ### The table
 
@@ -803,26 +797,6 @@ done: every other node is done by what critterstack observed. An agent cannot ta
 An issue node does not have to be bound to a GitHub issue first. Unbound, it reads `unrealized`, and when
 it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`). Until it is bound it carries no
 `launch`, so no agent is offered it; once bound, it is free to take like any issue node.
-
-## Which skills a node's work uses
-
-Installed skills are only a list a session may or may not look at. So a node says what its work uses, and
-each session that takes it is told. **`skills:`** on a node wins, then `skills:` on the plan, then a default
-for the kind: a slice's is `critterstack-sdd-code-from-specs`, and the other kinds have none.
-
-```yaml
-plan: storefront
-skills: [critterstack-sdd-bobcat-authoring]   # for a node that names none
-nodes:
-  - id: import-board
-    kind: issue
-    repo: JasperFx/storefront
-    skills: [critterstack-sdd-event-model-import]
-```
-
-`claim_node`, `next_ready_nodes` and `get_node` all carry the answer as `skills`, the zoom's line that
-starts a session on a node names them. It is a request, not a force: the session decides.
-`critterstack setup` says which skills your plans use that are not installed.
 
 ## A merge that turned main red
 

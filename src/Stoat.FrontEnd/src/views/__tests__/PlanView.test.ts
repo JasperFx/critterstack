@@ -854,14 +854,9 @@ describe('PlanView', () => {
   })
 
   describe('cloud agents', () => {
-    it("marks a card the plan keeps for a cloud agent", async () => {
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, cloud: { by: 'plan', at: null, declared: true } } : n)),
-      })
+    it("keeps no card back for a cloud agent: a plan's agent: cloud is gone (critterstack#42)", async () => {
       const page = await render()
-
-      expect(card(page, 'Title of docs').find('[data-testid="cloud-mark"]').attributes('title')).toContain('agent: cloud')
-      expect(card(page, 'Title of fix-codegen').find('[data-testid="cloud-mark"]').exists()).toBe(false)
+      expect(page.find('[data-testid="cloud-mark"]').exists()).toBe(false)
     })
 
     it("says a claim is held in the cloud and links the agent's session", async () => {

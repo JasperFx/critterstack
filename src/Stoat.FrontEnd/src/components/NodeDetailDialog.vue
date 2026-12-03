@@ -6,7 +6,6 @@ import GateProgressBar from '@/components/GateProgressBar.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
-import StartNodeCommand from '@/components/StartNodeCommand.vue'
 import { currentActor } from '@/lib/actor'
 import { mergePolicyIcon } from '@/lib/cardIcons'
 import { answerQuestion, questionPrompt } from '@/lib/planQuestions'
@@ -318,7 +317,6 @@ async function answer(): Promise<void> {
       <!-- What is happening now. -->
       <section class="bm-nd-section" data-test="now">
         <h3>Now</h3>
-        <StartNodeCommand v-if="node.ready && !node.claimedBy && node.status !== 'done' && ['issue', 'slice', 'test-run-gate', 'review'].includes(node.kind)" :plan="node.plan" :node="node" />
         <div v-if="openQuestion" class="bm-nd-question" data-test="open-question">
           <strong>{{ openQuestion.agent }} asks:</strong> {{ openQuestion.text }}
           <span v-if="openQuestion.options.length" class="bm-nd-muted">({{ openQuestion.options.join(' · ') }})</span>

@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import ClaimSteps from '@/components/ClaimSteps.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
-import ResumeCommand from '@/components/ResumeCommand.vue'
 import type { BoardCard } from '@/lib/agentBoard'
 import { liveProgress } from '@/lib/cardProgress'
 import { shownStatus } from '@/lib/cardMotion'
@@ -13,7 +12,7 @@ import { useRunsStore } from '@/stores/runs-store'
  * One node an agent holds, on the Agents page and an agent's own page: the plan board's card body over the plans
  * store's own `NodeStatus`, and under it the worker strip, what the session probe says about the agent on it.
  *
- * Read-mostly: `? answer` opens the chat and a resume command is copied. Nothing else here changes anything.
+ * Read-mostly: `? answer` opens the chat. Nothing here changes anything else.
  * Until the plan's status is in the store the claim reads as the roster's one line, as it always did.
  */
 const props = withDefaults(defineProps<{
@@ -71,14 +70,13 @@ function shortId(id: string): string {
             <span v-if="strip.lease" class="bm-strip-muted">{{ strip.lease }}</span>
           </div>
           <ClaimSteps v-if="card.claim?.steps?.length" :steps="card.claim.steps" compact />
-          <div v-if="(strip.session && sessionLink) || strip.resume" class="bm-strip-line">
+          <div v-if="strip.session && sessionLink" class="bm-strip-line">
             <router-link
               v-if="strip.session && sessionLink"
               class="bm-strip-session"
               :to="{ name: 'agent', params: { sessionId: strip.session } }"
               :title="`session ${strip.session}`"
             >session {{ shortId(strip.session) }} ↗</router-link>
-            <ResumeCommand v-if="strip.resume" :resume="strip.resume" compact data-testid="strip-resume" />
           </div>
         </div>
       </template>
@@ -101,7 +99,6 @@ function shortId(id: string): string {
       :title="`the latest run tagged ${card.plan}/${card.node}`"
     >run {{ card.claim.run.verdict }}</span>
     <ClaimSteps v-if="card.claim?.steps?.length" :steps="card.claim.steps" compact />
-    <ResumeCommand v-if="strip.resume" :resume="strip.resume" compact data-testid="strip-resume" />
   </div>
 </template>
 

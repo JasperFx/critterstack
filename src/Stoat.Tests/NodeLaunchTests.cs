@@ -41,7 +41,6 @@ public class NodeLaunchTests
         NodeLaunches.For(gate, view(gate, ready: false)).ShouldBeNull();
         NodeLaunches.For(gate, view(gate, "done", ready: false)).ShouldBeNull();
         NodeLaunches.For(gate, view(gate) with { ClaimedBy = "claude" }).ShouldBeNull();
-        NodeLaunches.For(gate, view(gate) with { Cloud = new CloudMark("jeremy", Noon, false) }).ShouldBeNull();
         NodeLaunches.For(gate, view(gate) with { ForPerson = true }).ShouldBeNull();
     }
 

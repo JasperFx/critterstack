@@ -68,13 +68,13 @@ public sealed class NodeSpec
     /// <summary>The plan's declared resources this node holds while it runs, e.g. <c>[postgres]</c>.</summary>
     public List<string>? Uses { get; set; }
 
-    /// <summary>Where the node's agent runs: <c>cloud</c>, or nothing.</summary>
+    /// <summary>Read and ignored with a warning (critterstack#42): it held a node back for a cloud agent.</summary>
     public string? Agent { get; set; }
 
-    /// <summary>The model this node's worker asks for, over the run's and the plan's.</summary>
+    /// <summary>Read and ignored with a warning (critterstack#42), so a document written for an earlier version still imports.</summary>
     public string? Model { get; set; }
 
-    /// <summary>The skills this node's work uses, over the plan's.</summary>
+    /// <summary>Read and ignored with a warning (critterstack#42).</summary>
     public List<string>? Skills { get; set; }
 
     /// <summary><c>person</c> keeps the node for a person: no agent claims it.</summary>
@@ -161,8 +161,6 @@ public static partial class PlanParser
         ValidateBranch(dto.Branch, errors);
         var resources = ResourcesFrom(dto.Resources, errors);
         var machineResources = MachineScopedFrom(dto.Resources, errors);
-        ValidateModel(dto.Model, "the plan's model", errors);
-        var skills = SkillsFrom(dto.Skills, errors);
         if (dto.Color is not null && !PlanColors.IsValid(dto.Color)) errors.Add($"color '{dto.Color}' must look like #rrggbb");
 
         if (dto.Nodes is not { Count: > 0 })
@@ -203,8 +201,6 @@ public static partial class PlanParser
             Branch = string.IsNullOrWhiteSpace(dto.Branch) ? null : dto.Branch,
             Resources = resources,
             MachineResources = machineResources,
-            Model = blankToNull(dto.Model)?.Trim(),
-            Skills = skills,
             Nodes = nodes,
             MergeUnstated = dto.Nodes
                 .Where(raw => raw.Merge is null && raw.Id is not null)
@@ -214,7 +210,26 @@ public static partial class PlanParser
             InDependencyOrder = ordered
         };
 
-        return new PlanParseResult(document, []) { Warnings = YamlTraps.BriefsCutByComments(yaml) };
+        return new PlanParseResult(document, []) { Warnings = [.. YamlTraps.BriefsCutByComments(yaml), .. IgnoredKeys(dto)] };
+    }
+
+    /// <summary>
+    /// The keys earlier versions read that critterstack#42 took out: <c>model:</c> and <c>skills:</c> told whoever started a session what
+    /// to start it with, and <c>agent: cloud</c> held a node back for a cloud agent. critterstack starts no session, so a document that
+    /// still says them is accepted, they are ignored, and the import says so.
+    /// </summary>
+    internal static IEnumerable<string> IgnoredKeys(PlanDto dto)
+    {
+        const string why = "is ignored: critterstack starts no agent session, so it no longer says how to start one (critterstack#42)";
+        if (dto.Model is not null) yield return $"the plan's 'model' {why}";
+        if (dto.Skills is { Count: > 0 }) yield return $"the plan's 'skills' {why}";
+        foreach (var raw in dto.Nodes ?? [])
+        {
+            var node = $"node '{raw.Id}'";
+            if (raw.Model is not null) yield return $"{node}: 'model' {why}";
+            if (raw.Skills is { Count: > 0 }) yield return $"{node}: 'skills' {why}";
+            if (raw.Agent is not null) yield return $"{node}: 'agent' {why}";
+        }
     }
 
     /// <summary>
@@ -401,35 +416,6 @@ public static partial class PlanParser
     /// A name git takes for a branch: what a pin is read from needs only this, not the
     /// integration branch's refusal of a default branch, because reading <c>main</c> by name is harmless.
     /// </summary>
-    /// <summary>A model name as an agent tool takes it: one word, no spaces. Not checked against a list: the names
-    /// move faster than Stoat does, and the tool is the one that knows (<c>claude-sonnet-5-5</c>, <c>opus</c>,
-    /// <c>claude-opus-5-5[1m]</c>, a provider's <c>us.anthropic.…</c> id).</summary>
-    public static void ValidateModel(string? model, string where, List<string> errors)
-    {
-        if (model is null) return;
-        if (string.IsNullOrWhiteSpace(model)) { errors.Add($"{where}: 'model' is blank — leave it out for the default"); return; }
-        if (!ModelRegex().IsMatch(model.Trim())) errors.Add($"{where}: model '{model}' is not one word");
-    }
-
-    /// <summary>A plan's lean-worker skills: names of directories under <c>~/.claude/skills</c>, so no path in them.</summary>
-    public static IReadOnlyList<string> SkillsFrom(IEnumerable<string>? skills, List<string> errors)
-    {
-        var result = new List<string>();
-        foreach (var raw in skills ?? [])
-        {
-            var skill = raw?.Trim() ?? "";
-            if (!SkillRegex().IsMatch(skill)) { errors.Add($"skill '{raw}' is not a skill's name (letters, digits, '-', '_', '.')"); continue; }
-            if (!result.Contains(skill, StringComparer.Ordinal)) result.Add(skill);
-        }
-
-        return result.Order(StringComparer.Ordinal).ToList();
-    }
-
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]*$")]
-    private static partial Regex ModelRegex();
-
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_.-]*$")]
-    private static partial Regex SkillRegex();
 
     public static bool IsGitBranchName(string branch)
         => BranchRegex().IsMatch(branch) && !branch.Contains("..", StringComparison.Ordinal)
@@ -602,12 +588,6 @@ public static partial class PlanParser
             else if (reverify != ReverifyPolicy.OnBranchChange) errors.Add($"{where}: reverify '{reverify}' is not one of: {ReverifyPolicy.OnBranchChange}");
         }
 
-        if (raw.Model is not null)
-        {
-            if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'model' is for the nodes an agent works (issue, slice, test-run-gate, review)");
-            else ValidateModel(raw.Model, where, errors);
-        }
-
         if (raw.Assignee is { } assignee && kind != PlanNodeKind.Person)
         {
             if (assignee != Plans.PersonNode.Assignee) errors.Add($"{where}: assignee '{assignee}' is not one of: {Plans.PersonNode.Assignee}");
@@ -618,15 +598,6 @@ public static partial class PlanParser
         {
             if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'exclusive' is for the nodes an agent works (issue, slice, test-run-gate, review)");
             else if (exclusive != ExclusiveScope.Machine) errors.Add($"{where}: exclusive '{exclusive}' is not one of: {ExclusiveScope.Machine}");
-        }
-
-        if (raw.Skills is { Count: > 0 } && !Plans.NodeLaunches.Takes(kind))
-            errors.Add($"{where}: 'skills' is for the nodes an agent works (issue, slice, test-run-gate, review)");
-
-        if (raw.Agent is { } agent)
-        {
-            if (!Plans.NodeLaunches.Takes(kind)) errors.Add($"{where}: 'agent' is for the nodes an agent works (issue, slice, test-run-gate, review)");
-            else if (agent != AgentPlacement.Cloud) errors.Add($"{where}: agent '{agent}' is not one of: {AgentPlacement.Cloud}");
         }
 
         return new PlanNode
@@ -657,9 +628,6 @@ public static partial class PlanParser
             Brief = NormalizeBrief(raw.Brief),
             Reverify = kind == PlanNodeKind.TestRunGate && raw.Reverify == ReverifyPolicy.OnBranchChange ? ReverifyPolicy.OnBranchChange : null,
             Uses = (raw.Uses ?? []).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().Order(StringComparer.Ordinal).ToList(),
-            Agent = Plans.NodeLaunches.Takes(kind) && raw.Agent == AgentPlacement.Cloud ? AgentPlacement.Cloud : null,
-            Model = Plans.NodeLaunches.Takes(kind) ? blankToNull(raw.Model)?.Trim() : null,
-            Skills = Plans.NodeLaunches.Takes(kind) ? SkillsFrom(raw.Skills, errors) : [],
             Assignee = Plans.NodeLaunches.Takes(kind) ? blankToNull(raw.Assignee)?.Trim() : null,
             Exclusive = Plans.NodeLaunches.Takes(kind) && raw.Exclusive == ExclusiveScope.Machine ? ExclusiveScope.Machine : null,
             DependsOn = raw.DependsOn ?? []
@@ -993,8 +961,6 @@ public static partial class PlanParser
             Anchor = plan.Anchor,
             Color = plan.Color,
             Branch = plan.Branch,
-            Model = plan.Model,
-            Skills = plan.Skills.Count > 0 ? plan.Skills.ToList() : null,
             Resources = plan.Resources.Count > 0
                 ? plan.Resources.ToDictionary(x => x.Key, x => (ResourceSpec?)new ResourceSpec
                 {
@@ -1055,9 +1021,6 @@ public static partial class PlanParser
            && a.Brief == b.Brief
            && a.Reverify == b.Reverify
            && a.Uses.SequenceEqual(b.Uses)
-           && a.Agent == b.Agent
-           && a.Model == b.Model
-           && a.Skills.SequenceEqual(b.Skills)
            && a.Assignee == b.Assignee
            && a.Exclusive == b.Exclusive
            && a.DependsOn.SequenceEqual(b.DependsOn);
@@ -1096,9 +1059,6 @@ public static partial class PlanParser
         Brief = node.Brief,
         Reverify = node.Reverify,
         Uses = node.Uses.Count > 0 ? node.Uses.ToList() : null,
-        Agent = node.Agent,
-        Model = node.Model,
-        Skills = node.Skills.Count > 0 ? node.Skills.ToList() : null,
         Assignee = node.Assignee,
         Exclusive = node.Exclusive,
         DependsOn = node.DependsOn.ToList()
@@ -1114,10 +1074,10 @@ public static partial class PlanParser
         public string? Branch { get; set; }
         public Dictionary<string, ResourceSpec?>? Resources { get; set; }
 
-        /// <summary>The model the plan's workers ask for.</summary>
+        /// <summary>Read and ignored with a warning (critterstack#42).</summary>
         public string? Model { get; set; }
 
-        /// <summary>The skills the plan's work uses, for a node that names none.</summary>
+        /// <summary>Read and ignored with a warning (critterstack#42).</summary>
         public List<string>? Skills { get; set; }
 
         /// <summary>Each alias a string (<c>org/name</c>) or a mapping (<c>{ repo, branch }</c>), told apart

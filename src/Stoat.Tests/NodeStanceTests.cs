@@ -102,8 +102,6 @@ public class NodeStanceTests
         {
             stanceOf(node(reason, kind: "test-run-gate", merge: null) with { Launch = new NodeLaunch(reason, "") })!.Value.ShouldBe((Stances.Held, why));
         }
-
-        stanceOf(node("cloud") with { Cloud = new CloudMark("jeremy", Now, false) })!.Value.ShouldBe((Stances.Held, "kept for a cloud agent"));
     }
 
     [Fact]

@@ -12,7 +12,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
  * (`lib/agentBoard.ts`): a plan's lead, the sessions holding claims, the idle ones, and the ended ones folded away. Each claim is the plan board's own card
  * (`NodeCardBody` over the plans store's `NodeStatus`, through `AgentCard`), so the two pages cannot disagree about a node.
  *
- * Read-mostly: `? answer`, a resume command to copy and eject on an ended session. Everything else a person decides stays on the plan page. A card's click opens the node
+ * Read-mostly: `? answer`, and eject on an ended session. Everything else a person decides stays on the plan page. A card's click opens the node
  * in place (decision 6), so the roster keeps its place.
  */
 

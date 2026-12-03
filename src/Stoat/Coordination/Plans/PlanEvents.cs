@@ -83,8 +83,8 @@ public record GateAssertionsAllowed(string NodeId, string By, DateTimeOffset At,
 /// every plan on the machine shares; null on events written before it, which declared none.</summary>
 public record PlanResourcesDeclared(IReadOnlyDictionary<string, int> Resources, string By, DateTimeOffset At, IReadOnlyList<string>? Machine = null);
 
-/// <summary>What a session working the plan's nodes is asked to use, replaced whole: the model (null: whatever the
-/// session runs on) and the skills a node that names none uses. Like the resources, the YAML's <c>model:</c> and <c>skills:</c>.</summary>
+/// <summary>What a session working the plan's nodes was asked to use, from earlier versions: the model and skills. critterstack starts no
+/// session, so it no longer says how to start one (critterstack#42). Still folds, touching the plan as it did, and records nothing.</summary>
 public record PlanWorkersDeclared(string? Model, IReadOnlyList<string> Skills, string By, DateTimeOffset At);
 
 /// <summary>
@@ -160,7 +160,7 @@ public record PlanAgentCapSet(int? Cap, string By, DateTimeOffset At, string? Re
 public record NodeExpediteWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A person's cloud mark, from earlier versions. Nothing appends it now and it folds to nothing; a plan's own
-/// <c>agent: cloud</c> still keeps a node for a cloud agent.</summary>
+/// <c>agent: cloud</c> is ignored too since critterstack#42.</summary>
 public record NodeMarkedForCloud(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 // Events earlier versions appended to a plan's stream about a question an agent's attempt ended on. Nothing appends them now and
@@ -261,12 +261,6 @@ public class PlanRecord
 
     /// <summary>The resources among <see cref="Resources"/> the whole machine shares.</summary>
     public List<string> MachineResources { get; set; } = new();
-
-    /// <summary>The model the plan's workers ask for, or null.</summary>
-    public string? Model { get; set; }
-
-    /// <summary>The user skills a lean worker gets.</summary>
-    public List<string> Skills { get; set; } = new();
 
     /// <summary>Partial work a person accepted, by node id. Never exported; removed with the node and when it is rebound.</summary>
     public Dictionary<string, AgentApproval> PartialAccepted { get; set; } = new();
@@ -471,10 +465,9 @@ public class PlanRecord
     {
     }
 
+    // critterstack#42: still touches the plan as it did, so a stored snapshot is still its stream's fold, and records nothing.
     public void Apply(PlanWorkersDeclared e)
     {
-        Model = e.Model;
-        Skills = e.Skills.ToList();
         touch(e.By, e.At);
     }
 
@@ -620,8 +613,6 @@ public class PlanRecord
         Notes = new List<PlanNote>(Notes),
         Resources = new Dictionary<string, int>(Resources),
         MachineResources = new List<string>(MachineResources),
-        Model = Model,
-        Skills = new List<string>(Skills),
         MarkedDone = new Dictionary<string, AgentApproval>(MarkedDone),
         PartialAccepted = new Dictionary<string, AgentApproval>(PartialAccepted),
         BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),
@@ -661,8 +652,6 @@ public class PlanRecord
             Resources = new SortedDictionary<string, int>(Resources, StringComparer.Ordinal),
             // heavy is the machine's whatever the event said.
             MachineResources = new SortedSet<string>(MachineResources.Concat(Resources.Keys.Where(x => x == Claims.MachineResources.Heavy)), StringComparer.Ordinal),
-            Model = Model,
-            Skills = Skills.ToArray(),
                 MarkedDone = new Dictionary<string, AgentApproval>(MarkedDone),
             PartialAccepted = new Dictionary<string, AgentApproval>(PartialAccepted),
             BumpPrs = new Dictionary<string, BumpPr>(BumpPrs),

@@ -43,14 +43,8 @@ public record PlanNodeView(
     string? Reverify = null,
     // The plan's shared resources this node holds while it runs; null for none.
     IReadOnlyList<string>? Uses = null,
-    // Where its agent runs, as the plan declares it: cloud, or null.
-    string? Agent = null,
     // A consume node's own branch to read its pin from; null when it defers to its repo's or the default.
     string? Branch = null,
-    // The model a session working it is asked to use; null for the plan's, or whatever the session runs on.
-    string? Model = null,
-    // The skills its work uses; null when it names none and takes the plan's or its kind's.
-    IReadOnlyList<string>? Skills = null,
     // person when the node is kept for a person; null otherwise.
     string? Assignee = null,
     // The real publish a local publish rehearses; null otherwise.
@@ -81,10 +75,6 @@ public record PlanDetail(
     IReadOnlyDictionary<string, int>? Resources = null,
     // The branch each repository's pins are read from, by "org/name"; null when every repo reads its default.
     IReadOnlyDictionary<string, string>? RepoBranches = null,
-    // The model a session working the plan's nodes is asked to use; null for whatever the session runs on.
-    string? Model = null,
-    // The skills the plan's nodes use unless a node names its own; null for none.
-    IReadOnlyList<string>? Skills = null,
     // How many events a write recorded (0: nothing changed); null on a read.
     int? EventsRecorded = null);
 
@@ -118,9 +108,7 @@ public static class PlanViews
             plan.Document?.InDependencyOrder.Select(x => x.Id).ToArray(),
             plan.Document?.Branch,
             Resources: plan.Document?.Resources is { Count: > 0 } resources ? resources : null,
-            RepoBranches: plan.Document?.RepoBranches is { Count: > 0 } branches ? branches : null,
-            Model: plan.Document?.Model,
-            Skills: plan.Document?.Skills is { Count: > 0 } skills ? skills : null);
+            RepoBranches: plan.Document?.RepoBranches is { Count: > 0 } branches ? branches : null);
 
     private static PlanNodeView node(PlanNode x)
         => new(
@@ -145,10 +133,7 @@ public static class PlanViews
             x.Brief,
             x.Reverify,
             x.Uses.Count > 0 ? x.Uses : null,
-            x.Agent,
             x.Branch,
-            x.Model,
-            x.Skills.Count > 0 ? x.Skills : null,
             x.Assignee,
             x.Rehearses,
             x.Exclusive,

@@ -210,10 +210,10 @@ public class PlanExportTests : IAsyncLifetime
             """);
     }
 
-    // ------------------------------------------------------------------- a node's skills
+    // ------------------------------------------------------------------- skills, gone (critterstack#42)
 
     [Fact]
-    public async Task a_nodes_skills_export_and_go_back_in_unchanged()
+    public async Task an_earlier_documents_skills_import_ignored_and_the_export_writes_none()
     {
         const string document = """
             schema: 1
@@ -228,12 +228,9 @@ public class PlanExportTests : IAsyncLifetime
 
         var yaml = await export(_host, "skilled", ct);
 
-        yaml.ShouldContain("critterstack-sdd-event-model-import");
+        yaml.ShouldNotContain("skills:");
         var again = await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("skilled", yaml, "seed"), ct);
         again.Succeeded.ShouldBeTrue();
         again.EventsAppended.ShouldBe(0);
-
-        var status = PlanStatus.ForAll(await _host.Plans.LoadAsync(ct), await _host.Reader.LoadAsync(ct))["skilled"];
-        status.Nodes.Single().Skills.ShouldBe(["critterstack-sdd-event-model-import"]);
     }
 }

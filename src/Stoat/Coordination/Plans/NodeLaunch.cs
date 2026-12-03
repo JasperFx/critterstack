@@ -20,7 +20,7 @@ public static class LaunchReasons
 /// <summary>
 /// Whether a ready node is free for an agent to take, as a pure function over its status, so <c>plan_status</c>,
 /// <c>next_ready_nodes</c>, the node detail and the card read one answer. Only a ready node of a kind an agent works, with nobody on it
-/// and not kept for a cloud agent or a person, gets one: everything else is explained by its own status. <see cref="PlanStatus.ForAll"/>
+/// and not kept for a person, gets one: everything else is explained by its own status. <see cref="PlanStatus.ForAll"/>
 /// then says what else holds it: a machine resource, an exclusive node.
 /// </summary>
 public static class NodeLaunches
@@ -32,7 +32,7 @@ public static class NodeLaunches
     public static NodeLaunch? For(PlanNode node, NodeStatusView view)
     {
         if (!view.Ready || view.Status == "done" || !Takes(node.Kind)) return null;
-        if (view.ClaimedBy is not null || view.Cloud is not null || view.ForPerson) return null;
+        if (view.ClaimedBy is not null || view.ForPerson) return null;
         // An issue bound to nothing yet owes a person its bind (critterstack#41 kept that need); its status explains it.
         if (node.Kind == PlanNodeKind.Issue && view.Status == "unrealized") return null;
 

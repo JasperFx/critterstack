@@ -477,7 +477,7 @@ public class PlanFromModelTests
         var edited = stored(plan, nodes => nodes.Select(x => x.Id switch
         {
             "gate-ordering" => x with { Steps = steps, Brief = "Run the Ordering specs.", Uses = [] },
-            "place-order" => x with { Brief = "Mind the empty basket.", Model = "opus", Assignee = "person" },
+            "place-order" => x with { Brief = "Mind the empty basket.", Assignee = "person" },
             _ => x
         }));
 
@@ -488,7 +488,6 @@ public class PlanFromModelTests
         document.FindNode("gate-ordering")!.Steps.ShouldBe(steps);
         document.FindNode("gate-ordering")!.Brief.ShouldBe("Run the Ordering specs.");
         document.FindNode("place-order")!.Brief.ShouldBe("Mind the empty basket.");
-        document.FindNode("place-order")!.Model.ShouldBe("opus");
         document.FindNode("place-order")!.Assignee.ShouldBe("person");
     }
 

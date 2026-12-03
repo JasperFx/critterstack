@@ -75,14 +75,6 @@ public record PlanDocument
     /// across plans and repositories, a running gate included.</summary>
     public IReadOnlySet<string> MachineResources { get; init; } = new HashSet<string>();
 
-    /// <summary>The model a session working this plan's nodes is asked to use, under a node's own
-    /// <see cref="PlanNode.Model"/>. Null: whatever the session runs on.</summary>
-    public string? Model { get; init; }
-
-    /// <summary>The skills this plan's nodes use unless a node names its own, by name. Empty: a node's own, else the
-    /// default for its kind (<see cref="Plans.WorkerSkills"/>).</summary>
-    public IReadOnlyList<string> Skills { get; init; } = [];
-
     /// <summary>Nodes in document order. Every Repo value is already alias-resolved.</summary>
     public required IReadOnlyList<PlanNode> Nodes { get; init; }
 
@@ -321,17 +313,6 @@ public record PlanNode
     /// <summary>The plan's declared resources this node holds while an agent works it, sorted.</summary>
     public IReadOnlyList<string> Uses { get; init; } = [];
 
-    /// <summary>
-    /// Where the node's agent runs, when the author knows up front: <see cref="AgentPlacement.Cloud"/> for work
-    /// that suits a cloud agent (long-running, self-contained, in another repository, or heavy enough to hog a local slot).
-    /// Null: wherever the session that takes it runs.
-    /// </summary>
-    public string? Agent { get; init; }
-
-    /// <summary>The model a session working this node is asked to use, over the plan's <c>model:</c>: a hard node
-    /// can ask for a bigger one. Only on the kinds an agent works.</summary>
-    public string? Model { get; init; }
-
     /// <summary><c>person</c> keeps a node for a person: no agent claims it. See <see cref="Plans.PersonNode"/>.</summary>
     public string? Assignee { get; init; }
 
@@ -339,10 +320,6 @@ public record PlanNode
     /// claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken anywhere.
     /// See <see cref="Claims.MachineReservation"/>.</summary>
     public string? Exclusive { get; init; }
-
-    /// <summary>The skills this node's work uses, over the plan's: <see cref="Plans.WorkerSkills"/> resolves them, and
-    /// every session that takes the node hears them.</summary>
-    public IReadOnlyList<string> Skills { get; init; } = [];
 
     /// <summary>Ids of the nodes this one depends on — bare for nodes in the same plan,
     /// <c>plan/node</c> for a node another plan owns (see <see cref="PlanRefs"/>).</summary>
@@ -380,13 +357,6 @@ public record GateStep(string Id, string? Title, string? Run, string? Cwd = null
         return left.Count == right.Count
                && left.All(pair => right.TryGetValue(pair.Key, out var value) && string.Equals(pair.Value, value, StringComparison.Ordinal));
     }
-}
-
-/// <summary>Where a node's agent runs.</summary>
-public static class AgentPlacement
-{
-    /// <summary>A cloud agent (Claude Code's remote agents), never a local <c>--parallel</c> slot.</summary>
-    public const string Cloud = "cloud";
 }
 
 /// <summary>What an exclusive node keeps to itself while it runs.</summary>

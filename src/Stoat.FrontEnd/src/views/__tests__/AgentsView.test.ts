@@ -467,7 +467,7 @@ describe('AgentsView, the board', () => {
       expect(row.get('.bm-agent-card').attributes('data-status')).toBe('open')
     })
 
-    it('a resume command is never offered for a session that is alive', async () => {
+    it('offers no resume command for any session: critterstack starts none (critterstack#42)', async () => {
       roster = {
         sessions: [
           session('idle-1', { name: 'idle', state: 'idle', claims: [claim('p', 'n', { sessionId: 'idle-1', health: 'stalled' })] }),
@@ -488,11 +488,11 @@ describe('AgentsView, the board', () => {
       expect(idle.get('.bm-agent-card .bm-claim-health').text()).toBe('stalled')
       expect(idle.find('[data-testid="strip-resume"]').exists()).toBe(false)
 
-      // Gone and still holding: lifted out of the folded list, and the way back into its context offered.
+      // Gone and still holding: lifted out of the folded list, with no command to start it again.
       const gone = agent(page, 'gone')
       expect(gone.classes()).not.toContain('is-ended')
       expect(gone.get('[data-testid="gone-holding"]').text()).toBe('gone, still holding')
-      expect(gone.get('[data-testid="strip-resume"]').attributes('title')).toContain('cd /code/wt/m && claude --resume gone-1')
+      expect(gone.find('[data-testid="strip-resume"]').exists()).toBe(false)
       expect(page.find('.bm-ended-toggle').exists()).toBe(false)
     })
   })

@@ -1325,12 +1325,6 @@ watch([view, status, showDone], async () => {
             >
               <template #head>
                 <span
-                  v-if="nodeById.get(placed.id)!.cloud"
-                  class="bm-node-mark is-cloud"
-                  data-testid="cloud-mark"
-                  title="The plan keeps this node for a cloud agent (agent: cloud), not one on this machine"
-                >☁</span>
-                <span
                   v-if="nodeById.get(placed.id)!.heavy"
                   class="bm-node-mark is-machine"
                   data-testid="heavy-mark"

@@ -84,7 +84,6 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
                 NuGetSetup.Install(options, await FeedsAsync(http, options.CoordinationUrl), Coordination.NuGet.NuGetSources.UserConfigPath(), feeds);
                 if (feeds.Changed || feeds.Problems.Count > 0 || feeds.Notes.Count > 0) PrintChanges(feeds, options, output);
                 report.Problems.AddRange(feeds.Problems);
-                PrintSkills(await PlanSkillsAsync(http, options.CoordinationUrl), options.ClaudeRoot, output);
             }
             PrintNext(probe, options, output);
         }
@@ -100,19 +99,6 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         return informational?.Split('+')[0] ?? assembly.GetName().Version?.ToString(3) ?? "0.0.0";
     }
 
-    /// <summary>The skills this server's plans use. Empty when it won't say: a check for setup, never a reason to fail.</summary>
-    public static async Task<IReadOnlyList<string>> PlanSkillsAsync(HttpClient http, string coordinationUrl)
-    {
-        try
-        {
-            return await http.GetFromJsonAsync<List<string>>(coordinationUrl.TrimEnd('/') + "/api/plans/skills") ?? [];
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-        {
-            return [];
-        }
-    }
-
     /// <summary>The folder feeds the server watches; none when it cannot say.</summary>
     public static async Task<IReadOnlyDictionary<string, string>> FeedsAsync(HttpClient http, string coordinationUrl)
     {
@@ -124,18 +110,6 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
         {
             return new Dictionary<string, string>();
         }
-    }
-
-    /// <summary>Says which skills the plans here use and this machine lacks: a worker is only told about the ones it can load.</summary>
-    public static void PrintSkills(IReadOnlyList<string> skills, string claudeRoot, TextWriter output)
-    {
-        if (skills.Count == 0) return;
-
-        var (_, missing) = Stoat.Coordination.Plans.WorkerSkills.Installed(skills, x => Directory.Exists(Path.Combine(claudeRoot, "skills", x)));
-        output.WriteLine(missing.Count == 0
-            ? $"Skills    all {skills.Count} that plans here use are installed"
-            : $"Skills    {missing.Count} of {skills.Count} that plans here use not installed: {string.Join(", ", missing)}");
-        output.WriteLine();
     }
 
     public static void PrintChanges(SetupReport report, SetupOptions options, TextWriter output)

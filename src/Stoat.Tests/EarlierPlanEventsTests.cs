@@ -62,8 +62,8 @@ public class EarlierPlanEventsTests : IAsyncLifetime
         var plan = (await _host.Plans.LoadAsync(ct)).Find("earlier").ShouldNotBeNull();
         var nodes = PlanStatus.For(plan, await _host.Reader.LoadAsync(ct)).Nodes.ToDictionary(x => x.Id);
 
-        // Nothing keeps "fix" for a cloud agent: only the plan's own agent: cloud does now.
-        nodes["fix"].Cloud.ShouldBeNull();
+        // Nothing keeps "fix" for a cloud agent (critterstack#42).
+        nodes["fix"].Stance.ShouldNotBe("held");
         nodes["suite"].Heavy.ShouldBeTrue();
         nodes["suite"].Exclusive.ShouldBeTrue();
 

@@ -777,7 +777,7 @@ consume pins only, never a status change (`a_repository_pinning_a_package_below_
 **A node says its repository and what it needs**: `NodeStatusView.Repository` is `RepositoryAttribution.ForPlan`, spelled as its pill (`For` hands back the node's own spelling, and case never splits a repository), and `pills()` counts from it, so a card and a pill cannot disagree. `NodeStatusView.Needs` is `PlanNeeds.Of`: `For`'s own predicates, one node at a time, on borrowed nodes too. ⚠️ Filter on it, never on `PlanNeedsView`, whose `Items` stop at `MaxItems` (`a_node_keeps_its_need_past_the_panels_max_items`), and never on `merge:`, which is the default: the need is an open PR under it (`an_issue_with_no_open_pr_never_owes_a_merge_under_manual_review`).
 
 **A ready node says whether it is free to take** (`Plans/NodeLaunch.cs`). `NodeStatusView.Launch` is `NodeLaunches.For`, pure,
-on a ready node of a kind an agent works (issue, slice, test-run-gate, review) with nobody on it, not kept for a cloud agent or a person:
+on a ready node of a kind an agent works (issue, slice, test-run-gate, review) with nobody on it, not kept for a person:
 `next` (nothing holds it). An issue that is not bound yet gets none: its `bind` need explains it. `PlanStatus.ForAll` then says what else holds it:
 `machine-resource` and `exclusive`. `plan_status`, `next_ready_nodes`, `/api/plans/ready`, the zoom's readiness
 sentence and the card's badge all read it. `NodeLaunchTests` pins the rule. A `next` node's stance is `waiting`, "ready for an agent to
@@ -827,11 +827,12 @@ the strip (`needsHuman.ts` sorts a plan's reviews by the rank). Refused answers:
 item in the needs-a-human strip. ⚠️ Only a person's node can be marked done (`POST|DELETE .../nodes/{id}/done`, `NodeMarkedDone`, MCP only as the lead's relay, never exported):
 `only_a_persons_node_can_be_marked_done`, because every other node is done by evidence. An agent's replace can't take `assignee: person` off (`PlanHandler.AgentTakesPersonNode`).
 
-**Which skills a node's work uses** (`Plans/WorkerSkills.cs`): `PlanNode.Skills` (YAML `skills:`, through `BuildNode` / `ToSpec`, MCP `skills`), else the plan's
-`skills:`, else a default for the kind (only a slice has one, `critterstack-sdd-code-from-specs`). `PlanStatus` stamps the answer on `NodeStatusView.Skills`, so
-`claim_node`, `next_ready_nodes` and `get_node` read one answer, and `critterstack setup` lists what plans here use and this machine lacks (`GET /api/plans/skills`). A session is
-told which skills to load, never forced. A plan's and a node's `model:` are the same kind of fact: the model a session working the node is asked to use, stored
-(`PlanWorkersDeclared`, `PlanNode.Model`), exported, and read by whoever starts the session.
+**A plan says nothing about starting a session** (critterstack#42, decided 2026-12-03). `skills:` and `model:` (plan and node) and a
+node's `agent: cloud` told whoever started a session how to; critterstack starts none, so they are gone from `PlanNode`, `PlanDocument`,
+the status, the tools and `critterstack setup` (no `GET /api/plans/skills`). A document that still says them imports: `NodeSpec` /
+`PlanDto` keep the keys, `PlanParser.IgnoredKeys` warns per key, and the export writes none, so `PlanExportTests` holds.
+`PlanWorkersDeclared` still folds and touches the plan, recording nothing. The node view's start command and the Agents page's resume
+command are gone too. A claim `where: cloud` with its session `link` stays: it only says where its holder runs.
 
 pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: questions for a person, partial work, a person's
 nodes, and open PRs under `manual-review` (an issue's open closing PR
@@ -949,9 +950,8 @@ plan's status), a session holding claims (an ended one too, as "gone, still hold
 nothing, an ended one. Within a group, attention (a `you` / `broken` stance, a stalled or orphaned claim) first, then `activeAt`. ⚠️ A card IS the plans store's own `NodeStatus`
 ("a card on the Agents page is the plan store's own node status"), through `NodeCardBody`; the page fetches any claimed plan the store lacks, and shows the
 roster's one line until it lands. The strip: `active Ns ago`, `quiet 47m` past ten minutes (not on an idle session holding nothing; a label,
-never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). A resume command
-(`cd <cwd> && claude --resume <session>`, built from the roster's own session) is offered only for a session that is gone. Read-mostly: `? answer`, copy a resume command, eject;
-nothing else. A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with the same cards (`cardsOf`). Since #17 a session's latest runs ride the roster (`AgentRosterView.Runs`, `AgentRuns.ForBoard`, three a session) and both pages draw
+never a health), a running gate step timed from `GateStepView.At` (an exec-only step says "exit code only", never an empty bar). Read-mostly:
+`? answer` and eject; nothing else (no resume command since critterstack#42). A 10s poll of `/api/agents`. `AgentView.vue` draws its claims with the same cards (`cardsOf`). Since #17 a session's latest runs ride the roster (`AgentRosterView.Runs`, `AgentRuns.ForBoard`, three a session) and both pages draw
 them with `components/SessionRuns.vue` (live bar from the runs store, else the server's `LiveRunProgress`). A run's console page
 links back to its session: `ConsoleShell.UseConsolePages` reads `RunProjection.Session` for `/runs/{id}` (`RunIdOf`) and the bar
 adds `↩ session …` (`Bar(path, session)`); the bar has the Agents tab again.
@@ -978,8 +978,8 @@ pushed in when `aria-pressed`); a round pill is a status.
 
 **Controls read as controls**. Below 1280px the top bar's
 tabs and gaps tighten and the connection is a dot. A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
-⚑ menu and queue. A card shows ☁ (`agent: cloud`), ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Cloud` / `Heavy` /
-`Exclusive`): they are set where the plan is authored (`uses`, `exclusive`, `agent`). A `NodeMachineUseChanged` from earlier versions' card toggle still
+⚑ menu and queue. A card shows ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Heavy` /
+`Exclusive`): they are set where the plan is authored (`uses`, `exclusive`). A `NodeMachineUseChanged` from earlier versions' card toggle still
 folds into the node's `uses` and `exclusive`; nothing appends one now.
 The title's ✎ renames a plan (`lib/planRename.ts`, the existing `PATCH /api/plans/{slug}`, `PlanHeaderChanged` with by and at): the TITLE only, since the slug is the key of
 the plan's stream, every claim, gate and cross-plan reference; an unchanged title sends nothing.
@@ -1112,9 +1112,7 @@ person's setting while editing is fine, and back to manual review always is).
 `PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. Nothing reorders the queue: there is no expedite.
 `NodeExpedited` / `NodeExpediteWithdrawn`, `NodeMarkedForCloud` / `NodeCloudMarkWithdrawn` and `PlanRealizeIssuesSet` are earlier
 versions' events that fold to nothing, kept so old streams load.
-**Cloud agents** (`Plans/PersonControls.cs` `CloudAgent.Of`): a node is kept for a cloud agent by the plan's own `agent: cloud`
-(`PlanNode.Agent`, through `BuildNode` / `ToSpec`, MCP `placement`); `NodeStatusView.Cloud` carries it (`by: plan`, `declared`), and its stance
-is `held`, "kept for a cloud agent". There is no person's mark. A cloud agent claims the node `where: cloud`, with the URL of its
+**Cloud agents**: no node is kept for one (critterstack#42). A cloud agent claims the node `where: cloud` (`ClaimPlacement.Cloud`), with the URL of its
 session as the claim's `Link` (`NodeClaimed.Where` / `Link`, `ClaimRenewed.Link`, `NodeStatusView.ClaimWhere` / `ClaimLink`), and renews its own lease: no probe
 here can see it, so its lease is its sign of life.
 **Red main and the PR line**: the sweep's query reads the default branch's CI (`defaultBranch:
@@ -1252,7 +1250,7 @@ setup wrote, and five hooks merged into `{claude config}/settings.json`: the two
 hooks above, in the exact text `docs/guide/first-agent.md` shows. None prints into a session. A hook an earlier setup recorded
 that is no longer wanted (Stoat's `stoat/hooks` sidecars, its session-context hook) is taken out by the record on the next run.
 `SetupCommand` adds the server check (`GET /api/about`, and when that does not answer, `/api/ping` to name a
-`bobcat ui` holding the address), the folder feeds (`NuGetSetup`) and the skills plans use that this machine lacks. Answered in `Program.cs`
+`bobcat ui` holding the address), and the folder feeds (`NuGetSetup`). Answered in `Program.cs`
 BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines; it is still a JasperFx command,
 so `critterstack help` lists it. ⚠️ `SetupTests` run against temporary home folders only; nothing here may install hooks into
 a real `~/.claude`.

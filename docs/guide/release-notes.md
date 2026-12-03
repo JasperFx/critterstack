@@ -150,6 +150,14 @@ buttons, `approvedForAgents` / `approvable` on a node, the `go-ahead` launch, ne
 node that is ready and nobody holds is free to take (`launch: next`); an unbound one still owes a person its bind. A store
 holding go-aheads still loads, and they decide nothing.
 
+**Nothing left that starts a session** (critterstack#42). The node view's copy-to-paste start command and the Agents page's resume
+command are gone, and so are `skills:` and `model:` on plans and nodes and a node's `agent: cloud`, which told whoever started a
+session how to start it or held a node back for a cloud agent. `claim_node`, `next_ready_nodes` and `get_node` no longer carry
+skills, `create_plan` / `change_plan` / `add_plan_node` / `change_plan_node` no longer take `model`, `skills` or `placement`, and
+`critterstack setup` no longer lists skills a machine lacks (`GET /api/plans/skills` is gone). A document that still says them
+imports, with a warning for each key it ignores, and the export no longer writes them. A claim made `where: cloud` with its session's
+link stays: it only says where its holder runs.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
@@ -206,7 +214,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **No control steers what is taken next or where**: expediting a node, a person's cloud mark, the card's
   heavy and exclusive toggles and letting agents create a plan's issues are gone (`expedite_node`,
   `mark_for_cloud`, `set_machine_use`, `set_realize_issues` and their routes). A plan still says
-  `agent: cloud`, `uses: [heavy]` and `exclusive: machine`, the card shows them, and machine resources and
+  `uses: [heavy]` and `exclusive: machine`, the card shows them, and machine resources and
   exclusive nodes are enforced as before. An unbound issue node owes a person its bind before any agent is offered it.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."

@@ -347,8 +347,8 @@ not changed records nothing.
   takes its node out unless someone worked on it. A node that stays for that reason is in no gate any more.
 - The edges between the model's own nodes (slices, gates, the review) are the model's, so a re-run adds and takes
   them away. Edges to anything else, such as a `pr` node you added after the review, are kept.
-- What the model has no word on is kept on its nodes: a brief, a gate's steps, `uses`, `model`, `skills`,
-  `assignee`, `exclusive`, `reverify`, `agent`. A gate with no steps takes the step the spec run's half gives it; a gate
+- What the model has no word on is kept on its nodes: a brief, a gate's steps, `uses`,
+  `assignee`, `exclusive`, `reverify`. A gate with no steps takes the step the spec run's half gives it; a gate
   with steps keeps them, so a step you edited or declared is never replaced.
 - The plan keeps its title and branch unless `--title` or `--branch` give new ones, and keeps every other header field.
 

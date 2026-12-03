@@ -1,15 +1,13 @@
-using Microsoft.Extensions.DependencyInjection;
-using JasperFx.Events.Documents;
 using Shouldly;
 using Stoat.Coordination;
-using Stoat.Coordination.Claims;
 using Stoat.Coordination.Plans;
 
 namespace Stoat.Tests;
 
 /// <summary>
-/// In the store: what a plan's workers start with (its <c>model:</c> and lean <c>skills:</c>, a node's own
-/// <c>model:</c>), and what they cost, recorded per attempt and totalled on the plan's status.
+/// critterstack#42: a plan no longer says how to start a session. A document written for an earlier version, with <c>model:</c>,
+/// <c>skills:</c> and <c>agent: cloud</c>, still imports: the keys are ignored, each with a warning, the export writes none of them,
+/// and a stream holding the earlier <see cref="PlanWorkersDeclared"/> still folds.
 /// </summary>
 public class PlanWorkersTests : IAsyncLifetime
 {
@@ -33,54 +31,44 @@ public class PlanWorkersTests : IAsyncLifetime
           - id: hard
             kind: test-run-gate
             model: claude-opus-5-5
+            agent: cloud
           - id: easy
             kind: test-run-gate
+            skills: [critterstack-sdd-code-from-specs]
         """;
 
-    private async Task<PlanDocument> document() => (await _host.Plans.LoadAsync(ct)).Find("ui")!.Document!;
-
     [Fact]
-    public async Task a_plan_says_what_its_workers_start_with_and_a_node_can_ask_for_a_bigger_model()
+    public async Task an_earlier_documents_session_keys_import_ignored_and_each_is_said()
     {
-        (await send(new ImportPlan("ui", Document, "seed"))).Succeeded.ShouldBeTrue();
+        var result = await send(new ImportPlan("ui", Document, "seed"));
 
-        var plan = await document();
-        plan.Model.ShouldBe("claude-sonnet-5-5");
-        plan.Skills.ShouldBe(["wolverine-handlers-fundamentals"]);
-        plan.FindNode("hard")!.Model.ShouldBe("claude-opus-5-5");
-        plan.FindNode("easy")!.Model.ShouldBeNull();
+        result.Succeeded.ShouldBeTrue();
+        result.Warnings.Count.ShouldBe(5);
+        result.Warnings.ShouldContain(x => x.StartsWith("the plan's 'model' is ignored"));
+        result.Warnings.ShouldContain(x => x.StartsWith("node 'hard': 'agent' is ignored"));
+        result.Warnings.ShouldContain(x => x.StartsWith("node 'easy': 'skills' is ignored"));
 
-        // And what the runner reads, the plan detail, carries all three.
-        var detail = PlanViews.Detail((await _host.Plans.LoadAsync(ct)).Find("ui")!);
-        detail.Model.ShouldBe("claude-sonnet-5-5");
-        detail.Skills.ShouldBe(["wolverine-handlers-fundamentals"]);
-        detail.Nodes!.Single(x => x.Id == "hard").Model.ShouldBe("claude-opus-5-5");
+        // The export writes none of them, and imports back as nothing.
+        var exported = PlanParser.Export((await _host.Plans.LoadAsync(ct)).Find("ui")!.Document!);
+        exported.ShouldNotContain("model:");
+        exported.ShouldNotContain("skills:");
+        exported.ShouldNotContain("agent:");
+        (await send(new ImportPlan("ui", exported, "seed"))).EventsAppended.ShouldBe(0);
     }
 
     [Fact]
-    public async Task change_plan_sets_and_clears_the_workers_model_and_leaves_the_header_alone()
+    public async Task a_stream_holding_the_earlier_workers_event_still_loads()
     {
-        (await send(new ImportPlan("ui", Document, "seed"))).Succeeded.ShouldBeTrue();
+        (await send(new ImportPlan("ui", "schema: 1\nplan: ui\nnodes:\n  - id: easy\n    kind: test-run-gate\n", "seed"))).Succeeded.ShouldBeTrue();
+        await using (var session = _host.Store.LightweightSession())
+        {
+            session.Events.Append(PlanRecord.KeyFor("ui"), new PlanWorkersDeclared("claude-opus-5-5", ["wolverine-handlers-fundamentals"], "jeremy",
+                DateTimeOffset.UtcNow));
+            await session.SaveChangesAsync(ct);
+        }
 
-        (await send(new ChangePlanHeader("ui", null, null, null, "jeremy", Model: "claude-opus-5-5"))).EventsAppended.ShouldBe(1);
-        (await document()).Model.ShouldBe("claude-opus-5-5");
-        (await document()).Skills.ShouldBe(["wolverine-handlers-fundamentals"], "skills left out are unchanged");
-
-        (await send(new ChangePlanHeader("ui", null, null, null, "jeremy", Model: "", Skills: []))).EventsAppended.ShouldBe(1);
-        (await document()).Model.ShouldBeNull();
-        (await document()).Skills.ShouldBeEmpty();
-
-        (await send(new ChangePlanHeader("ui", null, null, null, "jeremy", Model: ""))).EventsAppended.ShouldBe(0);
-    }
-
-    [Fact]
-    public void a_model_on_a_node_no_agent_works_or_a_model_that_is_not_one_word_is_refused()
-    {
-        PlanParser.Parse(Document.Replace("  - id: easy\n    kind: test-run-gate", "  - id: easy\n    kind: publish\n    package: X\n    model: claude-opus-5-5"))
-            .Errors.ShouldContain(x => x.Contains("'model' is for the nodes an agent works"));
-        PlanParser.Parse(Document.Replace("model: claude-opus-5-5", "model: claude opus")).Errors
-            .ShouldContain(x => x.Contains("not one word"));
-        PlanParser.Parse(Document.Replace("[wolverine-handlers-fundamentals]", "[../../etc]")).Errors
-            .ShouldContain(x => x.Contains("is not a skill's name"));
+        var plan = (await _host.Plans.LoadAsync(ct)).Find("ui").ShouldNotBeNull();
+        plan.IsValid.ShouldBeTrue();
+        PlanParser.Export(plan.Document!).ShouldNotContain("model:");
     }
 }

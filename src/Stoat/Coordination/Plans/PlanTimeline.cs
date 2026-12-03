@@ -142,8 +142,6 @@ public static class PlanTimeline
             GateStalePassAcceptWithdrawn x => (x.NodeId, "acceptance of its stale pass taken back"),
             PlanResourcesDeclared x => (null, x.Resources.Count == 0 ? "no shared resources"
                 : $"shared resources: {string.Join(", ", x.Resources.Select(r => $"{r.Key} ×{r.Value}"))}"),
-            PlanWorkersDeclared x => (null, $"workers: {x.Model ?? "the default model"}"
-                + (x.Skills.Count > 0 ? $", skills {string.Join(", ", x.Skills)}" : "")),
             GateAssertionsWithdrawn x => (x.NodeId, "asserted results no longer allowed"),
             NodeMergePolicyChanged x => (x.NodeId, $"merge policy now {PlanWire.ToWire(x.Merge)}"),
             NodeMachineUseChanged x => (x.NodeId, x.Exclusive is not null ? "keeps the machine to itself"

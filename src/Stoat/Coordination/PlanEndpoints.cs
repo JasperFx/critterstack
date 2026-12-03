@@ -10,14 +10,12 @@ namespace Stoat.Coordination;
 /// <summary>REST bodies for the planning steps. Every one carries <c>by</c> — who is asking —
 /// because every plan event records it.</summary>
 /// <summary><c>repoBranches</c>: the branch each repository's pins are read from, keyed by alias or "org/name".</summary>
-/// <summary><c>model</c> / <c>skills</c>: what the plan's workers start with.</summary>
 public record CreatePlanRequest(string Slug, string? Title, string? Anchor, Dictionary<string, string>? Repos, string? By, string? Color = null, string? Branch = null,
-    Dictionary<string, string>? RepoBranches = null, string? Model = null, List<string>? Skills = null);
+    Dictionary<string, string>? RepoBranches = null);
 
 /// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared.</summary>
-/// <summary>Model null = unchanged, "" = cleared; Skills null = unchanged, [] = cleared.</summary>
 public record ChangePlanHeaderRequest(string? Title, string? Anchor, Dictionary<string, string>? Repos, string? By, string? Color = null, string? Branch = null,
-    Dictionary<string, string>? RepoBranches = null, string? Model = null, List<string>? Skills = null);
+    Dictionary<string, string>? RepoBranches = null);
 
 /// <summary>A plan's shared resources: name to capacity.</summary>
 public record PlanResourcesRequest(Dictionary<string, int>? Resources, string? By, List<string>? Machine = null);
@@ -141,14 +139,6 @@ public static class PlanEndpoints
     /// plan appends nothing. Null (a 404) for a plan that is not here, or one with no readable
     /// document to export.
     /// </summary>
-    /// <summary>Every skill the active plans' nodes use, so <c>critterstack setup</c> can say which aren't installed here.</summary>
-    [WolverineGet("/api/plans/skills")]
-    public static async Task<IReadOnlyList<string>> Skills(IPlanReader plans, CancellationToken ct)
-        => (await plans.LoadAsync(ct)).All()
-            .Where(x => x.Document is not null)
-            .SelectMany(x => x.Document!.Nodes.SelectMany(n => Plans.WorkerSkills.For(n, x.Document.Skills)))
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-
     /// <summary>The folder feeds this server watches, by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
     [WolverineGet("/api/plans/feeds")]
     public static IReadOnlyDictionary<string, string> Feeds(NuGet.NuGetFeeds feeds) => feeds.FolderFeeds();
@@ -183,14 +173,14 @@ public static class PlanEndpoints
     public static async Task<IResult> Create(CreatePlanRequest request, IMessageBus bus, CancellationToken ct)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new CreatePlan(request.Slug, request.Title ?? request.Slug, request.Anchor, request.Repos, request.By ?? DefaultBy, request.Color, request.Branch,
-                request.RepoBranches, request.Model, request.Skills), ct),
+                request.RepoBranches), ct),
             created: true);
 
     [WolverinePatch("/api/plans/{slug}")]
     public static async Task<IResult> ChangeHeader(string slug, ChangePlanHeaderRequest request, IMessageBus bus, CancellationToken ct)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new ChangePlanHeader(slug, request.Title, request.Anchor, request.Repos, request.By ?? DefaultBy, request.Color, request.Branch,
-                request.RepoBranches, request.Model, request.Skills), ct));
+                request.RepoBranches), ct));
 
     /// <summary>
     /// Import a whole YAML document (raw body). Creates the plan or diffs the document into the
