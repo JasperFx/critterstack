@@ -120,7 +120,6 @@ public class CritterStackHomeTests : IDisposable
 
         var result = move(configuration(
             (StoatStorage.DataPathKey, "/elsewhere/data"),
-            (PlanImporter.PlansPathKey, "/elsewhere/plans"),
             (RepositoryIconStore.IconsPathKey, "/elsewhere/icons"),
             (PlanPurger.PurgedPathKey, "/elsewhere/purged")), server: () => asked = true);
 
@@ -163,7 +162,6 @@ public class CritterStackHomeTests : IDisposable
 
         CritterStackHome.Folder(configuration(), _home).ShouldBe(home);
         StoatStorage.ResolveConnectionString(settings).ShouldBe($"Data Source={Path.Combine(chosen, "coordination", "stoat.db")}");
-        PlanImporter.ResolvePlansPath(settings).ShouldBe(Path.Combine(chosen, "plans"));
         new RepositoryIconStore(settings).ShouldNotBeNull();
         CritterStackHome.PathTo(settings, "icons").ShouldBe(Path.Combine(chosen, "icons"));
         CritterStackHome.PathTo(settings, "purged").ShouldBe(Path.Combine(chosen, "purged"));

@@ -59,7 +59,6 @@ start_server() {
     ASPNETCORE_URLS="$url" \
     CritterStack__Home="$run/home" \
     CritterStack__DataPath="$run/coordination" \
-    CritterStack__PlansPath="$run/plans" \
     CritterStack__PurgedPath="$run/purged" \
     CritterStack__IconsPath="$run/icons" \
     CritterStack__ClaudeConfigPath="$run/claude" \

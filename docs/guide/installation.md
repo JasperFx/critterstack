@@ -144,7 +144,6 @@ Prefer to write the configuration yourself? It is all on
 
 ```
 ~/.critterstack/coordination/stoat.db   the coordination store (plans, claims, sessions, memories, observations)
-~/.critterstack/plans/                  plan YAML that seeds plans the store has never had
 ~/.critterstack/icons/                  repositories' icons
 ~/.critterstack/purged/                 the YAML of plans a person purged
 ~/.bobcat/monitor/runs/                 the run archive and the Event Model store
@@ -152,8 +151,8 @@ Prefer to write the configuration yourself? It is all on
 ```
 
 `CritterStack:Home` moves the whole `~/.critterstack` folder, and each path in it has its own setting:
-`CritterStack:ConnectionString` or `CritterStack:DataPath` for the store, `CritterStack:PlansPath`,
-`CritterStack:IconsPath` and `CritterStack:PurgedPath`. `Monitor:DataPath` moves the run archive. See
+`CritterStack:ConnectionString` or `CritterStack:DataPath` for the store, `CritterStack:IconsPath` and
+`CritterStack:PurgedPath`. `Monitor:DataPath` moves the run archive. See
 [Configuration](/guide/configuration). The store's file keeps the name `stoat.db`, so a store moved over from Stoat is
 found where it was.
 
@@ -188,10 +187,14 @@ plans there now. This is said once; the earlier folder no longer exists.
 `~/.claude/critterstack` and, by that record, replaces the `stoat` server it wrote in `.mcp.json` with a `critterstack`
 one. A `stoat` entry you wrote, or edited since, is left alone and said.
 
-**Settings keep working.** Every `Stoat:*` setting (`Stoat__X` in the environment) and the `STOAT_URL` and
-`STOAT_PLANS` variables are still read. Their new names are `CritterStack:*` (`CritterStack__X`) and `CRITTERSTACK_URL`,
-`CRITTERSTACK_PLANS`; where both are set, the new name wins. The run receiver's settings (`RunReceiverUrl`,
-`*_RUN_RECEIVER_URL`) are retired with the receiver.
+**Settings keep working.** Every `Stoat:*` setting (`Stoat__X` in the environment) and the `STOAT_URL` variable are
+still read. Their new names are `CritterStack:*` (`CritterStack__X`) and `CRITTERSTACK_URL`; where both are set, the
+new name wins. The run receiver's settings (`RunReceiverUrl`, `*_RUN_RECEIVER_URL`) are retired with the receiver.
+
+**There is no plans folder.** Stoat imported every plan file in `~/.stoat/plans` (`Stoat:PlansPath`, `STOAT_PLANS`) at
+start-up; critterstack reads no folder, and those settings say nothing. Your plans are already in the store you moved
+over. Import a file with `critterstack plan import <file>` (or `import_plan`), as
+[Plans and nodes](/guide/plans#authoring) shows.
 
 **The ports change.** Stoat bound 5526 and a run receiver on 5527; critterstack binds 5525 alone, `bobcat ui`'s
 address, and serves the run console itself. Point `.mcp.json` at 5525 (`critterstack setup` does), and stop any

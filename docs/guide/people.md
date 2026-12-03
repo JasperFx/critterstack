@@ -240,8 +240,7 @@ Archiving takes a plan out of the active set and keeps its stream: its history, 
 ever said. **Purging** (the plans page's archived list) deletes an archived plan for good, with its
 claims and publish baselines, after writing its YAML to `CritterStack:PurgedPath`
 (`~/.critterstack/purged/{slug}-{timestamp}.yaml`); importing that file is the only way back. It is refused
-while an active plan depends on one of its nodes, and the plans directory never brings a purged plan
-back from its file. See [`POST /api/plans/{slug}/purge`](/reference/rest-api#post-api-plans-slug-purge).
+while an active plan depends on one of its nodes. See [`POST /api/plans/{slug}/purge`](/reference/rest-api#post-api-plans-slug-purge).
 
 ## See also
 

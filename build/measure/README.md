@@ -13,7 +13,7 @@ writes into `$MEASURE_OUT/${MEASURE_RESULTS:-results}`; the store and the server
 
 ## What it never touches
 
-- **No real data.** The server runs with `HOME` and every data path (`CritterStack__Home`, `DataPath`, `PlansPath`,
+- **No real data.** The server runs with `HOME` and every data path (`CritterStack__Home`, `DataPath`,
   `PurgedPath`, `IconsPath`, `ClaudeConfigPath`, the feed folder, `Monitor__DataPath`) inside `$MEASURE_OUT/run`, a copy of
   the store made fresh for each start and deleted at the end (`MEASURE_KEEP=1` keeps it). The script refuses an
   `$MEASURE_OUT` under `~/.critterstack`, `~/.stoat`, `~/.claude` or `~/.bobcat`.

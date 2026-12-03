@@ -81,7 +81,6 @@ what it sees differs from what it last saw.
 
 | Key | Default | What it does |
 |---|---|---|
-| `CritterStack:PlansPath` (`CRITTERSTACK_PLANS`) | `~/.critterstack/plans` | A directory of plan YAML, imported at startup and on `POST /api/plans/rescan`. It only **seeds**: a file creates a plan the store has never had, and is otherwise ignored, because the store is the master copy. |
 | `CritterStack:PurgedPath` | `~/.critterstack/purged` | Where a purged plan's YAML is written before it is deleted. |
 | `CritterStack:ClaudeConfigPath` | `CLAUDE_CONFIG_DIR`, else `~/.claude` | Claude Code's directory, read for session observation (and where the hooks leave their sidecars, under `critterstack/hooks`). |
 | `CritterStack:SessionPollSeconds` | `5` | How often sessions are read. |

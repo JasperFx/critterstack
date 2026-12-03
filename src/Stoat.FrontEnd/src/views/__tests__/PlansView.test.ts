@@ -58,7 +58,6 @@ function stubFetch() {
       summaries = summaries.filter((p) => p.slug !== slug)
       return respond(200, {})
     }
-    if (url === '/api/plans/rescan') return respond(200, { imported: 0 })
     if (url === '/api/plans') return respond(200, summaries)
     if (url === '/api/plans/archived') return respond(200, [])
     const status = /^\/api\/plans\/([^/]+)\/status$/.exec(url)
@@ -222,18 +221,9 @@ describe('PlansView', () => {
       expect(page.findAll('.bm-plan-card')).toHaveLength(3)
     })
 
-    it('rescans the plans directory and shows what the server then has', async () => {
+    it('offers no rescan: a plan file is imported with critterstack plan import (critterstack#43)', async () => {
       const page = await render()
-      summaries = [...summaries, summary('new-one', 'New from disk')]
-      statuses['new-one'] = { slug: 'new-one', title: 'New from disk', color: '#a855f7', nodes: [], ready: [], borrowed: [] }
-
-      await page.findAll('button').find((b) => b.text() === 'Rescan plans directory')!.trigger('click')
-      await flushPromises()
-
-      const rescan = requests.findIndex((r) => r.url === '/api/plans/rescan')
-      expect(requests[rescan].method).toBe('POST')
-      expect(requests.slice(rescan + 1).some((r) => r.url === '/api/plans')).toBe(true)
-      expect(page.text()).toContain('New from disk')
+      expect(page.findAll('button').some((b) => b.text().toLowerCase().includes('rescan'))).toBe(false)
     })
 
     it('says how to start one when no plan is registered', async () => {

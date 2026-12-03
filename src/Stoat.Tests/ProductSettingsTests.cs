@@ -54,18 +54,13 @@ public class ProductSettingsTests
     }
 
     [Fact]
-    public void the_plans_directory_reads_critterstack_plans_then_stoat_plans()
+    public void with_no_plans_folder_a_plans_setting_keeps_nothing_out_of_the_home_folder()
     {
-        ProductSettings.Variable(environment(("STOAT_PLANS", "/old/plans")), PlanImporter.PlansPathVariable).ShouldBe("/old/plans");
-        ProductSettings.Variable(environment(("CRITTERSTACK_PLANS", "/new/plans")), PlanImporter.PlansPathVariable).ShouldBe("/new/plans");
-        ProductSettings.Variable(environment(("STOAT_PLANS", "/old/plans"), ("CRITTERSTACK_PLANS", "/new/plans")), PlanImporter.PlansPathVariable)
-            .ShouldBe("/new/plans");
-
-        // Either name keeps the plans directory out of the home folder.
+        // critterstack#43: the server reads no plans folder, so CritterStack:PlansPath and CRITTERSTACK_PLANS say nothing any more.
         var elsewhere = settings(("Stoat:DataPath", "/d"), ("Stoat:IconsPath", "/i"), ("Stoat:PurgedPath", "/p"));
-        CritterStackHome.AnythingDefaultsHere(elsewhere, environment(("STOAT_PLANS", "/old/plans"))).ShouldBeFalse();
         CritterStackHome.AnythingDefaultsHere(elsewhere, environment(("CRITTERSTACK_PLANS", "/new/plans"))).ShouldBeFalse();
-        CritterStackHome.AnythingDefaultsHere(elsewhere, environment()).ShouldBeTrue();
+        CritterStackHome.AnythingDefaultsHere(settings(("Stoat:IconsPath", "/i"), ("Stoat:PurgedPath", "/p")),
+            environment(("CRITTERSTACK_PLANS", "/new/plans"))).ShouldBeTrue();
     }
 
     [Fact]
@@ -75,7 +70,7 @@ public class ProductSettingsTests
         Persistence.StoatStorage.ResolveConnectionString(settings(("CritterStack:DataPath", home), ("Stoat:DataPath", home + "-old")))
             .ShouldBe($"Data Source={Path.Combine(home, "stoat.db")}");
         CritterStackHome.AnythingDefaultsHere(
-            settings(("CritterStack:DataPath", "/d"), ("CritterStack:PlansPath", "/pl"), ("CritterStack:IconsPath", "/i"), ("CritterStack:PurgedPath", "/p")),
+            settings(("CritterStack:DataPath", "/d"), ("CritterStack:IconsPath", "/i"), ("CritterStack:PurgedPath", "/p")),
             environment()).ShouldBeFalse();
         Directory.Delete(home, recursive: true);
     }

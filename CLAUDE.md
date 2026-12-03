@@ -26,7 +26,7 @@ goes through a few places:
 - **Package and command**: `PackageId` and `ToolCommandName` `critterstack` in `src/Stoat/Stoat.csproj`; the assembly
   is still `Stoat.dll`. The package provides no `stoat` command.
 - **The data folder**, `Hosting/CritterStackHome.cs`: `~/.critterstack` (`CritterStack:Home` moves it), and every
-  default path inside it (store, plans, icons, purged) is built there. `MoveEarlierFolder` moves an earlier `~/.stoat`
+  default path inside it (store, icons, purged) is built there. `MoveEarlierFolder` moves an earlier `~/.stoat`
   once, from `Program.cs`, and says so; with both folders it uses `~/.critterstack` and says `~/.stoat` was left alone;
   a failed move, or a Stoat server still answering on 5526, leaves `~/.stoat` untouched and stops start-up with the
   command to move it by hand. ⚠️ It runs only for a start that uses the data (`StartUsesData`: the server and
@@ -36,8 +36,8 @@ goes through a few places:
   `~/.stoat`).
 - **Settings**, `Stoat/Hosting/ProductSettings.cs`: the code reads every key under its `Stoat:` name, and
   `AddCritterStackSettings` (added last in `Program.cs`) answers a `Stoat:` key with the `CritterStack:` value when one is
-  set, children included, so the new name wins. `ProductSettings.Variable` reads `CRITTERSTACK_URL`,
-  `CRITTERSTACK_RUN_RECEIVER_URL` and `CRITTERSTACK_PLANS` before their `STOAT_` names. A test host built without
+  set, children included, so the new name wins. `ProductSettings.Variable` reads `CRITTERSTACK_URL`
+  (and any other `CRITTERSTACK_` name) before its `STOAT_` name. A test host built without
   `Program` (`StoatHost`, a bare `ConfigurationBuilder`) sees `Stoat:` keys only. Messages name the new keys
   (`LocalRequestGuard.AllowRemoteSetting`). `ProductSettingsTests` pins one family per test.
 - **Setup**: the `.mcp.json` server is `critterstack` (`ClaudeSetup.ServerName`); setup's records live in
@@ -177,10 +177,9 @@ fails the build when two specs end up with one identity.
   `/api/event-model/{source}` once per run bracket (Bobcat 0.50.0, bobcat#488/#491; the producer
   was the Gherkin runner's before that). That publishing is Bobcat's behaviour now, tested there (the console fork's
   `SpecEventModelPublishingTests` went with it in #5).
-- ⚠️ The spec host points `CritterStack:PlansPath` at an empty temp folder. Unset, it falls back to
-  `~/.critterstack/plans`, and the startup import seeds this box's real plans into the throwaway store,
-  racing the first reset. Likewise `BOBCAT_MONITOR_DATA`: unset, every run a spec ingests lands in
-  `~/.bobcat/monitor/runs` and the box's own critterstack replays it on its next start.
+- ⚠️ The spec host points `BOBCAT_MONITOR_DATA` at a temp folder: unset, every run a spec ingests lands in
+  `~/.bobcat/monitor/runs` and the box's own critterstack replays it on its next start. (There is no plans folder any
+  more, critterstack#43, so nothing seeds the box's real plans into the throwaway store.)
 
 ```bash
 dotnet run --project src/Stoat
@@ -665,19 +664,15 @@ hand**: it is an import/export format only — `import_plan` / `PUT /api/plans/{
 document into the existing plan, and `export_plan` / `GET /api/plans/{slug}/export` (`PlanParser.Export`, the plan page's YAML view) write one back out. ⚠️ The export's contract is
 that importing it into the plan it came from appends NOTHING (`PlanExportTests`): it writes the
 stored colour, leaves out what `BuildNode` would only default back in, and writes nothing
-time-dependent, so a field added to `PlanNode` must reach `ToSpec` or that test goes red; and the `CritterStack:PlansPath` directory is fed through the same
-import at startup (`PlanFileImportService`) and on `POST /api/plans/rescan` — ⚠️ **`SeedOnly`:
-the store is the master copy** (decided 2026-10-10). A directory import creates a plan the store
-has NEVER had and otherwise appends nothing — no adds, no changes, no removals, and no
-resurrection of an archived plan (`PlanCommandResult.AlreadyStored`; outcomes `imported` /
-`stored` / `archived` / `failed` in the itemized `ImportReport`). It used to diff the file in (only
-removals were held back, issue #21), so every restart rebuilt each archived plan from its stale
-file and lost what had been authored since; `ImportSemanticsTests` and
-`PlanSpecs.A_directory_import_never_changes_a_plan_the_store_already_has` pin it. That holds for the
-rescan button too, so an ignored file's `ImportEntry.Note` says the plan is store-sourced and names the
-`PUT /api/plans/{slug}` that would diff the edit in — a bare 200 read as "done" to the person
-who had just edited the file. `NuGetFeeds` never caches a miss for the same reason a restart should not
-be the fix: a feed configured after startup resolves on the next sweep. A declared `color:` in a document is the
+time-dependent, so a field added to `PlanNode` must reach `ToSpec` or that test goes red. ⚠️ **There is no plans folder**
+(critterstack#43, decided 2026-12-03): a plan is edited only through the MCP tools or `critterstack plan`
+(`Hosting/PlanCommand.cs`, answered before any host, over the REST routes; each write answers `eventsRecorded` and
+`warnings`), and a file reaches the store only through `plan import` / `import_plan` / `PUT`. `PlanFileImportService`,
+`PlanImporter`, `CritterStack:PlansPath` and `POST /api/plans/rescan` are gone. `ImportPlan.SeedOnly` (create a plan the
+store has never had, else append nothing, `AlreadyStored` / `Purged`) has no caller since; it stays with the `PurgedPlan`
+tombstone it respects (`ImportSemanticsTests`, `PlanPurgeTests`). A document that leaves a node's `merge` out keeps the
+policy the node has (critterstack#35, `PlanDocument.MergeUnstated`, a warning per node kept). `NuGetFeeds` never caches
+a miss: a feed configured after startup resolves on the next sweep. A declared `color:` in a document is the
 author's word and is honored, never remapped (issue #20). The agent work loop has REST twins
 beside the MCP tools (issue #19, `ClaimEndpoints`): `GET /api/plans/ready` and `POST
 /api/plans/{slug}/nodes/{id}/claim|report|release`. `IPlanReader` loads

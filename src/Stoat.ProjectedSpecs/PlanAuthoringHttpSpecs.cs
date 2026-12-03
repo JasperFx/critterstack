@@ -10,7 +10,7 @@ namespace Stoat.ProjectedSpecs;
 
 /// <summary>
 /// Plan authoring over REST, route by route: change and remove a node, link and unlink an edge
-/// (in this plan and across plans), bind a node to GitHub, rescan the plans directory, and the
+/// (in this plan and across plans), bind a node to GitHub, and the
 /// go-ahead on an issue node. The decisions themselves are <see cref="PlanHandler"/>'s and are
 /// pinned in <c>PlanSpecs</c> / <c>PlanHandlerTests</c>; these pin the wire in front of them —
 /// the status codes, the body shapes, and the refusals each route is there to make.
@@ -23,8 +23,6 @@ public class PlanAuthoringHttpSpecs(SpecHost spec) : HostedSpec(spec)
     private record PlanBody(string Slug, string Title, List<NodeBody> Nodes);
     private record ErrorsWire(List<string> Errors);
     private record HistoryWire(long Version, string Type, string By);
-    private record ImportEntryWire(string File, string? Plan, string Outcome, int EventsAppended, List<string> Errors);
-    private record ImportReportWire(int Imported, int Unchanged, int Failed, List<ImportEntryWire> Entries);
     private record ApprovalChangeWire(bool Changed);
     private record ApprovalWire(string By);
     private record StatusNodeWire(string Id, ApprovalWire? ApprovedForAgents, string? Merge = null, bool Approvable = false);
@@ -436,130 +434,6 @@ public class PlanAuthoringHttpSpecs(SpecHost spec) : HostedSpec(spec)
 
         // Then it is refused for needing a number
         refused.Errors.Single().ShouldContain("needs an issue or pr number");
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // POST /api/plans/rescan
-    // ------------------------------------------------------------------------------------------
-
-    [Fact]
-    public async Task A_rescan_imports_a_new_plan_file_and_a_second_rescan_reports_it_stored()
-    {
-        // Given a plan file in the plans directory the store has never seen
-        var plansPath = PlanImporter.ResolvePlansPath(Host.Services.GetRequiredService<IConfiguration>());
-        var file = Path.Combine(plansPath, "rescanned.yaml");
-        await File.WriteAllTextAsync(file,
-            """
-            schema: 1
-            plan: rescanned
-            title: From a file
-            nodes:
-              - id: gate
-                kind: test-run-gate
-            """, TestContext.Current.CancellationToken);
-
-        try
-        {
-            // When the directory is rescanned
-            var first = await send<ImportReportWire>(x => x.Post.Url("/api/plans/rescan"), 200);
-
-            // Then the file is itemized as imported, with what it appended
-            var entry = first.Entries.Single(e => e.File == "rescanned.yaml");
-            entry.Plan.ShouldBe("rescanned");
-            entry.Outcome.ShouldBe("imported");
-            entry.EventsAppended.ShouldBe(2);
-            first.Imported.ShouldBe(1);
-            first.Failed.ShouldBe(0);
-
-            // And the plan is live
-            (await plan("rescanned")).Title.ShouldBe("From a file");
-
-            // When the directory is rescanned again
-            var second = await send<ImportReportWire>(x => x.Post.Url("/api/plans/rescan"), 200);
-
-            // Then the file is reported stored — the store is the master copy, and nothing was appended
-            var again = second.Entries.Single(e => e.File == "rescanned.yaml");
-            again.Outcome.ShouldBe("stored");
-            again.EventsAppended.ShouldBe(0);
-            second.Imported.ShouldBe(0);
-            (await history("rescanned")).Count.ShouldBe(2);
-        }
-        finally
-        {
-            // The plans directory is shared by every spec in the assembly; a reset does not empty it.
-            File.Delete(file);
-        }
-    }
-
-    [Fact]
-    public async Task A_rescan_never_changes_a_plan_the_store_already_has_even_when_the_file_differs()
-    {
-        // Given a plan authored over REST
-        await authoredPlan("master-copy");
-
-        // And a file for the same plan that would remove every node
-        var plansPath = PlanImporter.ResolvePlansPath(Host.Services.GetRequiredService<IConfiguration>());
-        var file = Path.Combine(plansPath, "master-copy.yaml");
-        await File.WriteAllTextAsync(file,
-            """
-            schema: 1
-            plan: master-copy
-            title: A stale file
-            nodes:
-              - id: other
-                kind: test-run-gate
-            """, TestContext.Current.CancellationToken);
-
-        try
-        {
-            // When the directory is rescanned
-            var report = await send<ImportReportWire>(x => x.Post.Url("/api/plans/rescan"), 200);
-
-            // Then the file is reported stored
-            report.Entries.Single(e => e.File == "master-copy.yaml").Outcome.ShouldBe("stored");
-
-            // And the stored plan is exactly as it was authored
-            var stored = await plan("master-copy");
-            stored.Title.ShouldBe("Authoring");
-            stored.Nodes.Select(n => n.Id).ShouldBe(["upstream", "downstream", "fix"], ignoreOrder: true);
-        }
-        finally
-        {
-            File.Delete(file);
-        }
-    }
-
-    [Fact]
-    public async Task A_rescan_itemizes_a_file_that_does_not_parse_as_failed_by_name()
-    {
-        // Given a plans directory with a file that is not a plan document
-        var plansPath = PlanImporter.ResolvePlansPath(Host.Services.GetRequiredService<IConfiguration>());
-        var file = Path.Combine(plansPath, "broken.yaml");
-        await File.WriteAllTextAsync(file, "schema: 1\nplan: broken\nnodes:\n  - id: x\n    kind: nonsense\n",
-            TestContext.Current.CancellationToken);
-
-        try
-        {
-            // When the directory is rescanned
-            var report = await send<ImportReportWire>(x => x.Post.Url("/api/plans/rescan"), 200);
-
-            // Then the file is itemized as failed, with its errors
-            var entry = report.Entries.Single(e => e.File == "broken.yaml");
-            entry.Outcome.ShouldBe("failed");
-            entry.Errors.ShouldNotBeEmpty();
-            report.Failed.ShouldBe(1);
-
-            // And no plan was created from it
-            await Host.Scenario(x =>
-            {
-                x.Get.Url("/api/plans/broken");
-                x.StatusCodeShouldBe(404);
-            });
-        }
-        finally
-        {
-            File.Delete(file);
-        }
     }
 
     // ------------------------------------------------------------------------------------------

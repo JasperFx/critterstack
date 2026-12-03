@@ -291,20 +291,16 @@ public static class PlanEndpoints
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new BindPlanNode(slug, id, request.Repo, request.Issue, request.Pr, request.By ?? DefaultBy), ct));
 
-    /// <summary>Re-import the plans directory — the "I just edited the file" button. Seed-only, like
-    /// startup: a file whose plan the store already has is not diffed in, and its entry's <c>note</c>
-    /// says so and names the <c>PUT /api/plans/{slug}</c> that would.</summary>
-    [WolverinePost("/api/plans/rescan")]
-    public static Task<ImportReport> Rescan([NotBody] PlanImporter importer, [NotBody] IConfiguration configuration, CancellationToken ct)
-        => importer.ImportDirectoryAsync(PlanImporter.ResolvePlansPath(configuration), ct);
-
     private static IResult respond(PlanCommandResult result, bool created = false, IReadOnlyList<string>? warnings = null)
     {
         if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
         if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
 
         var all = result.Warnings.Concat(warnings ?? []).ToList();
-        var detail = PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with { Warnings = all.Count > 0 ? all : null };
+        var detail = PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with
+        {
+            Warnings = all.Count > 0 ? all : null, EventsRecorded = result.EventsAppended
+        };
         return created && result.EventsAppended > 0 ? Results.Created($"/api/plans/{result.Plan.Slug}", detail) : Results.Ok(detail);
     }
 }

@@ -5,8 +5,8 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// The file side of the plan registry: parsing a directory into a snapshot, which is how a test
-/// fixture and the importer both start. Pushing, removing and rescanning moved to the plan
-/// handler (PlanHandlerTests) when plans became event streams.
+/// fixture starts. Pushing and removing moved to the plan handler (PlanHandlerTests) when plans
+/// became event streams.
 /// </summary>
 public class PlanRegistryTests : IDisposable
 {

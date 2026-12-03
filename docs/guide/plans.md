@@ -129,6 +129,10 @@ test-run gate takes **`steps`** (below), an optional **`repo`** (the checkout it
 
 ## Authoring
 
+A plan is edited only through the MCP tools or the `critterstack plan` command, both of which talk to the running
+server; the plan page shows each change as it is pushed, and keeps a person's decisions (the merge policy, accepting a
+partial, notes and the rest). There is no plans folder.
+
 Either tool by tool —
 
 ```
@@ -137,11 +141,38 @@ add_plan_node(slug: "critter-parity", id: "fisher-1-10", kind: "publish", agent:
 link_plan_nodes(slug: "critter-parity", node: "critterstack-bump", dependsOn: "fisher-1-10", agent: "my-agent")
 ```
 
+```bash
+critterstack plan create critter-parity --title "Fisher 1.10 across the stack" --repo fisher=JasperFx/fisher
+critterstack plan add-node critter-parity "{id: fisher-1-10, kind: publish, package: Fisher, bump: minor}"
+critterstack plan link critter-parity critterstack-bump fisher-1-10
+```
+
 — or in bulk, as a YAML document (schema 1):
 
 ```
 import_plan(yaml: "…", agent: "my-agent")
 ```
+
+```bash
+critterstack plan import critter-parity.yaml
+```
+
+| `critterstack plan` | |
+|---|---|
+| `list` | The active plans. |
+| `create <slug>` | A new plan: `--title`, `--anchor <org/repo#n>`, `--repo <alias>=<org/name>` (repeatable), `--branch`. |
+| `import <file>...` | Create each plan, or diff its document in; an unchanged one records nothing. Says what each recorded, with its warnings. `--checkout <dir>` checks gate steps. |
+| `export <slug>` | The plan as a YAML document; `--output <file>` writes it to a file. |
+| `add-node <slug> <node>` | A node written as in a plan document (YAML), or `--file <f>`, or `-` for standard input. |
+| `change-node <slug> <id> <node>` | Replaces the node **whole**: a field the node leaves out is cleared. |
+| `remove-node <slug> <id>` | Refused while anything depends on it. |
+| `link` / `unlink <slug> <node> <depends-on>` | An edge; `<depends-on>` may be `<plan>/<node>` in another plan. |
+| `bind <slug> <node> --issue <n>` (or `--pr <n>`) | Binds an unbound node; `--repo` when the node names none. |
+| `archive <slug>` | Out of the active set; its history stays. |
+
+Each prints the server's answer and exits 1 on a refusal or when no server answers. `--url` names the server (else
+`CRITTERSTACK_URL`, else `http://localhost:5525`), `--by` who is writing (else your user name), `--json` the server's
+own JSON.
 
 `import_plan` **diffs** rather than replacing: it creates the plan, or folds the document into an
 existing one so only what actually changed is recorded. Re-importing the same document records
@@ -878,9 +909,8 @@ its nodes. Archiving takes a plan out of the active set and keeps its stream; an
 purged for good.
 
 The store is the master copy. YAML is an import and export format only: `export_plan` (the plan page's
-YAML view) writes a document that, imported back, records nothing; the `CritterStack:PlansPath` directory only
-ever **seeds** a plan the store has never had, so an edit made over the API is never undone by a stale
-file.
+YAML view) writes a document that, imported back, records nothing. There is no plans folder: a plan is edited only
+through the MCP tools or `critterstack plan`, and a file reaches the store only when someone imports it.
 
 ## See also
 

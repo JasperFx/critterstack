@@ -80,3 +80,51 @@ public class CommandLineTests
             JsonNode.Parse("""{"type":"activity","kind":"checks-passed","nodes":[{"plan":"net11","node":"wv-tfm"}]}""")!).ShouldBeTrue();
     }
 }
+
+/// <summary>What <c>critterstack plan</c> reads off its command line (critterstack#43). Against a host: PlanCommandHttpSpecs.</summary>
+public class PlanCommandLineTests
+{
+    private static PlanCommand.Options? parse(List<string> errors, params string[] args) => PlanCommand.Parse(["plan", .. args], _ => null, "jeremy", errors);
+
+    [Fact]
+    public void each_verb_takes_its_own_arguments()
+    {
+        var errors = new List<string>();
+        parse(errors, "create", "train", "--repo", "bobcat=JasperFx/bobcat")!.Repos!["bobcat"].ShouldBe("JasperFx/bobcat");
+        parse(errors, "import", "a.yaml", "b.yaml")!.Positional.ShouldBe(["a.yaml", "b.yaml"]);
+        parse(errors, "add-node", "train", "--file", "node.yaml")!.File.ShouldBe("node.yaml");
+        parse(errors, "bind", "train", "fix", "--issue", "12", "--repo", "bobcat")!.Repo.ShouldBe("bobcat");
+        parse(errors, "list")!.By.ShouldBe("jeremy");
+        errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void a_wrong_command_line_says_what_is_wrong()
+    {
+        var errors = new List<string>();
+        parse(errors, "rescan").ShouldBeNull();
+        errors.Single().ShouldStartWith("'rescan' is not one of");
+
+        errors.Clear();
+        parse(errors, "link", "train", "gate").ShouldBeNull();
+        errors.Single().ShouldBe("plan link takes 3 arguments, not 2");
+
+        errors.Clear();
+        parse(errors, "bind", "train", "fix").ShouldBeNull();
+        errors.Single().ShouldBe("plan bind takes --issue <n> or --pr <n>");
+    }
+
+    [Fact]
+    public void a_node_is_read_as_a_plan_document_writes_it()
+    {
+        var errors = new List<string>();
+        var node = Stoat.Coordination.PlanParser.ParseNodeSpec("id: take\nkind: consume\nbumped_by: release\ndepends_on: [ship]\n", errors)!;
+
+        errors.ShouldBeEmpty();
+        (node.Id, node.BumpedBy).ShouldBe(("take", "release"));
+        node.DependsOn.ShouldBe(["ship"]);
+
+        Stoat.Coordination.PlanParser.ParseNodeSpec("id: x\nnope: 1\n", errors).ShouldBeNull();
+        errors.Single().ShouldContain("unknown key 'nope'");
+    }
+}

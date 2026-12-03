@@ -66,15 +66,6 @@ async function archive(slug: string): Promise<void> {
 
 /** Bumped on every archive, so an open archived list picks the plan up. */
 const archives = ref(0)
-
-async function rescan(): Promise<void> {
-  try {
-    await fetch('/api/plans/rescan', { method: 'POST' })
-  } catch {
-    // Best-effort — the refetch below shows whatever the server has.
-  }
-  await plans.fetchPlans()
-}
 </script>
 
 <template>
@@ -86,7 +77,6 @@ async function rescan(): Promise<void> {
           <el-radio-button value="cards">Cards</el-radio-button>
           <el-radio-button value="table">Table</el-radio-button>
         </el-radio-group>
-        <el-button size="small" @click="rescan">Rescan plans directory</el-button>
       </div>
     </div>
 

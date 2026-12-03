@@ -303,8 +303,8 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
     [BobcatSlice(SliceType = typeof(ImportPlan), Domain = "Plans")]
     public async Task Importing_the_same_document_twice_appends_nothing_the_second_time()
     {
-        // The plans directory is fed through this import at every startup and every rescan, so an
-        // unchanged file has to be a no-op — or every restart would grow every plan's stream.
+        // A plan file is imported again whenever it is edited (critterstack plan import, import_plan), so an
+        // unchanged document has to be a no-op — or every import would grow the plan's stream.
 
         // Given no plan called 'imported'
         await GivenNoEvents(typeof(PlanRecord), stream("imported"));
@@ -333,7 +333,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("imported"), created("imported", "Retitled over the API"), added("design"),
             added("build", PlanNodeKind.Issue, "design"), added("hotfix"));
 
-        // When the older file is imported the way the plans directory imports it
+        // When the older file is imported as a seed (the shape the plans folder used, gone since critterstack#43)
         await WhenSent(new ImportPlan("imported", Document, "spec", SeedOnly: true));
 
         // Then nothing is appended — no header change back to the file's title, no NodeRemoved

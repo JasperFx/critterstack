@@ -84,7 +84,9 @@ public record PlanDetail(
     // The model a session working the plan's nodes is asked to use; null for whatever the session runs on.
     string? Model = null,
     // The skills the plan's nodes use unless a node names its own; null for none.
-    IReadOnlyList<string>? Skills = null);
+    IReadOnlyList<string>? Skills = null,
+    // How many events a write recorded (0: nothing changed); null on a read.
+    int? EventsRecorded = null);
 
 public static class PlanViews
 {

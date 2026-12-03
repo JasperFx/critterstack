@@ -35,6 +35,10 @@ if (Stoat.Hosting.WarningsPush.Matches(args)) return await Stoat.Hosting.Warning
 if (Stoat.Hosting.McpCommand.Matches(args)) return await Stoat.Hosting.McpCommand.RunAsync(args);
 if (Stoat.Hosting.EventsCommand.Matches(args)) return await Stoat.Hosting.EventsCommand.RunAsync(args);
 
+// `critterstack plan <verb>` (critterstack#43): a plan is edited only through MCP or this command, over the running server's REST
+// routes. There is no plans folder.
+if (Stoat.Hosting.PlanCommand.Matches(args)) return await Stoat.Hosting.PlanCommand.RunAsync(args);
+
 // `critterstack import-event-model` turns a board export into C# (critterstack#6, from `bobcat import-event-model`): files
 // into files, so no host. It is why the command moved here: the application it writes into need not compile.
 if (args is ["import-event-model", ..]) return await JasperFx.CommandLine.CommandExecutor.ExecuteCommandAsync<Stoat.ModelImport.ImportEventModelCommand>(args);
@@ -163,12 +167,9 @@ builder.Services.AddEventModel("Stoat", model =>
     model.Slice("RestoreMemory");
 });
 
-// Plans are event-sourced in the store (Coordination/Plans) and read through IPlanReader,
-// registered with the store above. The directory feeder imports any *.yaml under
-// Stoat:PlansPath at startup (and on POST /api/plans/rescan) — a way to author in bulk, never
-// the record; an unchanged file imports nothing.
-builder.Services.AddSingleton<PlanImporter>();
-builder.Services.AddHostedService<PlanFileImportService>();
+// Plans are event-sourced in the store (Coordination/Plans) and read through IPlanReader, registered with the store above. A
+// plan is edited only through the MCP tools and the REST routes, which `critterstack plan` calls (critterstack#43): there is
+// no plans folder.
 
 // A one-time repair, not a feature: embeddings written before MemoryEmbedding carried
 // its scope and archived flag never get them any other way — the vector projection is Async and the

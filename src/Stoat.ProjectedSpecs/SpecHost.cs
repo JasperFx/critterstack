@@ -30,13 +30,6 @@ public sealed class SpecHost : IAsyncLifetime
         // ...and never the box's home folder at all: with it set, the start-up never looks for ~/.stoat to move.
         Environment.SetEnvironmentVariable("CritterStack__Home", Path.Combine(dataPath, "home"));
 
-        // ...and never the box's real plans directory either. Unset, it falls back to
-        // ~/.critterstack/plans, and the startup import seeds every real plan into the throwaway store —
-        // RACING the first reset, so whichever test runs first sees a ready board of real work.
-        var plansPath = Path.Combine(dataPath, "plans");
-        Directory.CreateDirectory(plansPath);
-        Environment.SetEnvironmentVariable("Stoat__PlansPath", plansPath);
-
         // ...and never the box's real run archive. Unset, the host's run registry writes every run a
         // spec ingests into ~/.bobcat/monitor/runs, where the box's own Stoat replays it on its next
         // start — found 2026-10-02 as a "Calculator.Specs" run from /code/somewhere on the real board.

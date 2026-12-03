@@ -308,7 +308,6 @@ Authoring — the same commands the MCP tools send, with `by` (in the body, or `
 | `POST /api/plans/{slug}/nodes/{id}/bind` | `{ repo?, issue?, pr?, by }`. |
 | `PUT /api/plans/{slug}/resources` | The plan's shared resources, replaced whole: `{ resources: { "postgres": 1 }, machine?: [...], by }`; the names in `machine` are the whole machine's, which the server holds. |
 | `POST /api/plans/from-model` | Create or update a plan from the merged Event Model: `{ slug?, title?, branch?, gates?, model?, repository?, descriptor?, dryRun?, includeDerived?, by }`, where `descriptor` is a model to use in place of the one the server holds and `includeDerived` makes a node for slices only derived from code that bind no specification. Answers `{ slug, model, dryRun, creates, groupedBy, yaml, added, changed, removed, kept, leftOut, needsStep, notes, eventsAppended, errors }`, with `leftOut` naming the slices that got no node and `needsStep` the gates left with no test step (`{ id, why }`), a 400 with `errors` when nothing is imported. See [A plan from the model](/guide/event-model#a-plan-from-the-model). |
-| `POST /api/plans/rescan` | Re-import the plans directory (below). |
 
 A `merge-on-green` in a person's import is honoured; the MCP tools refuse it. With `checkout` (or
 `?checkout=` on the import) naming a local clone, each `dotnet test` gate step is checked against it
@@ -320,13 +319,9 @@ The depends-on endpoints take the dependency in the body or query, not the path 
 reference is `plan/node`, and a slash in a path segment does not survive routing.
 :::
 
-`POST /api/plans/rescan` re-imports the `CritterStack:PlansPath` directory, which startup also does. **The
-store is the master copy**: a file creates a plan the store has never had, and is otherwise ignored
-— whatever it says, and whether the stored plan is active or archived. So a stale file cannot undo an
-edit made over the API or MCP, and an archived plan stays archived. The itemized report names each
-file's outcome: `imported`, `stored`, `archived`, `purged` or `failed`. To change a stored plan from a document,
-`PUT /api/plans/{slug}` (or `import_plan`) — importing it there is the deliberate act, and diffs it in,
-removals included.
+Each write answers the plan as it now is, with `eventsRecorded` (0 when nothing changed) and any `warnings`.
+`critterstack plan` calls these routes from the command line ([Authoring](/guide/plans#authoring)). There is no plans
+folder: a plan file is imported with `PUT /api/plans/{slug}`, `critterstack plan import` or `import_plan`.
 
 ### One node {#one-node}
 
@@ -363,8 +358,7 @@ own refusal. Bodies are GitHub's Markdown as written; the page renders them with
 Hard archive: delete an **archived** plan for good, with its claims (and their steps) and its publish
 baselines. Body `{ "confirm": "<the slug again>", "by": "..." }`. The plan's YAML is written to
 `CritterStack:PurgedPath` (default `~/.critterstack/purged/{slug}-{timestamp}.yaml`) before anything is deleted, and
-importing that file is the only way back. A plans-directory file for a purged plan is not brought
-back (`purged` in the rescan report); an explicit `PUT` or `create_plan` of the slug still works.
+importing that file is the only way back: an explicit `PUT` or `create_plan` of the slug still works.
 
 People only: there is no MCP tool. **400** when `confirm` is not the slug, **404** for no such plan,
 **409** when the plan is active (archive it first) or an active plan depends on one of its nodes.

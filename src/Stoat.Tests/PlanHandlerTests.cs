@@ -209,42 +209,4 @@ public class PlanHandlerTests : IAsyncLifetime
         twice.Succeeded.ShouldBeFalse();
         twice.Errors.Single().ShouldContain("already exists");
     }
-
-    [Fact]
-    public async Task the_directory_feeder_imports_files_and_is_idempotent()
-    {
-        var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"feeder_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(plansPath);
-        File.WriteAllText(Path.Combine(plansPath, "one.yaml"),
-            """
-            schema: 1
-            plan: one
-            nodes:
-              - id: a
-                kind: test-run-gate
-            """);
-        File.WriteAllText(Path.Combine(plansPath, "broken.yaml"), "schema: 1\nplan: broken\n");
-
-        try
-        {
-            var importer = _host.Services.GetRequiredService<PlanImporter>();
-
-            var first = await importer.ImportDirectoryAsync(plansPath, ct);
-            first.Imported.ShouldBe(1);
-            first.Failed.ShouldBe(1);
-            first.Errors.Single().ShouldStartWith("broken.yaml:");
-
-            var second = await importer.ImportDirectoryAsync(plansPath, ct);
-            second.Imported.ShouldBe(0);
-            second.Unchanged.ShouldBe(1);
-
-            (await load("one"))!.Source.ShouldBe(PlanSource.Store);
-            (await PlanHistory.LoadAsync(_host.Store, "one", ct)).First().By.ShouldBe("file:one.yaml");
-        }
-        finally
-        {
-            try { Directory.Delete(plansPath, recursive: true); }
-            catch { }
-        }
-    }
 }

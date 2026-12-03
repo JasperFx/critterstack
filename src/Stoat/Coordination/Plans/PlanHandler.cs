@@ -70,7 +70,8 @@ public record ArchivePlan(string Slug, string By)
 /// the fine-grained events that make up the difference — importing the same document twice is
 /// a no-op, and the stream reads the same whether a plan was built by tools or imported.
 /// <para>
-/// <paramref name="SeedOnly"/> is the plans directory's shape: <b>the store is the master copy</b>,
+/// <paramref name="SeedOnly"/> was the plans directory's shape, and nothing sends it since that directory went
+/// (critterstack#43); the rule stays with the purge tombstone it respects. <b>The store is the master copy</b>,
 /// and a file only ever SEEDS a plan the store has never had. A plan the store knows — edited since,
 /// or archived — is left exactly as it is, so a stale file can neither undo an edit made over the API
 /// or MCP nor bring back a plan a person archived. Both happened: the seed shape once applied a file's

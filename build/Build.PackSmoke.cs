@@ -132,7 +132,6 @@ partial class Build
             {
                 ["ASPNETCORE_URLS"] = coordination,
                 ["CritterStack__DataPath"] = scratch / "data",
-                ["CritterStack__PlansPath"] = scratch / "plans",
                 ["CritterStack__PurgedPath"] = scratch / "purged",
                 ["CritterStack__IconsPath"] = scratch / "icons",
                 ["CritterStack__Home"] = scratch / "home",

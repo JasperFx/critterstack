@@ -23,10 +23,10 @@ public enum HomeMoveOutcome
 public record HomeMove(HomeMoveOutcome Outcome, string Folder, string? Message);
 
 /// <summary>
-/// critterstack's per-user folder, <c>~/.critterstack</c>: the coordination store, the plans directory, repository icons and
+/// critterstack's per-user folder, <c>~/.critterstack</c>: the coordination store, repository icons and
 /// the exports of purged plans. Every default path that lives in it is built here, so the folder is named in one place.
 /// <c>CritterStack:Home</c> moves the whole folder; each path still has its own setting (<c>Stoat:DataPath</c>,
-/// <c>Stoat:PlansPath</c>, <c>Stoat:IconsPath</c>, <c>Stoat:PurgedPath</c>).
+/// <c>Stoat:IconsPath</c>, <c>Stoat:PurgedPath</c>).
 /// </summary>
 /// <remarks>
 /// An earlier Stoat kept the same data in <c>~/.stoat</c>. The first start that finds <c>~/.stoat</c> and no
@@ -53,7 +53,7 @@ public static class CritterStackHome
             ? configured
             : Path.Combine(userHome ?? UserHome, FolderName);
 
-    /// <summary>A default path inside the home folder: <c>coordination</c>, <c>plans</c>, <c>icons</c> or <c>purged</c>.</summary>
+    /// <summary>A default path inside the home folder: <c>coordination</c>, <c>icons</c> or <c>purged</c>.</summary>
     public static string PathTo(IConfiguration? configuration, string child) => Path.Combine(Folder(configuration), child);
 
     public static string EarlierFolder(string userHome) => Path.Combine(userHome, EarlierFolderName);
@@ -66,11 +66,9 @@ public static class CritterStackHome
     {
         var store = configuration[StoatStorage.ConnectionStringKey] is not { Length: > 0 }
                     && configuration[StoatStorage.DataPathKey] is not { Length: > 0 };
-        var plans = configuration[PlanImporter.PlansPathKey] is not { Length: > 0 }
-                    && ProductSettings.Variable(environment, PlanImporter.PlansPathVariable) is null;
         var icons = configuration[Coordination.Repositories.RepositoryIconStore.IconsPathKey] is not { Length: > 0 };
         var purged = configuration[PlanPurger.PurgedPathKey] is not { Length: > 0 };
-        return store || plans || icons || purged;
+        return store || icons || purged;
     }
 
     /// <summary>

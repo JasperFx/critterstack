@@ -107,7 +107,7 @@ export const BULK_ACTIONS: BulkAction[] = [
     id: 'archive',
     label: 'Archive',
     done: 'Archived',
-    consequence: 'Each leaves every board. Its history stays, and the plans directory will not bring it back.',
+    consequence: 'Each leaves every board. Its history stays, and importing its document again brings it back.',
     danger: true,
     removes: true,
     async run(slug, fetchImpl) {

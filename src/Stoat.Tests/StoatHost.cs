@@ -78,8 +78,6 @@ public sealed class StoatHost : IAsyncDisposable
                 opts.Services.AddSingleton<Stoat.Coordination.Supervisor.ObservationReads>();
                 opts.Services.AddSingleton<IObservationRecorder, WolverineObservationRecorder>();
 
-                opts.Services.AddSingleton<PlanImporter>();
-
                 // The plans' leads heard from lately, as Program.cs registers it: the observation reader hands it to every read.
                 opts.Services.AddSingleton<Stoat.Coordination.Leads.LeadPresence>();
 
@@ -111,14 +109,23 @@ public sealed class StoatHost : IAsyncDisposable
         return stoat;
     }
 
-    /// <summary>Import every plan file in a directory into the store — what the hosted
-    /// importer does at startup, driven synchronously for a test.</summary>
-    public async Task<ImportReport> ImportPlansAsync(string plansPath)
+    /// <summary>Import every plan file in a directory of test fixtures into the store, one <see cref="ImportPlan"/> each, as
+    /// <c>critterstack plan import</c> would. The server reads no plans folder (critterstack#43); this is a test's shortcut.</summary>
+    public async Task<int> ImportPlansAsync(string plansPath)
     {
-        var report = await Host.Services.GetRequiredService<PlanImporter>()
-            .ImportDirectoryAsync(plansPath, CancellationToken.None);
-        if (report.Failed > 0) throw new InvalidOperationException(string.Join("\n", report.Errors));
-        return report;
+        var imported = 0;
+        foreach (var file in Directory.EnumerateFiles(plansPath).Where(x => x.EndsWith(".yaml") || x.EndsWith(".yml")).Order())
+        {
+            var yaml = await File.ReadAllTextAsync(file);
+            var parsed = PlanParser.Parse(yaml);
+            if (!parsed.Succeeded) throw new InvalidOperationException($"{Path.GetFileName(file)}: {string.Join("\n", parsed.Errors)}");
+
+            var result = await Bus.InvokeAsync<PlanCommandResult>(new ImportPlan(parsed.Document!.Plan, yaml, $"file:{Path.GetFileName(file)}"));
+            if (!result.Succeeded) throw new InvalidOperationException($"{Path.GetFileName(file)}: {string.Join("\n", result.Errors)}");
+            imported++;
+        }
+
+        return imported;
     }
 
     public IServiceProvider Services => Host.Services;

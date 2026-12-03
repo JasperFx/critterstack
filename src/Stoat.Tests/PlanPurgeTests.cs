@@ -107,22 +107,17 @@ public class PlanPurgeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_purged_plan_is_never_brought_back_by_the_plans_directory()
+    public async Task a_purged_plan_is_never_brought_back_by_a_seed_import()
     {
         await givenAWorkedPlanAsync();
         (await _purger.PurgeAsync("doomed", "doomed", "jeremy", Noon, ct)).Succeeded.ShouldBeTrue();
 
-        // Its file is still in the directory, as it would be on the box.
-        var directory = Path.Combine(Path.GetTempPath(), "stoat-tests", $"plans_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        await File.WriteAllTextAsync(Path.Combine(directory, "doomed.yaml"), Doomed, ct);
+        // The seed shape the plans folder used (gone since critterstack#43) still respects the tombstone.
+        var seeded = await send(new ImportPlan("doomed", Doomed, "file:doomed.yaml", SeedOnly: true));
 
-        var report = await _host.ImportPlansAsync(directory);
-
-        report.Entries.Single().Outcome.ShouldBe("purged");
+        seeded.Purged.ShouldBeTrue();
         (await _host.Plans.LoadAsync(ct)).Find("doomed").ShouldBeNull();
         (await eventsOnAsync(PlanRecord.KeyFor("doomed"))).ShouldBe(0);
-        Directory.Delete(directory, recursive: true);
     }
 
     [Fact]

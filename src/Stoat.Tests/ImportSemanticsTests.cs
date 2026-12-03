@@ -7,10 +7,9 @@ namespace Stoat.Tests;
 
 /// <summary>
 /// The import rules dogfooding forced, against the real store: a declared colour is the author's
-/// word and is never silently remapped, and the store is the master copy — the seed
-/// import (the directory feeder's) creates a plan the store has never had and otherwise touches
-/// nothing, so a stale file can neither undo API-authored work nor bring back a plan a
-/// person archived.
+/// word and is never silently remapped, and the store is the master copy — a seed
+/// import creates a plan the store has never had and otherwise touches nothing, so a stale
+/// document can neither undo API-authored work nor bring back a plan a person archived.
 /// </summary>
 public class ImportSemanticsTests : IAsyncLifetime
 {
@@ -178,126 +177,6 @@ public class ImportSemanticsTests : IAsyncLifetime
         var explicitImport = await send(new ImportPlan("tinted", DocWithColor, "agent-a"));
         explicitImport.Succeeded.ShouldBeTrue();
         (await load("tinted"))!.Document!.Nodes.Select(x => x.Id).ShouldBe(["a"]);
-    }
-
-    [Fact]
-    public async Task the_directory_feeder_leaves_an_archived_plan_archived_and_says_so()
-    {
-        var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"seed_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(plansPath);
-        File.WriteAllText(Path.Combine(plansPath, "tinted.yaml"), DocWithColor);
-
-        try
-        {
-            var importer = _host.Services.GetRequiredService<PlanImporter>();
-            (await importer.ImportDirectoryAsync(plansPath, ct)).Imported.ShouldBe(1);
-            (await send(new ArchivePlan("tinted", "stoat-ui"))).Succeeded.ShouldBeTrue();
-
-            // What a restart does.
-            var restart = await importer.ImportDirectoryAsync(plansPath, ct);
-            restart.Imported.ShouldBe(0);
-            restart.Entries.Single().Outcome.ShouldBe("archived");
-            (await load("tinted")).ShouldBeNull();
-        }
-        finally
-        {
-            Directory.Delete(plansPath, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task the_directory_feeder_itemizes_what_it_did_and_leaves_stored_plans_alone()
-    {
-        var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"seed_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(plansPath);
-        File.WriteAllText(Path.Combine(plansPath, "tinted.yaml"), DocWithColor);
-
-        try
-        {
-            var importer = _host.Services.GetRequiredService<PlanImporter>();
-
-            var first = await importer.ImportDirectoryAsync(plansPath, ct);
-            first.Entries.Single().ShouldSatisfyAllConditions(
-                e => e.File.ShouldBe("tinted.yaml"),
-                e => e.Plan.ShouldBe("tinted"),
-                e => e.Outcome.ShouldBe("imported"));
-
-            (await send(new AddPlanNode("tinted",
-                    new NodeSpec { Id = "pr-1", Kind = "pr", Repo = "JasperFx/stoat", Pr = 22, DependsOn = ["a"] },
-                    "api")))
-                .Succeeded.ShouldBeTrue();
-
-            // The restart-shaped rescan: the store already has the plan, so the file is ignored.
-            var second = await importer.ImportDirectoryAsync(plansPath, ct);
-            second.Unchanged.ShouldBe(1);
-            second.Entries.Single().Outcome.ShouldBe("stored");
-            (await load("tinted"))!.Document!.Nodes.Select(x => x.Id).ShouldBe(["a", "pr-1"]);
-        }
-        finally
-        {
-            Directory.Delete(plansPath, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task a_rescan_says_a_stored_plan_is_the_stores_and_names_the_put_that_would_diff_the_file_in()
-    {
-        // POST /api/plans/rescan returned a bare 200 for an edited file whose plan the
-        // store already had, which read as "done" to the person who had just edited the file.
-        var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"seed_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(plansPath);
-        var file = Path.Combine(plansPath, "tinted.yaml");
-        File.WriteAllText(file, DocWithColor);
-
-        try
-        {
-            var importer = _host.Services.GetRequiredService<PlanImporter>();
-            var first = await importer.ImportDirectoryAsync(plansPath, ct);
-            first.Entries.Single().Note.ShouldBeNull();
-
-            // The file is edited after the store took it over.
-            File.WriteAllText(file, DocWithColor.Replace("title: Tinted", "title: Tinted, edited in the file"));
-
-            var rescan = await importer.ImportDirectoryAsync(plansPath, ct);
-            var entry = rescan.Entries.Single();
-            entry.Outcome.ShouldBe("stored");
-            entry.Note.ShouldNotBeNull();
-            entry.Note.ShouldContain("store-sourced");
-            entry.Note.ShouldContain("PUT /api/plans/tinted");
-            entry.Note.ShouldContain("tinted.yaml");
-
-            // ...and the edit really did not reach the store: that is the explicit import's job.
-            (await load("tinted"))!.Document!.Title.ShouldBe("Tinted");
-        }
-        finally
-        {
-            Directory.Delete(plansPath, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task a_rescan_names_the_put_for_an_archived_plans_file_too()
-    {
-        var plansPath = Path.Combine(Path.GetTempPath(), "stoat-tests", $"seed_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(plansPath);
-        File.WriteAllText(Path.Combine(plansPath, "tinted.yaml"), DocWithColor);
-
-        try
-        {
-            var importer = _host.Services.GetRequiredService<PlanImporter>();
-            (await importer.ImportDirectoryAsync(plansPath, ct)).Imported.ShouldBe(1);
-            (await send(new ArchivePlan("tinted", "stoat-ui"))).Succeeded.ShouldBeTrue();
-
-            var entry = (await importer.ImportDirectoryAsync(plansPath, ct)).Entries.Single();
-            entry.Outcome.ShouldBe("archived");
-            entry.Note.ShouldNotBeNull();
-            entry.Note.ShouldContain("archived");
-            entry.Note.ShouldContain("PUT /api/plans/tinted");
-        }
-        finally
-        {
-            Directory.Delete(plansPath, recursive: true);
-        }
     }
 
     // ------------------------------------------------------------------- critterstack#35

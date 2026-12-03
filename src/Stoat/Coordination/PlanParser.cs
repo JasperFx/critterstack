@@ -218,6 +218,29 @@ public static partial class PlanParser
     }
 
     /// <summary>
+    /// One node as a plan document writes it (YAML, the same keys: <c>depends_on</c>, <c>bumped_by</c>, …), for
+    /// <c>critterstack plan add-node</c> and <c>change-node</c>. Null with the reason when it does not read; the node's
+    /// own rules are the server's to apply.
+    /// </summary>
+    public static NodeSpec? ParseNodeSpec(string text, List<string> errors)
+    {
+        try
+        {
+            var spec = deserializer.Deserialize<NodeSpec>(text);
+            if (spec is null) errors.Add("the node is empty");
+            return spec;
+        }
+        catch (YamlException e)
+        {
+            var detail = e.InnerException?.Message ?? e.Message;
+            var unknownKey = UnknownKeyRegex().Match(detail);
+            if (unknownKey.Success) detail = $"unknown key '{unknownKey.Groups[1].Value}'";
+            errors.Add($"the node does not read at {e.Start}: {detail}{YamlTraps.HintAt(text, (int)e.Start.Line)}");
+            return null;
+        }
+    }
+
+    /// <summary>
     /// A plan's declared resources and their capacities: each name a lower-case slug, each capacity at least
     /// one, one when not said. What two parallel nodes must not both hold beyond capacity — a database they both reset.
     /// </summary>
