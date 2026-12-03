@@ -61,6 +61,27 @@ too: critterstack composes Bobcat's run console and serves everything `bobcat ui
 does not start (it never stops it). See [Ports and wire contracts](/reference/ports#critterstack-and-bobcat-ui).
 :::
 
+## A build of your own
+
+To run critterstack from a checkout of its repository, pack it with the web UI embedded (the frontend build needs
+`npm`):
+
+```bash
+./build.sh PackLocal
+```
+
+That writes the package to `artifacts/local-feed` with a `nuget.config` beside it, installs nothing, and prints the
+install command:
+
+```bash
+dotnet tool install -g critterstack --version 0.5.0 --configfile artifacts/local-feed/nuget.config
+```
+
+Use `update` in place of `install` over a critterstack already installed, and stop the running server first.
+The config maps `critterstack` to the folder and every other package to nuget.org. `--add-source <folder>` is shorter,
+but `dotnet` refuses it on a machine that uses NuGet package source mapping. A plain `dotnet pack` without
+`-p:EmbedFrontend=true` fails and says so: a package without its UI is never made.
+
 ## What `critterstack setup` writes
 
 ```

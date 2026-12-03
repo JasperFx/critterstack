@@ -20,11 +20,17 @@
     <!--
       CritterWatch's EmbedFrontend pattern: opt-in because the frontend build needs npm, which
       a plain `dotnet build` (CI's tests job, a contributor without node) must not require.
-      Packing is gated on it below, so the tool package can never ship without its UI baked in.
+      A pack without it is refused by RefuseHollowPack below, so the tool package can never ship
+      without its UI baked in. It used to set IsPackable from the flag, and `dotnet pack` then
+      succeeded with a warning and no package at all, easy to miss in the log (critterstack#29).
     -->
     <EmbedFrontend Condition="'$(EmbedFrontend)' == ''">false</EmbedFrontend>
 
-    <IsPackable>$(EmbedFrontend)</IsPackable>
+    <IsPackable>true</IsPackable>
+    <!-- One target framework at a time when the UI is embedded: BuildFrontend runs `npm ci` in each, and two at once
+         race on node_modules (ENOTEMPTY) and fail the pack. -->
+    <BuildInParallel Condition="'$(EmbedFrontend)' == 'true'">false</BuildInParallel>
+    <BeforePack>RefuseHollowPack;$(BeforePack)</BeforePack>
     <PackAsTool>true</PackAsTool>
     <PackageId>critterstack</PackageId>
     <ToolCommandName>critterstack</ToolCommandName>
@@ -96,6 +102,11 @@
 
     <Error Condition="!Exists('$(MSBuildThisFileDirectory)../Stoat.FrontEnd/dist/index.html')"
            Text="EmbedFrontend=true but the frontend build produced no dist/index.html" />
+  </Target>
+
+  <!-- First thing a pack does (BeforePack), so it fails before the build rather than after it. -->
+  <Target Name="RefuseHollowPack" Condition="'$(EmbedFrontend)' != 'true'">
+    <Error Text="critterstack packs only with its web UI embedded: dotnet pack src/Stoat -c Release -p:EmbedFrontend=true (the frontend build needs npm). See docs/publishing.md." />
   </Target>
 
   <ItemGroup>

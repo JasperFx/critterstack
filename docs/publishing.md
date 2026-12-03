@@ -37,9 +37,14 @@ dotnet pack src/Stoat -c Release -p:EmbedFrontend=true -o artifacts/nupkg
 ```
 
 `EmbedFrontend=true` is **not optional for a published package**. It runs `npm ci && npm run
-build` and embeds `dist/` as resources; `IsPackable` is gated on the same flag, so a pack
-without it produces nothing rather than a hollow tool. The target errors out if the frontend
-build left no `dist/index.html`.
+build` and embeds `dist/` as resources. A pack without it fails at once with an error naming the
+flag (`RefuseHollowPack`), rather than a hollow tool or, as it once did, a warning and no package.
+The target errors out if the frontend build left no `dist/index.html`. With the flag on, the two
+target frameworks build one after the other, since each runs `npm ci` and two at once race on
+`node_modules`.
+
+To install a build of this checkout on your own machine, see
+[A build of your own](/guide/installation#a-build-of-your-own): `./build.sh PackLocal`.
 
 Verify before pushing — these are the things nuget.org validates and the things that are easy
 to get silently wrong:
@@ -53,9 +58,8 @@ Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.
 files present at the package root. The assembly inside is still `Stoat.dll`: the package and the command are named
 critterstack, the project and its assembly are not (yet).
 
-⚠️ Note the absence of `--no-build`, in the workflow and here. `IsPackable` is gated on
-`EmbedFrontend`, and the target that builds the SPA and adds it as `EmbeddedResource` runs
-`BeforeTargets=BeforeBuild`. With `--no-build` it never runs — and neither does the guard that
+⚠️ Note the absence of `--no-build`, in the workflow and here. The target that builds the SPA
+and adds it as `EmbeddedResource` runs `BeforeTargets=BeforeBuild`. With `--no-build` it never runs — and neither does the guard that
 errors when `dist/index.html` is missing — so the tool would ship serving no UI and nothing
 would say so.
 

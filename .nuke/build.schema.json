@@ -29,6 +29,7 @@
         "CommitGate",
         "Compile",
         "FrontEnd",
+        "PackLocal",
         "PackSmoke",
         "PublishedSmoke",
         "Restore",
