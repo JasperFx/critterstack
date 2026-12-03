@@ -116,6 +116,10 @@
       Weasel is still unpinned: Fisher 2.0.0-rc.4 and WolverineFx.Sqlite / RDBMS 7.0.0-rc.4 ask for exactly Weasel 10.0.0.
       Fisher rc.4 adds its rebuild-by-identity tables and columns to an existing file on its next migration, additively.
 
+      Bumped again 2026-12-02: every WolverineFx package 7.0.0-rc.5 and every Bobcat package 1.2.7 (the Bobcat.Ui
+      light / dark theme, bobcat#899). Nothing else moved: rc.5 keeps JasperFx 3.20.1, Fisher 2.0.0-rc.4 and Weasel 10.0.0,
+      and WolverineFx.Bobcat 7.0.0-rc.5 floors Bobcat at 1.2.6, below the pin.
+
       Version floors that are load-bearing, not preferences:
        - WolverineFx >= 6.28.2 — below it a handler parameter typed to a
          JasperFx.Events.Documents contract compiles, binds, runs, and SILENTLY DISCARDS the
@@ -137,11 +141,11 @@
     <PackageVersion Include="Fisher" Version="2.0.0-rc.4" />
 
     <!-- PRERELEASE, every WolverineFx package here: waits for Wolverine 7.0.0 GA (the .NET 11 train). -->
-    <PackageVersion Include="WolverineFx" Version="7.0.0-rc.4" />
-    <PackageVersion Include="WolverineFx.Fisher" Version="7.0.0-rc.4" />
-    <PackageVersion Include="WolverineFx.Http" Version="7.0.0-rc.4" />
-    <PackageVersion Include="WolverineFx.Http.Fisher" Version="7.0.0-rc.4" />
-    <PackageVersion Include="WolverineFx.SignalR" Version="7.0.0-rc.4" />
+    <PackageVersion Include="WolverineFx" Version="7.0.0-rc.5" />
+    <PackageVersion Include="WolverineFx.Fisher" Version="7.0.0-rc.5" />
+    <PackageVersion Include="WolverineFx.Http" Version="7.0.0-rc.5" />
+    <PackageVersion Include="WolverineFx.Http.Fisher" Version="7.0.0-rc.5" />
+    <PackageVersion Include="WolverineFx.SignalR" Version="7.0.0-rc.5" />
 
     <!--
       ⚠️ PINNED DIRECTLY, and the whole family must move together. These two arrive only
@@ -160,14 +164,14 @@
       18/18 to a catastrophic resource failure with no build error anywhere. Never bump one
       WolverineFx package alone.
     -->
-    <PackageVersion Include="WolverineFx.RDBMS" Version="7.0.0-rc.4" />
-    <PackageVersion Include="WolverineFx.Sqlite" Version="7.0.0-rc.4" />
+    <PackageVersion Include="WolverineFx.RDBMS" Version="7.0.0-rc.5" />
+    <PackageVersion Include="WolverineFx.Sqlite" Version="7.0.0-rc.5" />
     <!--
       Wolverine 6.24 split the runtime (Roslyn) codegen compiler out of core; without this the
       host dies at startup in TypeLoadMode.Dynamic. Carried over from Bobcat.Monitor, where it
       was learned the hard way.
     -->
-    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.4" />
+    <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.0-rc.5" />
 
     <!-- 2.x since the .NET 11 train (critterstack#12): the server stays stateless (Program.cs), and McpStatelessHttpSpecs
          pins that it hands out no session and that the per-request call filter still runs on every call. -->
@@ -251,21 +255,21 @@
          package 6.51.2; Marten stays at 9.50.3. JasperFx 2.91.0 also ships jasperfx#1021, which flipped
          EventModelSpecs' claim-slice tripwire back to agreement. The wire's run_progress split and
          run_finished.droppedEvents (bobcat#767/#771) are now on the real records ContractRoundTripTests reflects. -->
-    <PackageVersion Include="Bobcat" Version="1.2.6" />
-    <PackageVersion Include="Bobcat.Generators" Version="1.2.6" />
-    <PackageVersion Include="Bobcat.Xunit" Version="1.2.6" />
+    <PackageVersion Include="Bobcat" Version="1.2.7" />
+    <PackageVersion Include="Bobcat.Generators" Version="1.2.7" />
+    <PackageVersion Include="Bobcat.Xunit" Version="1.2.7" />
     <!-- The run console as a package (bobcat#871): the run board, the Event Model canvas, /api/ingest and the run wire,
          composed into the critterstack host with AddBobcatUi (critterstack#5). Moves with Bobcat. net10.0 only; the net11.0
          build takes the same assembly. -->
-    <PackageVersion Include="Bobcat.Ui" Version="1.2.6" />
+    <PackageVersion Include="Bobcat.Ui" Version="1.2.7" />
     <!-- The Event Model import's library (critterstack#6): `critterstack import-event-model` and `critterstack model import`
          run Bobcat's reader, segmentation and C# writer. Only the command moved here; the library stays Bobcat's, since
          WolverineFx.Bobcat.EventModel (write-specs) reads the stubs it writes. Moves with Bobcat. -->
-    <PackageVersion Include="Bobcat.EventModel" Version="1.2.6" />
+    <PackageVersion Include="Bobcat.EventModel" Version="1.2.7" />
     <!-- CritterStackSpec / CritterStackScenario left Bobcat core in 1.0.0-rc.2 (bobcat#744) for WolverineFx.Bobcat, under the
          same namespaces (wolverine#5082). Stoat.ProjectedSpecs alone references it; the Stoat app still references no Bobcat. -->
     <!-- PRERELEASE: waits for Wolverine 7.0.0 GA, with the rest of the WolverineFx set. -->
-    <PackageVersion Include="WolverineFx.Bobcat" Version="7.0.0-rc.4" />
+    <PackageVersion Include="WolverineFx.Bobcat" Version="7.0.0-rc.5" />
     <!-- Alba directly, for the spec host that booted through Bobcat.Alba's AlbaResource before
          (SpecHost). No package Stoat references depends on Alba, so this pin is ours
          alone. 9.0.0 (the .NET 11 train) targets net10.0/net11.0, drops sync bootstrapping
