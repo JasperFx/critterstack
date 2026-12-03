@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import RepoIcon from '@/components/RepoIcon.vue'
 import { computed } from 'vue'
+import { shownTitle } from '@/lib/nodeTitle'
 import type { NodeStatus } from '@/stores/plans-store'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
@@ -211,7 +212,7 @@ const clearTitle = 'Clear the selection'
                 <span v-if="borrowed(id)" class="bm-table-owner">{{ node(id).plan }} /</span>
                 {{ node(id).id }}
               </div>
-              <div class="bm-table-title" :title="withBlockers(node(id), shownDetail(node(id)))">{{ node(id).title }}</div>
+              <div class="bm-table-title" :title="withBlockers(node(id), shownDetail(node(id)))">{{ shownTitle(node(id)) }}</div>
               <div v-if="node(id).stance === 'waiting' && node(id).blockedBy?.length" class="bm-table-detail">{{ withBlockers(node(id), '') }}</div>
             </td>
             <td class="bm-col-kind" data-test="row-kind"><NodeKindIcon :kind="node(id).kind" /> {{ node(id).kind }}</td>

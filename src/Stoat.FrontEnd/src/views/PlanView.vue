@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { consoleHref } from '@/lib/runConsole'
+import { shownTitle, titleIsObserved } from '@/lib/nodeTitle'
 import { useRoute, useRouter } from 'vue-router'
 import { layoutDag, rowGeometry } from '@/lib/dagLayout'
 import { externalLink } from '@/lib/nodeLinks'
@@ -143,9 +144,12 @@ const PR_ACTION = 28
 // longer than a line holds at 13px semibold in the card's 215px of text (about 30 characters) is given its second line.
 const TITLE_LINE = 17
 const TITLE_CHARS = 30
+// The node's id under a title observed on GitHub (critterstack#34): one 14px line.
+const ID_LINE = 14
 
 function cardHeight(node: NodeStatus): number {
-  return CARD_H + (node.title.length > TITLE_CHARS ? TITLE_LINE : 0) + (node.claimedBy ? CLAIM_LINE : 0)
+  return CARD_H + (shownTitle(node).length > TITLE_CHARS ? TITLE_LINE : 0) + (titleIsObserved(node) ? ID_LINE : 0)
+    + (node.claimedBy ? CLAIM_LINE : 0)
     + Math.min(node.prs?.length ?? 0, 3) * PR_LINE + (prAction(node.prs) ? PR_ACTION : 0)
 }
 

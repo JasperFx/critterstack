@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
+import { shownTitle } from '@/lib/nodeTitle'
 import { searchNodes, type PickerCandidate } from '@/lib/nodeSearch'
 import { stanceIcons } from '@/lib/stances'
 
@@ -102,7 +103,7 @@ const hint = '↑ ↓ to pick · ↵ open · ⇧↵ focus only · Esc close'
       >
         <span class="bm-picker-stance" :title="r.node.stanceWhy ?? undefined">{{ r.node.stance ? stanceIcons[r.node.stance] : '' }}</span>
         <span class="bm-picker-id">{{ r.pageId }}</span>
-        <span class="bm-picker-title">{{ r.node.title }}</span>
+        <span class="bm-picker-title">{{ shownTitle(r.node) }}</span>
         <span class="bm-picker-meta">
           <span v-if="r.node.ref">{{ r.node.ref }}</span>
           <span v-else-if="r.node.repository">{{ r.node.repository }}</span>

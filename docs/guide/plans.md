@@ -95,6 +95,9 @@ nodes:
       Only the Fisher pin moves; nothing else changes in this PR.
 ```
 
+A node with no `title:` shows its issue's or PR's own title once the GitHub sweep has read it, with the node's id
+under it, and its id before that.
+
 Every kind also takes:
 
 - **`brief`**: the author's Markdown instructions for whoever works the node: what a session that takes

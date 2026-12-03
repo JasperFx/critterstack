@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shownTitle } from '@/lib/nodeTitle'
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import GateProgressBar from '@/components/GateProgressBar.vue'
@@ -293,7 +294,7 @@ async function answer(): Promise<void> {
     <p v-if="detailError && !node" class="bm-nd-error" data-test="detail-error">Could not load '{{ nodeId }}': {{ detailError }}</p>
 
     <template v-if="node">
-      <h2 class="bm-nd-title">{{ node.title }}</h2>
+      <h2 class="bm-nd-title">{{ shownTitle(node) }}</h2>
       <p v-if="proofLine(node)" class="bm-nd-proof" :class="{ 'is-warn': proofWarns(node) }" data-test="proof" :title="node.detail ?? ''">
         {{ proofLine(node) }}
       </p>

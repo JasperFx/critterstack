@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { shownTitle, titleIsObserved, titleTooltip } from '@/lib/nodeTitle'
 import type { NodeStatus } from '@/stores/plans-store'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -146,9 +147,11 @@ const answerTitle = computed(() => {
     <!-- The page's own controls on this line (the plan board: ☁ ⛰ 🔒). -->
     <slot name="head" />
   </div>
-  <div class="bm-node-title" :title="node.title">
-    {{ node.title }}
+  <div class="bm-node-title" :title="titleTooltip(node)">
+    {{ shownTitle(node) }}
   </div>
+  <!-- The issue's observed title stands in for a title the plan left out: the id stays on the card (critterstack#34). -->
+  <div v-if="titleIsObserved(node)" class="bm-node-title-id" data-testid="node-id">{{ node.id }}</div>
   <div v-if="node.claimedBy" class="bm-node-claim">
     <!-- A claim whose session is known goes straight to that agent's page; one with no
          correlated session (unlinked) has nowhere to go and stays text. -->
@@ -416,6 +419,16 @@ a.bm-node-kind:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+/* The id under a title GitHub supplied: one muted line, so the card still names the node a link or a plan refers to. */
+.bm-node-title-id {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--stoat-neutral-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bm-node-claim {

@@ -47,6 +47,16 @@ describe('NodeCardBody', () => {
     expect(card.find('.bm-node-detail').text()).toBe('PR #3401 open')
   })
 
+  it('shows the issue\'s observed title for a node whose plan gave it none, with the id still on the card', () => {
+    const card = render({ node: node({ id: 'wv-6128', title: 'wv-6128', observedTitle: 'Kafka listener recovers' }) }).find('.bm-node')
+    expect(card.find('.bm-node-title').text()).toBe('Kafka listener recovers')
+    expect(card.find('[data-testid="node-id"]').text()).toBe('wv-6128')
+
+    const own = render({ node: node() }).find('.bm-node')
+    expect(own.find('.bm-node-title').text()).toBe('Fix the codegen')
+    expect(own.find('[data-testid="node-id"]').exists()).toBe(false)
+  })
+
   it('puts the page controls at the end of the head line and the end of the card', () => {
     const card = render({ node: node() }, {
       head: () => h('button', { class: 'page-edit' }, '✎'),

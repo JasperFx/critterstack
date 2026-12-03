@@ -3,6 +3,7 @@ import PrActionLink from '@/components/PrActionLink.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { shownTitle, titleTooltip } from '@/lib/nodeTitle'
 import { buildReadyBoard, leverageLabel, type BoardRow } from '@/lib/readyBoard'
 import { buildNeedsHuman, type NeedsHumanReason, type RosterSession } from '@/lib/needsHuman'
 import { externalLink } from '@/lib/nodeLinks'
@@ -152,8 +153,8 @@ function who(row: BoardRow): string | null {
         >
           <span class="bm-row-bar" />
           <span class="bm-row-kind"><RepoIcon :repository="row.node.repository" :size="13" /><NodeKindIcon :kind="row.node.kind" />{{ row.node.kind }}</span>
-          <router-link :to="{ name: 'plan', params: { slug: row.plan } }" class="bm-row-title" :title="row.node.title">
-            {{ row.node.title }}
+          <router-link :to="{ name: 'plan', params: { slug: row.plan } }" class="bm-row-title" :title="titleTooltip(row.node)">
+            {{ shownTitle(row.node) }}
           </router-link>
           <a
             v-if="externalLink(row.node)"
@@ -188,8 +189,8 @@ function who(row: BoardRow): string | null {
         >
           <span class="bm-row-bar" />
           <span class="bm-row-kind"><NodeKindIcon :kind="row.node.kind" />{{ row.node.kind }}</span>
-          <router-link :to="{ name: 'plan', params: { slug: row.plan } }" class="bm-row-title" :title="row.node.title">
-            {{ row.node.title }}
+          <router-link :to="{ name: 'plan', params: { slug: row.plan } }" class="bm-row-title" :title="titleTooltip(row.node)">
+            {{ shownTitle(row.node) }}
           </router-link>
           <a
             v-if="externalLink(row.node)"

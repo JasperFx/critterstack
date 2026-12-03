@@ -1,3 +1,4 @@
+import { shownTitle } from '@/lib/nodeTitle'
 import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
 import { externalLink } from '@/lib/nodeLinks'
 import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
@@ -83,7 +84,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
         items.push({
           reason: 'go-ahead',
           key: `go-ahead/${status.slug}/${node.id}`,
-          title: node.title,
+          title: shownTitle(node),
           why: node.launch?.reason === 'go-ahead' ? node.launch.detail : 'waiting for a go-ahead',
           href: null,
           to: { name: 'plan', params: { slug: status.slug } },
@@ -96,7 +97,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
         items.push({
           reason: 'partial',
           key: `partial/${status.slug}/${node.id}`,
-          title: node.title,
+          title: shownTitle(node),
           why: node.detail ?? 'partial work to accept or send back',
           href: externalLink(node),
           to: { name: 'plan', params: { slug: status.slug } },
@@ -109,7 +110,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
         items.push({
           reason: 'person',
           key: `person/${status.slug}/${node.id}`,
-          title: node.title,
+          title: shownTitle(node),
           why: node.unblocks ? `ready for you. Unblocks ${node.unblocks} node${node.unblocks === 1 ? '' : 's'}` : 'ready for you',
           href: externalLink(node),
           to: { name: 'plan', params: { slug: status.slug } },
@@ -123,7 +124,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
         items.push({
           reason: 'review',
           key: `findings/${status.slug}/${node.id}`,
-          title: node.title,
+          title: shownTitle(node),
           why: node.detail ?? 'findings to accept or reject',
           href: null,
           to: { name: 'plan', params: { slug: status.slug } },
@@ -137,7 +138,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
         items.push({
           reason: 'question',
           key: `question/${status.slug}/${node.id}/${node.question.id}`,
-          title: node.title,
+          title: shownTitle(node),
           why: `${node.question.agent} asks: ${node.question.text}`,
           href: null,
           to: { name: 'plan', params: { slug: status.slug } },
@@ -163,7 +164,7 @@ function stalled(status: PlanStatus, node: NodeStatus): NeedsHumanItem {
   return {
     reason: 'stalled',
     key: `stalled/${status.slug}/${node.id}`,
-    title: node.title,
+    title: shownTitle(node),
     why: node.claimHealthReason ?? `${node.claimedBy ?? 'an agent'} holds it, alive and idle`,
     href: null,
     to: node.claimSession
@@ -178,7 +179,7 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   if (node.merge !== 'manual-review') return []
 
   // Upstream first, and a dependent says what it should follow: both the server's, on the node.
-  const base = { reason: 'review' as const, title: node.title, to: null, plan: status.slug, color: status.color, order: mergeRank(node) }
+  const base = { reason: 'review' as const, title: shownTitle(node), to: null, plan: status.slug, color: status.color, order: mergeRank(node) }
   const after = mergeAfterLine(node)
   const ordered = (why: string): string => (after ? `${why} — ${after}` : why)
 

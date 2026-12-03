@@ -8,7 +8,7 @@ import type { NodeStatus } from '@/stores/plans-store'
 export interface SearchCandidate {
   /** The card's id on this page: bare for the plan's own, `plan/id` for a borrowed one. */
   pageId: string
-  node: Pick<NodeStatus, 'id' | 'title' | 'ref' | 'kind' | 'openPrs' | 'prs' | 'repository'>
+  node: Pick<NodeStatus, 'id' | 'title' | 'ref' | 'kind' | 'openPrs' | 'prs' | 'repository'> & { observedTitle?: string | null }
 }
 
 /** A row of the picker (components/NodePicker.vue): the card, and the lens that mutes it right now, for the row's note. */
@@ -84,7 +84,8 @@ export function searchNodes(candidates: SearchCandidate[], query: string, limit 
   candidates.forEach((candidate) => {
     const node = candidate.node
     const id = candidate.pageId.toLowerCase()
-    const title = node.title.toLowerCase()
+    // The title a person reads on the card, and the plan's own word, so either finds it (critterstack#34).
+    const title = `${node.title} ${node.observedTitle ?? ''}`.toLowerCase()
 
     if (number) {
       const [, typed, digits] = number
