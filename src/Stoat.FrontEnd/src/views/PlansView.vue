@@ -106,8 +106,7 @@ const archives = ref(0)
       </div>
 
       <div class="bm-plan-meta">
-        {{ plan.slug }} · {{ plan.source }}<span v-if="plan.sourcePath"> · {{ plan.sourcePath }}</span>
-        <span v-if="plan.valid"> · {{ plan.nodes }} nodes</span>
+        {{ plan.slug }}<span v-if="plan.valid"> · {{ plan.nodes }} nodes</span>
         <el-popconfirm
           title="Archive this plan? Its history stays; it leaves every board."
           confirm-button-text="Archive"

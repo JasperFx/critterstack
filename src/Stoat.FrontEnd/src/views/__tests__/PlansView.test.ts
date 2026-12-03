@@ -94,7 +94,7 @@ describe('PlansView', () => {
     refusals = {}
     summaries = [
       summary('train', 'Release train', { nodes: 3 }),
-      summary('docs-refresh', 'Docs refresh', { color: '#22c55e', source: 'file', sourcePath: '/home/me/.stoat/plans/docs-refresh.yaml', nodes: 2 }),
+      summary('docs-refresh', 'Docs refresh', { color: '#22c55e', source: 'file', sourcePath: '/plans/docs-refresh.yaml', nodes: 2 }),
       summary('broken', 'Broken plan', { valid: false, nodes: 0, errors: ["Node 'b' depends on unknown node 'a'."] }),
     ]
     statuses = {
@@ -143,7 +143,10 @@ describe('PlansView', () => {
       const [train, docs] = page.findAll('.bm-plan-card')
       expect(train.find('.bm-plan-active').text()).toBe('active 5m ago')
       expect(docs.find('.bm-plan-active').text()).toBe('active 3h ago')
-      expect(docs.find('.bm-plan-meta').text()).toContain('docs-refresh · file · /home/me/.stoat/plans/docs-refresh.yaml')
+      // The store is the only source (critterstack#43), so the card no longer names one, nor a file path.
+      expect(docs.find('.bm-plan-meta').text()).toContain('docs-refresh · 2 nodes')
+      expect(docs.find('.bm-plan-meta').text()).not.toContain('file')
+      expect(docs.find('.bm-plan-meta').text()).not.toContain('.yaml')
       expect(docs.find('.bm-plan-meta').text()).toContain('2 nodes')
     })
 

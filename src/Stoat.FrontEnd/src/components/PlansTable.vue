@@ -218,7 +218,6 @@ async function archiveAll(): Promise<void> {
         </template>
       </el-table-column>
 
-      <el-table-column label="Source" prop="source" sortable width="90" />
     </el-table>
   </div>
 </template>
