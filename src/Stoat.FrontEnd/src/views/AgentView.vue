@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import SessionRuns, { type SessionRun } from '@/components/SessionRuns.vue'
+import ProgressStrip from '@/components/ProgressStrip.vue'
+import { loadProgress, type Progress } from '@/lib/progress'
 import AgentCard from '@/components/AgentCard.vue'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { cardsOf, missingPlans } from '@/lib/agentBoard'
@@ -227,7 +229,16 @@ function isExternal(link: string): boolean {
   return /^https?:\/\//.test(link)
 }
 
+/** This session's progress, open or finished within the hour (critterstack#51). */
+const progress = ref<Progress[]>([])
+
+async function fetchProgress(): Promise<void> {
+  const read = await loadProgress(fetch, { session: props.sessionId })
+  if (read) progress.value = read.filter((x) => x.session === props.sessionId)
+}
+
 function refresh(): void {
+  void fetchProgress()
   void fetchSession().then(() => {
     now.value = Date.now()
     fetchMissingStatuses()
@@ -258,6 +269,7 @@ watch(
     session.value = null
     runs.value = []
     journal.value = []
+    progress.value = []
     refresh()
   },
 )
@@ -361,6 +373,11 @@ function when(at: string | null): string {
           {{ sub.description ?? sub.id }}
           <span v-if="sub.startedAt" class="bm-agent-when">{{ when(sub.startedAt) }}</span>
         </div>
+      </section>
+
+      <section v-if="progress.length > 0" class="bm-agent-section" data-testid="progress">
+        <h3>Progress</h3>
+        <ProgressStrip :progress="progress" />
       </section>
 
       <section v-if="runs.length > 0" class="bm-agent-section" data-testid="runs">

@@ -51,7 +51,8 @@ The first eight fields are on every event. The rest are left out when they do no
 | `summary` | One line a person can read. |
 | `nodes` | The plan nodes it affects, across plans, each with its status when the event was made. Empty for a fact about no node. |
 | `plans` | On a session's event: the plans the session leads, which it is about with no node of theirs. |
-| `source` | `github`, `feed`, `plans`, `sessions`, `bobcat`, `assertion` or `stream`. |
+| `source` | `github`, `feed`, `plans`, `sessions`, `bobcat`, `assertion`, `progress` or `stream`. |
+| `progress`, `name`, `step` | A [progress](/reference/progress)'s id, its name and the step an event is about. |
 | `repository` | `owner/name`. |
 | `pr`, `issue` | The number. |
 | `url` | The pull request, issue or run. |
@@ -138,6 +139,16 @@ issue or pull requests they are.
 | `claim-health` | The holder's session stalled or is gone, or is back. | `state`: `stalled`, `orphaned`, `held`; `by`, `session`, `detail` |
 | `session-state` | A session is blocked on a prompt, is no longer, or stopped. Nodes: the nodes it claims and the nodes its Bobcat runs were tagged for. | `session`, `state`, `from`, `detail` (what it waits on, or how it stopped), `plans` (the plans it leads) |
 
+### Progress {#kinds-progress}
+
+A script's or an agent's [progress](/reference/progress): its named, nested steps. Nodes: the plan node it is tied to, if any.
+
+| Kind | When | Also |
+|---|---|---|
+| `progress-started` | A progress began. | `progress`, `name`, `session`, `repository`, `state`, `url` |
+| `progress-step` | One of its steps was reported in a new state. | `progress`, `name`, `step`, `state`, `from` |
+| `progress-finished` | It finished `done`, `failed` or `cancelled`. | `progress`, `name`, `state` |
+
 ### Asserted observations {#kinds-assertions}
 
 | Kind | When | Also |
@@ -155,6 +166,7 @@ Kept only in memory, so `ephemeral: true`, never stored, and never replayed afte
 | `ci-progress` | An open PR's check counts moved, or how one of its failed checks ended. | `counts`, `failedChecks`, `sha` |
 | `run-started`, `run-progressed`, `run-finished` | A Bobcat run tagged for a node started, moved or finished. | `runId`, `tag`, `session`, `state`, `counts`, `url` |
 | `session-activity` | A session did something; at most once a minute a session. Nodes and `plans` as on `session-state`. | `session`, `detail` (when) |
+| `progress-tick` | A progress step's inner count moved; at most once every 5 seconds a step. | `progress`, `name`, `step`, `state`, `done`, `total` |
 
 ### The stream's own {#kinds-stream}
 

@@ -60,6 +60,7 @@ export default defineConfig({
             { text: 'Plans and nodes', link: '/guide/plans' },
             { text: 'Working a plan with a supervising agent', link: '/guide/lead-work-queue' },
             { text: 'Gates', link: '/guide/gates' },
+            { text: 'Reporting progress', link: '/guide/progress' },
             { text: "A person's controls", link: '/guide/people' },
             { text: 'The Event Model', link: '/guide/event-model' },
             { text: 'Runs and evidence', link: '/guide/run-board' }

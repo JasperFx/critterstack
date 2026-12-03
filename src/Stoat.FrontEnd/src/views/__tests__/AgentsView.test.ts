@@ -34,6 +34,7 @@ function step(id: string, state: string) {
 }
 
 let roster: unknown
+let progressList: unknown[] = []
 let summaries: unknown[]
 let statuses: Record<string, unknown>
 let reachable: boolean
@@ -54,6 +55,7 @@ function stubFetch() {
     }
     if (url === '/api/agents') return ok(roster)
     if (url === '/api/plans') return ok(summaries)
+    if (url === '/api/progress') return ok(progressList)
     const status = /^\/api\/plans\/([^/]+)\/status$/.exec(url)
     if (status && statuses[decodeURIComponent(status[1]!)]) return ok(statuses[decodeURIComponent(status[1]!)])
     return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response)
@@ -111,6 +113,7 @@ describe('AgentsView', () => {
       ],
       unlinkedClaims: [claim('jasperfx', 'publish-core', { agent: 'gemini', health: 'unlinked', sessionId: null, note: 'packing' })],
     }
+    progressList = []
     stubFetch()
   })
 
@@ -171,6 +174,22 @@ describe('AgentsView', () => {
     const runs = agent(page, 'stoat-build').findAll('[data-testid="session-run"]')
     expect(runs.map((r) => r.find('[data-testid="run-framework"]').text())).toEqual(['net10.0', 'net11.0'])
     expect(runs.map((r) => r.find('a').attributes('href'))).toEqual(['/runs/a', '/runs/b'])
+  })
+
+  it('shows a session’s progress under it: the line, the bar and the running step’s count (critterstack#51)', async () => {
+    progressList = [{
+      v: 1, id: 'pg', name: 'PushGate', state: 'running', session: 'sess-running-0001', plan: null, node: null, repository: null, by: 'push-gate.sh',
+      startedAt: '2026-10-14T09:00:00Z', reportedAt: '2026-10-14T09:05:00Z', finishedAt: null, message: null, stalled: false,
+      counts: { total: 3, done: 1, running: 1, failed: 0, skipped: 0, queued: 1 }, current: ['explorer'],
+      steps: [{ id: 'explorer', title: 'EventStoreExplorerTests', state: 'running', done: 37, total: 120 }],
+    }]
+    const page = await render()
+
+    const strip = agent(page, 'stoat-build').find('[data-testid="session-progress"]')
+    expect(strip.find('[data-testid="progress-line"]').text()).toBe('PushGate 1/3 · EventStoreExplorerTests 37/120')
+    expect(strip.findAll('.bm-progress-segment').map((s) => s.attributes('data-segment'))).toEqual(['done', 'running', 'queued'])
+    expect(strip.find('[data-testid="progress-inner"]').exists()).toBe(true)
+    expect(agent(page, 'sess-waiting…').find('[data-testid="session-progress"]').exists()).toBe(false)
   })
 
   it('lists the live sessions — running, idle or waiting on a prompt — and folds the ended ones away', async () => {

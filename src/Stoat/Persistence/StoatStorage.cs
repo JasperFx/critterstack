@@ -251,6 +251,8 @@ public static class StoatStorage
         // A supervisor's asserted observations and the sweeps' verdicts on them (critterstack#8).
         store.Projections.Snapshot<Stoat.Coordination.Supervisor.AssertedObservation>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<MemoryRecord>(SnapshotLifecycle.Inline);
+        // A script's or an agent's named, nested steps (critterstack#51).
+        store.Projections.Snapshot<Stoat.Coordination.Progress.ProgressRecord>(SnapshotLifecycle.Inline);
 
         // The memory recall index: FTS5 over title, body and the space-joined tags.
         // Declared here rather than with [FullTextIndex] on the record because the attribute is

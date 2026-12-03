@@ -193,6 +193,15 @@ lists only that model's runs. The halves button counts the shown model's halves,
 model reads as critterstack. A half pushed from a checkout no longer on this machine is flagged stale, every model's halves are
 judged within their model, and **Forget** takes out a whole model.
 
+**Progress through named, nested steps** (critterstack#51). A script or an agent declares the steps of what it is doing and
+reports through them: `POST /api/progress` and its `steps`, `report` and `finish` routes, `critterstack progress
+start|add|report|finish` for scripts (it never fails the script), and the `start_progress`, `add_progress_steps`,
+`report_progress`, `finish_progress` and `get_progress` tools. A step may carry progress inside it (`37 of 120 tests`), children,
+and a Bobcat run tag it follows on its own. The Agents page shows each session's open progress, and the event stream says
+`progress-started`, `progress-step`, `progress-finished` and the ephemeral `progress-tick`. A progress describes and decides
+nothing; one finished or silent for 7 days is removed. See [Reporting progress](/guide/progress) and the
+[wire contract](/reference/progress), version 1.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

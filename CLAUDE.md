@@ -1589,6 +1589,22 @@ never renamed. It reports; nothing here starts, claims or merges.
   event's `plans`). Every other no-node event still passes. A run's `counts.total` is null while its size is unknown, never the
   count so far.
 
+### Progress: named, nested steps (critterstack#51)
+
+`Coordination/Progress/`. A script or an agent declares the steps of what it is doing and reports through them; the wire contract,
+version 1, is `docs/reference/progress.md` (published first, for JasperFx/bobcat#905's client). ASSERTED events on `progress/{id}`
+(`ProgressStarted`, `ProgressStepsAdded`, `ProgressReported`, `ProgressFinished`), folded into the inline `ProgressRecord` (steps kept
+flat with their `Parent`; `ProgressViews.For` nests them, derives a parent's state from its children unless it was reported, and lets a
+step with a `RunTag` follow the latest Bobcat run under it from `ObservationStores.Runs` / `LiveRuns`, memory only). `ProgressHandler`
+decides (a report that changes nothing appends nothing; a finished progress refuses reports, 409; a client may name the id, so a start is
+safe to repeat). Routes in `ProgressEndpoints` (a report's `total` is a `JsonElement`, so left out keeps and `null` clears), MCP twins in
+`ProgressTools`, and `critterstack progress start|add|report|finish` (`Hosting/ProgressCommand.cs`, before any host, ⚠️ never fails the
+script: exit 0 and a stderr line, and `start` still prints an id). The supervisor stream's `progress/` facts make `progress-started` /
+`-step` / `-finished` on its next pass; `ProgressTicks` publishes the ephemeral `progress-tick` from the report path, one per step per 5s.
+`ProgressRetentionService` removes one finished or silent past `CritterStack:ProgressRetentionDays` (7). The Agents page, a session's page and a
+node's zoom draw it (`components/ProgressStrip.vue`, `lib/progress.ts`). ⚠️ It describes: nothing in a plan's derivation reads it
+(`a_progress_never_moves_a_nodes_status`). Claim steps (`declare_node_steps`) are unchanged beside it. Not built: a node CARD's progress (the zoom has it), grouping a push gate's runs under its progress on `/runs` (Bobcat's, bobcat#905), and the Timeline page (#52).
+
 ### The Event Model's halves
 
 The store is Bobcat.Ui's `EventModelStore` (bobcat#799): one contribution per model and source, each push stamped with

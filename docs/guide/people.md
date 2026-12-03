@@ -134,6 +134,9 @@ from its checkout, each with a live bar while it is going and a link to the run.
 (`net10.0`) when its unit tag or command says, so two runs of one suite tell apart. A run's page on the console links back
 to the session that started it, and so does the run in a node's view.
 
+Under a session, its open [progress](/guide/progress), when a script or the agent reports one: a bar of done, running,
+failed and queued steps and the running step's own count (`PushGate 6/19 · EventStoreExplorerTests 37/120`).
+
 Under each card a strip says how recently the session did anything. A running gate step says which
 step and for how long, from the step's own start; a step that reports no progress says it will have an
 exit code only.

@@ -38,6 +38,8 @@ if (Stoat.Hosting.EventsCommand.Matches(args)) return await Stoat.Hosting.Events
 // `critterstack plan <verb>` (critterstack#43): a plan is edited only through MCP or this command, over the running server's REST
 // routes. There is no plans folder.
 if (Stoat.Hosting.PlanCommand.Matches(args)) return await Stoat.Hosting.PlanCommand.RunAsync(args);
+// critterstack#51: a script reports its steps, one HTTP call, and never fails because of it.
+if (Stoat.Hosting.ProgressCommand.Matches(args)) return await Stoat.Hosting.ProgressCommand.RunAsync(args);
 
 // `critterstack import-event-model` turns a board export into C# (critterstack#6, from `bobcat import-event-model`): files
 // into files, so no host. It is why the command moved here: the application it writes into need not compile.
@@ -181,6 +183,8 @@ builder.Services.AddHostedService<MemoryNarrowingBackfill>();
 // snapshots once a day; `critterstack db-compact` is the offline twin that also gives the space back.
 builder.Services.AddSingleton<ObservationCompactor>();
 builder.Services.AddHostedService<ObservationRetentionService>();
+// A progress finished, or silent, past CritterStack:ProgressRetentionDays (7) is removed, hourly (critterstack#51).
+builder.Services.AddHostedService<Stoat.Coordination.Progress.ProgressRetentionService>();
 
 // Every poller hands what it saw to the recorder, which sends it through Wolverine to the
 // store-agnostic recording handlers — they decide whether it is news and append the event.
@@ -336,6 +340,8 @@ builder.Services.AddHostedService<PlanStatusBroadcaster>();
 builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorRetention.From(builder.Configuration));
 builder.Services.AddSingleton(Stoat.Coordination.Supervisor.SupervisorWait.From(builder.Configuration));
 builder.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorLog>();
+// A progress step's count moving, as the ephemeral progress-tick (critterstack#51).
+builder.Services.AddSingleton<Stoat.Coordination.Progress.ProgressTicks>();
 builder.Services.AddSingleton<Stoat.Coordination.Supervisor.SupervisorFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.Coordination.Supervisor.SupervisorFeed>());
 // A supervisor's asserted observations, judged against what the sweeps read after them.

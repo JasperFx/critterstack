@@ -34,6 +34,9 @@ public record ObservationStores(
     /// </summary>
     public AgentDeclarationCache Declarations { get; init; } = new();
 
+    /// <summary>The progresses scripts and agents report (critterstack#51): asserted, describing only. The supervisor stream reads them.</summary>
+    public IReadOnlyList<Progress.ProgressRecord> Progress { get; init; } = [];
+
     /// <summary>
     /// The active repositories — what a publish node needs to be attributed to the one
     /// repository whose <c>publishes</c> names its package. Asserted, like the declarations above;

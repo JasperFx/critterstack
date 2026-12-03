@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **86 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **91 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -132,6 +132,21 @@ Where the box also observes the session, the observation wins on liveness, both 
 declaration can't keep a session the probe found stopped alive, and a lapsed declaration can't
 stop one the probe sees running. The declaration adds only intent and activity.
 :::
+
+## Progress — 5 tools {#progress}
+
+The steps of what you are doing, declared up front and reported through, so the person and a supervising agent see "PushGate
+6/19 · EventStoreExplorerTests 37/120" while it runs. The same model and answers as the HTTP routes and the
+`critterstack progress` command; see the [progress wire contract](/reference/progress). A progress describes: it never decides a
+node, a gate or a merge.
+
+| Tool | What it does |
+|---|---|
+| `start_progress` | Start one: a `name`, its `steps` in order (`{ id, title?, runTag?, steps? }`, nested as deep as needed), and `session`, `plan` + `node`, `repository`, `by`. Give an `id` to be able to start again safely; left out, one is minted. A step with a `runTag` follows the Bobcat run under that tag on its own. |
+| `add_progress_steps` | Add steps after the start, under `parent` or at the top level. A step id it already has is left as it is. |
+| `report_progress` | A step's state (`queued`, `running`, `done`, `failed`, `skipped`), how far it is inside (`done`, `total`, `unit`; `unknownTotal` for a moving bar), a `note` or `exitCode`, and/or a `message` (`speak` asks that it be read aloud). A step it does not have is added. A report that changes nothing records nothing. |
+| `finish_progress` | `done`, `failed` or `cancelled` (left out: `failed` when a step failed, else `done`). It takes no reports after. |
+| `get_progress` | One progress by `id`, or the list, newest report first, by `session`, `plan` and `node`, `repository` and `state` (`open`, `finished` or `all`; by default the open ones and those finished within the hour). |
 
 ## Leading a plan — 5 tools {#leads}
 

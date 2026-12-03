@@ -61,6 +61,12 @@ public static class SupervisorKinds
     public const string AssertionConfirmed = "assertion-confirmed";
     public const string AssertionContradicted = "assertion-contradicted";
 
+    // A script's or an agent's progress (critterstack#51), stored; its inner count moving is the ephemeral progress-tick.
+    public const string ProgressStarted = "progress-started";
+    public const string ProgressStep = "progress-step";
+    public const string ProgressFinished = "progress-finished";
+    public const string ProgressTick = "progress-tick";
+
     // Needs, stored.
     public const string NeedAppeared = "need-appeared";
     public const string NeedCleared = "need-cleared";
@@ -153,6 +159,17 @@ public record SupervisorEvent
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? State { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? From { get; init; }
+
+    /// <summary>On a <c>progress-*</c> event: the progress's id, its name and the step it is about (critterstack#51).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Progress { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Name { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Step { get; init; }
+
+    /// <summary>On <c>progress-tick</c>: how far the step is inside it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Done { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Total { get; init; }
 
     /// <summary>On a need: its kind, as the plan's needs name it (<c>merge</c>, <c>bind</c>…), or <c>claim</c> / <c>broken</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Need { get; init; }

@@ -1,8 +1,5 @@
 # Progress wire contract
 
-::: warning Not built yet
-This is the contract for critterstack#51, published ahead of the code so clients can be built against it. The routes, tools and command below arrive with it.
-:::
 
 A script or an agent declares the steps of what it is doing and reports through them, so a person and a supervising
 agent see "PushGate 6/19 · EventStoreExplorerTests 37/120" while it runs, not only when it ends. Nothing here is
@@ -191,6 +188,7 @@ and those finished within the last hour).
 | `stalled` | `true` when it is running and nothing was reported for 30 minutes (`CritterStack:ProgressStalledMinutes`) while no step follows a run still in flight. A label: nothing acts on it. |
 | `counts` | Over the leaf steps (a step with children counts as its children). `total` is how many there are. |
 | `current` | The running leaf steps, in order. |
+| `lines` | The progress's messages, oldest first, at most 100: each `{ step, message, speak, at }`. |
 | `steps[].run` | A linked step's run: the latest run under its `runTag`, with its verdict and counts, and its page. Memory only: present while the run console holds the run. |
 
 A step's fields are left out when they have no value.
@@ -210,8 +208,9 @@ route; see [Ports](/guide/configuration#ports).
 ## On the event stream {#events}
 
 A supervisor reading the [event stream](/reference/events) sees its workers' progress: `progress-started`,
-`progress-step` (a step's state changed) and `progress-finished` are stored events; a step's inner count moving is an
-ephemeral `progress-tick`, at most one per step every 5 seconds. Each carries `progress` (the id), `name`, `step` and
+`progress-step` (a step's state changed) and `progress-finished` are stored events, made by the stream's next pass (within 30
+seconds); a step's inner count moving is an ephemeral `progress-tick`, published as the report lands, at most one per step every
+5 seconds. Each carries `progress` (the id), `name`, `step` and
 `state` where they apply, and the plan node in `nodes` when the progress is tied to one.
 
 ## The command line {#cli}

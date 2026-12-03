@@ -220,6 +220,24 @@ public static class SupervisorFacts
             if (leads.Count > 0) facts[$"session/{session.SessionId}"] = facts[$"session/{session.SessionId}"] with { Plans = leads };
         }
 
+        // Progress (critterstack#51): each progress, and each of its steps, by state. A progress finished an hour ago is no longer followed.
+        foreach (var progress in stores.Progress)
+        {
+            if (progress.FinishedAt is { } finished && now - finished > Progress.ProgressReads.RecentlyFinished) continue;
+            var nodes = progress.Plan is { } plan && progress.Node is { } node
+                ? where(x => x.Plan == plan && x.Node.Id == node)
+                : (IReadOnlyList<SupervisorNode>)[];
+            add($"progress/{progress.ProgressId}", nodes,
+                ("id", progress.ProgressId), ("name", progress.Name), ("state", progress.State), ("session", progress.Session),
+                ("by", progress.By), ("repo", progress.Repository), ("message", progress.Message));
+            foreach (var step in progress.Steps.Where(x => x.StateReported))
+            {
+                add($"progress/{progress.ProgressId}#{step.Id}", nodes,
+                    ("id", progress.ProgressId), ("name", progress.Name), ("step", step.Id), ("title", step.Title), ("state", step.State),
+                    ("session", progress.Session), ("repo", progress.Repository), ("note", step.Note));
+            }
+        }
+
         return facts;
     }
 
@@ -287,6 +305,7 @@ public static class SupervisorFacts
                 "need" => need(was, fact, at),
                 "assert" => assertion(was, fact, at),
                 "session" => session(was, fact, at),
+                "progress" => progress(was, fact, at),
                 _ => []
             });
         }
@@ -592,6 +611,34 @@ public static class SupervisorFacts
             yield return of(SupervisorKinds.AssertionConfirmed, $"the sweep confirmed {said}, asserted by {fact["by"]}");
         else if (state == AssertionStates.Contradicted)
             yield return of(SupervisorKinds.AssertionContradicted, $"the sweep contradicted {said}, asserted by {fact["by"]}: {fact["detail"]}");
+    }
+
+    private static IEnumerable<SupervisorEvent> progress(Dictionary<string, string?>? was, SupervisorFact? fact, DateTimeOffset at)
+    {
+        if (fact is null) yield break;
+        var state = fact["state"];
+        if (was is not null && field(was, "state") == state) yield break;
+
+        var draft = new SupervisorEvent
+        {
+            At = at, Source = "progress", Nodes = fact.Nodes, Progress = fact["id"], Name = fact["name"], Session = fact["session"],
+            Repository = fact["repo"], State = state, From = field(was, "state"), Url = $"/api/progress/{fact["id"]}"
+        };
+
+        if (fact["step"] is { } step)
+        {
+            yield return draft with
+            {
+                Kind = SupervisorKinds.ProgressStep, Step = step,
+                Summary = $"{fact["name"]}: {fact["title"]} {state}{(fact["note"] is { } note ? $" ({note})" : "")}"
+            };
+            yield break;
+        }
+
+        if (was is null && state == Progress.ProgressStates.Running)
+            yield return draft with { Kind = SupervisorKinds.ProgressStarted, From = null, Summary = $"{fact["name"]} started" };
+        else if (state != Progress.ProgressStates.Running)
+            yield return draft with { Kind = SupervisorKinds.ProgressFinished, Summary = $"{fact["name"]} finished {state}{(fact["message"] is { } m ? $": {m}" : "")}" };
     }
 
     private static IEnumerable<SupervisorEvent> session(Dictionary<string, string?>? was, SupervisorFact? fact, DateTimeOffset at)

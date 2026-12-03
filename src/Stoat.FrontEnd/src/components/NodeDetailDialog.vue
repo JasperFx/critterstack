@@ -19,6 +19,8 @@ import { runCard, stepDuration, stepLimit, stepStateClass, stepStateWord, stepTa
 import FailingTests from '@/components/FailingTests.vue'
 import { usePlansStore, type FailingTest, type GateStepView, type GateUnitView } from '@/stores/plans-store'
 import { useRunsStore } from '@/stores/runs-store'
+import ProgressStrip from '@/components/ProgressStrip.vue'
+import { loadProgress, type Progress } from '@/lib/progress'
 import {
   diffStat, fetchNodeDetail, fetchNodeGitHub, leaseWords, liveNode, neighbourName, nodeControl, nodeRunLabel, pullRequestFacts,
   visibleComments, type NodeDetail, type NodeGitHub, type NodeNeighbour, type NodeRunDetail,
@@ -66,6 +68,14 @@ async function loadDetail(): Promise<void> {
   }
 }
 
+/** A progress tied to this node (critterstack#51): what its worker says it is doing, step by step. */
+const nodeProgress = ref<Progress[]>([])
+
+async function loadProgressOfNode(): Promise<void> {
+  const read = await loadProgress(fetch, { plan: props.slug, node: props.nodeId })
+  nodeProgress.value = (read ?? []).filter((x) => x.plan === props.slug && x.node === props.nodeId)
+}
+
 async function loadGitHub(refresh = false): Promise<void> {
   gitHubLoading.value = true
   try {
@@ -88,9 +98,11 @@ watch(() => [props.slug, props.nodeId, props.open] as const, ([, , open]) => {
   detailError.value = null
   gitHubError.value = null
   expandedComments.value = {}
+  nodeProgress.value = []
   if (!open) return
   void loadDetail()
   void loadGitHub()
+  void loadProgressOfNode()
 }, { immediate: true })
 
 // Live: a push that changed this node's card means its claim, notes or timeline may have moved too.
@@ -416,6 +428,11 @@ async function answer(): Promise<void> {
 
       <!-- Every Bobcat run tagged for the node, one of its gate steps or a step its holder declared (critterstack#16), newest
            first, beside the claim above: each with its live bar while in flight and a link to the run on the console. -->
+      <section v-if="nodeProgress.length" class="bm-nd-section" data-test="node-progress">
+        <h3>Progress</h3>
+        <ProgressStrip :progress="nodeProgress" />
+      </section>
+
       <section v-if="nodeRuns.length" class="bm-nd-section" data-test="node-runs">
         <h3>Bobcat runs</h3>
         <ul class="bm-nd-units">

@@ -2,6 +2,8 @@
 import IndicatorTip from '@/components/IndicatorTip.vue'
 import AgentCard from '@/components/AgentCard.vue'
 import SessionRuns from '@/components/SessionRuns.vue'
+import ProgressStrip from '@/components/ProgressStrip.vue'
+import { bySession, loadProgress, type Progress } from '@/lib/progress'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { agentBoard, missingPlans, type AgentRoster, type RosterSession } from '@/lib/agentBoard'
 import { useChatStore } from '@/stores/chat-store'
@@ -101,8 +103,16 @@ function fetchMissingStatuses(): void {
   }
 }
 
+/** Each session's open progress, and what finished within the hour (critterstack#51). Polled with the roster. */
+const progress = ref<Record<string, Progress[]>>({})
+
+async function fetchProgress(): Promise<void> {
+  const read = await loadProgress()
+  if (read) progress.value = bySession(read)
+}
+
 async function refresh(): Promise<void> {
-  await fetchRoster()
+  await Promise.all([fetchRoster(), fetchProgress()])
   now.value = Date.now()
   fetchMissingStatuses()
 }
@@ -271,6 +281,8 @@ function location(session: RosterSession): string {
 
         <!-- The session's latest Bobcat runs (critterstack#17), with a live bar while one is going. -->
         <SessionRuns v-if="roster?.runs?.[row.session.sessionId]?.length" :runs="roster.runs[row.session.sessionId]!" compact data-testid="agent-runs" />
+        <!-- What it said it is doing, step by step (critterstack#51). -->
+        <ProgressStrip v-if="progress[row.session.sessionId]?.length" :progress="progress[row.session.sessionId]!" />
       </div>
 
       <!-- Live, holding nothing, and quiet for more than a day: folded like the ended ones, so the few at work are not lost among them. -->

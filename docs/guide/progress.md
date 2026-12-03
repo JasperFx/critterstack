@@ -1,0 +1,78 @@
+# Reporting progress
+
+A test run's progress is visible while it runs. A whole procedure is not: a push gate that runs frontend checks, fourteen gate
+suites, a Docker reset and four heavy suites says nothing until it ends. The script knows its steps before it starts, so it
+**declares them and reports through them**, and critterstack shows "PushGate 6/19 · EventStoreExplorerTests 37/120" on the
+Agents page while it runs. An agent can do the same for its own work.
+
+A progress describes. It never decides a node's status, a gate or a merge: a gate is still decided by its runs, and a node by
+what GitHub, the feeds and Bobcat observe.
+
+The same calls serve every reporter: the HTTP routes (the [progress wire contract](/reference/progress)), the
+`critterstack progress` command for scripts, and the `*_progress` [MCP tools](/reference/mcp-tools#progress) for agents.
+
+## From a shell script
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# start prints the progress id; every later call reads it from CRITTERSTACK_PROGRESS.
+export CRITTERSTACK_PROGRESS=$(critterstack progress start PushGate \
+  --step frontend:"Frontend checks" --step suites:"Gate suites" --step docker:"Docker reset")
+
+critterstack progress report --step frontend --state running
+if npm run check; then
+  critterstack progress report --step frontend --state done
+else
+  critterstack progress report --step frontend --state failed --exit-code $?
+fi
+
+# A suite run under a Bobcat run tag needs no reports: its step follows the run.
+critterstack progress add --parent suites --step core:CoreTests --run-tag pushgate/core
+BOBCAT_RUN_TAG=pushgate/core dotnet test --project src/CoreTests
+
+critterstack progress report --message "Resetting Docker"
+critterstack progress report --step docker --state running --done 0 --total 4 --unit containers
+# …
+critterstack progress finish
+```
+
+`start` sends `CLAUDE_CODE_SESSION_ID` when it is set, so the progress shows under the session that ran the script; `--plan`
+and `--node` tie it to a node, so a plan filter on the event stream keeps it. The commands never fail the script: with no critterstack
+answering, they say so on stderr and exit 0, and `start` still prints an id.
+
+## From a build script
+
+A Nuke target, or any build script, makes the same calls. Here over HTTP from C#, with no package to reference:
+
+```csharp
+using var http = new HttpClient { BaseAddress = new Uri("http://localhost:5525/") };
+var id = $"pushgate-{Guid.NewGuid():N}"[..20];
+
+await http.PostAsJsonAsync("api/progress", new
+{
+    name = "PushGate", id, session = Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID"),
+    steps = Suites.Select(suite => new { id = suite.Name, title = suite.Name, runTag = $"pushgate/{suite.Name}" })
+});
+
+foreach (var suite in Suites)
+{
+    // Each suite publishes its run under its tag, so its step follows the run on its own.
+    RunSuite(suite, runTag: $"pushgate/{suite.Name}");
+}
+
+await http.PostAsJsonAsync($"api/progress/{id}/finish", new { });
+```
+
+Wrap the calls so a critterstack that is not running never fails the build, as the command does.
+
+## What shows it
+
+- **The Agents page**: under each session, its open progress, a bar of done, running, failed and queued steps, and the
+  running step's own count. A session's own page shows the same, and so does a node's zoom for a progress tied to the node.
+- **The event stream**: `progress-started`, `progress-step` and `progress-finished`, and the ephemeral `progress-tick`, so a
+  supervisor sees its workers' steps. See [Progress events](/reference/events#kinds-progress).
+- **`get_progress`** and `GET /api/progress`, by session, plan and node, or repository.
+
+A progress finished, or silent, for more than 7 days is removed (`CritterStack:ProgressRetentionDays`).

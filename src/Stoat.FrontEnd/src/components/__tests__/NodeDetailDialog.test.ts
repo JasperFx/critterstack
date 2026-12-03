@@ -126,7 +126,8 @@ describe('NodeDetailDialog', () => {
     expect(requests).toEqual([])
 
     await render()
-    expect(requests.map((r) => r.url)).toEqual(['/api/plans/outbox/nodes/fix', '/api/plans/outbox/nodes/fix/github'])
+    // The node's progress (critterstack#51) is the third read: only the progress tied to this node.
+    expect(requests.map((r) => r.url)).toEqual(['/api/plans/outbox/nodes/fix', '/api/plans/outbox/nodes/fix/github', '/api/progress?plan=outbox&node=fix'])
   })
 
   it('renders GitHub Markdown without injecting its HTML', async () => {
