@@ -446,7 +446,9 @@ public class PlanTools
         "the plan's PR from its integration branch. A re-run diffs like import_plan: an unchanged model records nothing, " +
         "and a node the model no longer derives stays when someone worked on it. A slice only derived from code that binds " +
         "no specification (a GET route, an inline snapshot, a trigger event) gets no node unless includeDerived is true; " +
-        "the answer's leftOut names each one. Starts no work. dryRun says what would change.")]
+        "the answer's leftOut names each one. A chapter gate gets a step running its chapter's specs when a spec run pushed its " +
+        "half of the model from a checkout on this machine; the answer's needsStep names each gate left without one, and why. " +
+        "Starts no work. dryRun says what would change.")]
     public static async Task<string> PlanFromModel(
         IMessageBus bus,
         global::Bobcat.Ui.EventModel.EventModelStore store,

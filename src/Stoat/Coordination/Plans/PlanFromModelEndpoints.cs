@@ -70,6 +70,10 @@ public record PlanFromModelResult(
     /// (critterstack#23), by name; empty when <see cref="PlanFromModelRequest.IncludeDerived"/> asked for them.</summary>
     public IReadOnlyList<string> LeftOut { get; init; } = [];
 
+    /// <summary>The plan's gates with no test step after the run, and why (critterstack#28): no spec run's half of the model
+    /// named a spec project that holds their specs, and nobody declared one. A person declares the command.</summary>
+    public IReadOnlyList<GateWithoutStep> NeedsStep { get; init; } = [];
+
     public static PlanFromModelResult Failed(string? slug, string? model, params string[] errors)
         => new(slug, model, false, false, null, null, [], [], [], [], [], 0, errors);
 }
@@ -116,8 +120,12 @@ public static class PlanFromModelRun
         if (model is null || string.IsNullOrWhiteSpace(model.Name))
             return PlanFromModelResult.Failed(request.Slug, request.Model, "the Event Model is empty");
 
+        // The spec projects behind the spec runs' halves of this model, read from their checkouts on this machine: what each
+        // gate's test step is written from (critterstack#28)
+        var halves = store.Models();
         var options = new PlanFromModelOptions(request.Slug, request.Title, request.Branch, grouping,
-            request.Repository ?? RepositoryOf(store.Models(), model.Name, identity.SlugFor), request.IncludeDerived);
+            request.Repository ?? RepositoryOf(halves, model.Name, identity.SlugFor), request.IncludeDerived,
+            SpecProjects.Find(halves, model.Name, identity.SlugFor));
 
         DerivedPlan derived;
         try
@@ -140,7 +148,7 @@ public static class PlanFromModelRun
         if (merge.Refusal is { } refusal) return PlanFromModelResult.Failed(slug, model.Name, refusal);
 
         var result = new PlanFromModelResult(slug, model.Name, request.DryRun, merge.Creates, derived.GroupedBy, merge.Yaml,
-            merge.Added, merge.Changed, merge.Removed, merge.Kept, merge.Notes, 0, []) { LeftOut = derived.LeftOut };
+            merge.Added, merge.Changed, merge.Removed, merge.Kept, merge.Notes, 0, []) { LeftOut = derived.LeftOut, NeedsStep = merge.NeedsStep };
         if (request.DryRun) return result;
 
         var imported = await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(slug, merge.Yaml!, by, FromAgent: fromAgent), ct);

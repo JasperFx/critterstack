@@ -287,10 +287,52 @@ every slice, as `model plan` did before critterstack#23; those nodes read `unrea
 
 `--gates auto` (the default) gives one gate per module when every slice names a module, else one per chapter (a slice
 naming none is in a gate named for the model), else one gate for the whole model. `--gates module` and
-`--gates chapter` choose. A slice left out (above) is in no gate, and a module or chapter whose slices are all left out gets no gate. A gate's brief says to run the application's spec project through
-`critterstack gate exec {plan}/{gate}`; the model does not name the spec project or its test command, so a gate has no
-`steps` until someone declares them. A gate names the application's repository (`repo:`) when `--repo` gives it, or
+`--gates chapter` choose. A slice left out (above) is in no gate, and a module or chapter whose slices are all left out gets no gate. A gate names the application's repository (`repo:`) when `--repo` gives it, or
 when every half of the model was pushed from the same one.
+
+#### Each gate's test step
+
+When you run the specs with critterstack listening, the spec run pushes its own half of the model, named for the spec
+assembly (`CritterCrush.Specs` pushes as `CritterCrush-Specs`) and stamped with the checkout it ran in. From that half,
+`model plan` finds the spec project in the checkout on this machine and gives each chapter gate a `specs` step that runs
+just that chapter's specs, in the namespace `write-specs` puts them in (`{spec project}.{chapter}`, the chapter's name
+as an identifier):
+
+```yaml
+- id: gate-booking-appointments
+  kind: test-run-gate
+  title: 'Booking Appointments chapter: every spec green'
+  repo: JasperFx/CritterStackSamples
+  steps:
+    - id: specs
+      title: the Booking Appointments specs in CritterCrush.Specs
+      run: dotnet test --project CritterCrush.Specs --filter-namespace CritterCrush.Specs.BookingAppointments
+```
+
+The project path is relative to the checkout's root, which is where `critterstack gate run` runs a step, and the
+gate's `repo:` is the repository the half was pushed from, so `gate run` refuses to run it from any other checkout.
+Whoever works the gate runs `critterstack gate run {plan}/{gate}`, and the gate's brief says so.
+
+A gate gets no step, and keeps the brief that says to run the spec project through
+`critterstack gate exec {plan}/{gate}`, when:
+
+- no spec run's half of the model names a spec project in a checkout on this machine (the specs never ran with
+  critterstack listening, or ran on another machine);
+- the gates are per module: specs are laid out by chapter, so no filter picks out one module's specs
+  (`--gates chapter` makes the steps);
+- its slices name no chapter (the gate named for the model, beside chapter gates);
+- the spec project declares no namespace for its chapter, or is not an xUnit project, whose `--filter-namespace` the
+  step uses. A plan with one gate for the whole model runs each spec project whole, whatever its framework.
+
+The run lists each such gate, and why, so you can declare its command:
+
+```text
+  1 gate(s) need a step, the test command that proves them, declared by hand:
+    · gate-critter-crush: its slices name no chapter, so no namespace holds just their specs; declare the test command
+```
+
+`--json` carries the same list as `needsStep`, each with its `id` and `why`. Two spec projects that both hold a
+chapter's specs give its gate a step each, named for the project.
 
 ### Running it again
 
@@ -306,7 +348,8 @@ not changed records nothing.
 - The edges between the model's own nodes (slices, gates, the review) are the model's, so a re-run adds and takes
   them away. Edges to anything else, such as a `pr` node you added after the review, are kept.
 - What the model has no word on is kept on its nodes: a brief, a gate's steps, `uses`, `model`, `skills`,
-  `assignee`, `exclusive`, `reverify`, `agent`.
+  `assignee`, `exclusive`, `reverify`, `agent`. A gate with no steps takes the step the spec run's half gives it; a gate
+  with steps keeps them, so a step you edited or declared is never replaced.
 - The plan keeps its title and branch unless `--title` or `--branch` give new ones, and keeps every other header field.
 
 It refuses, and changes nothing, when a node of another kind already holds an id the model derives, or when a plan of

@@ -1,4 +1,5 @@
 using System.Text;
+using Bobcat.EventModel;
 using JasperFx.Descriptors;
 using JasperFx.Events.EventModeling;
 
@@ -22,13 +23,16 @@ public enum GateGrouping
 /// Null: the gates name no repository.</param>
 /// <param name="IncludeDerived">Make a node for every slice, the derived-only ones included (critterstack#23). By default a
 /// slice nobody declared that binds no specification gets no node: see <see cref="PlanFromModel.IsDerivedOnly"/>.</param>
+/// <param name="SpecProjects">The spec projects behind the spec runs' halves of the model (critterstack#28,
+/// <see cref="Plans.SpecProjects.Find"/>), which each gate's test step is written from. None: no gate gets a step.</param>
 public record PlanFromModelOptions(
     string? Slug = null,
     string? Title = null,
     string? Branch = null,
     GateGrouping Gates = GateGrouping.Auto,
     string? Repository = null,
-    bool IncludeDerived = false);
+    bool IncludeDerived = false,
+    IReadOnlyList<SpecProject>? SpecProjects = null);
 
 /// <summary>A plan derived from a model alone, before it meets any plan already stored.</summary>
 /// <param name="Document">The plan, parsed back through <see cref="PlanParser"/>, so it is exactly what an import reads.</param>
@@ -41,6 +45,9 @@ public record DerivedPlan(PlanDocument Document, string Yaml, string GroupedBy, 
     /// (<see cref="PlanFromModel.IsDerivedOnly"/>), by name in the model's order. Empty with
     /// <see cref="PlanFromModelOptions.IncludeDerived"/>.</summary>
     public IReadOnlyList<string> LeftOut { get; init; } = [];
+
+    /// <summary>The gates no spec project gave a test step (critterstack#28), and why, in the plan's order.</summary>
+    public IReadOnlyList<GateWithoutStep> NeedsStep { get; init; } = [];
 }
 
 /// <summary>A node the model no longer derives that stays in the plan, and why.</summary>
@@ -62,6 +69,10 @@ public record PlanFromModelMerge(
     IReadOnlyList<string> Notes,
     string? Refusal = null)
 {
+    /// <summary>The plan's gates that still have no step once the run is imported, and why (critterstack#28): a gate the
+    /// model wrote no step for and nobody has declared one on.</summary>
+    public IReadOnlyList<GateWithoutStep> NeedsStep { get; init; } = [];
+
     public static PlanFromModelMerge Refused(string slug, string why, IReadOnlyList<string> notes)
         => new(slug, false, null, [], [], [], [], notes, why);
 }
@@ -85,6 +96,13 @@ public record PlanFromModelMerge(
 /// trigger event. No spec is ever written for one, so its node would read <c>unrealized</c> forever and hold its gate and
 /// the review with it (<c>a_derived_slice_no_spec_binds_never_holds_a_gate</c>). It is listed in
 /// <see cref="DerivedPlan.LeftOut"/>, so nothing disappears unsaid.
+/// </para>
+/// <para>
+/// Each gate's test step comes from the spec runs' halves of the model (critterstack#28): the spec project
+/// <see cref="SpecProjects.Find"/> found behind a half, its <c>dotnet test</c> filtered to the gate's chapter by the
+/// namespace <c>write-specs</c> lays it out in, and the gate's <c>repo:</c> the checkout it was pushed from. A gate no
+/// project can be said to hold the specs of keeps the brief alone and is listed in <see cref="DerivedPlan.NeedsStep"/>.
+/// ⚠️ A step a person declared or edited on a gate is never replaced by a re-run (<c>carry</c>).
 /// </para>
 /// <para>
 /// <see cref="Merge"/> is pure over the derived plan, the stored one and what has been worked on, and its YAML goes through
@@ -178,21 +196,32 @@ public static class PlanFromModel
         // One gate per module or chapter, depending on that group's slices.
         var (groupedBy, groups) = groupsOf(slices, options.Gates, model.Name);
         var gateIds = new List<string>();
-        foreach (var (group, members) in groups)
+        var needsStep = new List<GateWithoutStep>();
+        foreach (var (group, members, chaptered) in groups)
         {
             var id = unique(GatePrefix + IdFor(group), used);
             gateIds.Add(id);
 
             var what = groupedBy == "model" ? $"the {group} model" : $"{groupedBy} {group}";
+            var (steps, repository, why) = stepsFor(groupedBy, group, chaptered, options);
+            if (why is not null) needsStep.Add(new GateWithoutStep(id, why));
+
+            var repo = blank(options.Repository) ?? repository;
+            var proves = $"Every specification bound to the slices of {what} passes in one run on the integration branch `{branch}`. ";
             nodes.Add(new PlanNode
             {
                 Id = id,
                 Kind = PlanNodeKind.TestRunGate,
                 Title = groupedBy == "model" ? $"{group}: every spec green" : $"{group} {groupedBy}: every spec green",
-                Repo = blank(options.Repository),
-                Brief = $"Every specification bound to the slices of {what} passes in one run on the integration branch `{branch}`. "
-                        + $"Run the application's spec project through `critterstack gate exec {slug}/{id} -- <the test command>`, "
-                        + "or declare that command as one of this gate's steps.",
+                Repo = repo,
+                Steps = steps,
+                Brief = steps.Count == 0
+                    ? proves + $"Run the application's spec project through `critterstack gate exec {slug}/{id} -- <the test command>`, "
+                             + "or declare that command as one of this gate's steps."
+                    : proves + $"Run `critterstack gate run {slug}/{id}` from a checkout of {(repo is null ? "the application" : $"`{repo}`")}: "
+                             + (steps.Count == 1
+                                 ? $"its step runs `{steps[0].Run}`."
+                                 : $"its steps run {string.Join(" and ", steps.Select(x => $"`{x.Run}`"))}."),
                 DependsOn = members.Select(x => sliceIds[x]).ToList()
             });
         }
@@ -230,8 +259,116 @@ public static class PlanFromModel
                 $"the plan derived from model '{model.Name}' does not parse: {string.Join("; ", parsed.Errors)}");
         }
 
-        return new DerivedPlan(parsed.Document!, yaml, groupedBy, notes) { LeftOut = leftOut.Select(x => x.Name).ToList() };
+        return new DerivedPlan(parsed.Document!, yaml, groupedBy, notes)
+        {
+            LeftOut = leftOut.Select(x => x.Name).ToList(),
+            NeedsStep = needsStep
+        };
     }
+
+    /// <summary>The step id of a gate whose specs are in one project.</summary>
+    public const string SpecStepId = "specs";
+
+    /// <summary>
+    /// A gate's test steps from the spec projects behind the model (critterstack#28): one per project holding the gate's
+    /// specs, its <c>dotnet test</c> filtered to the gate's chapter, and the repository they were pushed from when they agree
+    /// on one. No steps, and why, when no project can be said to hold them: a person declares the command.
+    /// </summary>
+    /// <remarks>
+    /// A chapter's specs are found by namespace, the layout <c>write-specs</c> writes (Bobcat.EventModel's
+    /// <see cref="ModelLayout"/>: <c>{spec root}.{chapter as an identifier}</c>), and only a namespace the project's sources
+    /// really declare is written. A module's specs are not laid out by module, so a module gate gets no step; the model's own
+    /// gate (one for the whole model) runs each project whole. The filter is xUnit v3's <c>--filter-namespace</c>, so a
+    /// chapter gate over a project of another framework gets no step either.
+    /// </remarks>
+    private static (List<GateStep> Steps, string? Repository, string? Why) stepsFor(string groupedBy, string group, bool named,
+        PlanFromModelOptions options)
+    {
+        // A repository given for the plan is the checkout the steps run in: a project pushed from another is not this plan's
+        var projects = (options.SpecProjects ?? [])
+            .Where(x => blank(options.Repository) is not { } repository || x.Repository is null
+                        || string.Equals(x.Repository, repository, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (projects.Count == 0)
+        {
+            return ([], null, "no spec run's half of the model names a spec project in a checkout on this machine; "
+                              + "run the specs with a critterstack listening, then run model plan again, or declare the test command");
+        }
+
+        if (groupedBy == "module")
+        {
+            return ([], null, "specs are laid out by chapter, not module, so no filter picks out this module's specs; "
+                              + "declare the test command, or make the plan with --gates chapter");
+        }
+
+        if (groupedBy == "chapter" && !named)
+            return ([], null, "its slices name no chapter, so no namespace holds just their specs; declare the test command");
+
+        var found = new List<(SpecProject Project, string? Namespace)>();
+        var reasons = new List<string>();
+        foreach (var project in projects)
+        {
+            if (groupedBy != "chapter")
+            {
+                found.Add((project, null));
+                continue;
+            }
+
+            var folder = ModelLayout.ChapterFolder(group);
+            if (folder is null || namespaceOf(project, folder) is not { } ns)
+            {
+                reasons.Add($"{project.Assembly} declares no namespace for chapter {group} ({ModelLayout.NamespaceFor(project.Assembly, folder)})");
+                continue;
+            }
+
+            if (project.Framework != SpecProject.Xunit)
+            {
+                reasons.Add($"{project.Assembly} is {(project.Framework is null ? "not known to be" : $"a {project.Framework} project, not")} an xUnit project, "
+                            + "so --filter-namespace cannot pick out the chapter's specs");
+                continue;
+            }
+
+            found.Add((project, ns));
+        }
+
+        if (found.Count == 0) return ([], null, string.Join("; ", reasons) + "; declare the test command");
+
+        var steps = found.Select(x => new GateStep(
+                found.Count == 1 ? SpecStepId : IdFor(x.Project.Assembly),
+                x.Namespace is null ? $"every spec in {x.Project.Assembly}" : $"the {group} specs in {x.Project.Assembly}",
+                $"dotnet test --project {shellWord(x.Project.Project)}" + (x.Namespace is null ? "" : $" --filter-namespace {x.Namespace}")))
+            .ToList();
+
+        var repositories = found.Select(x => x.Project.Repository).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return (steps, repositories.Count == 1 ? repositories[0] : null, null);
+    }
+
+    /// <summary>
+    /// The namespace holding a chapter's specs in a project: <c>{assembly}.{folder}</c> when its sources declare it (or one
+    /// under it), else the one namespace they declare that ends at a <c>{folder}</c> segment. Null for none, or more than one.
+    /// </summary>
+    private static string? namespaceOf(SpecProject project, string folder)
+    {
+        bool within(string declared, string ns) => declared == ns || declared.StartsWith(ns + ".", StringComparison.Ordinal);
+
+        var expected = ModelLayout.NamespaceFor(project.Assembly, folder);
+        if (project.Namespaces.Any(x => within(x, expected))) return expected;
+
+        var candidates = project.Namespaces
+            .Select(x => x.Split('.'))
+            .Select(parts => Array.IndexOf(parts, folder) is var at and > 0 ? string.Join('.', parts[..(at + 1)]) : null)
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return candidates.Count == 1 ? candidates[0] : null;
+    }
+
+    /// <summary>A word as a shell reads it back: quoted when it holds anything the shell would split or expand.</summary>
+    private static string shellWord(string word)
+        => word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '/' or '-' or '_')
+            ? word
+            : $"'{word.Replace("'", "'\\''")}'";
 
     /// <summary>The slug a model's plan takes when none is given: its name in kebab case.</summary>
     public static string SlugFor(string modelName)
@@ -404,8 +541,9 @@ public static class PlanFromModel
         return false;
     }
 
-    /// <summary>The gates' groups, in the order their first slice appears in the model.</summary>
-    private static (string GroupedBy, List<(string Group, List<EventModelSliceDescriptor> Members)> Groups) groupsOf(
+    /// <summary>The gates' groups, in the order their first slice appears in the model. <c>Named</c> is false for the
+    /// model's own group, of the slices naming no module (or chapter).</summary>
+    private static (string GroupedBy, List<(string Group, List<EventModelSliceDescriptor> Members, bool Named)> Groups) groupsOf(
         List<EventModelSliceDescriptor> slices, GateGrouping grouping, string model)
     {
         // Auto: module when every slice names one, else chapter when any does, else module when any does, else one gate
@@ -419,24 +557,25 @@ public static class PlanFromModel
             _ => "model"
         };
 
-        var groups = new List<(string Group, List<EventModelSliceDescriptor> Members)>();
+        var groups = new List<(string Group, List<EventModelSliceDescriptor> Members, bool Named)>();
         foreach (var slice in slices)
         {
             // A slice naming no module (or chapter) is the model's own group
-            var key = by switch
+            var named = by switch
             {
                 "module" => blank(slice.Domain),
                 "chapter" => blank(slice.Chapter),
                 _ => null
-            } ?? model;
+            };
+            var key = named ?? model;
 
             var index = groups.FindIndex(x => string.Equals(x.Group, key, StringComparison.Ordinal));
-            if (index < 0) groups.Add((key, [slice]));
+            if (index < 0) groups.Add((key, [slice], named is not null));
             else groups[index].Members.Add(slice);
         }
 
         // A model with no slices still gets its one gate, depending on nothing
-        if (groups.Count == 0) groups.Add((model, []));
+        if (groups.Count == 0) groups.Add((model, [], false));
         return (by, groups);
     }
 
@@ -458,7 +597,10 @@ public static class PlanFromModel
 
         if (stored is null)
         {
-            return new PlanFromModelMerge(slug, true, derived.Yaml, derived.Document.Nodes.Select(x => x.Id).ToList(), [], [], [], notes);
+            return new PlanFromModelMerge(slug, true, derived.Yaml, derived.Document.Nodes.Select(x => x.Id).ToList(), [], [], [], notes)
+            {
+                NeedsStep = derived.NeedsStep
+            };
         }
 
         var derivedById = derived.Document.Nodes.ToDictionary(x => x.Id, StringComparer.Ordinal);
@@ -552,8 +694,18 @@ public static class PlanFromModel
             InDependencyOrder = nodes
         };
 
+        // A gate still needs a step when the model wrote none and nobody declared one: a person's step on it stands
+        var reasons = derived.NeedsStep.ToDictionary(x => x.Id, x => x.Why, StringComparer.Ordinal);
+        var needsStep = nodes
+            .Where(x => x.Kind == PlanNodeKind.TestRunGate && derivedById.ContainsKey(x.Id) && x.Steps.Count == 0)
+            .Select(x => new GateWithoutStep(x.Id, reasons.GetValueOrDefault(x.Id) ?? "it has no step"))
+            .ToList();
+
         return new PlanFromModelMerge(slug, false, PlanParser.Export(merged), added, changed, removed.Order(StringComparer.Ordinal).ToList(),
-            kept.Values.OrderBy(x => x.Id, StringComparer.Ordinal).ToList(), notes);
+            kept.Values.OrderBy(x => x.Id, StringComparer.Ordinal).ToList(), notes)
+        {
+            NeedsStep = needsStep
+        };
     }
 
     /// <summary>

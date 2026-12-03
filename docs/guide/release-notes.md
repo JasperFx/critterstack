@@ -42,6 +42,14 @@ and no review waits on a node that can never be done. The run lists what it left
 `--include-derived` (`includeDerived`) makes the nodes as before. A re-run takes such a node out of a plan made earlier
 unless someone worked on it. See [Slices only the code derives](/guide/event-model#slices-only-the-code-derives).
 
+**A plan from the model gives each chapter gate its test step** (critterstack#28). When the specs have run with
+critterstack listening, `model plan` finds the spec project behind the spec run's half of the model in its checkout and
+writes each chapter gate a `specs` step, `dotnet test --project CritterCrush.Specs --filter-namespace
+CritterCrush.Specs.BookingAppointments`, with the gate's `repo:` the repository it ran in, so `critterstack gate run`
+proves the gate with nothing declared by hand. A gate it cannot write a step for keeps its brief and is listed, with why
+(`needsStep` in JSON). A step already on a gate, yours or an earlier run's, is never replaced. See
+[Each gate's test step](/guide/event-model#each-gate-s-test-step).
+
 **The supervisor event stream** (critterstack#8). One log with a cursor of what happens across the plans and the
 monitors: CI going red or green, PRs opened, pushed, merged or conflicting, a default branch turning red, versions
 on their feeds, pins moving, the GitHub sweep throttled and when it resets, node status, claims stalling, sessions

@@ -202,6 +202,66 @@ public class PlanFromModelRunTests : IAsyncLifetime
         (await _host.Reader.LoadAsync(ct)).Claims.All().ShouldBeEmpty();
     }
     // ------------------------------------------------------------------------------------------
+    // critterstack#28: each gate's test step, from the spec run's half of the model
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>A checkout of the shop with its spec project, as write-specs lays it out, in the console's temp folder.</summary>
+    private string shopCheckout()
+    {
+        var root = Path.Combine(_consoleData, "shop-checkout");
+        Directory.CreateDirectory(Path.Combine(root, "Shop.Specs", "Ordering"));
+        File.WriteAllText(Path.Combine(root, "Shop.Specs", "Shop.Specs.csproj"),
+            """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit.v3" Version="4.0.2" /></ItemGroup></Project>""");
+        File.WriteAllText(Path.Combine(root, "Shop.Specs", "Ordering", "PlaceOrder.cs"), "namespace Shop.Specs.Ordering;");
+        return root;
+    }
+
+    private static EventModelDescriptor chaptered(EventModelDescriptor model)
+        => model with { Slices = model.Slices.Select(x => x with { Domain = null, Chapter = "Ordering" }).ToList() };
+
+    [Fact]
+    public async Task a_spec_runs_half_gives_each_gate_its_test_step_and_a_re_run_keeps_a_step_a_person_edited()
+    {
+        var root = shopCheckout();
+        _store.TryStore(JsonSerializer.Serialize(chaptered(shop()), EventModelStore.Wire), EventModelStore.SpecSourceFor("Shop.Specs"),
+            EventModelPushOrigin.From(root, "JasperFx/shop", "main")).ShouldBeNull();
+
+        var first = await run(new PlanFromModelRequest());
+
+        first.Errors.ShouldBeEmpty();
+        first.NeedsStep.ShouldBeEmpty();
+        var gate = (await plan("shop"))!.FindNode("gate-ordering")!;
+        gate.Repo.ShouldBe("JasperFx/shop");
+        gate.Steps.ShouldHaveSingleItem().Run.ShouldBe("dotnet test --project Shop.Specs --filter-namespace Shop.Specs.Ordering");
+
+        // A person narrows the step to one framework
+        var edited = (await plan("shop"))!;
+        var narrowed = new GateStep("specs", null, "dotnet test --project Shop.Specs -f net10.0 --filter-namespace Shop.Specs.Ordering");
+        var nodes = edited.Nodes.Select(x => x.Id == "gate-ordering" ? x with { Steps = [narrowed] } : x).ToList();
+        (await _host.Bus.InvokeAsync<PlanCommandResult>(
+            new ImportPlan("shop", PlanParser.Export(edited with { Nodes = nodes, InDependencyOrder = nodes }), "jeremy"), ct)).Succeeded.ShouldBeTrue();
+
+        var again = await run(new PlanFromModelRequest());
+
+        again.Errors.ShouldBeEmpty();
+        again.EventsAppended.ShouldBe(0);
+        (await plan("shop"))!.FindNode("gate-ordering")!.Steps.ShouldBe([narrowed]);
+    }
+
+    [Fact]
+    public async Task with_no_spec_runs_half_the_gates_keep_no_step_and_the_dry_run_reports_them()
+    {
+        _store.TryStore(JsonSerializer.Serialize(chaptered(shop()), EventModelStore.Wire), EventModelStore.DefaultSource,
+            EventModelPushOrigin.From(shopCheckout(), "JasperFx/shop", "main")).ShouldBeNull();
+
+        var dry = await run(new PlanFromModelRequest { DryRun = true });
+
+        dry.Errors.ShouldBeEmpty();
+        dry.NeedsStep.ShouldHaveSingleItem().Id.ShouldBe("gate-ordering");
+        PlanParser.Parse(dry.Yaml!).Document!.FindNode("gate-ordering")!.Steps.ShouldBeEmpty();
+    }
+
+    // ------------------------------------------------------------------------------------------
     // critterstack#23: derived-only slices
     // ------------------------------------------------------------------------------------------
 

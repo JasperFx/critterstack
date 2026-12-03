@@ -72,7 +72,7 @@ public static class StepChecks
 
         var warnings = new List<string>();
         var name = Path.GetRelativePath(checkout, project);
-        var sources = propertySources(project, checkout);
+        var sources = PropertySources(project, checkout);
 
         if (!sources.Any(isTestProject))
             warnings.Add($"{where}: {name} does not look like a test project (no test framework reference) — `dotnet test` would run nothing");
@@ -118,7 +118,7 @@ public static class StepChecks
     }
 
     /// <summary>The project file and every Directory.Build.props from its folder up to the checkout's root.</summary>
-    private static IReadOnlyList<XDocument> propertySources(string project, string checkout)
+    internal static IReadOnlyList<XDocument> PropertySources(string project, string checkout)
     {
         var files = new List<string> { project };
         var root = Path.GetFullPath(checkout);

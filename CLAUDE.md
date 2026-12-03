@@ -1677,6 +1677,22 @@ lapsed: `ClaimSnapshot.Latest`), a gate run, a submitted review, or another plan
 (`ModelImport/ModelPlan.cs`, answered before any host like `model import`) posts to it; a model file and `--dry-run` with no
 server derive locally as a new plan. Never builds or runs the application, and starts no work.
 
+**Each gate's test step comes from the spec run's half** (critterstack#28, `Plans/SpecProjects.cs`). A spec run pushes its half
+under `EventModelStore.SpecSourceFor(assembly)` with its checkout as the push's `root`; `SpecProjects.Find` (the one impure part,
+in `RunAsync`) reads every non-`default` half of the model whose root is on this machine, finds the ONE `*.csproj` under it (depth
+6, skipping dot folders, bin, obj, node_modules) whose `AssemblyName` (else file name) gives that source, and records its path from
+the root, the namespaces its `.cs` files declare, its framework (package references, through `StepChecks.PropertySources`) and the
+push's repository. `Derive` (`stepsFor`, pure, `PlanFromModelOptions.SpecProjects`) gives a chapter gate a `specs` step per project
+holding it: `dotnet test --project {path} --filter-namespace {ns}`, `ns` being Bobcat.EventModel's `ModelLayout.NamespaceFor(assembly,
+ChapterFolder(chapter))` (write-specs' layout) or the one declared namespace ending at that segment, ONLY when the sources declare it
+and the project is xUnit; the model's single gate runs each project unfiltered; a module gate, a chapter gate of slices naming no chapter,
+and no project at all get no step. The gate's `repo:` is the projects' repository unless `--repo` names one (then a project pushed
+from another is ignored). Every gate left without a step is `DerivedPlan.NeedsStep` / `PlanFromModelMerge.NeedsStep` / `needsStep`
+(`GateWithoutStep`, with why), said by `ModelPlan.Describe`; `Merge` computes it from the MERGED gates, so a person's step clears it.
+⚠ `carry` keeps any stored steps, so a re-run never replaces a step a person edited (`a_re_run_never_overwrites_a_step_a_person_edited`),
+and a gate made before the half existed takes the step on the next run. Evidence or nothing: a namespace not in the sources is no step,
+never a guess (`PlanFromModelGateStepTests`).
+
 ## Not built yet
 
 - **A warm snapshot behind `IObservationReader`.** Every request loads the documents today,

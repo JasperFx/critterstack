@@ -163,6 +163,12 @@ public static class ModelPlan
             foreach (var name in result.LeftOut) text.AppendLine($"    · {name}");
         }
 
+        if (result.NeedsStep.Count > 0)
+        {
+            text.AppendLine($"  {result.NeedsStep.Count} gate(s) need a step, the test command that proves them, declared by hand:");
+            foreach (var gate in result.NeedsStep) text.AppendLine($"    · {gate.Id}: {gate.Why}");
+        }
+
         foreach (var note in result.Notes) text.AppendLine($"  note: {note}");
 
         if (!result.DryRun && result.EventsAppended > 0) text.AppendLine($"  recorded {result.EventsAppended} event(s)");
@@ -198,7 +204,7 @@ public static class ModelPlan
             new PlanFromModelOptions(request.Slug, request.Title, request.Branch, grouping, request.Repository, request.IncludeDerived));
         var merge = PlanFromModel.Merge(derived, null, _ => null);
         await output.WriteAsync(Describe(new PlanFromModelResult(merge.Slug, descriptor.Name, true, true, derived.GroupedBy, merge.Yaml,
-            merge.Added, [], [], [], merge.Notes, 0, []) { LeftOut = derived.LeftOut }));
+            merge.Added, [], [], [], merge.Notes, 0, []) { LeftOut = derived.LeftOut, NeedsStep = merge.NeedsStep }));
         return 0;
     }
 
