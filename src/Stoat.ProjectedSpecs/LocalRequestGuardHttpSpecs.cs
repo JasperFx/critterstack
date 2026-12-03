@@ -32,13 +32,19 @@ public class LocalRequestGuardHttpSpecs(SpecHost spec) : HostedSpec(spec)
         ("GET", "/"),
     ];
 
-    private async Task<HttpResponseMessage> send(string method, string path, string? forwardedFor)
+    private async Task<HttpResponseMessage> send(string method, string path, string? forwardedFor, string? origin = null, string? host = null,
+        string contentType = "application/json")
     {
         var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (method == "POST") request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+        if (method == "POST") request.Content = new StringContent("{}", Encoding.UTF8, contentType);
         if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
+        if (origin is not null) request.Headers.Add("Origin", origin);
+        if (host is not null) request.Headers.Host = host;
         return await Host.Server.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
     }
+
+    private static async Task<string> refusal(HttpResponseMessage response)
+        => JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!["errors"]!.AsArray().Single()!.GetValue<string>();
 
     [Fact]
     public void With_nothing_configured_the_host_asks_to_listen_on_loopback_only()
@@ -80,5 +86,46 @@ public class LocalRequestGuardHttpSpecs(SpecHost spec) : HostedSpec(spec)
             // Then the guard lets it through: whatever the route answers, it is not the guard's refusal
             response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden, $"{method} {path}");
         }
+    }
+
+    // ------------------------------------------------------------------- critterstack#45: a page in a browser on this machine
+
+    [Fact]
+    public async Task A_page_on_another_origin_is_refused_on_every_surface_mcp_and_the_hub_included()
+    {
+        foreach (var (method, path) in surfaces)
+        {
+            // When a web page open in a browser on this machine sends to the port, as a "simple" request that needs no preflight
+            using var response = await send(method, path, forwardedFor: null, origin: "https://evil.example", contentType: "text/plain");
+
+            // Then it is refused, naming where it came from
+            response.StatusCode.ShouldBe(HttpStatusCode.Forbidden, $"{method} {path}");
+            (await refusal(response)).ShouldContain("comes from https://evil.example");
+        }
+    }
+
+    [Fact]
+    public async Task A_page_that_renamed_itself_to_reach_this_port_is_refused_by_its_host()
+    {
+        // When a DNS-rebinding page names its own host, from loopback, with a matching Origin
+        using var response = await send("POST", "/api/plans", forwardedFor: null, origin: "http://evil.example:5525", host: "evil.example:5525");
+
+        // Then the host is not this machine's loopback, and it is refused
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await refusal(response)).ShouldContain("names host 'evil.example'");
+    }
+
+    [Fact]
+    public async Task Critterstacks_own_page_and_an_mcp_client_still_pass()
+    {
+        // The page sends its own origin; an MCP client, curl and the command line send none.
+        using var page = await send("POST", "/api/plans", forwardedFor: null, origin: "http://localhost");
+        page.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
+
+        using var mcp = await send("POST", "/api/mcp", forwardedFor: null);
+        mcp.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
+
+        using var loopbackAddress = await send("GET", "/api/about", forwardedFor: null, origin: "http://127.0.0.1:5525", host: "127.0.0.1:5525");
+        loopbackAddress.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

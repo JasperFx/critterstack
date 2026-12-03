@@ -42,6 +42,10 @@ The port has no authentication, so by default critterstack serves **this machine
 - It refuses, with **403**, any request that is not local: one from an address that is not loopback, or
   one carrying an `X-Forwarded-For` or `Forwarded` header, which is what a reverse proxy on the same
   machine sends when it forwards for someone else.
+- A web page open in a browser on this machine is on loopback too, so every route, `/api/mcp` and the live-update hub
+  included, also refuses a request whose `Origin` is not critterstack's own page, and one whose `Host` is not a loopback
+  name (`localhost`, `*.localhost` or a loopback address), which is how a page that renamed itself would arrive.
+  A request with no `Origin` (an MCP client, `curl`, the `critterstack` commands) is unaffected.
 
 To serve other machines, do **both**:
 
@@ -51,7 +55,8 @@ To serve other machines, do **both**:
 | Accept their requests | `CritterStack:AllowRemoteRequests` set to `true` (`CritterStack__AllowRemoteRequests=true`) |
 
 A wider address alone changes nothing for another machine: its requests are still refused, and the
-startup log says so. With both, the startup log warns that the server is open. There are no accounts,
+startup log says so. With both, the `Host` rule above no longer applies (other machines reach the server by its
+name), and a foreign `Origin` is still refused. With both, the startup log warns that the server is open. There are no accounts,
 so **anyone who can reach the address can read and change every plan, claim and memory**: put such a
 server on a network only the team can reach.
 

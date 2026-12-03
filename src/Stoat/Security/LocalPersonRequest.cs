@@ -43,13 +43,8 @@ public static class LocalPersonRequest
             && string.IsNullOrWhiteSpace(context.Request.Headers[EarlierHeader].FirstOrDefault()))
             return $"this request lacks the {Header} header critterstack's own page sends: refused, since any web page in a browser can post to this port";
 
-        var origin = context.Request.Headers.Origin.FirstOrDefault();
-        if (origin is not null)
-        {
-            var own = $"{context.Request.Scheme}://{context.Request.Host.Value}";
-            if (!string.Equals(origin.TrimEnd('/'), own, StringComparison.OrdinalIgnoreCase))
-                return $"this request comes from {origin}, not from critterstack's own page at {own}: refused";
-        }
+        if (LocalRequestGuard.ForeignOrigin(context) is { } origin)
+            return $"this request comes from {origin}, not from critterstack's own page at {LocalRequestGuard.OwnOrigin(context)}: refused";
 
         return null;
     }

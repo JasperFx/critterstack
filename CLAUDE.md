@@ -239,7 +239,7 @@ helper project that references the platform or xunit core without being a test h
 
 critterstack is MIT and free: there is no licence gate, and nothing checks a key. What it does have is a server with
 **no authentication** on its port, and any web page open in a browser on the box can send requests to
-`localhost`. Three controls, all in `src/Stoat/Security/`, are what stand in for a sign-in:
+`localhost`. Four controls, all in `src/Stoat/Security/`, are what stand in for a sign-in:
 
 - **Loopback by default** (`ListenAddresses`). With nothing configured the host binds `http://localhost:5525`, so no
   other machine can reach it. `ListenAddressesTests` pins that no default
@@ -248,6 +248,11 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
   comes from a loopback address (or none, in process) and carries no `X-Forwarded-For` / `Forwarded` header: a
   reverse proxy on the box forwards for someone else. Anything else is a 403 naming the setting, on every route:
   the API, `/api/mcp`, the SignalR hub and the page.
+- **Not a page in a browser here** (critterstack#45, in `LocalRequestGuard` on every route, `/api/mcp` and the hub included): a
+  request whose `Origin` is not the server's own (`{scheme}://{host}`) is a 403, whatever its content type (a "simple" POST needs no
+  preflight), and while `AllowRemoteRequests` is off so is a `Host` that is not a loopback name (`LocalPersonRequest.IsLoopbackName`,
+  DNS rebinding). No `Origin` (MCP clients, curl, the CLI, `gate exec`) passes. The Vite dev proxy rewrites its own page's `Origin`,
+  the websocket upgrade's too. `LocalRequestGuardHttpSpecs` and `LocalRequestGuardTests` name each refusal.
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
   process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (or
   the `X-Stoat-Person` an earlier page sent; a cross-origin

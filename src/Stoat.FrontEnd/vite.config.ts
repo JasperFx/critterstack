@@ -31,11 +31,16 @@ export default defineConfig({
         target: stoatUrl,
         ws: true,
         changeOrigin: true,
-        // A runner Start must come from Stoat's own origin. Through this proxy the page's origin is the dev
+        // Every request must come from critterstack's own origin. Through this proxy the page's origin is the dev
         // server's, so a request the dev server's own page sent is said to come from the target. Any other origin passes
-        // through unchanged, and Stoat refuses it.
+        // through unchanged, and critterstack refuses it.
+        // Every route refuses a foreign Origin (critterstack#45), the SignalR upgrade included, so the websocket's is rewritten too.
         configure: (proxy) => {
           proxy.on("proxyReq", (proxyReq, req) => {
+            const origin = req.headers.origin;
+            if (origin && req.headers.host && origin === `http://${req.headers.host}`) proxyReq.setHeader("origin", stoatUrl);
+          });
+          proxy.on("proxyReqWs", (proxyReq, req) => {
             const origin = req.headers.origin;
             if (origin && req.headers.host && origin === `http://${req.headers.host}`) proxyReq.setHeader("origin", stoatUrl);
           });

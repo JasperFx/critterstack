@@ -158,6 +158,11 @@ skills, `create_plan` / `change_plan` / `add_plan_node` / `change_plan_node` no 
 imports, with a warning for each key it ignores, and the export no longer writes them. A claim made `where: cloud` with its session's
 link stays: it only says where its holder runs.
 
+**A page in a browser cannot use the port** (critterstack#45). critterstack has no authentication and serves its own machine,
+and a web page open in a browser on that machine is on loopback too. Every route, `/api/mcp` and the live-update hub included,
+now refuses a request whose `Origin` is not critterstack's own page, and one whose `Host` is not a loopback name (a page that
+renamed itself to reach the port). MCP clients, `curl` and the `critterstack` commands send no `Origin` and are unaffected.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

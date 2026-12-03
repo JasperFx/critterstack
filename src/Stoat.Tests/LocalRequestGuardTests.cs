@@ -63,6 +63,33 @@ public class LocalRequestGuardTests
     }
 
     [Fact]
+    public void a_foreign_origin_is_refused_whatever_the_server_serves_and_its_own_never_is()
+    {
+        // critterstack#45: a web page in a browser on this machine is on loopback too.
+        var page = caller("127.0.0.1");
+        page.Request.Scheme = "http";
+        page.Request.Host = new HostString("localhost", 5525);
+        page.Request.Headers.Origin = "https://evil.example";
+
+        LocalRequestGuard.Refusal(page, allowRemote: false).ShouldNotBeNull().ShouldContain("comes from https://evil.example");
+        LocalRequestGuard.Refusal(page, allowRemote: true).ShouldNotBeNull();
+
+        page.Request.Headers.Origin = "http://localhost:5525";
+        LocalRequestGuard.Refusal(page, allowRemote: false).ShouldBeNull();
+    }
+
+    [Fact]
+    public void a_host_that_is_not_loopback_is_refused_only_while_the_server_serves_its_own_machine()
+    {
+        var rebinding = caller("127.0.0.1");
+        rebinding.Request.Host = new HostString("evil.example", 5525);
+
+        LocalRequestGuard.Refusal(rebinding, allowRemote: false).ShouldNotBeNull().ShouldContain("names host 'evil.example'");
+        // Told to serve other machines, it answers to whatever name it is reached by.
+        LocalRequestGuard.Refusal(rebinding, allowRemote: true).ShouldBeNull();
+    }
+
+    [Fact]
     public void the_refusal_names_the_setting_that_serves_other_machines()
         => LocalRequestGuard.Refusal(caller("10.0.0.5"), allowRemote: false)!.ShouldContain(LocalRequestGuard.AllowRemoteSetting);
 

@@ -14,6 +14,13 @@ namespace Stoat.Security;
 /// remote caller can do: every request of theirs is still refused here.
 /// </para>
 /// <para>
+/// <b>A web page in a browser on this machine is on loopback too</b> (critterstack#45), so two more checks run on every route,
+/// <c>/api/mcp</c> and the SignalR hub included: a request whose <c>Origin</c> is not this server's own (<c>{scheme}://{host}</c>) is
+/// refused, whatever its content type (a browser's "simple" POST needs no preflight), and while the server serves its own machine
+/// only, a <c>Host</c> that is not a loopback name is refused, against DNS rebinding. A request with no <c>Origin</c> (an MCP client,
+/// <c>curl</c>, the command line, <c>gate exec</c>) is unaffected.
+/// </para>
+/// <para>
 /// Opting in never reaches the routes that start a process on this machine. Those pass
 /// <see cref="LocalPersonRequest"/>, which asks <see cref="IsLocal"/> for itself and adds the browser checks.
 /// </para>
@@ -44,9 +51,32 @@ public static class LocalRequestGuard
 
     /// <summary>Why this request is not served, or null when it is.</summary>
     public static string? Refusal(HttpContext context, bool allowRemote)
-        => allowRemote || IsLocal(context)
-            ? null
-            : $"this server has no authentication and serves its own machine only, so a request from another machine (or through a proxy) is refused: set {AllowRemoteSetting} to true where the server starts to serve other machines";
+    {
+        if (!allowRemote && !IsLocal(context))
+            return $"this server has no authentication and serves its own machine only, so a request from another machine (or through a proxy) is refused: set {AllowRemoteSetting} to true where the server starts to serve other machines";
+
+        // DNS rebinding: a page at evil.example answering 127.0.0.1 reaches this port from loopback under its own name.
+        var host = context.Request.Host.Host;
+        if (!allowRemote && !string.IsNullOrEmpty(host) && !LocalPersonRequest.IsLoopbackName(host))
+            return $"this request names host '{host}', which is not this machine's loopback: refused, since a page can rename itself to reach this port";
+
+        // A page on another origin, open in a browser on this machine: a "simple" POST needs no preflight, so no route trusts it.
+        if (ForeignOrigin(context) is { } origin)
+            return $"this request comes from {origin}, not from critterstack's own page at {OwnOrigin(context)}: refused, since any web page in a browser can send to this port";
+
+        return null;
+    }
+
+    /// <summary>This server as a browser names it: <c>{scheme}://{host}</c>.</summary>
+    public static string OwnOrigin(HttpContext context) => $"{context.Request.Scheme}://{context.Request.Host.Value}";
+
+    /// <summary>The request's <c>Origin</c> when it is present and not this server's own, else null.</summary>
+    public static string? ForeignOrigin(HttpContext context)
+    {
+        var origin = context.Request.Headers.Origin.FirstOrDefault();
+        if (origin is null) return null;
+        return string.Equals(origin.Trim().TrimEnd('/'), OwnOrigin(context), StringComparison.OrdinalIgnoreCase) ? null : origin;
+    }
 
     /// <summary>Refuse every request that is not local, unless the server opted in. First in the pipeline, so it covers the
     /// API, the MCP endpoint, the SignalR hub and the page alike.</summary>

@@ -82,7 +82,7 @@ public class EventModelImportHttpSpecs(SpecHost spec) : HostedSpec(spec)
             ModelFlag = model,
             NamespaceFlag = model,
             OutFlag = Directory.CreateTempSubdirectory("stoat-import-spec").FullName,
-            UrlFlag = "http://console.test",
+            UrlFlag = "http://localhost",
             SourceFlag = source
         };
 
