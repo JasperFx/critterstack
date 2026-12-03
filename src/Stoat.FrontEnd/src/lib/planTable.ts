@@ -12,7 +12,7 @@ import { ciShort, ciWords } from '@/lib/ciCounts'
 export type TableGroup = 'attention' | 'active' | 'rest'
 
 export const TABLE_GROUPS: { key: TableGroup; label: string; title: string }[] = [
-  { key: 'attention', label: 'Needs you, then stuck', title: 'What a person owes first (a go-ahead, a merge, a partial, a question), then a failed gate, a stalled claim or a hold' },
+  { key: 'attention', label: 'Needs you, then stuck', title: 'What a person owes first (a merge, a partial, a bind, a question), then a failed gate, a stalled claim or a hold' },
   { key: 'active', label: 'Being worked', title: 'Claimed, running, or with a PR open' },
   { key: 'rest', label: 'Everything else', title: 'Waiting and done, in band order' },
 ]
@@ -56,10 +56,10 @@ export function tableRows(order: string[], nodeById: Map<string, Grouped>, keep:
 
 /**
  * When a card last moved: the server's `activityAt` (its newest observation or claim activity), else what the status carries
- * (its observation, a go-ahead, a person's note, a mark or an acceptance). Null when nothing says.
+ * (its observation, a person's note, a mark or an acceptance). Null when nothing says.
  */
-export function lastActivityAt(node: Pick<NodeStatus, 'activityAt' | 'observedAt' | 'approvedForAgents' | 'personNote' | 'markedDone' | 'partialAccepted' | 'partial'>): string | null {
-  const times = [node.activityAt, node.observedAt, node.approvedForAgents?.at, node.personNote?.at, node.markedDone?.at, node.partialAccepted?.at, node.partial?.at]
+export function lastActivityAt(node: Pick<NodeStatus, 'activityAt' | 'observedAt' | 'personNote' | 'markedDone' | 'partialAccepted' | 'partial'>): string | null {
+  const times = [node.activityAt, node.observedAt, node.personNote?.at, node.markedDone?.at, node.partialAccepted?.at, node.partial?.at]
     .filter((x): x is string => !!x && !Number.isNaN(Date.parse(x)))
   if (times.length === 0) return null
   return times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
@@ -74,30 +74,9 @@ export function activityWords(at: string | null, now: number): string {
   return days >= 1 ? `${days}d ago` : `${durationWords(ms)} ago`
 }
 
-/** A selection toggled by one row: in or out. */
-export function toggled(selection: Set<string>, id: string): Set<string> {
-  const next = new Set(selection)
-  if (next.has(id)) next.delete(id)
-  else next.add(id)
-  return next
-}
-
-/** `Shift+X` and the header box: every row in view, or nothing when every row in view is already selected. */
-export function toggledAll(selection: Set<string>, inView: string[]): Set<string> {
-  return inView.length > 0 && inView.every((id) => selection.has(id)) ? new Set() : new Set(inView)
-}
-
-/** A selection after the rows changed: only ids still in the table stay selected, so a bulk action never reaches a card that left. */
-export function stillSelected(selection: Set<string>, rows: string[]): Set<string> {
-  const present = new Set(rows)
-  const kept = [...selection].filter((id) => present.has(id))
-  return kept.length === selection.size ? selection : new Set(kept)
-}
-
 /** The short label a need's pill reads in a row. */
 export const NEED_LABELS: Record<string, string> = {
   question: '? question',
-  'go-ahead': 'go-ahead',
   'fix-base': 'fix base',
   merge: 'merge',
   partial: 'partial',

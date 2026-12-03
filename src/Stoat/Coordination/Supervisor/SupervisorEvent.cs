@@ -80,7 +80,7 @@ public static class SupervisorKinds
 /// <summary>Who acts on a need.</summary>
 public static class NeedActors
 {
-    /// <summary>A person's checkpoint: a go-ahead, a merge under manual review, a question.</summary>
+    /// <summary>A person's checkpoint: a merge under manual review, a question, partial work.</summary>
     public const string Person = "person";
 
     /// <summary>Work an agent can take: a ready node nobody holds.</summary>
@@ -154,7 +154,7 @@ public record SupervisorEvent
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? From { get; init; }
 
-    /// <summary>On a need: its kind, as the plan's needs name it (<c>go-ahead</c>, <c>merge</c>…), or <c>claim</c> / <c>broken</c>.</summary>
+    /// <summary>On a need: its kind, as the plan's needs name it (<c>merge</c>, <c>bind</c>…), or <c>claim</c> / <c>broken</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Need { get; init; }
 
     /// <summary>On a need: who acts on it (<see cref="NeedActors"/>).</summary>

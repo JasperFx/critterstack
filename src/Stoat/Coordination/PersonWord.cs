@@ -7,7 +7,7 @@ namespace Stoat.Coordination;
 public record PersonWordRequest(string? By = null, string? Reason = null);
 
 /// <summary>
-/// One convention for <c>by</c> on a person's controls (net11 gotcha 17): the go-ahead, the merge pill and the rest take it in a JSON
+/// One convention for <c>by</c> on a person's controls (net11 gotcha 17): the merge pill and the rest take it in a JSON
 /// body, while re-verify, allow-asserted, CI off, a stand-in and a review's sign-off took it only as <c>?by=</c>, so a caller sending a
 /// body was recorded as <c>stoat-ui</c>. Those now take either: the query string first (what the plan page sends), else the body.
 /// </summary>

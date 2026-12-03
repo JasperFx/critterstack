@@ -85,20 +85,15 @@ public class SupervisorFeedTests : IAsyncLifetime
         await observeIssue(2, "open");
 
         var appeared = await _host.Feed.PassAsync(ct);
-        var goAhead = appeared.Single(x => x.Kind == SupervisorKinds.NeedAppeared && x.Need == NodeNeeds.GoAhead);
-        goAhead.Type.ShouldBe(SupervisorTypes.Need);
-        goAhead.Actor.ShouldBe(NeedActors.Person);
-        goAhead.Repository.ShouldBe("JasperFx/bobcat");
-        goAhead.Nodes.ShouldBe([new SupervisorNode(Plan, "fix", "open")]);
+        // A bound issue nobody holds is work for an agent: no person's word stands before it (the go-ahead went in critterstack#41).
+        var claim = appeared.Single(x => x.Kind == SupervisorKinds.NeedAppeared && x.Need == "claim");
+        claim.Type.ShouldBe(SupervisorTypes.Need);
+        claim.Actor.ShouldBe(NeedActors.Agent);
+        claim.Repository.ShouldBe("JasperFx/bobcat");
+        claim.Nodes.ShouldBe([new SupervisorNode(Plan, "fix", "open")]);
+        appeared.ShouldNotContain(x => x.Need == "go-ahead");
         // The dependent waits on fix, so it owes nothing yet.
         appeared.ShouldNotContain(x => x.Type == SupervisorTypes.Need && x.Nodes.Any(n => n.Node == "after"));
-
-        (await _host.Bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(Plan, "fix", "jeremy"), ct)).Succeeded.ShouldBeTrue();
-        var approved = await _host.Feed.PassAsync(ct);
-        approved.ShouldContain(x => x.Kind == SupervisorKinds.NeedCleared && x.Need == NodeNeeds.GoAhead && x.Nodes.Single().Node == "fix");
-        var claim = approved.Single(x => x.Kind == SupervisorKinds.NeedAppeared && x.Need == "claim");
-        claim.Actor.ShouldBe(NeedActors.Agent);
-        claim.Nodes.Single().Node.ShouldBe("fix");
 
         (await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode($"{Plan}/fix", Plan, "fix", "worker", TimeSpan.FromMinutes(30)), ct))
             .Succeeded.ShouldBeTrue();
@@ -108,7 +103,7 @@ public class SupervisorFeedTests : IAsyncLifetime
 
         // The needs open now are what a client starting fresh is given.
         var snapshot = (await _host.Events.ReadAsync(null, 100, ct)).Events.Single();
-        snapshot.Snapshot!.ShouldNotContain(x => x.Need == NodeNeeds.GoAhead && x.Nodes.Single().Node == "fix");
+        snapshot.Snapshot!.ShouldNotContain(x => x.Need == "claim" && x.Nodes.Single().Node == "fix");
     }
 
     [Fact]

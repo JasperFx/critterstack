@@ -3,7 +3,7 @@ import { answerable } from '@/lib/personAlerts'
 
 /**
  * Working through what waits on a person, one item at a time, over the ⚑'s own list (`alertItems`), so the queue can
- * never disagree with the badge. What is on the list is live: items clear as they are answered, approved or marked done, and new
+ * never disagree with the badge. What is on the list is live: items clear as they are answered, accepted or marked done, and new
  * ones arrive. So the cursor is an item's KEY, never an index: an item arriving ahead of the one a person is reading must never
  * move them off it. Pure; the dialog is a thin shell over it.
  */
@@ -39,11 +39,10 @@ export function follow(before: NeedsHumanItem[], after: NeedsHumanItem[], key: s
 }
 
 /** What a person can do about an item in place, or `open` for one handled on its own page. */
-export type QueueAction = 'answer' | 'approve' | 'mark-done' | 'open'
+export type QueueAction = 'answer' | 'mark-done' | 'open'
 
 export function actionOf(item: NeedsHumanItem): QueueAction {
   if (answerable(item)) return 'answer'
-  if (item.reason === 'go-ahead' && item.plan && item.node) return 'approve'
   if (item.reason === 'person' && item.plan && item.node) return 'mark-done'
   return 'open'
 }
@@ -51,7 +50,7 @@ export function actionOf(item: NeedsHumanItem): QueueAction {
 /** The header's first word: "Question 1 of 7". */
 export function headline(item: NeedsHumanItem, index: number, count: number): string {
   const word: Record<string, string> = {
-    question: 'Question', prompt: 'Prompt', 'go-ahead': 'Go-ahead', review: 'Review', stalled: 'Stalled', person: 'Yours to do', partial: 'Partial',
+    question: 'Question', prompt: 'Prompt', review: 'Review', stalled: 'Stalled', person: 'Yours to do', partial: 'Partial',
   }
   return `${word[item.reason] ?? item.reason} ${index} of ${count}`
 }

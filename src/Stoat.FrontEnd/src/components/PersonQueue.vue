@@ -12,7 +12,7 @@ import { actionOf, follow, headline, position, step } from '@/lib/personQueue'
 
 /**
  * What waits on you, one at a time: the ⚑'s own list, walked with Previous and Next (or ← → / j k), and each item ready
- * to act on in place. A question shows its agent's conversation and reply box, a go-ahead has Approve, a node of yours has Mark done
+ * to act on in place. A question shows its agent's conversation and reply box, a node of yours has Mark done
  * with its brief. Anything else says what it is and links to where it is handled. When the item in front clears, for whatever
  * reason, the queue moves to the next one by itself.
  */
@@ -69,13 +69,13 @@ watch(
   { immediate: true },
 )
 
-async function control(route: 'approve' | 'done'): Promise<void> {
+async function control(route: 'done'): Promise<void> {
   const item = here.value?.item
   if (!item?.plan || !item.node || working.value) return
   working.value = true
   try {
     const sent = await nodeControl(item.plan, item.node, route, 'POST', currentActor(), { by: currentActor() })
-    if (!sent.ok) ElMessage.error(`${route === 'approve' ? 'The go-ahead' : 'Mark done'} did not land: ${sent.reason}`)
+    if (!sent.ok) ElMessage.error(`Mark done did not land: ${sent.reason}`)
   } finally {
     working.value = false
   }
@@ -147,11 +147,6 @@ onUnmounted(() => host.removeEventListener?.('keydown', listener))
         :active="open"
         data-testid="queue-conversation"
       />
-
-      <div v-else-if="action === 'approve'" class="bm-queue-actions">
-        <button type="button" class="bm-queue-primary" data-testid="queue-approve" :disabled="working" @click="control('approve')">Approve for agents</button>
-        <span class="bm-muted">An agent may claim it once it is ready.</span>
-      </div>
 
       <template v-else-if="action === 'mark-done'">
         <MarkdownView v-if="brief" :source="brief" class="bm-queue-brief" data-testid="queue-brief" />

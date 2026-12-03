@@ -142,6 +142,14 @@ flag. Importing a board again replaces the `import` half and nothing else.
 body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
 added beside what is there, and a store an earlier Stoat wrote still loads.
 
+**The go-ahead is gone** (critterstack#41). It was a person's permission for an agent to take an issue node, which is
+launch control, and critterstack neither launches nor steers agents; in a plan used as a supervisor's queue it was also
+the noise, a "give a go-ahead" need on every issue. `approve_for_agents`, the approve routes
+(`/api/plans/{slug}/nodes/{id}/approve`, `/api/plans/{slug}/approve`), the card's, band's, table's and queue's approve
+buttons, `approvedForAgents` / `approvable` on a node, the `go-ahead` launch, need and stance are all gone. A bound issue
+node that is ready and nobody holds is free to take (`launch: next`); an unbound one still owes a person its bind. A store
+holding go-aheads still loads, and they decide nothing.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
@@ -151,15 +159,15 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **Plans**: a cross-repository DAG of issues, pull requests, publishes, package pins, test-run gates,
   slices, reviews and a person's own steps, with status derived from what is observed.
 - **The queue**: `next_ready_nodes`, `plan_status` and `get_node` say what is ready and whether it is free
-  to take. Each ready node nobody holds carries `launch`: `next`, or what holds it (`go-ahead`,
-  `machine-resource`, `exclusive`).
+  to take. Each ready node nobody holds carries `launch`: `next`, or what holds it (`machine-resource`,
+  `exclusive`).
 - **Claims**: `claim_node`, `report_node`, `release_node`, leased, with the roster saying whether anyone is
   working each one.
 - **A lead agent**: one supervising session takes the lead of a plan, answers its workers' questions
   (`answer_question`, by `questionId`), hands a person theirs (`escalate_question`), and relays the
   decisions a person makes in conversation. See
   [Working a plan with a supervising agent](/guide/lead-work-queue).
-- **A person's controls**: the go-ahead, the merge policy, partial
+- **A person's controls**: the merge policy, partial
   work, a gate's re-verify and asserted results, review and gate findings, CI off, and one list of what
   waits on you.
 - **Gates**: `critterstack gate exec` and `critterstack gate run` run a gate's commands and record what they proved. See
@@ -174,7 +182,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **Commands**: `critterstack` (the server), `critterstack setup`, `critterstack gate exec`, `critterstack gate run`,
   `critterstack warnings push`, `critterstack import-event-model`, `critterstack model import`, `critterstack model plan`
   and `critterstack db-compact`.
-- **87 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
+- **86 MCP tools** on one endpoint, the same list for every client. Eleven of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. critterstack
   merges nothing: a person does, or a session they told to.
@@ -199,7 +207,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
   heavy and exclusive toggles and letting agents create a plan's issues are gone (`expedite_node`,
   `mark_for_cloud`, `set_machine_use`, `set_realize_issues` and their routes). A plan still says
   `agent: cloud`, `uses: [heavy]` and `exclusive: machine`, the card shows them, and machine resources and
-  exclusive nodes are enforced as before. An unbound issue node is bound before it takes a go-ahead.
+  exclusive nodes are enforced as before. An unbound issue node owes a person its bind before any agent is offered it.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
 

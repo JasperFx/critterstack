@@ -51,9 +51,8 @@ import {
   traceOf,
   type Lens,
 } from '@/lib/planLens'
-import { approvalPrompt, cardApprovals, skippedMessage, withdrawalPrompt } from '@/lib/columnApproval'
 import { focusOf, type PickerCandidate } from '@/lib/nodeSearch'
-import { stillSelected, tableRows, toggled, toggledAll } from '@/lib/planTable'
+import { tableRows } from '@/lib/planTable'
 import NodePicker from '@/components/NodePicker.vue'
 import PlanTable from '@/components/PlanTable.vue'
 import { doneParam, foldedDone, foldedWords, loadShowDone, saveShowDone, showsDone } from '@/lib/doneFold'
@@ -316,10 +315,10 @@ function placeOf(id: string): { slot: number; top: number; height: number } {
 }
 
 /**
- * What a band's header says: its own cards' counts and go-aheads, and whether the repository's CI is on. Counted over every card of
+ * What a band's header says: its own cards' counts, and whether the repository's CI is on. Counted over every card of
  * the repository, the folded ones included, so a band with finished work folded away still reads as the whole repository.
  */
-function bandHeadOf(repository: string | null, cards: { id: string; col: number; row: number }[]) {
+function bandHeadOf(repository: string | null) {
   const ids = layout.value.nodes.map((n) => n.id).filter((id) => repositoryOfCard(id) === repository)
   const own = ids.filter((id) => !isBorrowed(id)).map((id) => nodeById.value.get(id)!)
   const withCi = own.filter((n) => n.kind === 'issue' || n.kind === 'pr')
@@ -327,7 +326,6 @@ function bandHeadOf(repository: string | null, cards: { id: string; col: number;
     done: own.filter((n) => n.status === 'done').length,
     total: own.length,
     ready: own.filter((n) => showsReady(n)).length,
-    approvals: cardApprovals(cards, nodeById.value, props.slug),
     ciApplies: withCi.length > 0,
     ciOff: withCi.find((n) => n.ciOff)?.ciOff ?? null,
     borrowedOnly: own.length === 0 && ids.length > 0,
@@ -559,11 +557,6 @@ watch(() => plans.runActivity, (activity) => {
   if (view.value === 'activity' && activity?.plan === props.slug && activity.kind !== 'run-progressed') void fetchTimeline()
 })
 
-/**
- * A person's go-ahead for the agent loop to claim an issue node — the checkpoint before
- * an unattended agent starts on open-ended work. Given here, by a person; there is deliberately no
- * agent-facing way to give it.
- */
 /** A repository's CI off on purpose, or back on: with it off nothing waits for checks, and only merge-on-green cards merge without them. */
 async function setRepositoryCi(repository: string, off: boolean): Promise<void> {
   let reason = ''
@@ -645,73 +638,11 @@ function offersFix(node: NodeStatus): boolean {
   return offersBaseFix(node)
 }
 
-/** Add the fix node, as this person. It still waits for a go-ahead. */
+/** Add the fix node, as this person. Its issue is filed and bound by a person. */
 async function proposeFix(node: NodeStatus): Promise<void> {
   const sent = await addBaseFix(node.plan, node.id, currentActor())
   if (!sent.ok) ElMessage.error(`No fix node added: ${sent.reason}`)
-  else ElMessage.success(sent.added ? `Added ${sent.node}: give it the go-ahead when you want an agent on it` : `${sent.node} already fixes it`)
-  await plans.fetchStatus(props.slug)
-}
-
-async function approve(node: NodeStatus): Promise<void> {
-  await setApproval(node, 'POST', { by: currentActor() })
-}
-
-async function withdraw(node: NodeStatus): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      `The agent loop stops offering '${node.id}'. An agent already on it is not stopped.`,
-      'Withdraw the go-ahead?',
-      { confirmButtonText: 'Withdraw', cancelButtonText: 'Keep', type: 'warning', autofocus: false },
-    )
-  } catch {
-    return
-  }
-  await setApproval(node, 'DELETE')
-}
-
-/**
- * A band's "approve all" (a column's, once): every card of a repository's band the server says can take a
- * go-ahead (`approvable`), after a confirm naming them, in one request that records one go-ahead per card. Like the card's
- * button, a person's: there is no agent-facing way to give it.
- */
-async function approveCards(ids: string[]): Promise<void> {
-  try {
-    await ElMessageBox.confirm(approvalPrompt(ids), 'Approve these cards for agents?', {
-      confirmButtonText: 'Approve', cancelButtonText: 'Cancel', type: 'info', autofocus: false,
-    })
-  } catch {
-    return
-  }
-  const response = await fetch(`/api/plans/${encodeURIComponent(props.slug)}/approve`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nodes: ids, by: currentActor() }),
-  })
-  const answer = (await response.json().catch(() => null)) as
-    | { errors?: string[]; skipped?: { node: string; reason: string }[] }
-    | null
-  if (!response.ok) ElMessage.error(answer?.errors?.join(' ') ?? `failed (${response.status})`)
-  else if (skippedMessage(answer?.skipped)) ElMessage.warning(skippedMessage(answer?.skipped)!)
-  await plans.fetchStatus(props.slug)
-}
-
-async function withdrawCards(ids: string[]): Promise<void> {
-  try {
-    await ElMessageBox.confirm(withdrawalPrompt(ids), 'Withdraw these cards\' go-ahead?', {
-      confirmButtonText: 'Withdraw', cancelButtonText: 'Keep', type: 'warning', autofocus: false,
-    })
-  } catch {
-    return
-  }
-  const query = ids.map((id) => `node=${encodeURIComponent(id)}`).join('&')
-  const response = await fetch(`/api/plans/${encodeURIComponent(props.slug)}/approve?${query}&by=${encodeURIComponent(currentActor())}`, {
-    method: 'DELETE',
-  })
-  if (!response.ok) {
-    const refusal = (await response.json().catch(() => null)) as { errors?: string[] } | null
-    ElMessage.error(refusal?.errors?.join(' ') ?? `failed (${response.status})`)
-  }
+  else ElMessage.success(sent.added ? `Added ${sent.node}: file its issue and bind it` : `${sent.node} already fixes it`)
   await plans.fetchStatus(props.slug)
 }
 
@@ -840,7 +771,7 @@ async function toggleMergePolicy(node: NodeStatus): Promise<void> {
 
 /**
  * Let an agent's ASSERTED result decide this test-run gate, for a suite Stoat cannot
- * observe. Like the go-ahead it is a person's call, made here, with no agent-facing way to make it:
+ * observe. It is a person's call, made here, with no agent-facing way to make it:
  * the agent the gate waits on could otherwise allow itself.
  */
 async function allowAsserted(node: NodeStatus): Promise<void> {
@@ -890,8 +821,8 @@ async function withdrawAsserted(node: NodeStatus): Promise<void> {
 async function setApproval(
   node: NodeStatus,
   method: 'POST' | 'DELETE',
-  body?: object,
-  route: 'approve' | 'allow-asserted' | 'merge' | 'reverify' | 'done' | 'accept-partial' | 'accept-stale' = 'approve',
+  body: object | undefined,
+  route: 'allow-asserted' | 'merge' | 'reverify' | 'done' | 'accept-partial' | 'accept-stale',
 ): Promise<void> {
   const url = `/api/plans/${encodeURIComponent(node.plan)}/nodes/${encodeURIComponent(node.id)}/${route}`
     + (method === 'DELETE' || !body ? `?by=${encodeURIComponent(currentActor())}` : '')
@@ -1084,22 +1015,6 @@ const tableRef = ref<HTMLElement | null>(null)
 const tableGroups = computed(() => tableRows(boardOrder.value, nodeById.value, (id) => !folded.value.has(id) && (lens.value === 'all' || highlighted.value.has(id))))
 const tableOrder = computed(() => tableGroups.value.flatMap((g) => g.ids))
 
-/** The table's selection, for bulk go-aheads. Rows that leave the table leave it, so a bulk action never reaches them. */
-const selected = ref(new Set<string>())
-watch(tableOrder, (rows) => {
-  selected.value = stillSelected(selected.value, rows)
-})
-
-async function approveSelected(ids: string[]): Promise<void> {
-  await approveCards(ids)
-  selected.value = new Set()
-}
-
-async function withdrawSelected(ids: string[]): Promise<void> {
-  await withdrawCards(ids)
-  selected.value = new Set()
-}
-
 /** `?focus={id}`: a link that focuses a card without opening it. Opening is the `/nodes/{id}` route's. */
 watch(status, async (current) => {
   const wanted = focusOf(route.query.focus)
@@ -1232,7 +1147,7 @@ watch([view, status, showDone], async () => {
         class="bm-plan-view"
         :class="{ 'is-current': view === option.key }"
         :aria-selected="view === option.key"
-        :title="option.key === 'graph' ? 'The board' : option.key === 'table' ? 'The cards as rows, what needs you first; select rows for bulk go-aheads' : undefined"
+        :title="option.key === 'graph' ? 'The board' : option.key === 'table' ? 'The cards as rows, what needs you first' : undefined"
         @click="showView(option.key)"
       >{{ option.label }}</button>
       <div class="bm-plan-views-right">
@@ -1354,10 +1269,8 @@ watch([view, status, showDone], async () => {
               <PlanBandHeader
                 :plan="slug"
                 :repository="g.band.repository"
-                v-bind="bandHeadOf(g.band.repository, g.band.cards)"
+                v-bind="bandHeadOf(g.band.repository)"
                 @ci="setRepositoryCi"
-                @approve="approveCards"
-                @withdraw="withdrawCards"
               />
               <span v-if="g.folded && g.band.cards.length > 0" class="bm-band-folded" data-test="band-folded">{{ g.band.cards.length }} card{{ g.band.cards.length === 1 ? '' : 's' }}{{ foldedBands.has(g.band.repository) ? ', folded' : ', none in this lens' }}</span>
             </div>
@@ -1465,26 +1378,6 @@ watch([view, status, showDone], async () => {
                     :title="nodeById.get(placed.id)!.markedDone ? `marked done by ${nodeById.get(placed.id)!.markedDone!.by} — click to take that back` : 'A person does this node: mark it done when you have'"
                     @click="toggleDone(nodeById.get(placed.id)!)"
                   >{{ nodeById.get(placed.id)!.markedDone ? '✓ done' : 'mark done' }}</button>
-                  <template v-if="nodeById.get(placed.id)!.kind === 'issue' && !nodeById.get(placed.id)!.forPerson && !isBorrowed(placed.id) && nodeById.get(placed.id)!.status !== 'done'">
-                    <button
-                      v-if="nodeById.get(placed.id)!.approvedForAgents"
-                      type="button"
-                      class="bm-node-approve is-approved"
-                      :title="`approved for agents by ${nodeById.get(placed.id)!.approvedForAgents!.by} — click to withdraw`"
-                      @click="withdraw(nodeById.get(placed.id)!)"
-                    >
-                      ✓ agents
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="bm-node-approve"
-                      :title="'Give agents the go-ahead to claim this issue'"
-                      @click="approve(nodeById.get(placed.id)!)"
-                    >
-                      approve for agents
-                    </button>
-                  </template>
                   <button
                     v-if="hasMergePolicy(nodeById.get(placed.id)!, placed.id)"
                     type="button"
@@ -1601,24 +1494,17 @@ watch([view, status, showDone], async () => {
       </div>
     </div>
 
-    <!-- The cards as rows, what needs a person first, with bulk go-aheads. -->
+    <!-- The cards as rows, what needs a person first. -->
     <div v-if="status && view === 'table'" ref="tableRef" class="bm-plan-table-view">
       <PlanTable
         :slug="slug"
         :groups="tableGroups"
         :node-by-id="nodeById"
         :cursor="cursor"
-        :selected="selected"
         :lens-label="lens === 'all' ? null : lensLabels[lens]"
         :folded-done="folded.size"
         @focus="focusCard"
         @zoom="(id: string) => zoom({ target: null }, id)"
-        @toggle="(id: string) => (selected = toggled(selected, id))"
-        @toggle-all="(ids: string[]) => (selected = toggledAll(selected, ids))"
-        @select="(ids: string[]) => (selected = new Set(ids))"
-        @approve="approveSelected"
-        @withdraw="withdrawSelected"
-        @clear="selected = new Set()"
       />
     </div>
 

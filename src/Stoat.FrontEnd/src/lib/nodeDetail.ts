@@ -216,13 +216,13 @@ export function fetchNodeGitHub(slug: string, id: string, refresh = false, fetch
 }
 
 /**
- * A person's control on a node, the card's buttons: approve | merge | allow-asserted | reverify | done. POST with a
+ * A person's control on a node, the card's buttons: merge | allow-asserted | reverify | done. POST with a
  * body, or DELETE (withdraw) with `?by=`; what PlanView's `setApproval` sends.
  */
 export async function nodeControl(
   slug: string,
   id: string,
-  route: 'approve' | 'merge' | 'allow-asserted' | 'reverify' | 'done',
+  route: 'merge' | 'allow-asserted' | 'reverify' | 'done',
   method: 'POST' | 'DELETE',
   by: string,
   body?: object,

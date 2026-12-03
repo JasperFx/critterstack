@@ -45,12 +45,12 @@ export function offersBaseFix(node: BrokeNode): boolean {
 /** The button's words. */
 export const baseFixLabel = 'add the fix node'
 
-/** The button's tooltip: what the node is, and that it still waits for a go-ahead. */
+/** The button's tooltip: what the node is, and that a person files and binds its issue. */
 export function baseFixTitle(node: BrokeNode): string {
   const broke = node.brokeBase
   if (!broke) return ''
   return `Nothing fixes ${broke.repo} yet. This adds the node that will: an unbound issue to fix ` +
-    `${broke.branch} in a new PR (never a revert), ahead of the PRs the red holds. It still waits for your go-ahead.`
+    `${broke.branch} in a new PR (never a revert), ahead of the PRs the red holds. You file and bind its issue.`
 }
 
 export type BaseFixSent = { ok: true; node: string; added: boolean } | { ok: false; reason: string }

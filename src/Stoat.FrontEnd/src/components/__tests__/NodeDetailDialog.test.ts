@@ -20,7 +20,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
     id: 'fix', kind: 'issue', title: 'Send the outbox inline', status: 'claimed', ready: true, ref: 'JasperFx/wolverine#5030',
     detail: null, observedTitle: null, assignees: null, openPrs: [5044], observedAt: null, dependsOn: [], runId: null,
     checks: 'failure', claimedBy: 'claude', note: 'rebasing', claimHealth: 'held', claimHealthReason: null, claimSession: 'sess-1',
-    approvedForAgents: null, approvable: true, merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
+    merge: 'manual-review', plan: 'outbox', color: '#0ea5e9',
     unblocks: 2, unblocksPlans: ['release'], ...overrides,
   }
 }
@@ -184,13 +184,17 @@ describe('NodeDetailDialog', () => {
     expect(modal.emitted('zoom')).toEqual([['release', 'ship']])
   })
 
-  it('repeats the card\'s actions: the go-ahead goes to the node\'s approve route as the person', async () => {
+  it('repeats the card\'s actions as the person, and offers no go-ahead (critterstack#41)', async () => {
+    answers = { detail: detail({ node: node({ merge: 'merge-on-green' }) }), gitHub }
     const modal = await render()
+    expect(modal.find('.bm-nd-approve').exists()).toBe(false)
 
-    await modal.find('.bm-nd-approve').trigger('click')
+    await modal.find('.bm-nd-merge').trigger('click')
     await flushPromises()
 
-    expect(requests.find((r) => r.method === 'POST')).toEqual({ url: '/api/plans/outbox/nodes/fix/approve', method: 'POST', body: { by: 'jeremy' } })
+    expect(requests.find((r) => r.method === 'POST')).toEqual({
+      url: '/api/plans/outbox/nodes/fix/merge', method: 'POST', body: { merge: 'manual-review', by: 'jeremy' },
+    })
     expect(modal.emitted('changed')).toHaveLength(1)
   })
 

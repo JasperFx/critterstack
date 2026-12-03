@@ -2,17 +2,16 @@ import type { NeedsHumanItem, NeedsHumanReason } from '@/lib/needsHuman'
 
 /**
  * The top bar's "waiting on you" alert: the needs-a-human strip's own items, reachable from every page, in
- * the order a person should take them. Questions first (an agent is stopped on each), then go-aheads and reviews, then the
+ * the order a person should take them. Questions first (an agent is stopped on each), then reviews and partial work, then the
  * rest. Pure, over `buildNeedsHuman`, so the alert and the strip can never disagree about what waits.
  */
 const ALERT_ORDER: Record<NeedsHumanReason, number> = {
   question: 0,
   prompt: 1,
-  'go-ahead': 2,
-  review: 3,
-  partial: 3,
-  stalled: 4,
-  person: 5,
+  review: 2,
+  partial: 2,
+  stalled: 3,
+  person: 4,
 }
 
 export function alertItems(items: NeedsHumanItem[]): NeedsHumanItem[] {

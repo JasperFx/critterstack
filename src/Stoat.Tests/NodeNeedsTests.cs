@@ -34,7 +34,7 @@ public class NodeNeedsTests
             schema: 1
             plan: {slug}
             nodes:
-            {string.Join("\n", Enumerable.Range(1, count).Select(n => $"  - id: issue-{n}\n    kind: issue\n    repo: JasperFx/stoat\n    issue: {n}"))}
+            {string.Join("\n", Enumerable.Range(1, count).Select(n => $"  - id: issue-{n}\n    kind: issue\n    repo: JasperFx/stoat"))}
             """;
 
     [Fact]
@@ -67,11 +67,12 @@ public class NodeNeedsTests
     {
         var status = PlanStatus.ForAll(new PlanRegistry([plan(issues("net11", 11))]), ObservationStores.Empty())["net11"];
 
-        var panel = status.Needs!.Actions.Single(x => x.Kind == NodeNeeds.GoAhead);
+        // Eleven issues nobody has filed and bound yet: eleven binds.
+        var panel = status.Needs!.Actions.Single(x => x.Kind == NodeNeeds.Bind);
         panel.Count.ShouldBe(11);
         panel.Items.Count.ShouldBe(8);
 
-        status.Nodes.Count(x => x.Needs.Contains(NodeNeeds.GoAhead)).ShouldBe(11);
+        status.Nodes.Count(x => x.Needs.Contains(NodeNeeds.Bind)).ShouldBe(11);
     }
 
     [Fact]
@@ -80,7 +81,6 @@ public class NodeNeedsTests
         NodeStatusView[] own =
         [
             node("asked") with { Question = new ClaimQuestion("q1", "Which?", [], "claude", null, Now), QuestionRoute = QuestionRoutes.Person },
-            node("waiting") with { Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
             node("reviewing") with { Prs = [pr(1, "open")] },
             node("half", "partial", ready: false),
             node("found", "findings", ready: false, kind: "review", merge: null),
@@ -140,7 +140,6 @@ public class NodeNeedsTests
               - id: fix
                 kind: issue
                 repo: JasperFx/jasperfx
-                issue: 700
             """;
         const string downstream =
             """
@@ -155,7 +154,7 @@ public class NodeNeedsTests
         var borrowed = PlanStatus.ForAll(new PlanRegistry([plan(upstream), plan(downstream)]), ObservationStores.Empty())["downstream"].Borrowed.Single();
 
         borrowed.Repository.ShouldBe("JasperFx/jasperfx");
-        borrowed.Needs.ShouldBe([NodeNeeds.GoAhead]);
+        borrowed.Needs.ShouldBe([NodeNeeds.Bind]);
     }
 
     [Fact]

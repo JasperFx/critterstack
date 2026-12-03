@@ -14,7 +14,7 @@ public record BaseFixAnswer(string Node, bool Added, IReadOnlyList<string> Held)
 
 /// <summary>
 /// The fix node for a red default branch. The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
-/// lead relays a person's (<c>propose_base_fix</c>). Either way it is unbound, manual review and waits for a person's go-ahead.
+/// lead relays a person's (<c>propose_base_fix</c>). Either way it is unbound and manual review: a person files and binds its issue.
 /// </summary>
 public static class BaseFixEndpoints
 {

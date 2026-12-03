@@ -44,7 +44,7 @@ public record DependencyRemoved(string NodeId, string DependsOn, string By, Date
 
 /// <summary>An unrealized issue/pr node bound to the real thing — the "materialize" step an
 /// agent reports after creating the issue. Status stops being "unrealized" from here.</summary>
-/// <param name="Realized">Earlier versions' bind of an issue created from the node a person approved, which kept the go-ahead.
+/// <param name="Realized">Earlier versions' bind of an issue created from the node, which kept the go-ahead those versions had.
 /// Nothing writes it now; a stream that carries one folds as it did.</param>
 public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest, string By, DateTimeOffset At, bool Realized = false);
 
@@ -52,35 +52,30 @@ public record NodeBound(string NodeId, string Repo, int? Issue, int? PullRequest
 public record PlanArchived(string By, DateTimeOffset At);
 
 /// <summary>
-/// A person's go-ahead for the agent loop to claim this node. It is the second human
-/// checkpoint beside the merge: an issue is open-ended work, and the loop may not start on one
-/// unattended until someone has said it may. Recorded on the plan's stream with who and when.
+/// A person's go-ahead for an agent to claim an issue node, from earlier versions. The go-ahead is gone (critterstack#41):
+/// it was launch control, and critterstack neither launches nor steers agents. The event still folds, touching the plan as
+/// it did, so a store that holds it loads; it decides nothing.
 /// </summary>
-/// <remarks>
-/// ⚠️ A person's by construction: a REST endpoint and a button, and over MCP only the plan's live lead relaying a person's
-/// word (<see cref="RelayedBy"/>). An agent able to approve the work it is about to take is no checkpoint.
-/// </remarks>
 public record NodeApprovedForAgents(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
 /// A person set how an issue or pr node's pull request lands: reviewed by a person, or merged with no
 /// review once its CI is green. One click on the plan page, per node. Not a <see cref="NodeChanged"/>,
-/// because that clears the node's go-ahead and asserted grant, and how a PR lands says nothing about
-/// whether an agent may start on the work.
+/// because that clears the node's asserted grant, and how a PR lands says nothing about the work itself.
 /// </summary>
 public record NodeMergePolicyChanged(string NodeId, MergePolicy Merge, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
 /// A node marked heavy or exclusive from its card, in earlier versions: the node's <c>uses</c> and
 /// <c>exclusive</c> as they then stood. Nothing appends it now (plan authoring sets both); it still folds, since what it set
-/// is the node's own, and it kept the go-ahead a <see cref="NodeChanged"/> would have cleared.
+/// is the node's own, and it kept the asserted grant a <see cref="NodeChanged"/> would have cleared.
 /// </summary>
 public record NodeMachineUseChanged(string NodeId, IReadOnlyList<string> Uses, string? Exclusive, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
 /// A person allowed a test-run gate to be decided by an agent's ASSERTED result. Without
 /// it an asserted result is recorded and never moves the gate: status is observed. Kept with the
-/// plan like the go-ahead, never in the YAML, and cleared when the node changes.
+/// plan like a person's other decisions, never in the YAML, and cleared when the node changes.
 /// </summary>
 public record GateAssertionsAllowed(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
@@ -100,7 +95,7 @@ public record PlanWorkersDeclared(string? Model, IReadOnlyList<string> Skills, s
 public record PlanNoteAdded(string? NodeId, string Text, IReadOnlyList<string>? Links, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>A person asked for a done gate to be verified again: a pass from before this no longer
-/// counts. Clears nothing else. People only, like the go-ahead.</summary>
+/// counts. Clears nothing else. People only.</summary>
 public record GateReverifyRequested(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 /// <summary>
@@ -115,8 +110,7 @@ public record GateStalePassAcceptWithdrawn(string NodeId, string By, DateTimeOff
 
 public record GateAssertionsWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
-/// <summary>The go-ahead taken back. The loop stops offering the node; an agent already on it is
-/// not stopped — its claim is the mechanism, and the lease or a release ends it.</summary>
+/// <summary>A go-ahead taken back, from earlier versions: folds as it did, decides nothing (critterstack#41).</summary>
 public record NodeApprovalWithdrawn(string NodeId, string By, DateTimeOffset At, string? RelayedBy = null) : IRelayedDecision;
 
 // Events earlier versions appended to a plan's stream for an expedite, a cloud mark and letting agents create issues. Nothing
@@ -192,7 +186,7 @@ public record NodeCloudMarkWithdrawn(string NodeId, string By, DateTimeOffset At
 /// <summary>
 /// An agent session took the lead of the plan's run: the first responder for its workers' questions marked
 /// <c>agent</c>. ASSERTED, by the lead itself over <c>lead_plan</c>, and refused while another lead's session is alive.
-/// It holds no checkpoint of its own: it may RELAY a person's go-ahead, merge policy and the rest, each recorded
+/// It holds no checkpoint of its own: it may RELAY a person's merge policy and the rest, each recorded
 /// with the person's name and its own.
 /// </summary>
 public record PlanLeadTaken(string Session, string Agent, DateTimeOffset At);
@@ -216,7 +210,7 @@ public record BaseFixProposal(string Repo, string Branch, string Commit, string 
 /// <summary>The session leading a plan's run, as the plan keeps it.</summary>
 public record PlanLead(string Session, string Agent, DateTimeOffset Since);
 
-/// <summary>Who gave a node's go-ahead, and when.</summary>
+/// <summary>Who made a person's decision on a node, and when (and the lead that relayed it, if one did).</summary>
 public record AgentApproval(string By, DateTimeOffset At, string? RelayedBy = null);
 
 /// <summary>
@@ -251,16 +245,9 @@ public class PlanRecord
 
     public List<PlanNode> Nodes { get; set; } = new();
 
-    /// <summary>
-    /// Nodes a person has approved for the agent loop, by node id. Kept BESIDE the nodes,
-    /// not on them: it is a decision about the work, not part of the plan's structure, so it never
-    /// rides an export and an import never clears it. A change to the node itself does — the
-    /// go-ahead was for what the person saw.
-    /// </summary>
-    public Dictionary<string, AgentApproval> Approvals { get; set; } = new();
 
-    /// <summary>Gates a person allowed asserted results on, by node id. Like
-    /// <see cref="Approvals"/>: who and when, cleared by a change to the node, never exported.</summary>
+    /// <summary>Gates a person allowed asserted results on, by node id: who and when, cleared by a change to the node, never
+    /// exported. Kept beside the nodes, not on them: a decision about the work, not part of the plan's structure.</summary>
     public Dictionary<string, AgentApproval> AssertionsAllowed { get; set; } = new();
 
     /// <summary>Each gate's latest re-verify request.</summary>
@@ -350,7 +337,6 @@ public class PlanRecord
         var index = Nodes.FindIndex(x => x.Id == e.Node.Id);
         if (index >= 0) Nodes[index] = e.Node;
         else Nodes.Add(e.Node);
-        Approvals.Remove(e.Node.Id);
         AssertionsAllowed.Remove(e.Node.Id);
         touch(e.By, e.At);
     }
@@ -358,7 +344,6 @@ public class PlanRecord
     public void Apply(NodeRemoved e)
     {
         Nodes.RemoveAll(x => x.Id == e.NodeId);
-        Approvals.Remove(e.NodeId);
         MarkedDone.Remove(e.NodeId);
         BumpPrs.Remove(e.NodeId);
         LinkedPrs.Remove(e.NodeId);
@@ -375,16 +360,16 @@ public class PlanRecord
         touch(e.By, e.At);
     }
 
+    // The go-ahead is gone (critterstack#41): both still touch the plan as they did, so a stored snapshot is still its stream's
+    // fold (EarlierStoreTests), and record nothing.
     public void Apply(NodeApprovedForAgents e)
     {
         touchFix(e.NodeId, e.By);
-        Approvals[e.NodeId] = new AgentApproval(e.By, e.At, e.RelayedBy);
         touch(e.By, e.At);
     }
 
     public void Apply(NodeApprovalWithdrawn e)
     {
-        Approvals.Remove(e.NodeId);
         touch(e.By, e.At);
     }
 
@@ -592,7 +577,6 @@ public class PlanRecord
         }
 
         // Bound to a different issue is a different piece of work.
-        Approvals.Remove(e.NodeId);
         LinkedPrs.Remove(e.NodeId);
         PartialAccepted.Remove(e.NodeId);
         touch(e.By, e.At);
@@ -630,7 +614,6 @@ public class PlanRecord
         Color = Color,
         Branch = Branch,
         Nodes = new List<PlanNode>(Nodes),
-        Approvals = new Dictionary<string, AgentApproval>(Approvals),
         AssertionsAllowed = new Dictionary<string, AgentApproval>(AssertionsAllowed),
         ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
         StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),
@@ -687,7 +670,6 @@ public class PlanRecord
             BaseFixes = new Dictionary<string, BaseFixProposal>(BaseFixes),
             Nodes = Nodes.ToArray(),
             InDependencyOrder = ordered,
-            AgentApprovals = new Dictionary<string, AgentApproval>(Approvals),
             AssertionsAllowed = new Dictionary<string, AgentApproval>(AssertionsAllowed),
             ReverifyRequested = new Dictionary<string, AgentApproval>(ReverifyRequested),
             StalePassAccepted = new Dictionary<string, AgentApproval>(StalePassAccepted),

@@ -45,13 +45,13 @@ describe('nodeDetail', () => {
       return url.includes('reverify') ? respond(400, { errors: ['not done'] }) : respond(200, {})
     }) as unknown as typeof fetch
 
-    expect(await nodeControl('outbox', 'fix', 'approve', 'POST', 'jeremy', { by: 'jeremy' }, fetchImpl)).toEqual({ ok: true })
-    await nodeControl('outbox', 'fix', 'approve', 'DELETE', 'jeremy', undefined, fetchImpl)
+    expect(await nodeControl('outbox', 'fix', 'merge', 'POST', 'jeremy', { by: 'jeremy' }, fetchImpl)).toEqual({ ok: true })
+    await nodeControl('outbox', 'fix', 'allow-asserted', 'DELETE', 'jeremy', undefined, fetchImpl)
     expect(await nodeControl('outbox', 'green', 'reverify', 'POST', 'jeremy', undefined, fetchImpl)).toEqual({ ok: false, reason: 'not done' })
 
     expect(sent).toEqual([
-      { url: '/api/plans/outbox/nodes/fix/approve', method: 'POST', body: '{"by":"jeremy"}' },
-      { url: '/api/plans/outbox/nodes/fix/approve?by=jeremy', method: 'DELETE', body: undefined },
+      { url: '/api/plans/outbox/nodes/fix/merge', method: 'POST', body: '{"by":"jeremy"}' },
+      { url: '/api/plans/outbox/nodes/fix/allow-asserted?by=jeremy', method: 'DELETE', body: undefined },
       { url: '/api/plans/outbox/nodes/green/reverify?by=jeremy', method: 'POST', body: undefined },
     ])
   })

@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **87 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **86 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -57,8 +57,8 @@ observation**, never asserted.
 |---|---|
 | `list_plans` | Every active plan. Use the slug with `get_plan` / `plan_status`. |
 | `get_plan` | One plan's full DAG — nodes, `depends_on` edges, and `dependencyOrder` (every node listed after everything it depends on). |
-| `plan_status` | The live view: each node's derived status — `unrealized`, `unknown`, `missing`, `open`, `claimed`, `pr-open`, `abandoned`, `done`, `waiting`, `running`, `failed`, `mismatch`, `partial`, and `stale` for a gate that must be verified again, `findings` / `fixing` for a review. An issue or pr node carries `prs`: each pull request's number, URL, state, CI with the failing checks named and how each ended (`failedChecks`: `failure`, `cancelled`, `timed_out`, …), review decision and mergeability, what the card's PR line shows. Each node carries its `stance` and what a person owes it (`needs`), the plan its grouped `needs`, and each ready node nobody is on its `launch`: `next` when it is free to take, or what holds it (`go-ahead`, `machine-resource`, `exclusive`). |
-| `get_node` | One node, zoomed in: the same view a person gets by clicking its card. Its `plan_status` entry under `node`, then `readiness` (why it is or is not ready, in words: `waiting on \`fix\``, `ready, awaiting a go-ahead`), its `brief`, `url`, the latest `claim` (agent, since, session, lease, live or not, steps), the `questions` asked on it, people's `notes`, a gate's `gateRuns`, the Bobcat `runs` tagged for it or its steps (with live progress for one in flight), its own `timeline` lines, `dependsOn` and `unblocks` (direct, across plans), and a `recall` of its repository's notes and the memories filed under the plan and that repository. `includeGitHub: true` answers `{ detail, gitHub }`, adding the issue's body, labels and recent comments, and each PR's description, diff stat and checks, a failing GitHub Actions job with the tail of its log; cached for a minute. Same view as [`GET /api/plans/{slug}/nodes/{id}`](/reference/rest-api#one-node). |
+| `plan_status` | The live view: each node's derived status — `unrealized`, `unknown`, `missing`, `open`, `claimed`, `pr-open`, `abandoned`, `done`, `waiting`, `running`, `failed`, `mismatch`, `partial`, and `stale` for a gate that must be verified again, `findings` / `fixing` for a review. An issue or pr node carries `prs`: each pull request's number, URL, state, CI with the failing checks named and how each ended (`failedChecks`: `failure`, `cancelled`, `timed_out`, …), review decision and mergeability, what the card's PR line shows. Each node carries its `stance` and what a person owes it (`needs`), the plan its grouped `needs`, and each ready node nobody is on its `launch`: `next` when it is free to take, or what holds it (`machine-resource`, `exclusive`). |
+| `get_node` | One node, zoomed in: the same view a person gets by clicking its card. Its `plan_status` entry under `node`, then `readiness` (why it is or is not ready, in words: `waiting on \`fix\``, `ready, and claude holds it`), its `brief`, `url`, the latest `claim` (agent, since, session, lease, live or not, steps), the `questions` asked on it, people's `notes`, a gate's `gateRuns`, the Bobcat `runs` tagged for it or its steps (with live progress for one in flight), its own `timeline` lines, `dependsOn` and `unblocks` (direct, across plans), and a `recall` of its repository's notes and the memories filed under the plan and that repository. `includeGitHub: true` answers `{ detail, gitHub }`, adding the issue's body, labels and recent comments, and each PR's description, diff stat and checks, a failing GitHub Actions job with the tail of its log; cached for a minute. Same view as [`GET /api/plans/{slug}/nodes/{id}`](/reference/rest-api#one-node). |
 | `plan_history` | Every change ever made to a plan, oldest first: who, when, what. |
 | `next_ready_nodes` | Ready work across every plan or one — dependencies all done, not itself done/missing/running. **Sorted by leverage** (how many nodes it unblocks). Each entry carries `claimedBy` when another agent holds it, the `skills` its work uses, and the node's `launch`, as `plan_status` has it: read it before you claim. A node kept for a person is left out. |
 
@@ -149,7 +149,7 @@ the rest. critterstack records the lead and routes to it; it never depends on it
 | `escalate_question` | As the lead, hand a question to the person, with why: it is theirs from then on, on the strip and the needs panel. |
 
 ::: warning The lead is an agent, and holds none of a person's checkpoints of its own
-A question marked `person` is never answerable over MCP, by the lead or anyone. The go-ahead, merge policy and the
+A question marked `person` is never answerable over MCP, by the lead or anyone. The merge policy and the
 person's other controls are the person's: the lead may only [relay](#relay) a decision the person made, recorded as
 theirs. Clearing the lead and purging a plan have no MCP twin at all. And the lead is alive while the session probe
 sees its session alive (running, idle, or waiting on a prompt), or, where no probe here sees it (another machine, the
@@ -158,7 +158,7 @@ lead that is not alive never leaves a question unrouted, since every question it
 relay is accepted from it.
 :::
 
-## Relaying a person's decision — 12 tools {#relay}
+## Relaying a person's decision — 11 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
 the session that took `lead_plan`, while it is alive: the session probe sees it running, idle or awaiting input, or,
@@ -168,23 +168,22 @@ nothing) and relay in the same burst.
 The lead relays what the person decided in its conversation; it holds no checkpoint of its own. Each takes
 `agent` and `session` (the lead's) and `relayFor` (the person, as they would sign it), sends the very command the
 REST endpoint sends, and records the person as `by` and the lead as `relayedBy` on the event. The plan's
-Activity names both ("approved for agents, relayed by net11-lead · Jeremy D. Miller").
+Activity names both ("merge policy now merge-on-green, relayed by net11-lead · Jeremy D. Miller").
 
 Refused, each with a test named for it: an agent that is not the plan's lead, a lead not heard from lately (or whose session the probe sees gone), a
 `relayFor` that is missing or names the lead itself, and a decision about a node the lead holds a claim on (a
-worker still cannot approve its own node). A repository's controls are relayed only for a repository
+worker still cannot decide for its own node). A repository's controls are relayed only for a repository
 the plan works in.
 
 | Tool | What it does |
 |---|---|
-| `approve_for_agents` | Give issue nodes the go-ahead for agents to claim them, or `withdraw` it. A node already done, approved or not bound is skipped and named, as the plan page's "approve all" does. |
-| `set_merge_policy` | How an issue, pr or consume node's PR lands: `manual-review` (a person merges) or `merge-on-green` (it may be merged with no review once critterstack observes its CI green). critterstack merges nothing. Keeps the go-ahead. |
+| `set_merge_policy` | How an issue, pr or consume node's PR lands: `manual-review` (a person merges) or `merge-on-green` (it may be merged with no review once critterstack observes its CI green). critterstack merges nothing. |
 | `accept_partial` | Accept a node's reported partial work as enough, or `sendBack` an acceptance. |
 | `mark_person_node_done` | Mark a person's node done, or `undo` it. Refused for any other node. |
 | `reverify_gate` | Ask for a done test-run gate to be verified again: a pass from before now stops counting, and the gate is ready to run again. |
 | `accept_stale_gate_pass` | Accept a gate's stale pass (one on a dirty tree) as it stands, or `withdraw` that. A newer run replaces it. |
 | `allow_asserted_results` | Let a test-run gate be decided by an asserted result, or `withdraw` that. |
-| `propose_base_fix` | Add the fix node for a default branch a node's merge turned red: an unbound issue node, linked ahead of the nodes whose open PRs are red only because of it. It still needs a go-ahead; answers the existing fix if there is one. |
+| `propose_base_fix` | Add the fix node for a default branch a node's merge turned red: an unbound issue node, linked ahead of the nodes whose open PRs are red only because of it. A person files and binds its issue; answers the existing fix if there is one. |
 | `add_person_note` | A person's note on the plan or a node. |
 | `decide_review` | `accept` or `reject` a review finding, or `sign-off` a review that found nothing. A red test-run gate's findings are decided the same way: an accepted one becomes an unbound issue (or a person node for an environment) the gate waits on. |
 | `set_repository_ci` | Turn a repository's CI off on purpose, with a reason, or back on. It removes the wait, never the review. |

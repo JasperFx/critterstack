@@ -106,7 +106,7 @@ plans yet works **unclaimed**, and the board's claims column lies by omission.
 
 Ready work across every plan, or one with `?plan=`, sorted by leverage. Each entry carries
 `claimedBy` when someone holds it, and `launch` when nobody does: `next` when an agent can claim it, or
-what holds it (`go-ahead`, `machine-resource`, `exclusive`). A node kept for a person is left out. A
+what holds it (`machine-resource`, `exclusive`). A node kept for a person is left out. A
 `?plan=` naming no valid plan answers 404.
 
 ### `POST /api/plans/{slug}/nodes/{id}/claim`
@@ -242,7 +242,7 @@ its `gate exec --step` run.
 ### A person's controls
 
 Each of these records a person's decision on the plan's own stream, with who and when. **No worker
-can use one**: an agent able to approve its own work, or take its own PR out of review, is no checkpoint. Each has
+can use one**: an agent able to accept its own partial work, or take its own PR out of review, is no checkpoint. Each has
 an MCP twin that only the plan's live lead may call, relaying a person's word with `relayFor`, recorded
 as that person's with the lead as `relayedBy` (see [Relaying a person's decision](/reference/mcp-tools#relay)).
 Each takes `{ "by": "..." }` (or `?by=` on a `DELETE`), and none is ever part of an export, apart from
@@ -251,10 +251,7 @@ one does.
 
 | Route | |
 |---|---|
-| `POST` / `DELETE /api/plans/{slug}/nodes/{id}/approve` | The **go-ahead** for an agent to claim this **issue** node. 400 for any other kind. Shown as `approvedForAgents: { by, at }`; changing or rebinding the node clears it. |
-| `POST /api/plans/{slug}/approve` | **Approve all**: `{ "nodes": [...], "by": "..." }`, one go-ahead per node with the same who and when. A node that went done, lost its binding or was approved since is skipped and named. 400 for an empty list, an unknown node, or one that takes no go-ahead. |
-| `DELETE /api/plans/{slug}/approve?node=a&node=b&by=` | **Withdraw all**: those nodes' go-aheads back. |
-| `POST /api/plans/{slug}/nodes/{id}/merge` | `{ "merge": "manual-review" \| "merge-on-green", "by": "..." }`: the card's merge pill. `merge-on-green` says the PR may be merged with no review once its checks are green; the server merges nothing. Unlike a node change, it keeps the go-ahead. The only way to turn `merge-on-green` on besides a person's YAML import. |
+| `POST /api/plans/{slug}/nodes/{id}/merge` | `{ "merge": "manual-review" \| "merge-on-green", "by": "..." }`: the card's merge pill. `merge-on-green` says the PR may be merged with no review once its checks are green; the server merges nothing. The only way to turn `merge-on-green` on besides a person's YAML import. |
 | `POST /api/plans/{slug}/notes` · `POST /api/plans/{slug}/nodes/{id}/notes` | A person's note on the plan or a node: `{ text, links?, by }`. Asserted, shown on the card's ✍ and in the Activity, never exported, and never changes status. An agent's notes ride its claim instead. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/accept-partial` | Accept a [partial](/guide/plans#partial-work) node's work as enough: it counts as done, with what was left out still said. `DELETE` sends it back. |
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/done` | Mark a [person's node](/guide/plans#nodes-a-person-does) done, or undo it. 400 for any other node: every other node is done by evidence. |
@@ -284,7 +281,7 @@ Reads:
 |---|---|
 | `GET /api/plans` | Active plans. |
 | `GET /api/plans/{slug}` | One plan's full DAG. |
-| `GET /api/plans/{slug}/status` | Per-node derived status plus the ready set, the plan's grouped `needs`, its `lead`, the machine's `reservation` and `machineResources`. Each ready node nobody holds carries `launch` (`reason`: `next`, `go-ahead`, `machine-resource`, `exclusive`; `detail`). |
+| `GET /api/plans/{slug}/status` | Per-node derived status plus the ready set, the plan's grouped `needs`, its `lead`, the machine's `reservation` and `machineResources`. Each ready node nobody holds carries `launch` (`reason`: `next`, `machine-resource`, `exclusive`; `detail`). |
 | `GET /api/plans/{slug}/history` | Every event on the plan's stream, with who and when. **404** for a stream with no events — the plan never existed here. |
 | `GET /api/plans/{slug}/timeline?limit=` | The plan page's **Activity**, newest first (default 100, at most 2000): the plan's own stream joined with each node's claim, gate-run and GitHub streams and the Bobcat runs tagged for its nodes (`source: run`, with the `run` id), one line per change naming its node, who (with the session for a claim), and whether it was `asserted` or `observed`. Only news: a renewal is a line when its note changed, a GitHub sweep only for what moved. |
 | `GET /api/plans/{slug}/export` | The plan as a schema-1 YAML document, as text. Importing it back (`PUT`) appends nothing. |
@@ -331,7 +328,7 @@ page's node modal shows, and what the [`get_node`](/reference/mcp-tools#plans) M
 | Field | |
 |---|---|
 | `node` | The card's own view, exactly the node's entry in `/status`: status, PRs with CI and review, claim health. The zoom never disagrees with the card. |
-| `readiness` | Why it is or is not ready, in words: `ready`, ``waiting on `fix` ``, `ready, awaiting a go-ahead`, `ready, held back until heavy has room`, `running now`. Presentation over the derived status; nothing reads it back. |
+| `readiness` | Why it is or is not ready, in words: `ready`, ``waiting on `fix` ``, `ready, and claude holds it`, `ready, held back until heavy has room`, `running now`. Presentation over the derived status; nothing reads it back. |
 | `url`, `brief`, `repository` | Where its binding lives, the author's brief (Markdown), and the repository it is attributed to. |
 | `dependsOn`, `unblocks` | Its neighbours across plans, each with plan, id, title, kind, status and ready: what it waits on, and what depends on it directly. |
 | `claim` | The node's latest claim, live or not: agent, `claimedAt`, `expiresAt`, `lastActivityAt`, `live`, `released`, `session`, the holder's `note` and its steps. |

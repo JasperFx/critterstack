@@ -130,13 +130,11 @@ describe('needs a human', () => {
     expect(items[0]).toMatchObject({ title: 'o/blocked', to: { name: 'agent', params: { sessionId: 'blocked' } } })
   })
 
-  it('lists a ready node waiting for a go-ahead, in the server’s words', () => {
+  it('lists no ready node as waiting on a person: there is no go-ahead (critterstack#41)', () => {
     const items = buildNeedsHuman(plan('p', [
-      node('design', { ready: true, needs: ['go-ahead'], launch: { reason: 'go-ahead', detail: 'ready, and waiting for a person\'s go-ahead' } }),
-      node('approved', { ready: true, needs: [] }),
+      node('design', { ready: true, needs: [], launch: { reason: 'next', detail: 'ready — nothing holds it, so an agent can claim it' } }),
     ]), [])
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ reason: 'go-ahead', key: 'go-ahead/p/design', node: 'design', why: 'ready, and waiting for a person\'s go-ahead' })
+    expect(items).toEqual([])
   })
 
   it('lists what an agent parked in ask_person is waiting on, on the plan page', () => {

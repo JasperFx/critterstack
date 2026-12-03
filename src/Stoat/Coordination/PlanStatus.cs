@@ -143,7 +143,7 @@ public record NodeStatusView(
     /// (<see cref="Plans.Stances"/>). Null when done, unless still <see cref="Landing"/>. <c>you</c> is exactly <see cref="Needs"/> being non-empty.</summary>
     public string? Stance { get; init; }
 
-    /// <summary>The stance in a few words: "your go-ahead", "CI failing", "machine reserved".</summary>
+    /// <summary>The stance in a few words: "your merge", "CI failing", "machine reserved".</summary>
     public string? StanceWhy { get; init; }
 
     /// <summary>For a waiting card that is not ready, what it is ultimately waiting on, most urgent first, at most
@@ -238,7 +238,7 @@ public record NodeStatusView(
     public IReadOnlyList<string>? Unmet { get; init; }
 
     /// <summary>Whether a ready node nobody is on is free for an agent to take, and what holds it when it is not: a
-    /// person's go-ahead, a machine resource, an exclusive node. Null for a node that is not ready, is claimed, or is of a kind no
+    /// machine resource, an exclusive node. Null for a node that is not ready, is claimed, or is of a kind no
     /// agent works. Presentation; the derived status and readiness are unchanged.</summary>
     public Plans.NodeLaunch? Launch { get; init; }
 
@@ -288,13 +288,6 @@ public record NodeStatusView(
     /// <summary>A review node's findings and the decisions on them: what the plan page shows a person to decide.</summary>
     public Reviews.ReviewRecord? Review { get; init; }
 
-    /// <summary>A person's go-ahead for the agent loop to claim this node, or null.
-    /// Only issue nodes take one, and the loop launches against none that lacks it.</summary>
-    public Plans.AgentApproval? ApprovedForAgents { get; init; }
-
-    /// <summary>A person could give this node its go-ahead now: an issue, bound, not done, not yet approved
-    /// (<see cref="Plans.GoAhead.WhyNot"/>). What the plan page's "approve all" in a column picks.</summary>
-    public bool Approvable { get; init; }
 
     /// <summary>The node uses <see cref="Claims.MachineResources.Heavy"/>: one heavy node at a time on the machine. Shown on the card.</summary>
     public bool Heavy { get; init; }
@@ -675,11 +668,8 @@ public static class PlanStatus
                         && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);
-            // The go-ahead is stamped HERE and nowhere else: every read of a node —
-            // plan_status, next_ready_nodes, /api/plans/ready, the page — reads these fields.
             view = view with
             {
-                ApprovedForAgents = Plans.GoAhead.Of(plan.Document!, node.Id),
                 Cloud = Plans.CloudAgent.Of(node, view.Status),
             };
             var ciOff = node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && repositoryOf[plan.Slug][node.Id] is { } ciRepository
@@ -687,7 +677,6 @@ public static class PlanStatus
                 : null;
             var stamped = view with
             {
-                Approvable = Plans.GoAhead.WhyNot(node, view) is null,
                 Heavy = node.Uses.Contains(Claims.MachineResources.Heavy),
                 Exclusive = node.Exclusive == ExclusiveScope.Machine,
                 AssertionsAllowed = plan.Document!.AssertionsAllowed.GetValueOrDefault(node.Id),
@@ -710,9 +699,9 @@ public static class PlanStatus
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
-            // Read last, over everything stamped above: the claim, the go-ahead and the plan's agent: cloud.
+            // Read last, over everything stamped above: the claim and the plan's agent: cloud.
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
-            // After the launch, which a go-ahead is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
+            // After the launch, which a need is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
             // rewrites of a launch (a machine resource, a reservation) only ever touch one that was free to go, so they can never change a need.
             views[entry.Key] = launched with { Needs = Plans.PlanNeeds.Of(launched) };
         }

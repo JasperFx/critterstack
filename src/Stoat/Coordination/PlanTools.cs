@@ -82,7 +82,7 @@ public class PlanTools
         "missing, open, claimed, pr-open, abandoned, done, waiting, running, failed, mismatch, partial) " +
         "from observation, plus the ready list — nodes whose dependencies are all done. Ready " +
         "unrealized work means 'materialize the issue, bind_plan_node, and start'. Each ready node nobody is on says whether " +
-        "it is free to take (its launch: next) or what holds it (go-ahead, machine-resource, exclusive).")]
+        "it is free to take (its launch: next) or what holds it (machine-resource, exclusive).")]
     public static async Task<string> PlanStatusFor(
         IPlanReader plans,
         IObservationReader observations,
@@ -153,7 +153,7 @@ public class PlanTools
         "leverage (unblocks = how many nodes across plans transitively wait on it), then plan. " +
         "Each entry carries claimedBy when another agent already holds it — pick unclaimed " +
         "work, then claim_node. Each also carries the node's launch: 'next' when nothing holds it, or what does " +
-        "(go-ahead, machine-resource, exclusive) — read it before you claim.")]
+        "(machine-resource, exclusive) — read it before you claim.")]
     public static async Task<string> NextReadyNodes(
         IPlanReader plans,
         IObservationReader observations,
@@ -290,7 +290,7 @@ public class PlanTools
         [Description("The branch this node's pin is read from — consume nodes; over the repo's declared branch, default the remote's default branch.")] string? branch = null,
         [Description("The model a session working this node is asked to use — issue, slice, test-run-gate and review nodes; over the plan's model. For a hard node that needs a bigger one.")] string? model = null,
         [Description("The skills this node's work uses, by name — issue, slice, test-run-gate and review nodes; over the plan's. Every session that takes the node is told to load them.")] string[]? skills = null,
-        [Description("'person' keeps the node for a person: no agent claims it, and it needs no go-ahead.")] string? assignee = null,
+        [Description("'person' keeps the node for a person: no agent claims it.")] string? assignee = null,
         [Description("Publish nodes on a local folder feed: the id of the real publish this local pack rehearses, the same package on nuget.org. The rehearsal packs {that release}-local.N, consumers take it, and once the real version ships their pins are due to move to it. Leave it out for a local pack that stays local.")] string? rehearses = null,
         [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test: its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
         [Description("Consume nodes: the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The card names that node, and no person is asked to bump the pin.")] string? bumpedBy = null,
@@ -654,7 +654,7 @@ public class PlanTools
         "Ask a question about the node you hold, and wait for the answer: a decision, a trade-off, a missing fact you " +
         "should not guess. Mark who may answer with 'needs': 'agent' when the plan's lead agent may (a technical question, " +
         "a wrong gate step, whether to retry), 'person' when only a person can decide (scope, a trade-off with a cost, " +
-        "anything a go-ahead or review guards). Left out, it goes to the plan's lead while one is alive, else a person. " +
+        "anything a review guards). Left out, it goes to the plan's lead while one is alive, else a person. " +
         "The question shows on the plan page, and a person's on the 'needs a human' strip; this call parks (no tokens " +
         "spent) for at most about four minutes per call, renewing your claim. Say what you would do if nobody " +
         "answers as 'recommended': the person sees it as the default. Returns 'answered' with the answer and who gave it, or " +

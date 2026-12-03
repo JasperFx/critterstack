@@ -13,11 +13,11 @@ public class PlanNeedsTests
     [Fact]
     public void ready_work_with_nothing_running_is_stalled_and_says_what_a_person_owes()
     {
-        var needs = PlanNeeds.For([node("a", "open") with { Launch = new NodeLaunch(LaunchReasons.GoAhead, "") }])!;
+        var needs = PlanNeeds.For([node("a", "unrealized")])!;
 
         needs.Stalled.ShouldBeTrue();
         needs.Headline.ShouldBe(PlanNeeds.StalledHeadline);
-        needs.Actions.Single().Title.ShouldBe("Give a go-ahead");
+        needs.Actions.Single().Title.ShouldBe("Bind an issue");
     }
 
     [Fact]
@@ -35,13 +35,13 @@ public class PlanNeedsTests
     {
         var needs = PlanNeeds.For(
         [
-            node("a", "open") with { Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
+            node("a", "unrealized"),
             node("b", "claimed") with { ClaimedBy = "claude", ClaimHealth = Stoat.Coordination.Sessions.ClaimHealth.Held },
         ])!;
 
         needs.Stalled.ShouldBeFalse();
         needs.Headline.ShouldBe(PlanNeeds.WorkingHeadline);
-        needs.Actions.Single().Title.ShouldBe("Give a go-ahead");
+        needs.Actions.Single().Title.ShouldBe("Bind an issue");
     }
 
     [Fact]
@@ -71,12 +71,12 @@ public class PlanNeedsTests
     [Fact]
     public void an_item_never_leaves_out_which_repository_its_node_is_in()
     {
-        // nov-5 and critter-stack-net11: three go-aheads titled "Pack --version/--feed", in a plan of 13 repositories.
+        // nov-5 and critter-stack-net11: three needs titled "Pack --version/--feed", in a plan of 13 repositories.
         var needs = PlanNeeds.For(
         [
-            node("jfx-pack", "open") with { Title = "Pack --version/--feed", Repository = "JasperFx/jasperfx", Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
-            node("weasel-pack", "open") with { Title = "Pack --version/--feed", Repository = "JasperFx/weasel", Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
-            node("sdk", "open") with { Title = "Install the SDK", Launch = new NodeLaunch(LaunchReasons.GoAhead, "") },
+            node("jfx-pack", "unrealized") with { Title = "Pack --version/--feed", Repository = "JasperFx/jasperfx" },
+            node("weasel-pack", "unrealized") with { Title = "Pack --version/--feed", Repository = "JasperFx/weasel" },
+            node("sdk", "unrealized") with { Title = "Install the SDK" },
         ])!;
 
         needs.Actions.Single().Items.Select(x => (x.Node, x.Repository)).ShouldBe([

@@ -39,9 +39,8 @@ describe('the queue of what waits on you', () => {
     expect(follow([a!], [], 'a')).toEqual({ key: null, cleared: true })
   })
 
-  it('answers a question, approves a go-ahead and marks a node of yours done in place; the rest opens where it is handled', () => {
+  it('answers a question and marks a node of yours done in place; the rest opens where it is handled', () => {
     expect(actionOf(item('q', { reason: 'question' }))).toBe('answer')
-    expect(actionOf(item('g', { reason: 'go-ahead' }))).toBe('approve')
     expect(actionOf(item('m', { reason: 'person' }))).toBe('mark-done')
     expect(actionOf(item('r', { reason: 'review' }))).toBe('open')
     expect(actionOf(item('q', { reason: 'question', node: null }))).toBe('open')

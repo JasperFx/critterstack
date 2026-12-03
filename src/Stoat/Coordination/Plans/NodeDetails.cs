@@ -33,8 +33,8 @@ public record NodeRecall(string? Repository, IReadOnlyList<RepositoryNote> Repos
 /// has no room for. GitHub's prose (the issue body, PR descriptions, failing check logs) is NOT here: it is fetched on
 /// demand by <c>GET /api/plans/{slug}/nodes/{id}/github</c>, so this answers from the store at once.
 /// </summary>
-/// <param name="Readiness">Why the node is or is not ready, in words: "ready", "waiting on `a`, `b`", "awaiting a
-/// go-ahead", "running now".</param>
+/// <param name="Readiness">Why the node is or is not ready, in words: "ready", "waiting on `a`, `b`", "ready, and
+/// claude holds it", "running now".</param>
 /// <param name="Url">Where the node's binding lives (the issue, PR or package page), or null.</param>
 /// <param name="DependsOn">What it waits on, across plans.</param>
 /// <param name="Unblocks">The nodes that depend on it directly, across plans (the card's leverage counts them transitively).</param>
@@ -240,7 +240,6 @@ public static class NodeDetails
         if (!view.Ready) return view.Status;
         if (view.WaitingOn is { Count: > 0 } resources) return $"ready, held back until {string.Join(", ", resources)} has room";
         if (view.ClaimedBy is { } agent) return $"ready, and {agent} holds it";
-        if (view.Kind == "issue" && view.ApprovedForAgents is null && view.Approvable) return "ready, awaiting a go-ahead";
         // Whether it is free to take, or what holds it: a machine resource, an exclusive node.
         if (view.Launch is { } launch) return launch.Detail;
         return "ready";

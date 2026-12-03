@@ -61,39 +61,10 @@ public class LeadRelayTools
             : null;
     }
 
-    // ------------------------------------------------------------------- the go-ahead
-
-    [McpServerTool(Name = "approve_for_agents")]
-    [Description(
-        "Give issue nodes the person's go-ahead for agents to claim them, or take it back (withdraw). Each node is judged as it " +
-        "stands: one already done, approved or not bound to an issue is skipped and named." + LeadOnly)]
-    public static async Task<string> ApproveForAgents(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations,
-        [Description("Plan slug.")] string plan,
-        [Description("The node ids.")] string[] nodes,
-        [Description(AgentDescription)] string agent,
-        [Description(SessionDescription)] string session,
-        [Description(RelayForDescription)] string relayFor,
-        [Description("True to take the go-ahead back instead.")] bool withdraw = false,
-        CancellationToken cancellationToken = default)
-    {
-        if (await gate(plans, observations, plan, agent, session, relayFor, nodes ?? [], cancellationToken) is { } why) return refused(why);
-
-        if (withdraw)
-        {
-            return answer(await bus.InvokeAsync<PlanCommandResult>(
-                new WithdrawNodeApprovals(plan, nodes ?? [], relayFor.Trim(), agent.Trim()), cancellationToken));
-        }
-
-        var (approved, errors, _) = await ClaimEndpoints.ApproveManyAsync(
-            bus, plans, observations, plan, nodes, relayFor.Trim(), agent.Trim(), cancellationToken);
-        return approved is null ? refused(errors) : toJson(approved);
-    }
-
     [McpServerTool(Name = "set_merge_policy")]
     [Description(
         "Set how an issue, pr or consume node's PR lands: manual-review (a person merges) or merge-on-green (it may be merged with " +
-        "no review once critterstack observes its CI green). Keeps the node's go-ahead." + LeadOnly)]
+        "no review once critterstack observes its CI green)." + LeadOnly)]
     public static async Task<string> SetMergePolicy(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,
@@ -226,7 +197,7 @@ public class LeadRelayTools
     [Description(
         "Add the fix node for a default branch a node's merge turned red (its card says 'merged #n · main red since …'): an unbound issue " +
         "node with a brief naming what fails and the merge, linked ahead of the nodes whose open PRs are red only because of it. It still " +
-        "needs a go-ahead; answers the existing fix if there is one." + LeadOnly)]
+        "needs its issue filed and bound; answers the existing fix if there is one." + LeadOnly)]
     public static async Task<string> ProposeBaseFix(
         IMessageBus bus, IPlanReader plans, IObservationReader observations,
         [Description("Plan slug.")] string plan,

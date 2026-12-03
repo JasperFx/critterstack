@@ -170,7 +170,7 @@ export interface PullRequest {
 }
 
 /** What a person can owe on one node. */
-export type NodeNeed = 'question' | 'go-ahead' | 'fix-base' | 'merge' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
+export type NodeNeed = 'question' | 'fix-base' | 'merge' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
 
 /**
  * This node's own merge turned its repository's default branch red: the merge commit the sweep saw it turn on, the PR,
@@ -275,11 +275,6 @@ export interface NodeStatus {
   claimHealthReason: string | null
   /** The Claude Code session behind the claim, when one was correlated. */
   claimSession: string | null
-  /** A person's go-ahead for the agent loop to claim this issue node. */
-  approvedForAgents?: { by: string; at: string } | null
-  /** A person could give this node its go-ahead now: a bound issue, not done, not yet approved. The
-   * server's rule, stamped beside approvedForAgents; what a column's "approve all" picks. */
-  approvable?: boolean
   /** Uses `heavy`: one heavy node at a time on the machine. Marked on the card. */
   heavy?: boolean
   /** Keeps the machine to itself while it runs. Marked on the card. */

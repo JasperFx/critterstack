@@ -113,7 +113,7 @@ Every kind also takes:
   session decides.
 - **`skills`**: the skills this node's work uses, over the plan's `skills:`.
 - **`assignee: person`** (issue, slice, test-run-gate, review): keep the node for a person. No agent
-  claims it and it needs no go-ahead; see [Nodes a person does](#nodes-a-person-does).
+  claims it; see [Nodes a person does](#nodes-a-person-does).
 - **`exclusive: machine`** (issue, slice, test-run-gate, review): the node keeps the machine to itself
   while it is claimed; see [A node that runs alone](#a-node-that-runs-alone). `uses: [heavy]` is the
   lighter form: heavy work runs one at a time across every plan, while light work carries on.
@@ -515,19 +515,19 @@ reading `plan_status` (`stance` and `stanceWhy` on each node) agree:
 
 | | Class | Means |
 |---|---|---|
-| ✋ | `you` | A person owes it something: a go-ahead, an answer, a merge, a review, a partial to accept, a bump, a node of yours. Exactly the cards the needs panel lists. |
+| ✋ | `you` | A person owes it something: an answer, a merge, a review, a partial to accept, a bump, a node of yours. Exactly the cards the needs panel lists. |
 | ⨯ | `broken` | A failed gate, red CI, a conflict, a stalled or orphaned claim, or a node GitHub cannot be read for. |
 | ⏸ | `held` | Held by a control: kept for a cloud agent, waiting on a machine resource, or the machine reserved for an exclusive node. |
 | ⟳ | `moving` | Being worked: a live claim, a running gate, CI running. An agent still on a red PR reads moving. |
 | | `waiting` | Waiting on its dependencies, or ready for an agent to claim. |
 
 **A waiting card names its root blocker.** Rather than "waiting", its detail leads with what it is
-ultimately waiting on, walked upstream across plans: `waits on p0-sdk (✋ your go-ahead)`. The needs
+ultimately waiting on, walked upstream across plans: `waits on p0-sdk (✋ an issue to bind)`. The needs
 panel ranks its items by how many waiting cards each one holds ("unblocks 12").
 
 **The views.** Graph (the default), **Table**, **Activity** and **YAML** share one switcher, and the
-choice rides the URL (`?view=table`). The table lists the same cards as rows, what needs you first,
-and gives and withdraws go-aheads in bulk; see [The table](#the-table).
+choice rides the URL (`?view=table`). The table lists the same cards as rows, what needs you first; see
+[The table](#the-table).
 
 **The board fits the window.** The graph scrolls inside its own frame, sized to the window: when the header
 and the needs panel leave room, the frame ends at the window's bottom edge and both its scrollbars are on
@@ -552,8 +552,8 @@ what that work builds on.
 
 **Bands per repository.** The graph keeps its dependency columns, and stacks each repository's cards
 in a band, upstream repositories first (a repository whose cards others depend on, or whose packages
-others consume, goes higher). Each band's header is that repository's: how many of its cards are done and how many are ready, its CI
-toggle, and **approve all N** for the cards that can take a go-ahead. A band lays out only the
+others consume, goes higher). Each band's header is that repository's: how many of its cards are done and how many are ready, and its CI
+toggle. A band lays out only the
 columns its own cards use, so a wide plan stays narrow. ▼ / ▶ folds a band, and **Expand all** /
 **Collapse all** fold them together.
 
@@ -586,24 +586,18 @@ kept for a cloud agent, and 👤 a person's step.
 The **Table** view lists the same cards as the board, as rows, with the same cues. Its columns are the class
 icon, **Status**, **Node** (its id and title), **Kind**, **Repository**, **Needs** (what a person owes),
 **PR and CI** (each PR's line with its checks, or the card's own CI), **Last activity**, **Agent** (with its
-claim health and a question), **Steps** (a gate's) and **Go-ahead**. Last activity is when the card last moved:
+claim health and a question) and **Steps** (a gate's). Last activity is when the card last moved:
 an observation of it, or its claim's latest activity (a claim, a report, a step, a release), and it says the
 time on hover. Rows come in three groups, and the lens and **✓ Done** filter them exactly as they filter the
 board:
 
-1. **Needs you, then stuck**: first every card a person owes something (a go-ahead, a merge, a partial, a
+1. **Needs you, then stuck**: first every card a person owes something (a merge, a partial, a bind, a
    question for a person), then a failed gate, a stalled claim or a hold.
 2. **Being worked**: claimed, running, or with a PR open.
 3. **Everything else**, in band order, repository by repository, upstream first.
 
 Each group keeps the board's reading order. Clicking a row opens the same node view a card opens, and closing it
 comes back to the table.
-
-Select rows with their boxes to give or withdraw go-aheads in bulk. The bar above the table also selects every
-card **awaiting a go-ahead**, or every card **approved** and not done. A bulk go-ahead names every card it
-covers and asks first, exactly like a band's **approve all**, and it is one request recording one go-ahead per
-card. A selected card that cannot take a go-ahead (not an issue, done, a person's own node, or another plan's
-card) is left out, and the bar says how many.
 
 ### Finding a card
 
@@ -636,8 +630,8 @@ GitHub's rate limit is spent, and with no GitHub token there are no icons. Icons
 A card answers "where does this node stand?" in one line. **Clicking it** (on the plan page or the ready board) zooms
 in: a modal with everything critterstack knows about the node, and the GitHub text it is about, in one place.
 
-- **Header:** id, kind, status, why it is or is not ready (``waiting on `marten-takes-rc1` ``, `ready, awaiting a
-  go-ahead`), and the binding as a link.
+- **Header:** id, kind, status, why it is or is not ready (``waiting on `marten-takes-rc1` ``, `ready, and claude
+  holds it`), and the binding as a link.
 - **The work:** the author's brief, then GitHub's own text, rendered as Markdown: the issue's title, body, labels,
   milestone and most recent comments (collapsed past a few), and for each PR its description, state, review,
   mergeability, diff stat and every check. **A failing check shows its summary, its first annotations and, for a
@@ -656,7 +650,7 @@ in: a modal with everything critterstack knows about the node, and the GitHub te
 - **History:** this node's lines of the Activity, people's notes, a review's findings, a gate's `critterstack gate exec` runs.
 - **Neighbourhood:** what it depends on and what it unblocks, across plans, each a link that zooms to that node, plus
   the repository notes and memories an agent starting it would recall.
-- **Actions:** the card's own buttons, repeated: approve for agents, the merge policy pill,
+- **Actions:** the card's own buttons, repeated: the merge policy pill,
   allow asserted, re-verify, a note, and open in GitHub.
 
 The modal is live: it follows the same pushed status the board does, and reloads its detail when the node changes.
@@ -679,7 +673,6 @@ Each ready node nobody holds also says whether it is free to take, as `launch`:
 | `launch` | Means |
 |---|---|
 | `next` | Nothing holds it: an agent can claim it. |
-| `go-ahead` | An issue node waiting for a person's [go-ahead](/guide/people#the-go-ahead) before an agent may claim it. |
 | `machine-resource` | A [machine resource](#shared-resources) it uses is full; the detail names who holds it. |
 | `exclusive` | The machine is reserved for an [exclusive node](#a-node-that-runs-alone) that is running alone. |
 
@@ -800,7 +793,7 @@ shows it on the node like a closing PR. A linked PR never closes the node; the i
 Some work belongs on the plan because other nodes depend on it, but no agent should do it: a manual
 review, recording a demo. Mark an issue, slice, gate or review node with `assignee: person`, or use
 `kind: person` for a task with no issue behind it. `next_ready_nodes` does not offer it, `claim_node`
-refuses it, and it needs no go-ahead. When it is ready it shows in the top bar as an action for you, with
+refuses it. When it is ready it shows in the top bar as an action for you, with
 how many nodes it unblocks. An `assignee: person` issue is done when its issue closes, or when you press
 **mark done** on the card. A `kind: person` node is done when you press it. Nothing else can be marked
 done: every other node is done by what critterstack observed. An agent cannot take `assignee: person` off a node.
@@ -808,8 +801,8 @@ done: every other node is done by what critterstack observed. An agent cannot ta
 ## Unbound issue nodes
 
 An issue node does not have to be bound to a GitHub issue first. Unbound, it reads `unrealized`, and when
-it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`). It takes its go-ahead
-once it is bound, since the go-ahead covers the issue a person read.
+it is ready it is a **bind** need: file the issue and bind it (`bind_plan_node`). Until it is bound it carries no
+`launch`, so no agent is offered it; once bound, it is free to take like any issue node.
 
 ## Which skills a node's work uses
 
@@ -839,7 +832,7 @@ default branch** need. **add the fix node** (on the card, the needs panel, the z
 relaying it with `propose_base_fix`) adds one fix node per repository and red commit: an unbound issue
 node on manual review, with a brief naming the failing checks and tests, the merge and its PR. Every node
 whose open PR is red only because of the default branch is linked to depend on it, so those cards name
-the fix as what they wait on. It takes a go-ahead like any issue node, and asking again answers the
+the fix as what they wait on. You file and bind its issue like any unbound issue node, and asking again answers the
 existing fix. The need clears when the branch is green or the fix node exists. critterstack never reverts a merge.
 
 A PR whose only failing checks also fail on the red default branch says so on its PR line.
@@ -884,8 +877,8 @@ npm too (`feed: "npmjs.org"`).
 
 `plan_history` returns every change ever made, oldest first, with who made it and what it was:
 `plan_created`, `node_added`, `node_changed`, `node_removed`, `dependency_added`,
-`dependency_removed`, `node_bound`, the plan header changes, and every person's decision (a go-ahead,
-a merge policy, a note). The plan is an event stream, so this is the stream, not a log somebody
+`dependency_removed`, `node_bound`, the plan header changes, and every person's decision (a
+merge policy, a note). The plan is an event stream, so this is the stream, not a log somebody
 remembered to write.
 
 The plan page's **Activity** (`GET /api/plans/{slug}/timeline`) is wider: the plan's stream joined with
@@ -917,6 +910,6 @@ through the MCP tools or `critterstack plan`, and a file reaches the store only 
 - [An agent's first session](/guide/first-agent)
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop a session runs over a plan
 - [Gates](/guide/gates) — running a gate, and what it records
-- [A person's controls](/guide/people) — the go-ahead, notes, reviews, and answering an agent
+- [A person's controls](/guide/people) — the merge policy, notes, reviews, and answering an agent
 - [MCP tool reference](/reference/mcp-tools#plans) — all 29 plan tools
 - [REST API](/reference/rest-api) — the same surface over HTTP, including the agent roster

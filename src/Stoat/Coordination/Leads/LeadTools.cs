@@ -15,7 +15,7 @@ namespace Stoat.Coordination.Leads;
 /// rules live in <see cref="ClaimHandler"/> and <see cref="PlanHandler"/>, so a tool here cannot be the way round them.
 /// </summary>
 /// <remarks>
-/// ⚠️ A lead holds none of a person's checkpoints of its own. It RELAYS a person's: the go-ahead, merge policy,
+/// ⚠️ A lead holds none of a person's checkpoints of its own. It RELAYS a person's: merge policy,
 /// allow-asserted, re-verify and the rest are in <see cref="LeadRelayTools"/>, callable only by the plan's live lead, recorded as
 /// the person's with the lead beside them, and never on a node the lead holds. A question marked for a person and a
 /// purge stay a person's alone.
@@ -32,7 +32,7 @@ public class LeadTools
         "Take the lead of a plan's run, as the agent session supervising it with a person. Workers' ask_person questions " +
         "marked for an agent then come to you first (await_questions): technical questions, a wrong gate step, whether to " +
         "retry. You hold none of a person's checkpoints of your own, and a question marked for a person stays theirs, but you " +
-        "may RELAY a decision the person made in your conversation (approve_for_agents, set_merge_policy, accept_partial and " +
+        "may RELAY a decision the person made in your conversation (set_merge_policy, accept_partial and " +
         "the rest), naming them in relayFor: it is recorded as theirs, with your name beside it. Refused while another " +
         "lead is alive. You are alive while you keep calling (await_questions does): after ten minutes without a call, " +
         "every question goes to the person again and no relay is accepted from you until you call again.")]

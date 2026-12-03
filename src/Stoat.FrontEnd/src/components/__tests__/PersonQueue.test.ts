@@ -8,7 +8,7 @@ vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 /** The ⚑'s list one item at a time, acted on in place, moving on by itself as each clears. */
 function item(key: string, overrides: Partial<NeedsHumanItem> = {}): NeedsHumanItem {
-  return { reason: 'go-ahead', key, title: `Node ${key}`, why: 'ready, waiting for a go-ahead', href: null, to: null, plan: 'p', node: key, color: null, ...overrides }
+  return { reason: 'person', key, title: `Node ${key}`, why: 'ready for you', href: null, to: null, plan: 'p', node: key, color: null, ...overrides }
 }
 
 const posted: string[] = []
@@ -39,24 +39,25 @@ describe('PersonQueue', () => {
     const queue = render([item('a'), item('b'), item('c')], 'b')
     await flushPromises()
 
-    expect(queue.find('[data-testid="queue-header"]').text()).toContain('Go-ahead 2 of 3')
+    expect(queue.find('[data-testid="queue-header"]').text()).toContain('Yours to do 2 of 3')
     expect(queue.find('[data-testid="queue-header"]').text()).toContain('p / b')
   })
 
-  it('approves a go-ahead in place, and moves on by itself once it clears', async () => {
+  it('marks a node of yours done in place, and moves on by itself once it clears', async () => {
     stub()
     localStorage.setItem('stoat.by', 'jeremy')
     const queue = render([item('a'), item('b')])
     await flushPromises()
 
-    await queue.find('[data-testid="queue-approve"]').trigger('click')
+    expect(queue.find('[data-testid="queue-approve"]').exists()).toBe(false)
+    await queue.find('[data-testid="queue-mark-done"]').trigger('click')
     await flushPromises()
-    expect(posted).toEqual(['/api/plans/p/nodes/a/approve'])
+    expect(posted).toEqual(['/api/plans/p/nodes/a/done'])
 
     // The pushed status clears it from the list: the queue goes to the next one without being asked.
     await queue.setProps({ items: [item('b')] })
     await flushPromises()
-    expect(queue.find('[data-testid="queue-header"]').text()).toContain('Go-ahead 1 of 1')
+    expect(queue.find('[data-testid="queue-header"]').text()).toContain('Yours to do 1 of 1')
     expect(queue.find('[data-testid="queue-header"]').text()).toContain('p / b')
     expect(queue.find('[data-testid="queue-cleared"]').text()).toBe('✓ 1 cleared, 1 left')
   })

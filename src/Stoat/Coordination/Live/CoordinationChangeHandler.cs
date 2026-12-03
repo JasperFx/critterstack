@@ -45,8 +45,6 @@ public static class CoordinationEvents
         typeof(DependencyRemoved),
         typeof(NodeBound),
         typeof(PlanArchived),
-        typeof(NodeApprovedForAgents),
-        typeof(NodeApprovalWithdrawn),
         typeof(NodeMarkedDone),
         typeof(NodePartialAccepted),
         typeof(NodePartialAcceptWithdrawn),
@@ -128,7 +126,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<DependencyRemoved> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeBound> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<PlanArchived> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeApprovedForAgents> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Gates.GateRunStarted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Gates.GateRunFinished> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Gates.GateResultAsserted> e, CoordinationChangeSignal signal) => signal.Pulse();
@@ -144,7 +141,6 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<Reviews.ReviewFindingRejected> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Reviews.ReviewSignedOff> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<GateAssertionsWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
-    public static void Handle(IEvent<NodeApprovalWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodeMarkedDone> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAccepted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<NodePartialAcceptWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();

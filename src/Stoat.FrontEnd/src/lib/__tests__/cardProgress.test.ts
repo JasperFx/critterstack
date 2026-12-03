@@ -7,7 +7,7 @@ function node(overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id: 'n', kind: 'issue', title: 'N', status: 'open', ready: false, ref: null, detail: null, observedTitle: null, assignees: null,
     openPrs: null, observedAt: null, dependsOn: [], runId: null, checks: null, claimedBy: null, note: null, claimHealth: null,
-    claimHealthReason: null, claimSession: null, approvedForAgents: null, merge: null, plan: 'p', color: '#000', unblocks: 0, unblocksPlans: [],
+    claimHealthReason: null, claimSession: null, merge: null, plan: 'p', color: '#000', unblocks: 0, unblocksPlans: [],
     ...overrides,
   }
 }

@@ -93,7 +93,7 @@ downloadable, a test run that actually passed. Nobody maintains a status column,
 mark something done that isn't.
 
 Each ready node nobody holds says whether it is free to take, as `launch`: `next`, or what holds it
-(`go-ahead` on an issue a person has not approved yet, `machine-resource`, `exclusive`). Read it before
+(`machine-resource`, `exclusive`). Read it before
 you claim.
 
 ## 5. Claim it, work, report

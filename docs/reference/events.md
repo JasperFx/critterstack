@@ -79,7 +79,7 @@ The needs are the plan's own (what the plan page's needs panel lists, node by no
 
 | `need` | `actor` | Open while |
 |---|---|---|
-| `question`, `go-ahead`, `fix-base`, `merge`, `partial`, `findings`, `person`, `publish`, `bump`, `align`, `bind` | `person` | The node owes a person that action, as the needs panel says. A `merge` carries the PR's `pr` and `url`. |
+| `question`, `fix-base`, `merge`, `partial`, `findings`, `person`, `publish`, `bump`, `align`, `bind` | `person` | The node owes a person that action, as the needs panel says. A `merge` carries the PR's `pr` and `url`. |
 | `claim` | `agent` | The node is ready and free to take: its `launch` is `next`. |
 | `broken` | `any` | The node's stance is `broken` (a stalled or orphaned claim, red CI nobody is on). `detail` says why. |
 

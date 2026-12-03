@@ -30,7 +30,7 @@ use, and it serves Bobcat's run console too, so it is everything `bobcat ui` is 
 |---|---|
 | **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices and reviews. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
 | **Agents** | A roster, and claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; expiry is derived at read time rather than written down. |
-| **People** | What only a person decides — the go-ahead on an issue, the merge policy, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
+| **People** | What only a person decides — the merge policy, accepting partial work, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
 | **Runs** | Every Bobcat run on the machine, live: the run board, a page per run and per specification, and CTRF/JUnit/Cucumber/NDJSON exports (Bobcat's own console, composed in). The evidence a gate or a slice closes on, and what the run MCP tools read. |
 | **The Event Model** | The halves each producer pushes (a running Wolverine application, a Bobcat spec assembly), merged by model name, with a flag on one that looks stale, and the warnings the scaffolding tools leave. A plan's slice card points at it. critterstack's Event Model page draws it. |

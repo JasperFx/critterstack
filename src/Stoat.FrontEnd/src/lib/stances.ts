@@ -19,7 +19,7 @@ interface BlockedNode {
   blockedByTotal?: number | null
 }
 
-/** `waits on p0-sdk (✋ your go-ahead)`, `+ 2 more` when there were others, or null when the card names no root blocker. */
+/** `waits on p0-sdk (✋ an issue to bind)`, `+ 2 more` when there were others, or null when the card names no root blocker. */
 export function blockerLine(node: BlockedNode): string | null {
   const first = node.blockedBy?.[0]
   if (!first) return null

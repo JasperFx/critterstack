@@ -1,15 +1,14 @@
 /**
- * Why a ready node nobody is on is not free to be claimed: `go-ahead` (a person's go-ahead is still owed), `machine-resource`
- * (a resource the whole machine shares is full), `exclusive` (another node keeps the machine) — or `next`, when nothing holds it.
+ * Why a ready node nobody is on is not free to be claimed: `machine-resource` (a resource the whole machine shares is full), `exclusive` (another node keeps the machine) — or `next`, when nothing holds it.
  */
 export interface NodeLaunch {
-  reason: 'go-ahead' | 'machine-resource' | 'exclusive' | 'next' | string
+  reason: 'machine-resource' | 'exclusive' | 'next' | string
   detail: string
 }
 
 /**
  * The badge a ready card shows instead of "ready" when the machine holds it back, or null. Everything else the card already
- * says (its claim, its go-ahead).
+ * says (its claim).
  */
 export function launchHold(node: { ready: boolean; launch?: NodeLaunch | null }): { kind: 'paused' | 'slot'; label: string; title: string } | null {
   const launch = node.launch

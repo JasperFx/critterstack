@@ -94,12 +94,6 @@ public record SetNodeMergePolicy(string Slug, string NodeId, string Merge, strin
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
 
-/// <summary>A person's go-ahead for the agent loop to claim an issue node.</summary>
-public record ApproveNodeForAgents(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
 /// <summary>A person allows a gate to be decided by an agent's asserted result.
 /// A person's (the plan's live lead relays it), or the agent the gate is waiting on could allow itself.</summary>
 public record AllowGateAssertions(string Slug, string NodeId, string By, string? RelayedBy = null)
@@ -135,29 +129,6 @@ public record AcceptStaleGatePass(string Slug, string NodeId, string By, bool Ac
 }
 
 public record WithdrawGateAssertions(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>Take a node's go-ahead back.</summary>
-public record WithdrawNodeApproval(string Slug, string NodeId, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>
-/// A person's go-ahead for several issue nodes at once (a column's "approve all"). One
-/// <see cref="NodeApprovedForAgents"/> per node, all with the same by and at, so withdrawal, the export and
-/// clear-on-change keep working per node. All or nothing on what the plan can know (every node exists and takes a
-/// go-ahead); a node already approved is skipped.
-/// </summary>
-public record ApproveNodesForAgents(string Slug, IReadOnlyList<string> NodeIds, string By, string? RelayedBy = null)
-{
-    public string PlanRecordId => PlanRecord.KeyFor(Slug);
-}
-
-/// <summary>Take several nodes' go-ahead back at once. A node without one is skipped.</summary>
-public record WithdrawNodeApprovals(string Slug, IReadOnlyList<string> NodeIds, string By, string? RelayedBy = null)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 }
@@ -434,13 +405,9 @@ public static class PlanHandler
     }
 
     /// <summary>
-    /// Only issue nodes take a go-ahead: a slice's work is bounded by the specs bound to it, so its
-    /// done is already defined; an issue's is not, which is what the checkpoint is for.
-    /// </summary>
-    /// <summary>
     /// The one thing plan authoring over MCP may not do: move a node TO merge-on-green. That policy lets
     /// a PR be merged with no person looking, so an agent that could set it could skip the review
-    /// its own work waits on, which is the go-ahead's rule again. A node a person already set stays
+    /// its own work waits on. A node a person already set stays
     /// settable as it is (an agent editing its title keeps it), and back to manual review is always
     /// allowed, being the safe direction. Null when nothing is refused.
     /// </summary>
@@ -492,52 +459,6 @@ public static class PlanHandler
 
         if ((node.Merge ?? MergePolicy.ManualReview) == merge) return new PlanCommandResult(plan, [], 0);
         return commit(stream, [new NodeMergePolicyChanged(node.Id, merge, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        ApproveNodeForAgents command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
-        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
-        if (!GoAhead.Takes(node.Kind)) return PlanCommandResult.Refused(GoAhead.Refusal(node));
-
-        if (plan.Approvals.ContainsKey(node.Id)) return new PlanCommandResult(plan, [], 0);
-        return commit(stream, [new NodeApprovedForAgents(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        ApproveNodesForAgents command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (command.NodeIds is not { Count: > 0 }) return PlanCommandResult.Refused("name at least one node to approve");
-
-        var errors = new List<string>();
-        var events = new List<object>();
-        foreach (var id in command.NodeIds.Distinct(StringComparer.Ordinal))
-        {
-            var node = plan.Nodes.FirstOrDefault(x => x.Id == id);
-            if (node is null) errors.Add($"plan '{plan.Slug}' has no node '{id}'");
-            else if (!GoAhead.Takes(node.Kind)) errors.Add(GoAhead.Refusal(node));
-            else if (!plan.Approvals.ContainsKey(id)) events.Add(new NodeApprovedForAgents(id, command.By, now, command.RelayedBy));
-        }
-
-        if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
-        return events.Count == 0 ? new PlanCommandResult(plan, [], 0) : commit(stream, events, plan);
-    }
-
-    public static PlanCommandResult Handle(
-        WithdrawNodeApprovals command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-
-        var events = (command.NodeIds ?? []).Distinct(StringComparer.Ordinal)
-            .Where(plan.Approvals.ContainsKey)
-            .Select(id => (object)new NodeApprovalWithdrawn(id, command.By, now, command.RelayedBy))
-            .ToList();
-
-        return events.Count == 0 ? new PlanCommandResult(plan, [], 0) : commit(stream, events, plan);
     }
 
     public static PlanCommandResult Handle(
@@ -617,15 +538,6 @@ public static class PlanHandler
         return commit(stream, command.Done
             ? [new NodeMarkedDone(node.Id, command.By, now, command.RelayedBy)]
             : [new NodeMarkedDoneWithdrawn(node.Id, command.By, now, command.RelayedBy)], plan);
-    }
-
-    public static PlanCommandResult Handle(
-        WithdrawNodeApproval command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
-    {
-        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
-        if (!plan.Approvals.ContainsKey(command.NodeId)) return new PlanCommandResult(plan, [], 0);
-
-        return commit(stream, [new NodeApprovalWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
     }
 
     /// <summary>Only a test-run gate takes it: it is the one kind whose done can come from a run Stoat
@@ -1019,8 +931,6 @@ public static class PlanHandler
             case PlanArchived x: record.Apply(x); break;
             case PlanLeadTaken x: record.Apply(x); break;
             case PlanLeadCleared x: record.Apply(x); break;
-            case NodeApprovedForAgents x: record.Apply(x); break;
-            case NodeApprovalWithdrawn x: record.Apply(x); break;
             case NodeExpedited x: record.Apply(x); break;
             case PlanAgentCapSet x: record.Apply(x); break;
             case NodeMarkedDone x: record.Apply(x); break;

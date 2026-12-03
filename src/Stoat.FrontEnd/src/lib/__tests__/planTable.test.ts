@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityWords, ciCell, lastActivityAt, needsPerson, stillSelected, tableGroupOf, tableRows, toggled, toggledAll } from '@/lib/planTable'
+import { activityWords, ciCell, lastActivityAt, needsPerson, tableGroupOf, tableRows } from '@/lib/planTable'
 
 type Row = Parameters<typeof tableGroupOf>[0]
 
@@ -12,7 +12,7 @@ describe('the plan as a table', () => {
     expect(tableGroupOf(row({ stance: 'you' }))).toBe('attention')
     expect(tableGroupOf(row({ stance: 'broken' }))).toBe('attention')
     expect(tableGroupOf(row({ stance: 'held' }))).toBe('attention')
-    expect(tableGroupOf(row({ stance: null, needs: ['go-ahead'] }))).toBe('attention')
+    expect(tableGroupOf(row({ stance: null, needs: ['bind'] }))).toBe('attention')
     expect(tableGroupOf(row({ question: { id: 'q' } as never }))).toBe('attention')
   })
 
@@ -62,21 +62,20 @@ describe('the plan as a table', () => {
   it('a question the plan\'s lead has is not a person\'s to answer first', () => {
     expect(needsPerson({ stance: 'broken', needs: [], question: { id: 'q' } as never, questionRoute: 'lead' })).toBe(false)
     expect(needsPerson({ stance: 'broken', needs: [], question: { id: 'q' } as never, questionRoute: 'person' })).toBe(true)
-    expect(needsPerson({ stance: 'waiting', needs: ['go-ahead'], question: null })).toBe(true)
+    expect(needsPerson({ stance: 'waiting', needs: ['bind'], question: null })).toBe(true)
   })
 
   it('a card\'s last activity is the newest moment its status carries, and says so in words', () => {
     const at = lastActivityAt({
       activityAt: '2026-11-30T09:00:00Z',
       observedAt: '2026-11-30T08:00:00Z',
-      approvedForAgents: { by: 'jeremy', at: '2026-11-30T10:00:00Z' },
-      personNote: null,
+      personNote: { nodeId: 'a', text: 'note', links: [], by: 'jeremy', at: '2026-11-30T10:00:00Z' },
       markedDone: null,
       partialAccepted: null,
       partial: null,
     })
     expect(at).toBe('2026-11-30T10:00:00Z')
-    expect(lastActivityAt({ activityAt: null, observedAt: null, approvedForAgents: null, personNote: null, markedDone: null, partialAccepted: null, partial: null })).toBeNull()
+    expect(lastActivityAt({ activityAt: null, observedAt: null, personNote: null, markedDone: null, partialAccepted: null, partial: null })).toBeNull()
 
     const now = Date.parse('2026-11-30T12:00:00Z')
     expect(activityWords(null, now)).toBe('—')
@@ -90,18 +89,5 @@ describe('the plan as a table', () => {
     expect(ciCell({ checks: 'failure', checkCounts: null, prs: null })).toMatchObject({ text: '✕ CI', tone: 'failed' })
     expect(ciCell({ checks: 'success', checkCounts: null, prs: [{ state: 'open' }] as never })).toBeNull()
     expect(ciCell({ checks: null, checkCounts: null, prs: null })).toBeNull()
-  })
-
-  it('selects one row, all in view, or clears when all were selected', () => {
-    expect([...toggled(new Set(['a']), 'b')]).toEqual(['a', 'b'])
-    expect([...toggled(new Set(['a']), 'a')]).toEqual([])
-    expect([...toggledAll(new Set(['a']), ['a', 'b'])]).toEqual(['a', 'b'])
-    expect([...toggledAll(new Set(['a', 'b']), ['a', 'b'])]).toEqual([])
-  })
-
-  it('a bulk action never reaches a row that left the table', () => {
-    expect([...stillSelected(new Set(['a', 'gone']), ['a', 'b'])]).toEqual(['a'])
-    const same = new Set(['a'])
-    expect(stillSelected(same, ['a'])).toBe(same)
   })
 })

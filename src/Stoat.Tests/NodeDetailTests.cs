@@ -173,19 +173,16 @@ public class NodeDetailTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("done", true, null, null, "done")]
-    [InlineData("missing", false, null, null, "missing: its reference points at nothing, so the plan needs fixing")]
-    [InlineData("running", false, null, null, "running now")]
-    [InlineData("open", true, null, null, "ready, awaiting a go-ahead")]
-    [InlineData("open", true, "jeremy", null, "ready")]
-    [InlineData("claimed", true, "jeremy", "claude", "ready, and claude holds it")]
-    public void readiness_says_why_in_the_derivations_order(string status, bool ready, string? approvedBy, string? claimedBy, string expected)
+    [InlineData("done", true, null, "done")]
+    [InlineData("missing", false, null, "missing: its reference points at nothing, so the plan needs fixing")]
+    [InlineData("running", false, null, "running now")]
+    [InlineData("open", true, null, "ready")]
+    [InlineData("claimed", true, "claude", "ready, and claude holds it")]
+    public void readiness_says_why_in_the_derivations_order(string status, bool ready, string? claimedBy, string expected)
     {
         var view = new NodeStatusView("fix", "issue", "Fix", status, ready, "JasperFx/wolverine#1", null, null, null, null, null, [])
         {
             Plan = "outbox",
-            ApprovedForAgents = approvedBy is null ? null : new AgentApproval(approvedBy, DateTimeOffset.UtcNow),
-            Approvable = approvedBy is null,
             ClaimedBy = claimedBy,
         };
 

@@ -100,11 +100,6 @@ public record PlanDocument
     /// </summary>
     public required IReadOnlyList<PlanNode> InDependencyOrder { get; init; }
 
-    /// <summary>
-    /// The nodes a person has approved for the agent loop, by id. Not part of the
-    /// document's YAML — neither the parser nor the exporter knows it — because it is a decision
-    /// about the work rather than its structure. Empty for a document that was only parsed.
-    /// </summary>
     /// <summary>People's notes on the plan and its nodes, oldest first. A person's word, never part of an
     /// export and never read by the status derivation except to show it.</summary>
     public IReadOnlyList<Plans.PlanNote> Notes { get; init; } = [];
@@ -124,9 +119,6 @@ public record PlanDocument
 
     /// <summary>Gates a person allowed asserted results on. Never part of an export.</summary>
     public IReadOnlyDictionary<string, Plans.AgentApproval> AssertionsAllowed { get; init; } =
-        new Dictionary<string, Plans.AgentApproval>();
-
-    public IReadOnlyDictionary<string, Plans.AgentApproval> AgentApprovals { get; init; } =
         new Dictionary<string, Plans.AgentApproval>();
 
     /// <summary>Partial work a person accepted as enough, by node id. Never part of an export.</summary>
@@ -314,7 +306,7 @@ public record PlanNode
     /// The plan author's instructions for this node, markdown, on any kind: what a session that takes the
     /// node reads with <c>get_node</c>. A gate or a slice had no place for them, so authors filed
     /// GitHub issues only to hold a brief. It never changes derived status, and changing it is a
-    /// <c>NodeChanged</c> like any other field: it clears the go-ahead, because a new brief is new work.
+    /// <c>NodeChanged</c> like any other field: it clears the asserted grant, because a new brief is new work.
     /// </summary>
     public string? Brief { get; init; }
 
@@ -340,7 +332,7 @@ public record PlanNode
     /// can ask for a bigger one. Only on the kinds an agent works.</summary>
     public string? Model { get; init; }
 
-    /// <summary><c>person</c> keeps a node for a person: no agent claims it, and it needs no go-ahead. See <see cref="Plans.PersonNode"/>.</summary>
+    /// <summary><c>person</c> keeps a node for a person: no agent claims it. See <see cref="Plans.PersonNode"/>.</summary>
     public string? Assignee { get; init; }
 
     /// <summary><see cref="ExclusiveScope.Machine"/> when the node must be the only work on the machine while it runs: its

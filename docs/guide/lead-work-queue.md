@@ -83,24 +83,12 @@ the session it observes on the machine, never from what the lead says.
 `moving`, `waiting`) with `stanceWhy`, a waiting node's root `blockedBy`, its `needs` from a person, a
 `mergeOrder` for a PR waiting on a merge, and the plan's grouped `needs` with its stalled flag.
 `next_ready_nodes` is the queue itself, sorted by how much each node unblocks, and each entry carries its
-`launch`: `next` when nothing holds it, or what does (`go-ahead`, `machine-resource`, `exclusive`).
+`launch`: `next` when nothing holds it, or what does (`machine-resource`, `exclusive`).
 `get_node` is one node in full: why it is or is not ready, its brief, the skills its work uses, its claim
 and questions, people's notes, and the memories and repository notes that apply. Read those before claiming.
 
-### Get the go-ahead before claiming
-
-An issue node waits for a person's go-ahead before an agent may claim it: its `launch` reads `go-ahead`.
-`claim_node` does not check it, so a session reads `launch` and asks. When you say yes, the lead records it
-as yours **before** it claims the node:
-
-```
-approve_for_agents(plan: "net11-train", nodes: ["wolverine-tfm"], agent: "net11-lead",
-                   session: "<its session id>", relayFor: "Jeremy D. Miller")
-```
-
-Order matters, because a lead cannot relay a decision on a node it holds a claim on (see
-[Guardrails](#guardrails)). A node of yours (`kind: person`, `assignee: person`) is never claimable; the lead
-reminds you of it instead.
+A node of yours (`kind: person`, `assignee: person`) is never claimable; the lead reminds you of it instead. What an
+agent takes next is between you and the lead: critterstack holds no node back for a person's permission.
 
 ### Claim, work, report, release
 
@@ -170,12 +158,11 @@ on the plan or a node go through the lead with `add_person_note`, recorded as yo
 
 Every control on the plan page that is a person's has an MCP twin that only the plan's live lead may call. The
 lead uses one when you have said the decision in the conversation, names you in `relayFor`, and critterstack records
-it as yours with the lead beside it: the Activity reads "approved for agents, relayed by net11-lead · Jeremy D.
-Miller".
+it as yours with the lead beside it: the Activity reads "merge policy now merge-on-green, relayed by net11-lead ·
+Jeremy D. Miller".
 
 | You say | The lead relays |
 |---|---|
-| "Go ahead on wolverine-tfm" | `approve_for_agents` |
 | "That one may merge on green" / "back to review" | `set_merge_policy` |
 | "That partial is enough" / "send it back" | `accept_partial` |
 | "I did the demo" (a node of yours) | `mark_person_node_done` |
@@ -188,7 +175,7 @@ Miller".
 | "CI is off for marten today" | `set_repository_ci` |
 | "CommitGate stands in for CI there" | `set_gate_stand_in` |
 
-Those twelve are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
+Those eleven are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
 
 ### Guardrails
 
@@ -199,9 +186,8 @@ Each of these is refused, with a test named for it:
   machine, the cloud) is alive only within ten minutes of its last call, so one that has been waiting on something
   else for longer has its relay refused. **Take or renew the lead with `lead_plan` right before relaying**, and relay
   in the same burst: from the lead's own session it records nothing and counts as a call.
-- **Never on a node the lead holds.** A lead holding a claim on a node cannot approve, merge-on-green or accept
-  it: a worker still cannot approve its own work, even when it is the lead. Get the go-ahead
-  first, or release the node before relaying.
+- **Never on a node the lead holds.** A lead holding a claim on a node cannot merge-on-green or accept it: a
+  worker still cannot decide for its own work, even when it is the lead. Release the node before relaying.
 - **`relayFor` must name a person**, and not the lead itself.
 - **Only for repositories the plan works in**, for a repository's controls.
 - **Still a person's alone**, with no MCP twin at all: clearing the lead, purging a plan, and answering a

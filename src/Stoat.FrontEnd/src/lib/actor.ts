@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 /**
- * Who this browser's person is, for every write that records it: a go-ahead, an answer, a note, a memory revision.
+ * Who this browser's person is, for every write that records it: a merge policy, an answer, a note, a memory revision.
  * critterstack has no sign-in, so this is the name the topbar's "You" field gave, kept in this browser only. Before the
  * walkthrough of 2026-10-27 it was set only on the memories screen ("Editing as"), so most people never set it and
  * every control was recorded as `stoat-ui` (now `critterstack-ui`). The storage keys keep their earlier names, so a

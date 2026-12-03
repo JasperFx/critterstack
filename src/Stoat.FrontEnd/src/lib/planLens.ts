@@ -15,7 +15,7 @@ export interface LensOption {
 
 export const LENSES: LensOption[] = [
   { key: 'all', label: 'All', title: 'Every card at full strength' },
-  { key: 'you', label: '✋ You', title: 'What a person does to keep the plan going: go-aheads, questions, reviews, partials, bumps' },
+  { key: 'you', label: '✋ You', title: 'What a person does to keep the plan going: questions, reviews, partials, bumps, binds' },
   { key: 'stuck', label: '⨯ Stuck', title: 'Broken (a failed gate, red CI, a conflict, a give-up) or held by a control (the machine reserved, a shared resource full)' },
   { key: 'moving', label: '⟳ Moving', title: 'Being worked: a live claim, a running gate, CI running' },
 ]

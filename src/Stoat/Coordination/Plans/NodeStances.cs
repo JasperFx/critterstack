@@ -29,7 +29,7 @@ public static class Stances
 /// or has every one of its own dependencies done.
 /// </summary>
 /// <param name="Id">The node as the waiting card's plan spells a reference to it: a bare id at home, <c>plan/node</c> across plans.</param>
-/// <param name="Why">A few words a card can put in brackets: "your go-ahead", "CI failing", "machine reserved".</param>
+/// <param name="Why">A few words a card can put in brackets: "your merge", "CI failing", "machine reserved".</param>
 /// <param name="Holds">How many not-done nodes, across every plan, wait on it.</param>
 public record NodeBlocker(string Id, string Plan, string Stance, string Why, int Holds);
 
@@ -84,7 +84,6 @@ public static class NodeStances
     private static string youWhy(string need) => need switch
     {
         NodeNeeds.Question => "your answer",
-        NodeNeeds.GoAhead => "your go-ahead",
         NodeNeeds.FixBase => "its merge turned the base red",
         NodeNeeds.Merge => "your merge",
         NodeNeeds.Partial => "your call on partial work",

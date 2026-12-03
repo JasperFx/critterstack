@@ -39,7 +39,6 @@ public class NodeStanceTests
     [Fact]
     public void a_person_owes_it_reads_you()
     {
-        stanceOf(node("go") with { Launch = new NodeLaunch(LaunchReasons.GoAhead, "") })!.Value.ShouldBe((Stances.You, "your go-ahead"));
         stanceOf(node("asked") with { Question = new ClaimQuestion("q1", "Which?", [], "claude", null, Now), QuestionRoute = QuestionRoutes.Person })!.Value.Stance
             .ShouldBe(Stances.You);
         stanceOf(node("review") with { Prs = [pr()] })!.Value.ShouldBe((Stances.You, "your merge"));
@@ -180,7 +179,6 @@ public class NodeStanceTests
                   - id: sdk
                     kind: issue
                     repo: JasperFx/jasperfx
-                    issue: 1
                   - id: tooling
                     kind: issue
                     repo: JasperFx/marten
@@ -206,13 +204,13 @@ public class NodeStanceTests
         var all = PlanStatus.ForAll(registry, ObservationStores.Empty());
         var net11 = all["net11"].Nodes.ToDictionary(x => x.Id);
 
-        // sdk needs a go-ahead; tooling and the gate wait behind it, two and three steps down.
+        // sdk's issue is not bound yet; tooling and the gate wait behind it, two and three steps down.
         net11["sdk"].Stance.ShouldBe(Stances.You);
         net11["sdk"].Holds.ShouldBe(3);
 
         var gate = net11["gate"];
         gate.Stance.ShouldBe(Stances.Waiting);
-        gate.BlockedBy!.Single().ShouldBe(new NodeBlocker("sdk", "net11", Stances.You, "your go-ahead", 3));
+        gate.BlockedBy!.Single().ShouldBe(new NodeBlocker("sdk", "net11", Stances.You, "an issue to bind", 3));
 
         // Across plans: the other plan's card names the root blocker as it would write a reference to it.
         var ship = all["release"].Nodes.Single();
@@ -253,7 +251,7 @@ public class NodeStanceTests
         var deps = new Dictionary<string, string[]>();
         for (var i = 1; i <= 7; i++)
         {
-            views[$"p/up-{i}"] = node($"up-{i}") with { Plan = "p", Launch = new NodeLaunch(LaunchReasons.GoAhead, ""), Needs = [NodeNeeds.GoAhead] };
+            views[$"p/up-{i}"] = node($"up-{i}", "unrealized") with { Plan = "p", Needs = [NodeNeeds.Bind] };
             deps[$"p/up-{i}"] = [];
         }
 
@@ -291,11 +289,9 @@ public class NodeStanceTests
               - id: small
                 kind: issue
                 repo: JasperFx/stoat
-                issue: 1
               - id: big
                 kind: issue
                 repo: JasperFx/stoat
-                issue: 2
               - id: one
                 kind: test-run-gate
                 title: one
@@ -306,7 +302,7 @@ public class NodeStanceTests
                 depends_on: [one]
             """)]), ObservationStores.Empty())["net11"];
 
-        var goAheads = status.Needs!.Actions.Single(x => x.Kind == NodeNeeds.GoAhead).Items;
-        goAheads.Select(x => (x.Node, x.Holds)).ShouldBe([("big", (int?)2), ("small", null)]);
+        var binds = status.Needs!.Actions.Single(x => x.Kind == NodeNeeds.Bind).Items;
+        binds.Select(x => (x.Node, x.Holds)).ShouldBe([("big", (int?)2), ("small", null)]);
     }
 }

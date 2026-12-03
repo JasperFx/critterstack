@@ -22,7 +22,7 @@ function node(id: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
     id, kind: 'issue', title: `Title of ${id}`, status: 'open', ready: false, ref: null, detail: null, observedTitle: null,
     assignees: null, openPrs: null, observedAt: '2026-11-12T09:00:00Z', dependsOn: [], runId: null, checks: null,
-    claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null, approvedForAgents: null,
+    claimedBy: null, note: null, claimHealth: null, claimHealthReason: null, claimSession: null,
     merge: null, plan: 'train', color: '#0ea5e9', unblocks: 0, unblocksPlans: [],
     ...overrides,
   }
@@ -41,7 +41,7 @@ const NODES: NodeStatus[] = [
   node('pr-issue', {
     status: 'pr-open', ref: 'JasperFx/marten#3400', openPrs: [3401], checks: 'failure',
     checkCounts: { running: 1, passed: 3, failed: 1, total: 5 }, prs: [pr(3401)], merge: 'manual-review',
-    claimedBy: 'claude', claimSession: 'sess-held', approvedForAgents: { by: 'jeremy', at: '2026-11-12T08:00:00Z' },
+    claimedBy: 'claude', claimSession: 'sess-held',
     localGates: [{ name: 'CommitGate', command: './build.sh CommitGate', role: 'commit', primary: false, standsIn: false, state: 'passed', rerun: 'critterstack gate run train/pr-issue', commit: 'abc1234', sentence: 'CommitGate passed on abc1234' }],
     mergeOrder: { rank: 2, after: [{ node: 'pr-first', pr: 3399, url: 'https://github.com/JasperFx/marten/pull/3399' }], words: 'after #3399 (pr-first): this depends on it' },
     stance: 'moving', stanceWhy: 'an agent is on it',

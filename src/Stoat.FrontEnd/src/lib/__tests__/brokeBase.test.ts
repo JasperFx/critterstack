@@ -27,7 +27,7 @@ describe('brokeBaseLine', () => {
     expect(offersBaseFix({ brokeBase: broke })).toBe(true)
     expect(offersBaseFix({ brokeBase: { ...broke, fixNode: 'bobcat-net11/bobcat-core-tfm-fix-main' } })).toBe(false)
     expect(offersBaseFix({})).toBe(false)
-    expect(baseFixTitle({ brokeBase: broke })).toContain('waits for your go-ahead')
+    expect(baseFixTitle({ brokeBase: broke })).toContain('You file and bind its issue')
   })
 
   it('adds the fix as the person and says what the server answered', async () => {

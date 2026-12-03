@@ -14,13 +14,12 @@ import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
  *   someone answers;
  * - an agent parked in ask_person on a question for a person;
  * - a claim is stalled: the agent is alive and idle while holding a node, the wait-trap;
- * - a ready node waits for a person's go-ahead before an agent may take it (the server's `go-ahead` need);
  * - a PR is open under manual review, or a review's or a red gate's findings wait to be decided:
  *   the review is the human's ready work. A merge-on-green PR is not here;
  * - a node a person does, once it is ready: no agent will ever take it;
  * - partial work to accept or send back.
  */
-export type NeedsHumanReason = 'prompt' | 'question' | 'stalled' | 'go-ahead' | 'review' | 'person' | 'partial'
+export type NeedsHumanReason = 'prompt' | 'question' | 'stalled' | 'review' | 'person' | 'partial'
 
 export interface NeedsHumanItem {
   reason: NeedsHumanReason
@@ -54,10 +53,9 @@ const ORDER: Record<NeedsHumanReason, number> = {
   prompt: 0,
   question: 1,
   stalled: 2,
-  'go-ahead': 3,
-  review: 4,
-  person: 5,
-  partial: 6,
+  review: 3,
+  person: 4,
+  partial: 5,
 }
 
 export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: RosterSession[]): NeedsHumanItem[] {
@@ -81,19 +79,6 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
   for (const status of Object.values(statuses)) {
     for (const node of status.nodes) {
       if (node.claimHealth === 'stalled') items.push(stalled(status, node))
-      if (node.needs?.includes('go-ahead')) {
-        items.push({
-          reason: 'go-ahead',
-          key: `go-ahead/${status.slug}/${node.id}`,
-          title: shownTitle(node),
-          why: node.launch?.reason === 'go-ahead' ? node.launch.detail : 'waiting for a go-ahead',
-          href: null,
-          to: { name: 'plan', params: { slug: status.slug } },
-          plan: status.slug,
-          node: node.id,
-          color: status.color,
-        })
-      }
       if (node.status === 'partial') {
         items.push({
           reason: 'partial',

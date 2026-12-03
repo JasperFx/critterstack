@@ -226,7 +226,6 @@ public static class SupervisorFacts
     /// <summary>What a person owes, in a few words, for a need with nothing more particular to say.</summary>
     public static IReadOnlyDictionary<string, string> NeedWords { get; } = new Dictionary<string, string>
     {
-        [NodeNeeds.GoAhead] = "give a go-ahead",
         [NodeNeeds.Partial] = "accept or send back partial work",
         [NodeNeeds.Findings] = "decide findings",
         [NodeNeeds.Person] = "a person's step is ready",

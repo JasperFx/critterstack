@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import RepoIcon from '@/components/RepoIcon.vue'
-import { bandApproveLabel, bandName } from '@/lib/planBands'
-import type { CardApprovals } from '@/lib/columnApproval'
+import { bandName } from '@/lib/planBands'
 import type { CiOff } from '@/lib/ciMode'
 
 /**
  * One repository's band on the plan board: everything about that repository in one line over its cards. How much of
- * it is done and ready, CI on or off (#224), and "approve all N in {repo}", which is per band because a column mixes repositories.
+ * it is done and ready, and CI on or off (#224).
  */
 defineProps<{
   plan: string
@@ -14,7 +13,6 @@ defineProps<{
   done: number
   total: number
   ready: number
-  approvals: CardApprovals
   /** Whether CI means anything here: the band has an issue or pr card. Without one there is no toggle. */
   ciApplies: boolean
   /** Set while the repository's CI is off on purpose, as the band's own cards carry it. */
@@ -26,8 +24,6 @@ defineProps<{
 }>()
 const emit = defineEmits<{
   ci: [repository: string, off: boolean]
-  approve: [ids: string[]]
-  withdraw: [ids: string[]]
 }>()
 </script>
 
@@ -55,24 +51,8 @@ const emit = defineEmits<{
     >{{ ciOff ? '◯ CI off' : '● CI on' }}</button>
 
     <span v-if="!borrowedOnly" class="bm-band-ready" data-test="band-ready">
-      {{ ready }} ready<template v-if="approvals.approvable.length"> · {{ approvals.approvable.length }} need a go-ahead</template>
+      {{ ready }} ready
     </span>
-    <button
-      v-if="approvals.approvable.length > 0"
-      type="button"
-      class="bm-press bm-band-approve"
-      data-test="band-approve"
-      :title="`Give agents the go-ahead on ${approvals.approvable.join(', ')}`"
-      @click="emit('approve', approvals.approvable)"
-    >{{ bandApproveLabel(approvals.approvable.length, repository) }}</button>
-    <button
-      v-if="approvals.approved.length > 0"
-      type="button"
-      class="bm-press bm-band-withdraw"
-      data-test="band-withdraw"
-      :title="`Take the go-ahead back from ${approvals.approved.join(', ')}`"
-      @click="emit('withdraw', approvals.approved)"
-    >withdraw all {{ approvals.approved.length }}</button>
   </div>
 </template>
 

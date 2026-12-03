@@ -11,7 +11,7 @@ namespace Stoat.Coordination.Leads;
 /// talking to. The decision is recorded as the person's (<c>By</c>) with the lead beside it (<see cref="IRelayedDecision.RelayedBy"/>).
 /// </summary>
 /// <remarks>
-/// ⚠️ A lead never decides a checkpoint on a node it holds itself: a worker still cannot approve or merge its own node, and a lead
+/// ⚠️ A lead never decides a checkpoint on a node it holds itself: a worker still cannot merge or accept its own node, and a lead
 /// holding a claim is that node's worker (<c>a_lead_never_relays_a_decision_on_a_node_it_holds_itself</c>).
 /// </remarks>
 public static class LeadRelay

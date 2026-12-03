@@ -14,8 +14,8 @@ import { useRunsStore } from '@/stores/runs-store'
 const PlanView = Object.values(import.meta.glob<Component>('../PlanView.vue', { eager: true, import: 'default' }))[0]!
 
 /**
- * The plan page: the DAG of one plan, the cards a person reads it by, the go-ahead a person gives
- * the agent loop, and the plan as a document. The wire is stubbed per URL with
+ * The plan page: the DAG of one plan, the cards a person reads it by, the decisions a person makes on
+ * it, and the plan as a document. The wire is stubbed per URL with
  * the shapes PlanStatus.cs serves; what is pinned is what the page does with them.
  */
 enableAutoUnmount(afterEach)
@@ -43,7 +43,7 @@ function node(id: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
     claimHealth: null,
     claimHealthReason: null,
     claimSession: null,
-    approvedForAgents: null,
+   
     merge: null,
     plan: 'train',
     color: '#0ea5e9',
@@ -322,13 +322,13 @@ describe('PlanView', () => {
           ...trainStatus().nodes,
           node('wv-gate', {
             kind: 'test-run-gate', status: 'waiting', ready: false, detail: 'no run observed', stance: 'waiting',
-            blockedBy: [{ id: 'p0-sdk', plan: 'train', stance: 'you', why: 'your go-ahead', holds: 142 }], blockedByTotal: 3,
+            blockedBy: [{ id: 'p0-sdk', plan: 'train', stance: 'you', why: 'an issue to bind', holds: 142 }], blockedByTotal: 3,
           }),
         ],
       })
       const page = await render()
 
-      expect(card(page, 'Title of wv-gate').find('.bm-node-detail').text()).toBe('waits on p0-sdk (✋ your go-ahead) + 2 more — no run observed')
+      expect(card(page, 'Title of wv-gate').find('.bm-node-detail').text()).toBe('waits on p0-sdk (✋ an issue to bind) + 2 more — no run observed')
     })
 
     it('reads a failed gate an agent is still on as failing, and says why it failed', async () => {
@@ -724,20 +724,12 @@ describe('PlanView', () => {
     })
   })
 
-  describe('the go-ahead for agents', () => {
-    it('offers it on an open issue of this plan only — not a done one, a borrowed one, or another kind', async () => {
-      status = trainStatus({
-        borrowed: [node('upstream-issue', { plan: 'jasperfx', color: '#f97316', ref: 'JasperFx/jasperfx#12' })],
-        nodes: [...trainStatus().nodes, node('needs-upstream', { dependsOn: ['jasperfx/upstream-issue'] })],
-      })
+  describe('a card\'s merge policy', () => {
+    it('offers no go-ahead on any card: critterstack holds no work back for a person\'s permission (critterstack#41)', async () => {
       const page = await render()
 
-      expect(card(page, 'Title of docs').find('.bm-node-approve').text()).toBe('approve for agents')
-      expect(card(page, 'Title of needs-upstream').find('.bm-node-approve').exists()).toBe(true)
-      expect(card(page, 'Title of fix-codegen').find('.bm-node-approve').exists()).toBe(false)
-      expect(card(page, 'Title of upstream-issue').find('.bm-node-approve').exists()).toBe(false)
-      // A gate takes no go-ahead; its one person's control is "allow asserted".
-      expect(card(page, 'Title of gate').text()).not.toContain('approve for agents')
+      expect(page.text()).not.toContain('approve for agents')
+      expect(page.find('[data-test="band-approve"]').exists()).toBe(false)
     })
 
     it('pills an issue’s merge policy, review by default, and asks before turning review off', async () => {
@@ -824,150 +816,6 @@ describe('PlanView', () => {
 
       expect(requestsTo('/merge')).toEqual([])
     })
-
-    it('approves with a POST that says who, then refetches the status', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      const page = await render()
-      requests = []
-
-      await card(page, 'Title of docs').find('.bm-node-approve').trigger('click')
-      await flushPromises()
-
-      const [approve] = requestsTo('/approve')
-      expect(approve).toEqual({ url: '/api/plans/train/nodes/docs/approve', method: 'POST', body: { by: 'jeremy' } })
-      expect(requestsTo('/api/plans/train/status')).toHaveLength(1)
-    })
-
-    it('shows an approved issue as approved, by whom, and withdraws it with a DELETE after a confirm', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, approvedForAgents: { by: 'pat', at: '2026-10-13T11:00:00Z' } } : n)),
-      })
-      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const page = await render()
-
-      const button = card(page, 'Title of docs').find('.bm-node-approve')
-      expect(button.classes()).toContain('is-approved')
-      expect(button.text()).toBe('✓ agents')
-      expect(button.attributes('title')).toContain('approved for agents by pat')
-
-      await button.trigger('click')
-      await flushPromises()
-
-      expect(confirm.mock.calls[0][0]).toContain("stops offering 'docs'")
-      expect(confirm.mock.calls[0][2]).toMatchObject({ autofocus: false })
-      const [withdraw] = requestsTo('/approve')
-      expect(withdraw.method).toBe('DELETE')
-      expect(withdraw.url).toBe('/api/plans/train/nodes/docs/approve?by=jeremy')
-    })
-
-    it('withdraws nothing when the confirm is dismissed', async () => {
-      status = trainStatus({
-        nodes: trainStatus().nodes.map((n) => (n.id === 'docs' ? { ...n, approvedForAgents: { by: 'pat', at: '2026-10-13T11:00:00Z' } } : n)),
-      })
-      vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
-      const page = await render()
-
-      await card(page, 'Title of docs').find('.bm-node-approve').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/approve')).toHaveLength(0)
-    })
-
-    it('says why the server refused a go-ahead', async () => {
-      approveCode = 400
-      approveBody = { errors: ['Node docs is not an issue node.'] }
-      const error = vi.spyOn(ElMessage, 'error').mockImplementation(() => ({ close: () => {} }) as never)
-      const page = await render()
-
-      await card(page, 'Title of docs').find('.bm-node-approve').trigger('click')
-      await flushPromises()
-
-      expect(error).toHaveBeenCalledWith('Node docs is not an issue node.')
-    })
-  })
-
-  describe('a band\'s go-ahead', () => {
-    function columnStatus(): PlanStatus {
-      return trainStatus({
-        nodes: [
-          node('results-json', { ref: 'JasperFx/bobcat#571', approvable: true }),
-          node('cell-converters', { ref: 'JasperFx/bobcat#572', approvable: true }),
-          node('step-logs', { ref: 'JasperFx/bobcat#573', approvedForAgents: { by: 'pat', at: '2026-10-16T10:00:00Z' } }),
-          node('unbound', { status: 'unrealized' }),
-          node('later', { dependsOn: ['results-json'], approvable: false }),
-        ],
-        borrowed: [],
-      })
-    }
-
-    it('offers approve all on a band with approvable cards, every column of it, and nothing on a band with none', async () => {
-      status = columnStatus()
-      status.nodes.push(node('elsewhere', { repository: 'JasperFx/marten' }))
-      const page = await render()
-
-      const heads = page.findAll('[data-test="band-head"]')
-      expect(heads.map((h) => h.attributes('data-repository'))).toEqual(['JasperFx/marten', ''])
-      expect(heads[0]!.find('[data-test="band-approve"]').exists()).toBe(false)
-      expect(heads[1]!.get('[data-test="band-approve"]').text()).toBe('approve all 2 in plan-level')
-      expect(heads[1]!.get('[data-test="band-withdraw"]').text()).toBe('withdraw all 1')
-      expect(heads[1]!.get('[data-test="band-ready"]').text()).toContain('2 need a go-ahead')
-    })
-
-    it('confirms naming every card, then approves them in one request', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = columnStatus()
-      approveBody = { approved: ['results-json', 'cell-converters'], skipped: [] }
-      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const page = await render()
-
-      await page.find('[data-test="band-approve"]').trigger('click')
-      await flushPromises()
-
-      expect(confirm.mock.calls[0][0]).toBe('Approve 2 cards for agents: results-json, cell-converters?')
-      expect(requestsTo('/approve')).toEqual([
-        { url: '/api/plans/train/approve', method: 'POST', body: { nodes: ['results-json', 'cell-converters'], by: 'jeremy' } },
-      ])
-    })
-
-    it('approves nothing when the confirm is dismissed', async () => {
-      status = columnStatus()
-      vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel')
-      const page = await render()
-
-      await page.find('[data-test="band-approve"]').trigger('click')
-      await flushPromises()
-
-      expect(requestsTo('/approve')).toHaveLength(0)
-    })
-
-    it('says which cards the server left alone', async () => {
-      status = columnStatus()
-      approveBody = { approved: ['results-json'], skipped: [{ node: 'cell-converters', reason: 'already done' }] }
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const warning = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({ close: () => {} }) as never)
-      const page = await render()
-
-      await page.find('[data-test="band-approve"]').trigger('click')
-      await flushPromises()
-
-      expect(warning).toHaveBeenCalledWith('Not approved: cell-converters (already done)')
-    })
-
-    it('withdraws the band\'s go-aheads in one DELETE after a confirm', async () => {
-      localStorage.setItem('stoat.by', 'jeremy')
-      status = columnStatus()
-      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      const page = await render()
-
-      await page.find('[data-test="band-withdraw"]').trigger('click')
-      await flushPromises()
-
-      expect(confirm.mock.calls[0][0]).toContain('step-logs')
-      const [withdraw] = requestsTo('/approve')
-      expect(withdraw.method).toBe('DELETE')
-      expect(withdraw.url).toBe('/api/plans/train/approve?node=step-logs&by=jeremy')
-    })
   })
 
   describe('what a card is marked with', () => {
@@ -1052,7 +900,7 @@ describe('PlanView', () => {
 
     it('says how many cards a need unblocks', async () => {
       status = trainStatus({
-        needs: { ...needs, actions: [{ kind: 'go-ahead', title: 'Give a go-ahead', count: 1, items: [{ label: 'Install the SDK', node: 'bump-marten', holds: 142 }] }] },
+        needs: { ...needs, actions: [{ kind: 'bind', title: 'Bind an issue', count: 1, items: [{ label: 'Install the SDK', node: 'bump-marten', holds: 142 }] }] },
       })
       const page = await render()
 
@@ -1430,7 +1278,7 @@ describe('PlanView', () => {
       repositoryOrder: order,
       needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [] },
       nodes: [
-        node('marten-take', { repository: 'JasperFx/marten', stance: 'you', stanceWhy: 'your go-ahead' }),
+        node('marten-take', { repository: 'JasperFx/marten', stance: 'you', stanceWhy: 'an issue to bind' }),
         node('polecat-take', { repository: 'JasperFx/polecat', stance: 'waiting', stanceWhy: 'waiting on its dependencies' }),
       ],
       ready: [],
@@ -1632,7 +1480,7 @@ describe('PlanView', () => {
           stalled: true,
           headline: 'Nothing is running. To continue:',
           actions: [{
-            kind: 'go-ahead', title: 'Give a go-ahead', count: 2, items: [
+            kind: 'bind', title: 'Bind an issue', count: 2, items: [
               { label: 'Pack --version/--feed', node: 'docs', repository: 'JasperFx/weasel' },
               { label: 'Install the SDK', node: 'fix-codegen', repository: null },
             ],
@@ -1666,12 +1514,12 @@ describe('PlanView', () => {
   })
 
   describe('the lens', () => {
-    /** A stalled train: docs needs a go-ahead, bump-marten broke, and the gate waits on bump-marten. */
+    /** A stalled train: docs needs a bind, bump-marten broke, and the gate waits on bump-marten. */
     function stalledStatus(overrides: Partial<PlanStatus> = {}): PlanStatus {
       return trainStatus({
         needs: { stalled: true, headline: 'Nothing is running. To continue:', actions: [] },
         nodes: trainStatus().nodes.map((n) => {
-          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', stanceWhy: 'your go-ahead' }
+          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', stanceWhy: 'an issue to bind' }
           if (n.id === 'bump-marten') return { ...n, stance: 'broken', stanceWhy: 'its agent stalled' }
           if (n.id === 'gate') {
             return {
@@ -1799,8 +1647,8 @@ describe('PlanView', () => {
     function tableStatus(): PlanStatus {
       return trainStatus({
         nodes: trainStatus().nodes.map((n) => {
-          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', approvable: true, needs: ['go-ahead'] }
-          if (n.id === 'bump-marten') return { ...n, stance: 'broken', approvedForAgents: { by: 'jeremy', at: '2026-10-14T09:00:00Z' } }
+          if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you', needs: ['bind'] }
+          if (n.id === 'bump-marten') return { ...n, stance: 'broken' }
           if (n.id === 'gate') return { ...n, stance: 'moving' }
           return n
         }),
@@ -1817,25 +1665,14 @@ describe('PlanView', () => {
       expect(rowIds(page, 'attention')).toEqual(expect.arrayContaining(['docs', 'bump-marten']))
       expect(rowIds(page, 'active')).toEqual(['gate'])
       expect(rowIds(page, 'rest')).toContain('fix-codegen')
-      expect(page.get('tr[data-node-id="docs"]').text()).toContain('go-ahead')
+      expect(page.get('tr[data-node-id="docs"]').text()).toContain('bind')
     })
 
-    it('gives the go-ahead to every selected card that can take one, in one request, after a confirm', async () => {
+    it('has no row boxes: the selection was for bulk go-aheads, and those are gone (critterstack#41)', async () => {
       status = tableStatus()
-      const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
       const page = await render({ view: 'table' })
-
-      await page.get('[data-test="select-all"]').trigger('change')
-      expect(page.get('[data-test="bulk-approve"]').text()).toBe('approve 1')
-      expect(page.get('[data-test="bulk-withdraw"]').text()).toBe('withdraw 1')
-      await page.get('[data-test="bulk-approve"]').trigger('click')
-      await flushPromises()
-
-      expect(confirm).toHaveBeenCalled()
-      const sent = requests.filter((r) => r.url === '/api/plans/train/approve' && r.method === 'POST')
-      expect(sent).toHaveLength(1)
-      expect(sent[0]!.body).toMatchObject({ nodes: ['docs'] })
-      expect(page.find('[data-test="bulk-approve"]').exists()).toBe(false)
+      expect(page.find('[data-test="select-all"]').exists()).toBe(false)
+      expect(page.find('[data-test="row-select"]').exists()).toBe(false)
     })
   })
 
@@ -2045,7 +1882,7 @@ describe('PlanView', () => {
       return trainStatus({
         nodes: [
           ...trainStatus().nodes.map((n) => {
-            if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you' as const, approvable: true, needs: ['go-ahead' as const] }
+            if (n.id === 'docs') return { ...n, claimedBy: null, claimHealth: null, stance: 'you' as const, needs: ['bind' as const] }
             if (n.id === 'bump-marten') return { ...n, stance: 'broken' as const, activityAt: '2026-11-30T11:00:00Z' }
             if (n.id === 'gate') return { ...n, stance: 'moving' as const }
             return n
@@ -2064,7 +1901,7 @@ describe('PlanView', () => {
       const page = await render({ view: 'table' })
 
       const headings = page.findAll('thead th').map((th) => th.text())
-      expect(headings).toEqual(['', '', 'Status', 'Node', 'Kind', 'Repository', 'Needs', 'PR and CI', 'Last activity', 'Agent', 'Steps', 'Go-ahead'])
+      expect(headings).toEqual(['', 'Status', 'Node', 'Kind', 'Repository', 'Needs', 'PR and CI', 'Last activity', 'Agent', 'Steps'])
 
       const marten = page.get('tr[data-node-id="bump-marten"]')
       expect(marten.get('[data-test="row-kind"]').text()).toBe('issue')

@@ -24,23 +24,11 @@ public record LinkPrRequest(int Number, string? Repo = null, string? Url = null,
 
 public record ReleaseNodeRequest(string Agent);
 
-/// <summary>Who is giving (or taking back) a node's go-ahead. A person, not an agent.</summary>
-public record NodeApprovalRequest(string? By);
-
-/// <summary>A column's "approve all" — the nodes a person confirmed, and who.</summary>
-public record NodesApprovalRequest(IReadOnlyList<string>? Nodes, string? By);
-
 /// <summary>Who, a person, is making a decision on a node: accepting partial work, marking their node done.</summary>
 public record PersonRequest(string? By);
 
 /// <summary>The pin-bump PR a consume node rides.</summary>
 public record BumpPrRequest(string Repo, int Number, string Url, string? By);
-
-/// <summary>A node the batch go-ahead left alone, and why.</summary>
-public record SkippedApproval(string Node, string Reason);
-
-/// <summary>What a batch go-ahead did: the nodes it approved (one event each), and the ones it skipped.</summary>
-public record NodesApprovalResult(IReadOnlyList<string> Approved, IReadOnlyList<SkippedApproval> Skipped);
 
 /// <summary>How a node's PR lands: <c>manual-review</c> or <c>merge-on-green</c>.</summary>
 public record NodeMergePolicyRequest(string Merge, string? By);
@@ -237,92 +225,6 @@ public static class ClaimEndpoints
     /// <summary>Release your claim. Status stays whatever observation says — finishing is
     /// proven by the issue closing or the suite passing, never by this call.</summary>
     /// <summary>
-    /// A person's go-ahead for the agent loop to claim this issue node. 200 with the
-    /// node's plan; 400 for a node that takes none. Over MCP only the plan's live lead relays a person's
-    /// go-ahead (<c>approve_for_agents</c>): an agent that can approve its own work is no checkpoint.
-    /// </summary>
-    [WolverinePost("/api/plans/{slug}/nodes/{id}/approve")]
-    public static async Task<IResult> Approve(
-        string slug, string id, NodeApprovalRequest request, IMessageBus bus, CancellationToken ct)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(slug, id, request.By ?? "critterstack-ui"), ct));
-    }
-
-    /// <summary>
-    /// A person's go-ahead for several issue nodes at once: a board column's "approve all". Each node
-    /// is judged against the status as it stands (<see cref="GoAhead.WhyNot"/>): one that went done, lost its
-    /// binding or was approved since the person confirmed is skipped and named, never approved behind their back.
-    /// The rest get one <see cref="NodeApprovedForAgents"/> each, with the same by and at. 400 for an empty list,
-    /// an unknown node or one that takes no go-ahead. The lead's relay (<c>approve_for_agents</c>) is this same decision.
-    /// </summary>
-    [WolverinePost("/api/plans/{slug}/approve")]
-    public static async Task<IResult> ApproveMany(
-        string slug, NodesApprovalRequest request, IMessageBus bus,
-        IPlanReader plans, IObservationReader observations, CancellationToken ct)
-    {
-        var (approved, errors, status) = await ApproveManyAsync(bus, plans, observations, slug, request.Nodes, request.By ?? "critterstack-ui", null, ct);
-        return status switch
-        {
-            StatusCodes.Status404NotFound => Results.NotFound(new { errors }),
-            StatusCodes.Status409Conflict => Results.Conflict(new { errors }),
-            StatusCodes.Status400BadRequest => Results.BadRequest(new { errors }),
-            _ => Results.Ok(approved)
-        };
-    }
-
-    /// <summary>
-    /// The batch go-ahead's decision, for the endpoint and the lead's relay alike: each node judged against the status as it
-    /// stands, the rest approved with one by and at. The status code says how it went (200, 400, 404, 409).
-    /// </summary>
-    public static async Task<(NodesApprovalResult? Approved, IReadOnlyList<string> Errors, int Status)> ApproveManyAsync(
-        IMessageBus bus, IPlanReader plans, IObservationReader observations, string slug, IEnumerable<string>? nodes, string by, string? relayedBy,
-        CancellationToken ct)
-    {
-        var named = (nodes ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).ToList();
-        if (named.Count == 0) return (null, ["'nodes' names no node to approve"], StatusCodes.Status400BadRequest);
-
-        var registry = await plans.LoadAsync(ct);
-        var plan = registry.Find(slug);
-        if (plan is null) return (null, [$"no plan '{slug}'"], StatusCodes.Status404NotFound);
-        if (!plan.IsValid) return (null, plan.Errors, StatusCodes.Status409Conflict);
-
-        var views = PlanStatus.ForAll(registry, await observations.LoadAsync(ct))[slug].Nodes.ToDictionary(x => x.Id);
-        var errors = new List<string>();
-        var approve = new List<string>();
-        var skipped = new List<SkippedApproval>();
-        foreach (var id in named)
-        {
-            var node = plan.Document!.FindNode(id);
-            if (node is null || !views.TryGetValue(id, out var view)) errors.Add($"plan '{slug}' has no node '{id}'");
-            else if (!GoAhead.Takes(node.Kind)) errors.Add(GoAhead.Refusal(node));
-            else if (GoAhead.WhyNot(node, view) is { } why) skipped.Add(new SkippedApproval(id, why));
-            else approve.Add(id);
-        }
-
-        if (errors.Count > 0) return (null, errors, StatusCodes.Status400BadRequest);
-        if (approve.Count > 0)
-        {
-            var result = await bus.InvokeAsync<PlanCommandResult>(new ApproveNodesForAgents(slug, approve, by, relayedBy), ct);
-            if (result.NotFound) return (null, result.Errors, StatusCodes.Status404NotFound);
-            if (!result.Succeeded) return (null, result.Errors, StatusCodes.Status400BadRequest);
-        }
-
-        return (new NodesApprovalResult(approve, skipped), [], StatusCodes.Status200OK);
-    }
-
-    /// <summary>Take several nodes' go-ahead back (a column's "withdraw all"): <c>?node=a&amp;node=b&amp;by=</c>.
-    /// A node without one is left alone.</summary>
-    [WolverineDelete("/api/plans/{slug}/approve")]
-    public static async Task<IResult> WithdrawMany(string slug, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        var nodes = request.Query["node"].Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).ToList();
-        if (nodes.Count == 0) return Results.BadRequest(new { errors = new[] { "name the nodes to withdraw with ?node=" } });
-
-        return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawNodeApprovals(slug, nodes, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
-    }
-
-    /// <summary>
     /// A person accepts a node's partial work as enough: it counts as done, its dependents go on, and what was left out stays
     /// said. A person's, relayed over MCP only by the plan's live lead: a worker able to accept its own partial is no check at all.
     /// </summary>
@@ -358,7 +260,7 @@ public static class ClaimEndpoints
     }
 
     /// <summary>
-    /// Set how an issue or pr node's PR lands, from the card's pill. A person's, like the go-ahead (the lead relays it): an
+    /// Set how an issue or pr node's PR lands, from the card's pill. A person's (the lead relays it): an
     /// agent that could switch its own PR to merge-on-green would skip the review it is waiting for.
     /// Plan authoring (<c>change_plan_node</c>) can still set it when a plan is written.
     /// </summary>
@@ -367,14 +269,6 @@ public static class ClaimEndpoints
         string slug, string id, NodeMergePolicyRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(slug, id, request.Merge, request.By ?? "critterstack-ui"), ct));
-    }
-
-    /// <summary>Take the go-ahead back: the loop stops offering the node. <c>?by=</c> names who.</summary>
-    [WolverineDelete("/api/plans/{slug}/nodes/{id}/approve")]
-    public static async Task<IResult> Withdraw(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
-    {
-        return approval(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawNodeApproval(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
     }
 
     private static IResult approval(PlanCommandResult result)

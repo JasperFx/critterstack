@@ -61,47 +61,57 @@ public class LeadRelayTests : IAsyncLifetime
 
     private static JsonElement parse(string json) => JsonDocument.Parse(json).RootElement;
 
-    private Task<string> approve(string session = Lead, string agent = LeadAgent, string relayFor = Person, string node = "fix")
-        => LeadRelayTools.ApproveForAgents(_host.Bus, _host.Plans, _host.Reader, Plan, [node], agent, session, relayFor, cancellationToken: ct);
+    /// <summary>The relay these tests make: a person's merge-on-green on a node (the go-ahead was, until critterstack#41).</summary>
+    private Task<string> relay(string session = Lead, string agent = LeadAgent, string relayFor = Person, string node = "fix")
+        => LeadRelayTools.SetMergePolicy(_host.Bus, _host.Plans, _host.Reader, Plan, node, "merge-on-green", agent, session, relayFor, ct);
+
+    private async Task<bool> relayed() => (await document()).FindNode("fix")!.Merge == MergePolicy.MergeOnGreen;
+
+    private async Task<NodeMergePolicyChanged> lastMergeChange()
+    {
+        await using var query = _host.Services.GetRequiredService<IDocumentSessionFactory>().QuerySession();
+        return (await query.Events.FetchStreamAsync(PlanRecord.KeyFor(Plan), token: ct)).Select(x => x.Data).OfType<NodeMergePolicyChanged>().Last();
+    }
 
     private async Task<PlanDocument> document() => (await _host.Plans.LoadAsync(ct)).Find(Plan)!.Document!;
 
     private static string firstError(string json) => parse(json).GetProperty("errors")[0].GetString()!;
 
     [Fact]
-    public async Task a_live_lead_relays_a_persons_go_ahead_recorded_as_theirs_with_the_lead_beside_it()
+    public async Task a_live_lead_relays_a_persons_decision_recorded_as_theirs_with_the_lead_beside_it()
     {
         await takeLead();
 
-        parse(await approve()).GetProperty("approved").EnumerateArray().Select(x => x.GetString()).ShouldBe(["fix"]);
+        parse(await relay()).TryGetProperty("error", out _).ShouldBeFalse();
 
-        var approval = (await document()).AgentApprovals["fix"];
-        approval.By.ShouldBe(Person);
-        approval.RelayedBy.ShouldBe(LeadAgent);
+        (await relayed()).ShouldBeTrue();
+        var change = await lastMergeChange();
+        change.By.ShouldBe(Person);
+        change.RelayedBy.ShouldBe(LeadAgent);
     }
 
     [Fact]
     public async Task the_timeline_names_the_person_and_the_lead_that_relayed_it()
     {
         await takeLead();
-        await approve();
+        await relay();
 
         var timeline = await PlanTimeline.LoadAsync(_host.Services.GetRequiredService<IDocumentSessionFactory>(), Plan, (await document()).Nodes, 50, ct);
-        var line = timeline.Single(x => x.Node == "fix" && x.Summary.StartsWith("approved for agents"));
+        var line = timeline.Single(x => x.Node == "fix" && x.Summary.StartsWith("merge policy now"));
 
         line.By.ShouldBe(Person);
         line.RelayedBy.ShouldBe(LeadAgent);
-        line.Summary.ShouldBe("approved for agents, relayed by net11-lead");
+        line.Summary.ShouldBe("merge policy now merge-on-green, relayed by net11-lead");
     }
 
     [Fact]
     public async Task a_person_doing_it_themselves_is_never_said_to_be_relayed()
     {
-        await _host.Bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(Plan, "fix", Person), ct);
+        await _host.Bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(Plan, "fix", "merge-on-green", Person), ct);
 
-        (await document()).AgentApprovals["fix"].RelayedBy.ShouldBeNull();
+        (await lastMergeChange()).RelayedBy.ShouldBeNull();
         var timeline = await PlanTimeline.LoadAsync(_host.Services.GetRequiredService<IDocumentSessionFactory>(), Plan, (await document()).Nodes, 50, ct);
-        timeline.Single(x => x.Node == "fix" && x.Summary.StartsWith("approved")).Summary.ShouldBe("approved for agents");
+        timeline.Single(x => x.Node == "fix" && x.Summary.StartsWith("merge policy")).Summary.ShouldBe("merge policy now merge-on-green");
     }
 
     /// <summary>The session probe saw the session in <paramref name="state"/> just now.</summary>
@@ -118,8 +128,8 @@ public class LeadRelayTests : IAsyncLifetime
         await takeLead();
         await session(Lead, SessionStates.Stopped);
 
-        firstError(await approve()).ShouldContain("neither sees session lead-session alive");
-        (await document()).AgentApprovals.ShouldBeEmpty();
+        firstError(await relay()).ShouldContain("neither sees session lead-session alive");
+        (await relayed()).ShouldBeFalse();
     }
 
     [Fact]
@@ -134,34 +144,34 @@ public class LeadRelayTests : IAsyncLifetime
             .ShouldNotBeNull().ShouldContain("nor has heard from it lately");
 
         // Its relay is itself a call from the lead, so it is heard and the relay stands.
-        parse(await approve()).TryGetProperty("error", out _).ShouldBeFalse();
+        parse(await relay()).TryGetProperty("error", out _).ShouldBeFalse();
     }
 
     [Fact]
     public async Task an_agent_that_is_not_the_plans_live_lead_can_never_relay_a_decision()
     {
         // No lead at all: nobody relays.
-        firstError(await approve(Worker, "worker")).ShouldContain("has no lead");
+        firstError(await relay(Worker, "worker")).ShouldContain("has no lead");
 
         // A lead, and someone else: still refused.
         await takeLead();
-        firstError(await approve(Worker, "worker")).ShouldContain("is led by net11-lead");
+        firstError(await relay(Worker, "worker")).ShouldContain("is led by net11-lead");
         firstError(await LeadRelayTools.SetMergePolicy(_host.Bus, _host.Plans, _host.Reader, Plan, "fix", "merge-on-green", "worker", Worker, Person,
             ct)).ShouldContain("is led by net11-lead");
 
-        (await document()).AgentApprovals.ShouldBeEmpty();
+        (await relayed()).ShouldBeFalse();
         (await document()).FindNode("fix")!.Merge.ShouldNotBe(MergePolicy.MergeOnGreen);
     }
 
     [Fact]
     public async Task a_lead_never_relays_a_decision_on_a_node_it_holds_itself()
     {
-        // A worker still cannot approve or merge its own node, and a lead holding a claim is that node's worker.
+        // A worker still cannot merge or accept its own node, and a lead holding a claim is that node's worker.
         await takeLead();
         (await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor(Plan, "fix"), Plan, "fix", LeadAgent, NodeClaim.DefaultLease, Lead), ct))
             .Succeeded.ShouldBeTrue();
 
-        firstError(await approve()).ShouldContain("you hold the claim on 'train/fix'");
+        firstError(await relay()).ShouldContain("you hold the claim on 'train/fix'");
         firstError(await LeadRelayTools.SetMergePolicy(_host.Bus, _host.Plans, _host.Reader, Plan, "fix", "merge-on-green", LeadAgent, Lead, Person, ct))
             .ShouldContain("you hold the claim");
         firstError(await LeadRelayTools.AcceptPartial(_host.Bus, _host.Plans, _host.Reader, Plan, "fix", LeadAgent, Lead, Person, cancellationToken: ct))
@@ -173,8 +183,8 @@ public class LeadRelayTests : IAsyncLifetime
     {
         await takeLead();
 
-        firstError(await approve(relayFor: "")).ShouldContain("name the person whose decision this is in relayFor");
-        firstError(await approve(relayFor: LeadAgent)).ShouldContain("not you");
+        firstError(await relay(relayFor: "")).ShouldContain("name the person whose decision this is in relayFor");
+        firstError(await relay(relayFor: LeadAgent)).ShouldContain("not you");
     }
 
     [Fact]
@@ -187,15 +197,13 @@ public class LeadRelayTests : IAsyncLifetime
 
         string[] answers =
         [
-            await approve(),
             await LeadRelayTools.SetMergePolicy(bus, plans, reader, Plan, "fix", "merge-on-green", LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AcceptPartial(bus, plans, reader, Plan, "fix", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.ReverifyGate(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, ct),
             await LeadRelayTools.AllowAssertedResults(bus, plans, reader, Plan, "gate", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.MarkPersonNodeDone(bus, plans, reader, Plan, "sign", LeadAgent, Lead, Person, cancellationToken: ct),
             await LeadRelayTools.AddPersonNote(bus, plans, reader, Plan, "merged #5069's sibling by hand", LeadAgent, Lead, Person, node: "fix",
-                cancellationToken: ct),
-            await LeadRelayTools.ApproveForAgents(bus, plans, reader, Plan, ["fix"], LeadAgent, Lead, Person, withdraw: true, cancellationToken: ct)
+                cancellationToken: ct)
         ];
         answers.ShouldAllBe(x => !x.Contains("\"error\""));
 
@@ -229,7 +237,7 @@ public class LeadRelayTests : IAsyncLifetime
     {
         var relays = RelayedControls.Tools().Where(x => x.Type == typeof(LeadRelayTools)).Select(x => x.Name).ToList();
 
-        relays.Count.ShouldBe(12);
+        relays.Count.ShouldBe(11);
         RelayedControls.OnlyTheLeadRelays(relays.Contains).Count.ShouldBe(relays.Count);
     }
 

@@ -22,7 +22,6 @@ public record PlanNeedsView(bool Stalled, string Headline, IReadOnlyList<PlanNee
 public static class NodeNeeds
 {
     public const string Question = "question";
-    public const string GoAhead = "go-ahead";
 
     /// <summary>An open PR under <c>manual-review</c>. Never the policy alone, which is the default on most cards.</summary>
     public const string Merge = "merge";
@@ -47,7 +46,7 @@ public static class NodeNeeds
     public const string FixBase = "fix-base";
 
     /// <summary>In the order the panel lists them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Question, GoAhead, FixBase, Merge, Partial, Findings, Person, Publish, Bump, Align, Bind];
+    public static IReadOnlyList<string> All { get; } = [Question, FixBase, Merge, Partial, Findings, Person, Publish, Bump, Align, Bind];
 }
 
 /// <summary>
@@ -68,7 +67,7 @@ public static class PlanNeeds
     {
         var actions = new List<PlanNeed>();
 
-        // Ranked by what each node holds behind it, most first, before MaxItems cuts the list: the go-ahead that unblocks 142 cards is
+        // Ranked by what each node holds behind it, most first, before MaxItems cuts the list: the need that unblocks 142 cards is
         // never the one left off. A stable sort, so equal ones keep the plan's order.
         var holds = own.Where(x => x.Holds > 0).ToDictionary(x => x.Id, x => x.Holds!.Value, StringComparer.Ordinal);
         var repositories = own.Where(x => x.Repository is not null).ToDictionary(x => x.Id, x => x.Repository!, StringComparer.Ordinal);
@@ -90,9 +89,6 @@ public static class PlanNeeds
         IEnumerable<NodeStatusView> owing(string need) => own.Where(x => owes(x, need));
 
         add(NodeNeeds.Question, "Answer a question", owing(NodeNeeds.Question)
-            .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
-
-        add(NodeNeeds.GoAhead, "Give a go-ahead", owing(NodeNeeds.GoAhead)
             .Select(x => new PlanNeedItem(x.Title, x.Id)).ToList());
 
         add(NodeNeeds.FixBase, "Fix a red default branch", owing(NodeNeeds.FixBase)
@@ -137,7 +133,7 @@ public static class PlanNeeds
 
     /// <summary>
     /// What a person owes on this one node: the panel's answer, node by node, with nothing cut off. <see cref="For"/> stops listing at
-    /// <see cref="MaxItems"/>, and <c>critter-stack-net11</c> has 11 go-aheads and shows 8, so a filter built on that list would lose three.
+    /// <see cref="MaxItems"/>, and <c>critter-stack-net11</c> once had 11 of one kind and showed 8, so a filter built on that list would lose three.
     /// </summary>
     public static IReadOnlyList<string> Of(NodeStatusView node)
         => NodeNeeds.All.Where(need => owes(node, need)).ToArray();
@@ -145,7 +141,6 @@ public static class PlanNeeds
     private static bool owes(NodeStatusView node, string need) => need switch
     {
         NodeNeeds.Question => node.Question is not null && node.QuestionRoute != Leads.QuestionRoutes.Lead,
-        NodeNeeds.GoAhead => node.Launch?.Reason == LaunchReasons.GoAhead,
         NodeNeeds.FixBase => node.BrokeBase is { FixNode: null },
         NodeNeeds.Merge => toMerge(node).Any(),
         NodeNeeds.Partial => node.Status == "partial",

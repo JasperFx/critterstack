@@ -5,8 +5,8 @@ is waiting on you, how to answer an agent, and the controls on a card that **onl
 use**.
 
 That last part is deliberate. Every control below is recorded on the plan with who and when. An
-agent that could approve its own issue, put its own PR on merge-on-green, jump its own node up the
-queue or decide its own review's findings would make each of those a formality, so **no worker and
+agent that could put its own PR on merge-on-green, accept its own partial work or decide its own
+review's findings would make each of those a formality, so **no worker and
 no undeclared agent can use one**. Plan authoring over MCP cannot reach them either: none is part of a
 plan's YAML except the merge policy, and `add_plan_node` / `change_plan_node` / `import_plan` refuse
 to turn that one on.
@@ -14,11 +14,9 @@ to turn that one on.
 The one exception is the plan's [lead agent](#a-lead-agent), the session you work the plan
 through: it may **relay** a decision you made in your conversation with it. Each control
 has an MCP twin only it may call while its session is alive, naming you in `relayFor`; the decision is
-recorded as yours with the lead beside it, and the Activity says both ("approved for agents, relayed by
+recorded as yours with the lead beside it, and the Activity says both ("merge policy now merge-on-green, relayed by
 net11-lead · Jeremy D. Miller"). A lead is refused on a node it holds a claim on itself. The tools
 are listed in the [MCP reference](/reference/mcp-tools#relay).
-
-A plan's **Table** view gives and withdraws go-aheads in bulk: see [The table](/guide/plans#the-table).
 
 ## Who you are
 
@@ -35,14 +33,14 @@ says. Keep such a server where only the team can reach it.
 These places say it, and they read the same list, so they never disagree.
 
 - **The top bar**, on every page: a **waiting on you** count. Questions come first, since an agent
-  is stopped on each, then go-aheads, merges and partial work, stalled claims, and nodes of your own.
+  is stopped on each, then merges and partial work, stalled claims, and nodes of your own.
   Clicking a question opens the chat below.
 - **The ready board's "needs a human" strip** (the landing page): agents blocked on a permission prompt,
-  questions for a person, issue nodes waiting for a go-ahead, PRs open under `manual-review`, partial
+  questions for a person, PRs open under `manual-review`, partial
   work to accept, stalled claims (alive, idle and holding a node), and nodes of yours that have come
   ready.
 - **A plan's page**: what the plan needs from you, at the top, grouped by action (answer a question,
-  give a go-ahead, fix a red default branch, merge, accept partial work, decide findings, a node of
+  fix a red default branch, merge, accept partial work, decide findings, a node of
   yours, publish to the real feed, bump a package, align a version, bind an issue), with a "stalled"
   banner when work is ready and nothing is running; and the **✋ You** lens, which mutes every other
   card (see [Reading the plan page](/guide/plans#reading-the-plan-page)).
@@ -54,7 +52,7 @@ answer as `needs`, so an agent reads what you read.
 
 **Work through them one at a time.** The top bar's ⚑ menu lists each item, and **Work through them**
 opens a queue: one item at a time, with Previous / Next (<kbd>←</kbd> <kbd>→</kbd>, or <kbd>j</kbd> /
-<kbd>k</kbd>). A question shows the chat, a go-ahead has **Approve**, a node of yours has **Mark done**
+<kbd>k</kbd>). A question shows the chat, a node of yours has **Mark done**
 with its brief, and anything else opens where it is handled. An item that arrives while you read never
 moves you off the one in front of you.
 
@@ -90,7 +88,7 @@ goes to the lead while one is alive, else to a person.
 
 - **The lead is never the authority.** A question marked `person` is never answerable over MCP, by
   the lead or anyone, and the lead holds none of the controls below of its own: it relays the ones you
-  decide (`approve_for_agents`, `set_merge_policy`, `accept_partial` and the rest), recorded as yours
+  decide (`set_merge_policy`, `accept_partial` and the rest), recorded as yours
   with its name beside them, and only while it is alive.
 - **critterstack decides whether the lead is alive** from what it observes of the lead's session when it can see
   it (running, idle or waiting on a prompt is alive; stopped is gone), and otherwise from the lead's own calls:
@@ -141,9 +139,7 @@ session (a hide in this browser). Everything else stays on the plan page.
 
 | Control | What it does | More |
 |---|---|---|
-| **approve for agents** | The go-ahead: an issue node waits for one before an agent may claim it. Cleared when the node changes or is rebound, since it covered what you saw. | [The go-ahead](#the-go-ahead) |
-| **approve all N** / **withdraw all** | The same, for every card in a repository's band that can take one (or a selection of rows in the Table view), after a confirm naming each card. A card that went done, lost its binding or was approved meanwhile is skipped and named. | [The table](/guide/plans#the-table) |
-| **🔎 / 🤖** (🔎 manual review / 🤖 merge on green in the zoom) | The merge policy pill: `manual-review` or `merge-on-green`. Asks before turning review off; keeps the go-ahead. | [The merge policy](#the-merge-policy) |
+| **🔎 / 🤖** (🔎 manual review / 🤖 merge on green in the zoom) | The merge policy pill: `manual-review` or `merge-on-green`. Asks before turning review off. | [The merge policy](#the-merge-policy) |
 | **allow asserted** | Let an agent's `report_gate_result` decide this gate. Cleared when the node changes. | [Asserting a result](/guide/gates#asserting-a-result) |
 | **⟲ re-verify** | Make a done gate's earlier passes stop counting, so it is run again. Its steps read pending until each runs again. | [Verifying again](/guide/gates#verifying-again) |
 | **accept as it stands** | On a gate whose pass is stale because it ran on a dirty tree: let that pass count, so its dependents go on. A newer run replaces it; **✓ accepted stale** takes it back. | [A pass on a dirty tree](/guide/gates#a-pass-on-a-dirty-tree) |
@@ -152,34 +148,20 @@ session (a hide in this browser). Everything else stays on the plan page.
 | **+ note** | A person's note on the plan or a node. The card shows the latest as ✍, every note is a line of the Activity, and nothing derives from it. | |
 | **CI on / off** | On a repository's band: turn its CI off on purpose, with a reason, so nobody waits for checks that will not run. Your review stays yours. | [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose) |
 | **stand in for CI** | On the Repositories page: let a repository's commit or push gate stand in for CI for a merge-on-green PR. | [A repository's own gates](/guide/gates#local-gates) |
-| **add the fix node** | On a card whose merge turned the default branch red (and in the needs panel and the zoom): adds an unbound issue node for the fix, as you, ahead of the nodes whose open PRs are red only because of it. It still waits for your go-ahead. | [A merge that turned main red](/guide/plans#a-merge-that-turned-main-red) |
+| **add the fix node** | On a card whose merge turned the default branch red (and in the needs panel and the zoom): adds an unbound issue node for the fix, as you, ahead of the nodes whose open PRs are red only because of it. You file and bind its issue. | [A merge that turned main red](/guide/plans#a-merge-that-turned-main-red) |
 
-None of them is exported, apart from the merge policy (`merge:`), which is part of the node. The go-ahead
-is cleared by a change to the node or a rebind, and the asserted-results grant by a change.
+None of them is exported, apart from the merge policy (`merge:`), which is part of the node. The
+asserted-results grant is cleared by a change to the node.
+
+There is no go-ahead. critterstack holds no work back for a person's permission: a bound issue node that is
+ready and that nobody holds is free for an agent to take (`launch: next`). Deciding what an agent works on
+is yours to say to the agent, not a control here. A store from an earlier version keeps its go-aheads in
+its history, and they decide nothing.
 
 A card also shows what the plan says about the node, as marks rather than controls: ☁ for a node the
 plan keeps for a cloud agent (`agent: cloud`), ⛰ for heavy work and 🔒 for a node that keeps the machine
 to itself (`uses: [heavy]`, `exclusive: machine`). They are set where the plan is authored; see
 [Shared resources](/guide/plans#shared-resources) and [Cloud agents](#cloud-agents).
-
-### The go-ahead
-
-An issue's scope is whatever its text says, so starting on one is a decision. An issue node that is
-ready and not yet approved says so (`launch: go-ahead`, "ready, and waiting for a person's go-ahead
-before an agent may claim it"), on its card and to every agent reading `plan_status` or
-`next_ready_nodes`. **approve for agents** (`POST /api/plans/{slug}/nodes/{id}/approve`) records the
-go-ahead on the plan with who and when. It is never part of an export, and it is cleared if the node is
-changed or rebound: it covered what you saw. Slices, gates and reviews take none, since what proves them
-is fixed by the plan.
-
-**Many at once**: **approve all N** in a repository band's header approves every card in the band that
-can take a go-ahead (an issue node that is bound, not done and not yet approved) after a confirm
-that names each card. The plan's [Table view](/guide/plans#the-table) does the same for any selection
-of rows. It is one request (`POST /api/plans/{slug}/approve` with `{ "nodes": [...], "by": "..." }`) and
-one approval per node with the same who and when. A card that went done, lost its binding or was approved
-by someone else after you confirmed is skipped and named, never approved behind your back. **withdraw
-all** takes the band's go-aheads back. Which cards can take one is the server's call (`approvable` on
-each node's status, beside `approvedForAgents`), so the page and every agent read the same answer.
 
 ### The merge policy
 
@@ -194,7 +176,7 @@ GitHub observes the issue closed. Each issue, pr and consume node carries a **me
 **critterstack merges nothing.** The policy is read by whoever does: you, or a session you told to. Only a
 person turns `merge-on-green` on (the card's pill, `POST /api/plans/{slug}/nodes/{id}/merge`, or the
 lead relaying your word with `set_merge_policy`); plan authoring by an agent is refused for any node
-moving to it. Changing the policy keeps the go-ahead.
+moving to it.
 
 ### Cloud agents
 
@@ -214,8 +196,8 @@ another repository, or anything that would compete for the box's databases. The 
 The plan page shows a plan; it does not edit its nodes. A plan is authored over MCP (`add_plan_node`,
 `change_plan_node`, `link_plan_nodes`, `bind_plan_node`, `import_plan`) or through the same commands'
 REST endpoints, usually by the agent you are planning with, and the page shows each change as it lands.
-A change to a node's own fields replaces the node, and so clears its go-ahead and asserted-results
-grant; a rewire or a new binding clears nothing. See [Authoring](/guide/plans#authoring).
+A change to a node's own fields replaces the node, and so clears its asserted-results grant; a rewire or a
+new binding clears nothing. See [Authoring](/guide/plans#authoring).
 
 ## Deciding a review
 

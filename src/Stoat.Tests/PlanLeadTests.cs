@@ -228,10 +228,10 @@ public class PlanLeadTests : IAsyncLifetime
             .OfType<string>()
             .ToList();
 
-        // The go-ahead, merge policy, allow-asserted and re-verify have a twin only as the live lead RELAYING a person's
-        // word (LeadRelayTests refuses everyone else); dismissing a question and the runner's commands have none at all.
+        // Merge policy, allow-asserted and re-verify have a twin only as the live lead RELAYING a person's word (LeadRelayTests
+        // refuses everyone else); dismissing a question and the runner's commands have none at all, nor the go-ahead (critterstack#41).
         RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("allow") || x.Contains("merge") || x.Contains("reverify"))
-            .Order().ShouldBe(["allow_asserted_results", "approve_for_agents", "reverify_gate", "set_merge_policy"]);
+            .Order().ShouldBe(["allow_asserted_results", "reverify_gate", "set_merge_policy"]);
         tools.ShouldNotContain(x => x.Contains("dismiss") || x.Contains("runner_command"));
 
         typeof(LeadTools).GetMethods(BindingFlags.Public | BindingFlags.Static)

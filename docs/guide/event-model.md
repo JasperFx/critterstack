@@ -385,8 +385,7 @@ plan 'k9crush' from model 'K9crush', a gate per chapter
 `+` is a node added, `~` a node changed, `-` a node taken out, `=` a node kept, with why. The exit code is 0, or 1 when
 nothing was imported. The same is `POST /api/plans/from-model` over REST and `plan_from_model` over MCP.
 
-Read the plan, give the go-ahead where you want it, and
-point a lead agent at it: `next_ready_nodes` hands out the slices in the order the model allows.
+Read the plan and point a lead agent at it: `next_ready_nodes` hands out the slices in the order the model allows.
 
 ## What the canvas draws
 

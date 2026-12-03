@@ -68,7 +68,6 @@ const REASON_LABEL: Record<NeedsHumanReason, string> = {
   prompt: 'prompt',
   question: 'question',
   stalled: 'stalled',
-  'go-ahead': 'go-ahead',
   review: 'review',
   person: 'yours',
   partial: 'partial',

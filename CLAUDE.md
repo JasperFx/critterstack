@@ -702,7 +702,7 @@ cross-plan cycles, and a borrowed node cannot be removed from under its dependen
 a server-assigned colour (`PlanColors`, stored on `PlanCreated`/`PlanHeaderChanged`); the
 cross-plan ready board (`ReadyBoardView`, `/`) is the landing page, derived client-side from the
 pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: agents
-blocked on a permission prompt (the roster, polled), questions for a person, stalled claims, go-aheads, partial work, a person's
+blocked on a permission prompt (the roster, polled), questions for a person, stalled claims, partial work, a person's
 nodes, and open PRs under `manual-review` (an issue's open closing PR
 links to the PR itself; `merge-on-green` is left out, since no person is asked to review it).
 `NodeStatusView.Merge` carries the policy. The link/unlink endpoints take the dependency in the
@@ -723,7 +723,7 @@ reads the gate from `BOBCAT_RUN_TAG` by default, records its OWN pid and start t
 refusing critterstack is said on stderr and the exit code stands. `report_gate_result` (MCP) and its REST
 twin append an ASSERTED `GateResultAsserted`, which decides the gate only where a person allowed it
 (`GateAssertionsAllowed` on the plan stream, `POST /api/plans/{slug}/nodes/{id}/allow-asserted`, the
-card's button). That grant is the go-ahead's twin: a person's, over MCP only as the lead's relay (an agent could otherwise
+card's button). That grant is a person's, over MCP only as the lead's relay (an agent could otherwise
 allow itself), cleared when the node changes, never exported. A started run with no finish whose exec process is gone on THIS machine (`GateRunLiveness`, probed once per
 load by `StoatObservationReader` and folded on as the unstored `GateRun.Gone`) is abandoned at once, not after
 `RunStaleAfter` (6h): a killed agent used to leave its gate "running", and a running gate is never ready. A run
@@ -764,7 +764,7 @@ it"). ⚠️ `you` is exactly `Needs` non-empty, on a done node too (a diamond o
 `broken`, as is an `unknown` issue, pr or consume while the GitHub sweep fails.
 A waiting card that is not ready walks upstream, across plans, to the frontier (a node that is `you`, `broken` or `held`, or whose own dependencies are
 done) and carries it as `BlockedBy` (at most five, `BlockedByTotal`), spelled as its plan would reference it; the card leads its detail with
-`waits on p0-sdk (✋ your go-ahead)` (`lib/stances.ts`). `Holds` is how many not-done nodes wait on a `you` / `broken` / `held` node, and `PlanNeeds`
+`waits on p0-sdk (✋ an issue to bind)` (`lib/stances.ts`). `Holds` is how many not-done nodes wait on a `you` / `broken` / `held` node, and `PlanNeeds`
 ranks each group's items by it before `MaxItems` cuts the list (`PlanNeedItem.Holds`, "unblocks N"). Refused answer:
 `a_waiting_card_never_hides_what_it_is_ultimately_waiting_on`. The lens over it is #234.
 
@@ -778,14 +778,17 @@ consume pins only, never a status change (`a_repository_pinning_a_package_below_
 
 **A ready node says whether it is free to take** (`Plans/NodeLaunch.cs`). `NodeStatusView.Launch` is `NodeLaunches.For`, pure,
 on a ready node of a kind an agent works (issue, slice, test-run-gate, review) with nobody on it, not kept for a cloud agent or a person:
-`go-ahead` (an issue a person has not approved) or `next` (nothing holds it). `PlanStatus.ForAll` then says what else holds it:
+`next` (nothing holds it). An issue that is not bound yet gets none: its `bind` need explains it. `PlanStatus.ForAll` then says what else holds it:
 `machine-resource` and `exclusive`. `plan_status`, `next_ready_nodes`, `/api/plans/ready`, the zoom's readiness
 sentence and the card's badge all read it. `NodeLaunchTests` pins the rule. A `next` node's stance is `waiting`, "ready for an agent to
 claim": nothing in the server starts work, so a plan is worked by whoever reads this and claims.
 
-**An unbound issue node is bound before it takes a go-ahead**: `GoAhead.WhyNot` refuses one that is not bound, and a ready one owes a
-`bind` need. A `NodeBound` with `Realized` (from earlier versions, which let agents create a plan's issues) still folds as it did,
-keeping the go-ahead; nothing writes one now.
+**There is no go-ahead** (critterstack#41, decided 2026-12-03): it was a person's permission for an agent to take an issue node, launch
+control, and critterstack neither launches nor steers agents. `NodeApprovedForAgents` / `NodeApprovalWithdrawn` still fold, and still
+`touch` the plan (version, last change) so a stored snapshot is still its stream's fold (`EarlierStoreTests`), and record nothing; no
+route, tool, field, launch, need or stance says go-ahead (`PersonControlsTests.no_tool_route_launch_or_need_offers_a_go_ahead`). An unbound
+ready issue owes a `bind` need. A `NodeBound` with `Realized` (from earlier versions, which let agents create a plan's issues) still folds;
+nothing writes one now.
 
 **A PR attaches to its node however its body is worded** (design #248 case 1.6): the sweep finds a node's PRs only through
 GitHub's closing keywords, so wolverine#5475 ("Part of #n") sat green for two hours with nothing tying it to its node. `report_node`'s
@@ -820,7 +823,7 @@ the strip (`needsHuman.ts` sorts a plan's reviews by the rank). Refused answers:
 `a_merge_naming_no_open_upstream_carries_no_after_line`. The table keeps the board's reading order, which is upstream first by band and column.
 
 **A node a person does** (`Plans/PersonControls.cs` `PersonNode`): `assignee: person` on a node of a kind an agent works, or `kind: person` with no repository.
-`next_ready_nodes` and `/api/plans/ready` leave it out, `claim_node` refuses it, and it takes no go-ahead; `NodeStatusView.ForPerson` carries the answer. Ready, it is a `person`
+`next_ready_nodes` and `/api/plans/ready` leave it out, and `claim_node` refuses it; `NodeStatusView.ForPerson` carries the answer. Ready, it is a `person`
 item in the needs-a-human strip. ⚠️ Only a person's node can be marked done (`POST|DELETE .../nodes/{id}/done`, `NodeMarkedDone`, MCP only as the lead's relay, never exported):
 `only_a_persons_node_can_be_marked_done`, because every other node is done by evidence. An agent's replace can't take `assignee: person` off (`PlanHandler.AgentTakesPersonNode`).
 
@@ -830,7 +833,7 @@ item in the needs-a-human strip. ⚠️ Only a person's node can be marked done 
 told which skills to load, never forced. A plan's and a node's `model:` are the same kind of fact: the model a session working the node is asked to use, stored
 (`PlanWorkersDeclared`, `PlanNode.Model`), exported, and read by whoever starts the session.
 
-pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: questions for a person, go-aheads, partial work, a person's
+pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: questions for a person, partial work, a person's
 nodes, and open PRs under `manual-review` (an issue's open closing PR
 links to the PR itself; `merge-on-green` is left out, since no person is asked to review it).
 every plan is refused as `Held`, a ready node's `Launch` says `exclusive`, and `PlanStatusView.Reservation` carries it. ⚠️ A node that is merely ready reserves nothing, so a forgotten
@@ -870,11 +873,11 @@ is the `.nupkg` on the feed, never anybody's word (`a_pack_command_that_wrote_no
 
 **The plan page does not author nodes.** A plan is authored over MCP (`add_plan_node`, `change_plan_node`, `link_plan_nodes`,
 `bind_plan_node`, `import_plan`) or their REST twins; the page shows each change as it is pushed. ⚠️ A change to a node's own fields is a
-full replace (`NodeChanged`), which CLEARS its go-ahead and asserted grant; a rewire (link/unlink) and a new number (bind) clear nothing.
+full replace (`NodeChanged`), which CLEARS its asserted grant; a rewire (link/unlink) and a new number (bind) clear nothing.
 A node's **brief** (`PlanNode.Brief`, YAML `brief:`, `add_plan_node` / `change_plan_node`) is the author's markdown
 instructions on any kind, which `get_node` hands to whoever works the node; it never changes status. `PlanParser.NormalizeBrief`
 stores `\n` endings with no trailing whitespace, so a `|` block's final newline or a CRLF save is no change; the export writes it as a
-literal block. A new brief is a `NodeChanged` and clears the go-ahead, on purpose. Element Plus's `ElSelect` recurses forever when
+literal block. A new brief is a `NodeChanged` and clears the asserted grant, on purpose. Element Plus's `ElSelect` recurses forever when
 rendered open in jsdom, so the page tests stub it.
 
 **A person's note**: `POST /api/plans/{slug}/notes` and `/nodes/{id}/notes` (a person's, MCP
@@ -923,7 +926,7 @@ stack in a band (`PlanStatusView.RepositoryOrder`, then other repositories, the 
 dependencies, published/consumed packages); each pair is netted to its stronger direction, since a real release plan runs both ways (a JasperFx card waiting on a
 Wolverine verification put ten of `critter-stack-net11`'s twelve repositories in one cycle), then Kahn's algorithm with more repositories downstream first, then
 alphabetical, and a cycle that survives is broken at the one most upstream by weight (`a_downstream_verification_never_lifts_wolverine_above_jasperfx`). The band header is its
-repository's name and icon, its done and ready counts (counted from the band's own cards), "approve all N in {repo}" (`cardApprovals`), and CI on/off (one toggle, read from the band's issue
+repository's name and icon, its done and ready counts (counted from the band's own cards), and CI on/off (one toggle, read from the band's issue
 and pr cards' `ciOff`; a band with neither shows none), and it is sticky on both edges inside its band, which is what `--bm-dag-columns-h` clears.
 **Compact bands**: a band lays out only the columns its own cards use (`BandCard.slot`, `Band.cols`), in the plan's column order, so a card's x is its band's
 slot and the board is as wide as its widest band (`boardCols`; `critter-stack-net11` went from about 11,000 px to 4,608). An edge across bands can run right to left, so
@@ -933,7 +936,7 @@ under any lens too: a ▼ / ▶ at the start of its line, and Expand all / Colla
 set), for the visit only, cleared with the lens. Opening a page in a lens (the stalled default or `?lens=`)
 lands on its first card once (`landsOnFirstCard`), in reading order (band, then slot, then row), and `bringIntoView` never scrolls the window sideways, only the board.
 
-pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: questions for a person, go-aheads, partial work, a person's
+pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needsHuman.ts`) lists what waits on a person: questions for a person, partial work, a person's
 nodes, and open PRs under `manual-review` (an issue's open closing PR
 links to the PR itself; `merge-on-green` is left out, since no person is asked to review it).
 (helpers in `lib/cardProgress.ts`; the live count, launch hold and model warnings come in as props). The board keeps the card element (position,
@@ -956,9 +959,8 @@ adds `↩ session …` (`Bar(path, session)`); the bar has the Agents tab again.
 **The focus, the search and the table**. The plan page has ONE cursor (a card's page id, `PlanView`'s
 `cursor`), set by the lens's ‹ › counter, the search, `?focus={id}` (focuses a card without opening it) and `bringIntoView`. The search is
 `lib/nodeSearch.ts` behind **⌕ find** (`NodePicker.vue`: id, title, `#n`, `repo#n`, a PR's number). **The table** (`lib/planTable.ts`,
-`components/PlanTable.vue`, `?view=table`): attention, then worked, then the rest, each in the board's reading order, lens-filtered; a
-selection (the boxes) gives or withdraws go-aheads through the band's batch endpoint and confirm, and a row that leaves the table leaves
-the selection (`stillSelected`). There are no keyboard shortcuts.
+`components/PlanTable.vue`, `?view=table`): attention, then worked, then the rest, each in the board's reading order, lens-filtered. It has no row selection:
+that was for bulk go-aheads (critterstack#41). There are no keyboard shortcuts.
 
 **Done folded, the board in the window, the table's columns (critterstack#13)**. **✓ Done** (OFF by default, remembered per browser
 in localStorage `critterstack.planDone.shown`; a link's `?done=on|off` wins for its page) folds every finished card that no
@@ -970,7 +972,7 @@ sets `?done=on` for that page, never the remembered choice). The board's
 scroller is measured (`lib/boardRoom.ts`): it ends at the window's bottom when what stands above it leaves room, else it takes the
 window under the sticky bars; the CSS `max-height` is the fallback until it measures. The table's columns are status, node, kind,
 repository, needs, PR and CI, last activity (`NodeStatusView.ActivityAt`: the newer of `ObservedAt` and the latest claim's
-`ActivityAt()`, released included), agent, steps, go-ahead; within its first group what needs a person (`needsPerson`) comes before
+`ActivityAt()`, released included), agent, steps; within its first group what needs a person (`needsPerson`) comes before
 what is only stuck. Every control on the page carries the global `.bm-press` (styles/variables.css: square, a white face, a shadow,
 pushed in when `aria-pressed`); a round pill is a status.
 
@@ -1097,29 +1099,17 @@ diagnoses it into findings a person accepts as fix work (beside the review node 
 A fresh claim on a gate with declared steps starts with them as its checklist (`ClaimStepsDeclared`, each step's
 run tag `{plan}/{node}/{step}`), so the agent view shows it before the agent says a word; a renewal never re-seeds.
 
-**The go-ahead, the merge policy and cloud agents**. An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
+**The merge policy and cloud agents**. An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
 GitHub observes the issue closed. Who merges is the node's `merge:` policy, per node: `manual-review`
 (the default; the status SAYS so rather than null, or "needs a human" missed default-policy
 reviews) or `merge-on-green`: the PR may be merged with no review once critterstack observes its CI green. ⚠️ critterstack itself merges nothing; whoever works the plan
 acts on the policy, and never while one of the node's dependencies is not done (`NodeStatusView.Unmet`). A person flips it from the card's
-pill (`NodeMergePolicyChanged`, `POST .../nodes/{id}/merge`), which keeps the go-ahead where a
+pill (`NodeMergePolicyChanged`, `POST .../nodes/{id}/merge`), which keeps the asserted grant where a
 `NodeChanged` would clear it. ⚠️ **Only a person turns it on**: the pill's MCP twin is the lead's relay alone,
 and `add_plan_node` / `change_plan_node` / `import_plan` send `FromAgent`, which
 `PlanHandler.AgentAutoMerge` refuses for any node MOVING to merge-on-green (an agent passing back a
 person's setting while editing is fine, and back to manual review always is).
-`PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. The second
-checkpoint is the **go-ahead**: an issue is not free to take until a person has approved it
-(`NodeApprovedForAgents` on the plan stream, `POST /api/plans/{slug}/nodes/{id}/approve`, the plan
-page's button; its `Launch` says `go-ahead` until then). It is kept beside the nodes in `PlanRecord.Approvals`, never in the YAML, and is
-cleared by a change to or rebinding of the node. ⚠️ Over MCP only the lead relays it: an
-agent able to approve its own work is no checkpoint. A band's **approve all** (per repository band since #235,
-`POST /api/plans/{slug}/approve` `{nodes, by}`, `ApproveNodesForAgents`; `DELETE ...?node=` withdraws) records one
-`NodeApprovedForAgents` per node with the same by/at, skipping (and naming) a card that went done, unbound or
-approved since the confirm. ⚠️ **The go-ahead is read in ONE place**, `Plans/PersonControls.cs` (`GoAhead.Of`,
-`GoAhead.WhyNot`), stamped by `PlanStatus.ForAll` as `ApprovedForAgents` and `Approvable`: plan_status,
-next_ready_nodes, `/api/plans/ready` and the page's band header all read those fields
-(`plan_status_and_next_ready_nodes_agree_on_every_go_ahead`; seen disagreeing 2026-10-16;
-`PersonControlsTests.a_worker_can_never_approve_its_own_node`). Nothing reorders the queue: there is no expedite.
+`PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. Nothing reorders the queue: there is no expedite.
 `NodeExpedited` / `NodeExpediteWithdrawn`, `NodeMarkedForCloud` / `NodeCloudMarkWithdrawn` and `PlanRealizeIssuesSet` are earlier
 versions' events that fold to nothing, kept so old streams load.
 **Cloud agents** (`Plans/PersonControls.cs` `CloudAgent.Of`): a node is kept for a cloud agent by the plan's own `agent: cloud`
@@ -1149,7 +1139,7 @@ the failing checks and tests, the merge and PR, "fix it on {branch} in a new PR;
 and `BaseBreaks.Marker` last. `ProposeBaseFix` (`BaseFixHandler`) appends `NodeAdded` + `BaseFixProposed` + a `DependencyAdded` for each node of
 the plan in that repository whose OPEN PR is `RedOnBase` (`BaseFixes.Held`; nothing unstarted), appending nothing when any active plan's brief
 has the marker (`a_second_fix_is_never_proposed_for_the_same_red_commit`); `FromAgent` refuses merge-on-green. A red-on-base PR with
-an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). It is worked like any unbound issue: a person files and binds its issue, then gives the go-ahead
+an unmet dependency is `waiting` (its `BlockedBy` names the fix), not `broken` (`NodeStances`). It is worked like any unbound issue: a person files and binds its issue
 (`a_proposed_base_fix_waits_for_a_person_to_bind_its_issue_and_give_the_go_ahead`). `PlanRecord.BaseFixes` / `NodeStatusView.BaseFix`: `Touched` once anyone
 but its proposer changes, binds, approves, links or notes it; `Resolved` when the sweep sees the branch green (or turned red
 again at another commit). critterstack never reverts a merge.
@@ -1441,7 +1431,7 @@ questions first, and opens `AgentChat.vue` (one dialog, `stores/chat-store.ts`).
 webhook or chat notification.
 
 **Working through what waits on you** (`lib/personQueue.ts` pure, `components/PersonQueue.vue`): the ⚑'s own list (`alertItems`), one item at a time from "Work through them" or any
-item in its menu, with Previous / Next and ← → (j / k). A question shows `AgentConversation` (the chat's body, which `AgentChat` now wraps in its own dialog), a go-ahead has Approve, a node of
+item in its menu, with Previous / Next and ← → (j / k). A question shows `AgentConversation` (the chat's body, which `AgentChat` now wraps in its own dialog), a node of
 yours has Mark done with its brief, and the rest opens where it is handled. ⚠️ The cursor is an item's KEY, never an index (`follow`): an item arriving ahead of you never moves you off what you
 are reading, and when the item in front clears, for any reason, the queue moves to the next one that was after it.
 
@@ -1463,14 +1453,14 @@ and `PlanStatusView.Lead` feed the card ("? with lead"), the header and the stri
 person-only checkpoints of its own (`a_lead_holds_no_persons_checkpoint_of_its_own`), and critterstack still never launches it.
 
 **The lead relays a person's controls** (decided 2026-11-09, reversing #120's "no MCP twin" on purpose; `Leads/LeadRelay.cs`,
-`Leads/LeadRelayTools.cs`): every person-only control above has an MCP twin (`approve_for_agents`, `set_merge_policy`, `accept_partial`,
+`Leads/LeadRelayTools.cs`): every person-only control above has an MCP twin (`set_merge_policy`, `accept_partial`,
 `mark_person_node_done`, `reverify_gate`, `accept_stale_gate_pass`, `allow_asserted_results`, `propose_base_fix`, `add_person_note`, `decide_review`, `set_repository_ci`, `set_gate_stand_in`) that ONLY the plan's
 declared lead may call, while `QuestionRouting.IsLive` sees its session, sending the endpoint's own command. Each takes `relayFor` (the
 person) and stores it as `By`, the lead as `RelayedBy` (`IRelayedDecision`, an optional field, so old streams fold), and the Activity reads
-"approved for agents, relayed by net11-lead" by the person. `LeadRelay.WhyNot` is the one gate: refused for a non-lead
+"merge policy now merge-on-green, relayed by net11-lead" by the person. `LeadRelay.WhyNot` is the one gate: refused for a non-lead
 (`an_agent_that_is_not_the_plans_live_lead_can_never_relay_a_decision`), a gone lead (`a_lead_whose_session_is_gone_can_never_relay_a_decision`),
 an empty or self-naming `relayFor`, a node the lead holds a live claim on (`a_lead_never_relays_a_decision_on_a_node_it_holds_itself`: a worker
-still cannot approve or merge its own node), and a repository no node of the plan names. Still a person's
+still cannot merge or accept its own node), and a repository no node of the plan names. Still a person's
 alone: a purge and clearing a lead. The old "no twin" tests now pin this rule
 (`RelayedControls.OnlyTheLeadRelays`). Re-verify, allow-asserted, CI off, a stand-in and a sign-off read `by` from `?by=` or a JSON body (`PersonWord`, net11 gotcha 17).
 

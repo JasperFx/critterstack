@@ -126,7 +126,3 @@ export function bandName(repository: string | null): string {
   return slash >= 0 ? repository.slice(slash + 1) : repository
 }
 
-/** "approve all 4 in polecat": the band header's go-ahead, named for the band it covers. */
-export function bandApproveLabel(count: number, repository: string | null): string {
-  return `approve all ${count} in ${bandName(repository)}`
-}

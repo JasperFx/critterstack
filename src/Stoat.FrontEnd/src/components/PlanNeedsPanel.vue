@@ -30,7 +30,7 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
             <button
               type="button"
               data-test="need-add-base-fix"
-              title="Nothing fixes it yet: add the node that will. It still waits for your go-ahead."
+              title="Nothing fixes it yet: add the node that will. You file and bind its issue."
               @click="emit('add-base-fix', item.node)"
             >add the fix node</button>
           </li>

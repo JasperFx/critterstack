@@ -51,7 +51,11 @@ public class EarlierPlanEventsTests : IAsyncLifetime
                 new NodeMachineUseChanged("suite", [MachineResources.Heavy], ExclusiveScope.Machine, "jeremy", at),
                 new NodeExpediteWithdrawn("fix", "jeremy", at),
                 new NodeCloudMarkWithdrawn("fix", "jeremy", at),
-                new NodeMarkedForCloud("fix", "jeremy", at));
+                new NodeMarkedForCloud("fix", "jeremy", at),
+                // The go-ahead, gone since critterstack#41.
+                new NodeApprovedForAgents("fix", "jeremy", at),
+                new NodeApprovalWithdrawn("fix", "jeremy", at),
+                new NodeApprovedForAgents("fix", "jeremy", at));
             await session.SaveChangesAsync(ct);
         }
 
@@ -63,7 +67,11 @@ public class EarlierPlanEventsTests : IAsyncLifetime
         nodes["suite"].Heavy.ShouldBeTrue();
         nodes["suite"].Exclusive.ShouldBeTrue();
 
+        // A go-ahead is no need and holds nothing: the bound issue is free to take.
+        nodes["fix"].Needs.ShouldNotContain("go-ahead");
+        nodes["fix"].Launch.ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Next);
+
         // And a command still decides against the folded record.
-        (await _host.Bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents("earlier", "fix", "jeremy"), ct)).EventsAppended.ShouldBe(1);
+        (await _host.Bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy("earlier", "fix", "merge-on-green", "jeremy"), ct)).EventsAppended.ShouldBe(1);
     }
 }

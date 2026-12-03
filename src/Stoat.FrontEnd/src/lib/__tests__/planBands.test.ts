@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bandApproveLabel, bandLayout, bandName, bandOrder, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
+import { bandLayout, bandName, bandOrder, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
 
 describe('the plan board in bands', () => {
   const repositories: Record<string, string | null> = {
@@ -132,7 +132,6 @@ describe('an edge between two cards', () => {
   it('names a band without its owner, and the plan-level one plainly', () => {
     expect(bandName('JasperFx/polecat')).toBe('polecat')
     expect(bandName(null)).toBe('plan-level')
-    expect(bandApproveLabel(4, 'JasperFx/polecat')).toBe('approve all 4 in polecat')
   })
 })
 

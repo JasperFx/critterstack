@@ -122,7 +122,7 @@ public class PlanStatusDerivationTests : IAsyncLifetime
 
         // ...and the stream said what that derivation shows.
         var said = (await _host.Events.ReadAsync(from, 100, ct)).Events;
-        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedAppeared && x.Need == NodeNeeds.GoAhead && x.Nodes.Single().Node == "fix");
+        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedAppeared && x.Need == "claim" && x.Nodes.Single().Node == "fix");
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class PlanStatusDerivationTests : IAsyncLifetime
         said.Single(x => x.Kind == SupervisorKinds.PrMerged).Sha.ShouldBe("ddd3333ddd");
         said.Single(x => x.Kind == SupervisorKinds.IssueClosed).Issue.ShouldBe(1);
         said.Single(x => x.Kind == SupervisorKinds.NodeStatus && x.Nodes.Single().Node == "fix").State.ShouldBe("done");
-        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedCleared && x.Need == NodeNeeds.GoAhead && x.Nodes.Single().Node == "fix");
+        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedCleared && x.Need == "claim" && x.Nodes.Single().Node == "fix");
 
         // Nothing changed since: another pass over the same derivation says nothing, and the page is pushed nothing.
         (await _feed.IntervalPassAsync(ct)).ShouldBeEmpty();

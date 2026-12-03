@@ -5,7 +5,6 @@ import { shownTitle } from '@/lib/nodeTitle'
 import type { NodeStatus } from '@/stores/plans-store'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
-import { cardApprovals } from '@/lib/columnApproval'
 import { landingText, landingTitle, shownDetail, shownStatus, showsReady } from '@/lib/cardMotion'
 import { describeTally, stepTally } from '@/lib/gateSteps'
 import { activityWords, ciCell, lastActivityAt, NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
@@ -16,16 +15,12 @@ import { mergeAfterLine } from '@/lib/mergeOrder'
 /**
  * The plan as rows: the same facts and cues as the cards (status colour, the needs, claim health, the PR line,
  * a gate's steps, the ⚑ for a question), with what needs a person first. A toggle beside the board, not a replacement.
- *
- * Bulk go-aheads: tick rows (or `x`), and the bar above approves or withdraws every selected card that can take it, through
- * the same batch endpoint and confirm as a band's "approve all". A row that cannot is left out and the bar says how many.
  */
 const props = defineProps<{
   slug: string
   groups: { group: TableGroup; ids: string[] }[]
   nodeById: Map<string, NodeStatus>
   cursor: string | null
-  selected: Set<string>
   /** The lens that mutes the rest, for the empty table's words. */
   lensLabel: string | null
   /** How many finished cards Done-off left out, for the empty table's words. */
@@ -35,12 +30,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   zoom: [id: string]
   focus: [id: string]
-  toggle: [id: string]
-  toggleAll: [ids: string[]]
-  select: [ids: string[]]
-  approve: [ids: string[]]
-  withdraw: [ids: string[]]
-  clear: []
 }>()
 
 const inView = computed(() => props.groups.flatMap((g) => g.ids))
@@ -53,11 +42,6 @@ function borrowed(id: string): boolean {
   return node(id).plan !== props.slug
 }
 
-/** Selected cards that can take a go-ahead, and those that have one to withdraw: the server's `approvable`, like a band's. */
-const selectedApprovals = computed(() => cardApprovals([...props.selected].map((id, row) => ({ id, col: 0, row })), props.nodeById, props.slug))
-/** The same, over every row in view, for the quick-select buttons. */
-const viewApprovals = computed(() => cardApprovals(inView.value.map((id, row) => ({ id, col: 0, row })), props.nodeById, props.slug))
-
 /** The moment the last-activity column counts back from: the render's own. */
 const now = computed(() => {
   void props.groups
@@ -68,9 +52,6 @@ function activity(n: NodeStatus): { words: string; title: string | undefined } {
   const at = lastActivityAt(n)
   return { words: activityWords(at, now.value), title: at ? historyWhen(at) : undefined }
 }
-
-const allSelected = computed(() => inView.value.length > 0 && inView.value.every((id) => props.selected.has(id)))
-const someSelected = computed(() => !allSelected.value && inView.value.some((id) => props.selected.has(id)))
 
 function stanceTitle(n: NodeStatus): string | undefined {
   return n.stanceWhy ?? undefined
@@ -87,76 +68,15 @@ function rowClick(event: MouseEvent, id: string): void {
   emit('zoom', id)
 }
 
-const approveTitle = 'Give the go-ahead to every selected card that can take one'
-const withdrawTitle = 'Withdraw the go-ahead from every selected card that has one'
-const selectTitle = 'Select every row in view, or clear the selection'
-const rowSelectTitle = 'Select this row'
-const clearTitle = 'Clear the selection'
 </script>
 
 <template>
   <div class="bm-plan-table" data-test="plan-table">
-    <div class="bm-table-bulk" data-test="table-bulk">
-      <template v-if="selected.size > 0">
-        <strong>{{ selected.size }} selected</strong>
-        <button
-          type="button"
-          class="bm-press bm-table-bulk-button is-primary"
-          data-test="bulk-approve"
-          :disabled="selectedApprovals.approvable.length === 0"
-          :title="approveTitle"
-          @click="emit('approve', selectedApprovals.approvable)"
-        >approve {{ selectedApprovals.approvable.length }}</button>
-        <button
-          type="button"
-          class="bm-press bm-table-bulk-button"
-          data-test="bulk-withdraw"
-          :disabled="selectedApprovals.approved.length === 0"
-          :title="withdrawTitle"
-          @click="emit('withdraw', selectedApprovals.approved)"
-        >withdraw {{ selectedApprovals.approved.length }}</button>
-        <span v-if="selected.size > selectedApprovals.approvable.length + selectedApprovals.approved.length" class="bm-table-bulk-note">
-          {{ selected.size - selectedApprovals.approvable.length - selectedApprovals.approved.length }} take no go-ahead (not an issue, done, a person's, or another plan's)
-        </span>
-        <button type="button" class="bm-press bm-table-bulk-button" data-test="bulk-clear" :title="clearTitle" @click="emit('clear')">clear</button>
-      </template>
-      <template v-else>
-        <span class="bm-table-bulk-note">Select rows to give or withdraw go-aheads in one go. Select:</span>
-      </template>
-      <button
-        type="button"
-        class="bm-press bm-table-bulk-button"
-        data-test="select-approvable"
-        :disabled="viewApprovals.approvable.length === 0"
-        title="Select every card in view that is waiting for a go-ahead"
-        @click="emit('select', viewApprovals.approvable)"
-      >awaiting a go-ahead ({{ viewApprovals.approvable.length }})</button>
-      <button
-        type="button"
-        class="bm-press bm-table-bulk-button"
-        data-test="select-approved"
-        :disabled="viewApprovals.approved.length === 0"
-        title="Select every card in view that has a go-ahead and is not done"
-        @click="emit('select', viewApprovals.approved)"
-      >approved ({{ viewApprovals.approved.length }})</button>
-    </div>
-
-    <!-- Its own sideways scroller: a wide table must never slide the page, and the bulk bar above stays sticky. -->
+    <!-- Its own sideways scroller: a wide table must never slide the page. -->
     <div class="bm-table-scroll">
     <table>
       <thead>
         <tr>
-          <th class="bm-col-select">
-            <input
-              type="checkbox"
-              :checked="allSelected"
-              :indeterminate="someSelected"
-              :title="selectTitle"
-              aria-label="Select every row in view"
-              data-test="select-all"
-              @change="emit('toggleAll', inView)"
-            />
-          </th>
           <th class="bm-col-stance" title="Its class: ✋ needs you, ⨯ broken, ⏸ held, ⟳ moving, ⧗ waiting" />
           <th>Status</th>
           <th>Node</th>
@@ -167,13 +87,12 @@ const clearTitle = 'Clear the selection'
           <th title="When the card last moved: an observation, a claim, a report, a person's word">Last activity</th>
           <th>Agent</th>
           <th title="A gate's declared steps">Steps</th>
-          <th>Go-ahead</th>
         </tr>
       </thead>
       <template v-for="g in groups" :key="g.group">
         <tbody v-if="g.ids.length > 0" :data-group="g.group">
           <tr class="bm-table-group">
-            <th colspan="12" :title="TABLE_GROUPS.find((x) => x.key === g.group)!.title">
+            <th colspan="10" :title="TABLE_GROUPS.find((x) => x.key === g.group)!.title">
               {{ TABLE_GROUPS.find((x) => x.key === g.group)!.label }} <span class="bm-table-count">{{ g.ids.length }}</span>
             </th>
           </tr>
@@ -185,21 +104,10 @@ const clearTitle = 'Clear the selection'
             :data-status="shownStatus(node(id))"
             :data-stance="node(id).stance ?? undefined"
             :data-cursor="cursor === id || undefined"
-            :data-selected="selected.has(id) || undefined"
             :data-borrowed="borrowed(id) || undefined"
             :style="{ '--plan-color': node(id).color }"
             @click="rowClick($event, id)"
           >
-            <td class="bm-col-select">
-              <input
-                type="checkbox"
-                :checked="selected.has(id)"
-                :title="rowSelectTitle"
-                :aria-label="`Select ${id}`"
-                data-test="row-select"
-                @change="emit('toggle', id)"
-              />
-            </td>
             <td class="bm-col-stance" :title="stanceTitle(node(id))">{{ node(id).stance && node(id).stance !== 'waiting' ? stanceIcons[node(id).stance!] : '' }}</td>
             <td class="bm-col-status">
               <span class="bm-table-status" :title="node(id).stanceWhy ?? shownDetail(node(id)) ?? undefined">{{ shownStatus(node(id)) }}</span>
@@ -240,10 +148,6 @@ const clearTitle = 'Clear the selection'
               <span v-if="node(id).question" class="bm-table-question" :title="node(id).question!.text">? {{ node(id).questionRoute === 'lead' ? 'with lead' : 'asks' }}</span>
             </td>
             <td class="bm-col-steps">{{ node(id).kind === 'test-run-gate' && stepTally(node(id).steps) ? describeTally(stepTally(node(id).steps)!) : '' }}</td>
-            <td class="bm-col-goahead">
-              <span v-if="node(id).approvedForAgents" class="bm-table-approved" :title="`approved by ${node(id).approvedForAgents!.by}`">✓ agents</span>
-              <span v-else-if="node(id).approvable" class="bm-table-awaiting">awaiting</span>
-            </td>
           </tr>
         </tbody>
       </template>
@@ -259,26 +163,8 @@ const clearTitle = 'Clear the selection'
   font-size: 12px;
 }
 
-.bm-table-bulk {
-  position: sticky;
-  top: calc(var(--bm-plan-bar-h, 0px) + var(--bm-plan-views-h, 30px));
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  background: var(--stoat-ground);
-}
 
-.bm-table-bulk-note {
-  color: var(--stoat-neutral-400);
-}
 
-.bm-table-bulk-button.is-primary:not(:disabled) {
-  border-color: var(--bm-state-passed);
-  color: var(--bm-state-passed);
-}
 
 .bm-table-scroll {
   overflow-x: auto;
@@ -329,15 +215,11 @@ td {
   outline-offset: -2px;
 }
 
-.bm-table-row[data-selected] {
-  background: color-mix(in srgb, var(--stoat-accent) 12%, transparent);
-}
 
 .bm-table-row[data-borrowed] {
   opacity: 0.75;
 }
 
-.bm-col-select,
 .bm-col-stance {
   width: 18px;
 }
@@ -454,14 +336,7 @@ td {
   max-width: 280px;
 }
 
-.bm-table-approved {
-  color: var(--bm-state-passed);
-  white-space: nowrap;
-}
 
-.bm-table-awaiting {
-  color: var(--bm-state-retrying);
-}
 
 .bm-table-empty {
   color: var(--stoat-neutral-500);

@@ -2,7 +2,7 @@ namespace Stoat.Coordination.Plans;
 
 /// <summary>Whether a ready node nobody is on is free to take, and what holds it when it is not.</summary>
 /// <param name="Reason">One of <see cref="LaunchReasons"/>: what the card badges and an agent switches on.</param>
-/// <param name="Detail">The sentence: "ready, and waiting for a person's go-ahead before an agent may claim it".</param>
+/// <param name="Detail">The sentence: "ready — nothing holds it, so an agent can claim it".</param>
 public record NodeLaunch(string Reason, string Detail);
 
 public static class LaunchReasons
@@ -12,9 +12,6 @@ public static class LaunchReasons
 
     /// <summary>A resource the whole machine shares is full: another plan's or repository's node holds it, a running gate included.</summary>
     public const string MachineResource = "machine-resource";
-
-    /// <summary>An issue still waiting for a person's go-ahead.</summary>
-    public const string GoAhead = "go-ahead";
 
     /// <summary>Nothing holds it: an agent can claim it.</summary>
     public const string Next = "next";
@@ -36,9 +33,9 @@ public static class NodeLaunches
     {
         if (!view.Ready || view.Status == "done" || !Takes(node.Kind)) return null;
         if (view.ClaimedBy is not null || view.Cloud is not null || view.ForPerson) return null;
+        // An issue bound to nothing yet owes a person its bind (critterstack#41 kept that need); its status explains it.
+        if (node.Kind == PlanNodeKind.Issue && view.Status == "unrealized") return null;
 
-        if (node.Kind == PlanNodeKind.Issue && view.ApprovedForAgents is null)
-            return new NodeLaunch(LaunchReasons.GoAhead, "ready, and waiting for a person's go-ahead before an agent may claim it");
 
         return new NodeLaunch(LaunchReasons.Next, "ready — nothing holds it, so an agent can claim it");
     }

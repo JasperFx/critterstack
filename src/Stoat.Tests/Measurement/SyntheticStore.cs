@@ -176,9 +176,9 @@ public sealed class SyntheticStore
             await import(bus, slug, doc.ToString());
         }
 
-        // A go-ahead on about half the issues, as a person gives them.
+        // A person's decision on about half the issues: merge-on-green, as a person sets it.
         foreach (var (plan, id, _, _) in _nodes.Where(n => n.Kind == "issue").Where((_, i) => i % 2 == 0))
-            (await bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(plan, id, "measure-person"))).Succeeded.ShouldBeTrue();
+            (await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(plan, id, "merge-on-green", "measure-person"))).Succeeded.ShouldBeTrue();
     }
 
     private void track(string plan, string node, string kind, string? reference) => _nodes.Add((plan, node, kind, reference));

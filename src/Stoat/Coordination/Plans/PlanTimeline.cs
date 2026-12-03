@@ -127,8 +127,6 @@ public static class PlanTimeline
             DependencyRemoved x => (x.NodeId, $"no longer depends on {x.DependsOn}"),
             NodeBound { Realized: true } x => (x.NodeId, $"{x.Repo}#{x.Issue} created by {x.By} from the node a person approved"),
             NodeBound x => (x.NodeId, $"bound to {x.Repo}#{x.Issue ?? x.PullRequest}"),
-            NodeApprovedForAgents x => (x.NodeId, "approved for agents"),
-            NodeApprovalWithdrawn x => (x.NodeId, "go-ahead withdrawn"),
             NodeMarkedDone x => (x.NodeId, "marked done by a person"),
             NodePartialAccepted x => (x.NodeId, "partial work accepted as enough"),
             NodePartialAcceptWithdrawn x => (x.NodeId, "partial work sent back"),

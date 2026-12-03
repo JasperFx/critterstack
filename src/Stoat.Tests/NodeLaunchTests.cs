@@ -24,13 +24,13 @@ public class NodeLaunchTests
     }
 
     [Fact]
-    public void an_issue_without_a_go_ahead_waits_for_a_persons()
+    public void a_bound_issue_is_free_to_take_with_no_persons_word_and_an_unbound_one_waits_for_its_bind()
     {
+        // The go-ahead is gone (critterstack#41): critterstack holds no work back for a person's permission.
         var issue = node(PlanNodeKind.Issue);
 
-        NodeLaunches.For(issue, view(issue, "open")).ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.GoAhead);
-        NodeLaunches.For(issue, view(issue, "open") with { ApprovedForAgents = new AgentApproval("jeremy", Noon) })
-            .ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Next);
+        NodeLaunches.For(issue, view(issue, "open")).ShouldNotBeNull().Reason.ShouldBe(LaunchReasons.Next);
+        NodeLaunches.For(issue, view(issue, "unrealized")).ShouldBeNull();
     }
 
     [Fact]

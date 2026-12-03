@@ -13,7 +13,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <label class="bm-actor" title="Who your go-aheads, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">
+  <label class="bm-actor" title="Who your decisions, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">
     You
     <el-input
       :model-value="actorName"

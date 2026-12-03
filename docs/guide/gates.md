@@ -14,8 +14,8 @@ of evidence count, in this order:
 3. **An asserted result** (`report_gate_result`), only where a person pressed **allow asserted** on the
    gate's card.
 
-A suite that reports nowhere leaves the gate waiting however green it is. A gate takes no go-ahead: what
-proves it is fixed by the plan.
+A suite that reports nowhere leaves the gate waiting however green it is: what proves a gate is fixed by the
+plan.
 
 ## `critterstack gate exec`
 

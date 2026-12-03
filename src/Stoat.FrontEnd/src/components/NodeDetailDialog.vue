@@ -196,7 +196,7 @@ async function refreshAfter(work: () => Promise<{ ok: true } | { ok: false; reas
   }
 }
 
-function control(route: 'approve' | 'merge' | 'allow-asserted' | 'reverify', method: 'POST' | 'DELETE', body?: object) {
+function control(route: 'merge' | 'allow-asserted' | 'reverify', method: 'POST' | 'DELETE', body?: object) {
   return refreshAfter(() => nodeControl(props.slug, props.nodeId, route, method, currentActor(), body))
 }
 
@@ -207,15 +207,6 @@ async function confirmed(message: string, title: string, confirmButtonText: stri
   } catch {
     return false
   }
-}
-
-function approve(): Promise<void> {
-  return control('approve', 'POST', { by: currentActor() })
-}
-
-async function withdraw(): Promise<void> {
-  if (!(await confirmed(`The agent loop stops offering '${props.nodeId}'. An agent already on it is not stopped.`, 'Withdraw the go-ahead?', 'Withdraw'))) return
-  await control('approve', 'DELETE')
 }
 
 async function toggleMerge(): Promise<void> {
@@ -241,7 +232,7 @@ const offersFix = computed(() => !!node.value && offersBaseFix(node.value))
 function proposeFix(): Promise<void> {
   return refreshAfter(async () => {
     const sent = await addBaseFix(props.slug, props.nodeId, currentActor())
-    if (sent.ok) ElMessage.success(sent.added ? `Added ${sent.node}: give it the go-ahead when you want an agent on it` : `${sent.node} already fixes it`)
+    if (sent.ok) ElMessage.success(sent.added ? `Added ${sent.node}: file its issue and bind it` : `${sent.node} already fixes it`)
     return sent.ok ? { ok: true } : sent
   })
 }
@@ -307,10 +298,6 @@ async function answer(): Promise<void> {
 
       <!-- The card's own actions, repeated: a zoom must not send a person back to the card to act. -->
       <div class="bm-nd-actions" data-test="actions">
-        <template v-if="isIssue && notDone">
-          <el-button v-if="node.approvedForAgents" size="small" :disabled="busy" class="bm-nd-withdraw" title="Withdraw the go-ahead" @click="withdraw">✓ agents (withdraw)</el-button>
-          <el-button v-else size="small" type="primary" :disabled="busy" class="bm-nd-approve" title="Give the go-ahead" @click="approve">approve for agents</el-button>
-        </template>
         <el-button v-if="hasMergePolicy" size="small" :disabled="busy" class="bm-nd-merge" title="Merge policy" @click="toggleMerge">
           {{ mergePolicyIcon(node.merge) }} {{ node.merge === 'merge-on-green' ? 'merge on green' : 'manual review' }}
         </el-button>

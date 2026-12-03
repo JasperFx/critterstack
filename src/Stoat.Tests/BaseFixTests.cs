@@ -177,17 +177,16 @@ public class BaseFixTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_proposed_base_fix_waits_for_a_person_to_bind_its_issue_and_give_the_go_ahead()
+    public async Task a_proposed_base_fix_waits_for_a_person_to_bind_its_issue()
     {
         await seed();
         await propose();
 
         var fix = (await status()).Nodes.Single(x => x.BaseFix is not null);
         fix.Ready.ShouldBeTrue();
-        fix.ApprovedForAgents.ShouldBeNull();
-        // Unbound, it takes no go-ahead yet: a person files its issue and binds it first.
-        fix.Approvable.ShouldBeFalse();
+        // Unbound: a person files its issue and binds it, and until then no agent is offered it.
         fix.Needs.ShouldContain(NodeNeeds.Bind);
+        fix.Launch.ShouldBeNull();
 
         // An agent cannot add the node on merge-on-green either.
         var refused = await send(new ProposeBaseFix(Plan,
@@ -233,13 +232,13 @@ public class BaseFixTests : IAsyncLifetime
     // ------------------------------------------------------------------- who touched it
 
     [Fact]
-    public async Task a_persons_go_ahead_or_change_marks_the_proposal_touched_and_the_proposers_own_links_never_do()
+    public async Task a_persons_note_or_change_marks_the_proposal_touched_and_the_proposers_own_links_never_do()
     {
         await seed();
         await propose();
         (await _host.Plans.LoadAsync(ct)).Find(Plan)!.Document!.BaseFixes["bobcat-core-tfm-fix-main"].Touched.ShouldBeFalse();
 
-        await send(new ApproveNodeForAgents(Plan, "bobcat-core-tfm-fix-main", "Jeremy D. Miller"));
+        await send(new AddPlanNote(Plan, "bobcat-core-tfm-fix-main", "Fix it in the TFM props.", null, "Jeremy D. Miller"));
 
         var kept = (await _host.Plans.LoadAsync(ct)).Find(Plan)!.Document!.BaseFixes["bobcat-core-tfm-fix-main"];
         kept.Touched.ShouldBeTrue();

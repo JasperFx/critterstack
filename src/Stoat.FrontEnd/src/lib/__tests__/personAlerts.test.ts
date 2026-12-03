@@ -9,9 +9,9 @@ const item = (reason: NeedsHumanReason, overrides: Partial<NeedsHumanItem> = {})
 })
 
 describe('the alert', () => {
-  it('puts questions first, then go-aheads and reviews, then the rest', () => {
-    const sorted = alertItems([item('person'), item('review'), item('stalled'), item('go-ahead'), item('prompt'), item('question')])
-    expect(sorted.map((x) => x.reason)).toEqual(['question', 'prompt', 'go-ahead', 'review', 'stalled', 'person'])
+  it('puts questions first, then reviews, then the rest', () => {
+    const sorted = alertItems([item('person'), item('review'), item('stalled'), item('prompt'), item('question')])
+    expect(sorted.map((x) => x.reason)).toEqual(['question', 'prompt', 'review', 'stalled', 'person'])
   })
 
   it('is urgent while an agent is stopped on a question or a prompt, and clear with nothing waiting', () => {
@@ -29,6 +29,6 @@ describe('the alert', () => {
 
   it('counts everything that waits on a person', () => {
     expect(alertCount([])).toBe(0)
-    expect(alertCount([item('go-ahead'), item('review')])).toBe(2)
+    expect(alertCount([item('partial'), item('review')])).toBe(2)
   })
 })

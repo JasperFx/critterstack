@@ -164,7 +164,13 @@ public class EarlierStoreTests
 
         // A plan, and what a person does to it.
         (await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(Plan, Document, "seed"), ct)).Succeeded.ShouldBeTrue();
-        (await bus.InvokeAsync<PlanCommandResult>(new ApproveNodeForAgents(Plan, "fix", "jeremy"), ct)).Succeeded.ShouldBeTrue();
+        // The go-ahead the stack this fixture stands for recorded; nothing appends one since critterstack#41.
+        await using (var approval = host.Store.LightweightSession())
+        {
+            approval.Events.Append(PlanRecord.KeyFor(Plan), new NodeApprovedForAgents("fix", "jeremy", DateTimeOffset.UtcNow));
+            await approval.SaveChangesAsync(ct);
+        }
+
         (await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(Plan, "fix", "merge-on-green", "jeremy"), ct)).Succeeded.ShouldBeTrue();
         (await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(Plan, "fix", "Watch the inline send path.", null, "jeremy"), ct)).Succeeded.ShouldBeTrue();
         (await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(Plan, null, "Train starts Monday.", ["https://example.com/train"], "jeremy"), ct)).Succeeded.ShouldBeTrue();
@@ -351,7 +357,8 @@ public class EarlierStoreTests
         var status = PlanStatus.For(plan, await host.Reader.LoadAsync(ct));
         var nodes = status.Nodes.ToDictionary(x => x.Id);
 
-        nodes["fix"].ApprovedForAgents.ShouldNotBeNull().By.ShouldBe("jeremy");
+        // The fixture's go-ahead folds to nothing (critterstack#41): no need, no hold, and the plan loads.
+        nodes["fix"].Needs.ShouldNotContain("go-ahead");
         nodes["fix"].Merge.ShouldBe("merge-on-green");
         nodes["fix"].PersonNote.ShouldNotBeNull().Text.ShouldBe("Watch the inline send path.");
         nodes["demo"].Status.ShouldBe("done");

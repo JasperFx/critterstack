@@ -36,7 +36,7 @@ public record BaseFixProposalResult(ProposeBaseFix? Command, string? Existing, s
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item>One node per repository and red-since commit, <c>{node}-fix-{branch}</c>, unbound, manual review, no go-ahead. Its brief carries
+/// <item>One node per repository and red-since commit, <c>{node}-fix-{branch}</c>, unbound, manual review. Its brief carries
 /// <see cref="BaseBreaks.Marker"/>, which stops a second proposal and takes away the <c>fix-base</c> need.</item>
 /// <item>Only nodes whose open PR is held <see cref="PullRequestView.RedOnBase"/> wait on it (decision 11). A node that has not started does
 /// its work on a red main; its PR is held and rebased by the rule that exists (3.5).</item>

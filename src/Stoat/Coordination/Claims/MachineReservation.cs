@@ -107,7 +107,7 @@ public static class MachineReservation
     /// <summary>The launch a ready node says under a reservation: it waits for the node that holds the machine.</summary>
     public static NodeStatusView Stamp(NodeStatusView view, string plan, MachineReservationView reservation)
     {
-        if (view.Launch is not { Reason: not LaunchReasons.GoAhead }) return view;
+        if (view.Launch is null) return view;
         if (reservation.Plan == plan && reservation.Node == view.Id) return view;
 
         return view with { Launch = new NodeLaunch(LaunchReasons.Exclusive, $"ready, but {reservation.HeldSentence}") };
