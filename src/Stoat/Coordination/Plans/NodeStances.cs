@@ -133,6 +133,24 @@ public static class NodeStances
     }
 
     /// <summary>
+    /// How many not-done nodes, across every plan, wait on ANY of <paramref name="keys"/>: the union of what each holds, so a dependent
+    /// two of them share counts once (critterstack#46: a PR closing several nodes unblocks their dependents, not their sum).
+    /// </summary>
+    public static int HeldBy(IEnumerable<string> keys, IReadOnlyDictionary<string, List<string>> dependents, IReadOnlyDictionary<string, NodeStatusView> views)
+    {
+        var reach = new HashSet<string>();
+        var stack = new Stack<string>(keys.SelectMany(k => dependents.GetValueOrDefault(k) ?? []));
+        while (stack.Count > 0)
+        {
+            var next = stack.Pop();
+            if (!reach.Add(next)) continue;
+            foreach (var further in dependents.GetValueOrDefault(next) ?? []) stack.Push(further);
+        }
+
+        return reach.Count(x => !(views.TryGetValue(x, out var view) && Landing.Done(view)));
+    }
+
+    /// <summary>
     /// Stamps every node's <see cref="NodeStatusView.Stance"/>, a stopping node's <see cref="NodeStatusView.Holds"/>, and a waiting card's root
     /// blockers, across every plan. Keyed by qualified node key, as <see cref="PlanStatus.ForAll"/> keeps them.
     /// </summary>

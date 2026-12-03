@@ -784,7 +784,7 @@ public static class PlanStatus
                 Live = own.Any(x => x.ClaimedBy is not null && Sessions.ClaimHealth.IsWorking(x.ClaimHealth)),
                 Lead = Leads.QuestionRouting.View(document.Lead, stores),
                 RepositoryOrder = repositoryOrder,
-                Needs = Plans.PlanNeeds.For(own),
+                Needs = Plans.PlanNeeds.For(own, ids => Plans.NodeStances.HeldBy(ids.Select(id => PlanRefs.Qualify(plan.Slug, id)), dependents, finals)),
                 GitHubProblem = document.Nodes.Any(n => n.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume)
                     ? stores.GitHubProblem
                     : null,

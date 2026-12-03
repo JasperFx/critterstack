@@ -115,6 +115,41 @@ public class NodeNeedsTests
     }
 
     [Fact]
+    public void a_pull_request_that_closes_several_nodes_is_one_merge_line_that_unblocks_their_union()
+    {
+        // critterstack#46: one PR closing six issue nodes read as six merges.
+        var shared = pr(6145, "open");
+        NodeStatusView closing(string id, int rank, int holds) => node(id) with
+        {
+            Title = $"Title of {id}", Prs = [shared], Holds = holds, MergeOrder = new MergeOrderView(rank, [], null)
+        };
+        NodeStatusView[] own = [closing("wv-6128", 2, 3), closing("wv-6126", 1, 2), closing("wv-6127", 3, 1)];
+
+        var merge = PlanNeeds.For(own, ids => ids.Count == 3 ? 4 : 0)!.Actions.Single(x => x.Kind == NodeNeeds.Merge);
+
+        merge.Count.ShouldBe(1);
+        var line = merge.Items.Single();
+        line.Label.ShouldBe("#6145 closes Title of wv-6126, Title of wv-6128, +1");
+        line.Node.ShouldBe("wv-6126");
+        line.Nodes.ShouldBe(["wv-6126", "wv-6128", "wv-6127"]);
+        line.Holds.ShouldBe(4);
+
+        // Each card still owes its own merge.
+        own.ShouldAllBe(x => PlanNeeds.Of(x).Contains(NodeNeeds.Merge));
+    }
+
+    [Fact]
+    public void what_several_nodes_hold_together_counts_a_shared_dependent_once()
+    {
+        NodeStatusView open(string id) => node(id, "waiting", ready: false);
+        var views = new Dictionary<string, NodeStatusView> { ["p/a"] = open("a"), ["p/b"] = open("b"), ["p/shared"] = open("shared"), ["p/after"] = open("after") };
+        var dependents = new Dictionary<string, List<string>> { ["p/a"] = ["p/shared"], ["p/b"] = ["p/shared"], ["p/shared"] = ["p/after"] };
+
+        NodeStances.HeldBy(["p/a", "p/b"], dependents, views).ShouldBe(2);
+        NodeStances.HeldBy(["p/a"], dependents, views).ShouldBe(2);
+    }
+
+    [Fact]
     public void a_question_with_the_lead_is_not_a_persons_need()
     {
         var asked = node("asked") with { Question = new ClaimQuestion("q1", "Which?", [], "claude", null, Now), QuestionRoute = QuestionRoutes.Lead };

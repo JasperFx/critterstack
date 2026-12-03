@@ -8,8 +8,10 @@ namespace Stoat.Coordination.Plans;
 /// apart by it. Null for an item that names no node, or a node that names no repository.</param>
 /// <param name="After">On a merge: the upstream PRs still open that this one should follow, <c>after #790 (weasel-tfm): this depends on it</c>
 /// (<see cref="NodeStatusView.MergeOrder"/>'s words). Null when nothing upstream is open.</param>
+/// <param name="Nodes">On a merge: every node the pull request closes, <see cref="Node"/> first, when it closes more than one. A PR is one line
+/// however many nodes it closes (critterstack#46). Null otherwise.</param>
 public record PlanNeedItem(string Label, string? Node = null, string? Command = null, string? Link = null, int? Holds = null, string? Repository = null,
-    string? After = null);
+    string? After = null, IReadOnlyList<string>? Nodes = null);
 
 /// <summary>One kind of thing a plan needs from a person, with how many.</summary>
 public record PlanNeed(string Kind, string Title, int Count, IReadOnlyList<PlanNeedItem> Items);
@@ -63,7 +65,9 @@ public static class PlanNeeds
 
     private const int MaxItems = 8;
 
-    public static PlanNeedsView? For(IReadOnlyList<NodeStatusView> own)
+    /// <param name="heldBy">How many not-done nodes wait on any of a set of this plan's node ids, counted once each: what a merge line
+    /// that closes several nodes unblocks. Left out (a test), the most any one of them holds.</param>
+    public static PlanNeedsView? For(IReadOnlyList<NodeStatusView> own, Func<IReadOnlyList<string>, int>? heldBy = null)
     {
         var actions = new List<PlanNeed>();
 
@@ -78,7 +82,7 @@ public static class PlanNeeds
             if (items.Count == 0) return;
 
             var stamped = items
-                .Select(x => x.Node is { } node && holds.TryGetValue(node, out var held) ? x with { Holds = held } : x)
+                .Select(x => x.Holds is null && x.Node is { } node && holds.TryGetValue(node, out var held) ? x with { Holds = held } : x)
                 .Select(x => x.Node is { } node && repositories.TryGetValue(node, out var repository) ? x with { Repository = repository } : x);
             var ranked = (ordered ? stamped : stamped.OrderByDescending(x => x.Holds ?? 0))
                 .Take(MaxItems)
@@ -96,10 +100,17 @@ public static class PlanNeeds
 
         // Upstream first, before MaxItems cuts the list: under manual review a person merging a dependent ahead of the PR it depends on is
         // exactly how weasel#792 made weasel#790 conflict. The order is MergeOrder's, stamped on the node; holds only for a node that predates it.
+        // One line per pull request, however many nodes it closes (critterstack#46: one PR closing six issues read as six merges). Its rank
+        // is its most urgent node's, and what it unblocks is the union of what those nodes hold, never their sum.
         add(NodeNeeds.Merge, "Merge", own.SelectMany(x => toMerge(x).Select(pr => (Node: x, Pr: pr)))
-            .OrderBy(x => x.Node.MergeOrder?.Rank ?? int.MaxValue)
-            .ThenByDescending(x => x.Node.Holds ?? 0)
-            .Select(x => new PlanNeedItem($"#{x.Pr.Number}: {x.Node.Title}", x.Node.Id, Link: x.Pr.Url, After: x.Node.MergeOrder?.Words)).ToList(), ordered: true);
+            .GroupBy(x => x.Pr.Url, StringComparer.OrdinalIgnoreCase)
+            .Select(pr => pr
+                .OrderBy(x => x.Node.MergeOrder?.Rank ?? int.MaxValue)
+                .ThenByDescending(x => x.Node.Holds ?? 0)
+                .ToList())
+            .OrderBy(x => x[0].Node.MergeOrder?.Rank ?? int.MaxValue)
+            .ThenByDescending(x => x[0].Node.Holds ?? 0)
+            .Select(x => mergeLine(x.Select(n => n.Node).ToList(), x[0].Pr, heldBy)).ToList(), ordered: true);
 
         add(NodeNeeds.Partial, "Accept or send back partial work", owing(NodeNeeds.Partial)
             .Select(x => new PlanNeedItem($"{x.Title} ({x.Partial?.Label ?? "partial"})", x.Id)).ToList());
@@ -157,6 +168,18 @@ public static class PlanNeeds
         NodeNeeds.Bind => node is { Kind: "issue", Status: "unrealized", Ready: true },
         _ => false
     };
+
+    private static PlanNeedItem mergeLine(IReadOnlyList<NodeStatusView> nodes, GitHub.PullRequestView pr, Func<IReadOnlyList<string>, int>? heldBy)
+    {
+        var first = nodes[0];
+        if (nodes.Count == 1) return new PlanNeedItem($"#{pr.Number}: {first.Title}", first.Id, Link: pr.Url, After: first.MergeOrder?.Words);
+
+        var ids = nodes.Select(x => x.Id).ToList();
+        var named = string.Join(", ", nodes.Take(2).Select(x => x.Title)) + (nodes.Count > 2 ? $", +{nodes.Count - 2}" : "");
+        var holds = heldBy?.Invoke(ids) ?? nodes.Max(x => x.Holds ?? 0);
+        return new PlanNeedItem($"#{pr.Number} closes {named}", first.Id, Link: pr.Url, Holds: holds > 0 ? holds : null, After: first.MergeOrder?.Words,
+            Nodes: ids);
+    }
 
     private static IEnumerable<GitHub.PullRequestView> toMerge(NodeStatusView node)
         => (node.Prs ?? []).Where(pr => pr.IsOpen && node.Merge == "manual-review");

@@ -137,13 +137,44 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
     }
   }
 
-  return items.sort(
+  return onePerPullRequest(items).sort(
     (a, b) =>
       ORDER[a.reason] - ORDER[b.reason] ||
       (a.plan ?? '').localeCompare(b.plan ?? '') ||
       (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
       a.key.localeCompare(b.key),
   )
+}
+
+/**
+ * One review row per pull request in a plan, however many of its nodes the PR closes (critterstack#46: one PR closing six issues read as
+ * six merges). The row keeps its most urgent node's place and words, and names the rest: `closes a, b, +4`.
+ */
+export function onePerPullRequest(items: NeedsHumanItem[]): NeedsHumanItem[] {
+  const groups = new Map<string, NeedsHumanItem[]>()
+  const out: NeedsHumanItem[] = []
+  for (const item of items) {
+    if (item.reason !== 'review' || !item.href || !item.plan) {
+      out.push(item)
+      continue
+    }
+    const key = `${item.plan}|${item.href.toLowerCase()}`
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else {
+      groups.set(key, [item])
+      out.push(item)
+    }
+  }
+
+  return out.map((item) => {
+    const group = item.reason === 'review' && item.href && item.plan ? groups.get(`${item.plan}|${item.href.toLowerCase()}`) : undefined
+    if (!group || group.length === 1) return item
+    const sorted = [...group].sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+    const first = sorted[0]!
+    const named = sorted.slice(0, 2).map((x) => x.title).join(', ') + (sorted.length > 2 ? `, +${sorted.length - 2}` : '')
+    return { ...first, key: `review/${first.plan}/pr/${first.href}`, title: `closes ${named}` }
+  })
 }
 
 function stalled(status: PlanStatus, node: NodeStatus): NeedsHumanItem {

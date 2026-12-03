@@ -34,6 +34,17 @@ describe('needs a human', () => {
     expect(items[0]).toMatchObject({ reason: 'review', href: 'https://github.com/o/r/issues/7', why: 'PR waiting for review — checks failing' })
   })
 
+  it('lists a pull request that closes several nodes once, naming them (critterstack#46)', () => {
+    const pr = { number: 6145, url: 'https://github.com/o/r/pull/6145', state: 'open', checks: 'success', checkCounts: null,
+      failingChecks: [], review: null, mergeable: 'mergeable', mergeState: 'clean', headSha: 'a', mergedAt: null, base: 'main' }
+    const closing = (id: string, rank: number) =>
+      node(id, { status: 'pr-open', ref: `o/r#${rank}`, openPrs: [6145], merge: 'manual-review', prs: [pr], mergeOrder: { rank, after: [], words: null } } as never)
+    const items = buildNeedsHuman(plan('p', [closing('wv-6128', 2), closing('wv-6126', 1), closing('wv-6127', 3)]), [])
+
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ reason: 'review', href: 'https://github.com/o/r/pull/6145', title: 'closes Node wv-6126, Node wv-6128, +1' })
+  })
+
   it('says what stands in a review’s way when the status carries the PRs themselves', () => {
     const prs = [
       { number: 587, url: 'https://github.com/o/r/pull/587', state: 'open', checks: 'failure', checkCounts: null,

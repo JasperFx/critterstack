@@ -103,6 +103,8 @@ export interface PlanNeeds {
       repository?: string | null
       /** On a merge: the upstream PRs still open that it should follow, in the server's words. */
       after?: string | null
+      /** On a merge: every node the PR closes, when it closes more than one (one line per PR, critterstack#46). */
+      nodes?: string[] | null
     }[]
   }[]
 }

@@ -59,7 +59,9 @@ moves you off the one in front of you.
 **Merges are listed in the order they should land**: a PR comes after every open PR upstream of it, in
 any plan, and one that depends on an open PR says so (`after #790 (weasel-tfm): this depends on it`)
 on the plan's needs, its card, its table row and the strip. critterstack cannot stop a merge out of order on
-GitHub; it says the order instead.
+GitHub; it says the order instead. A PR that closes several nodes is one line (`#6145 closes wv-6126, wv-6128, +4`),
+placed by its most urgent node, and what it unblocks counts each waiting card once; each card still says it owes the
+merge.
 
 ## Answering an agent
 
