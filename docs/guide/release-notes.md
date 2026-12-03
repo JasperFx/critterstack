@@ -183,6 +183,10 @@ critterstack's own pages count it, **You** and ⓘ About, beside the same tabs, 
 once the store holds a memory (archived ones count), and on the first one recorded. `/memories` stays where it was; with
 nothing in it, it says what a memory is and how agents record one. The memory tools are unchanged.
 
+**A title cut short by a ` #` is said** (critterstack#33). Importing a plan warns about a one-line `title`, `brief` or
+`note` that YAML cut short at a ` #`, where it reads a comment, as it already did for a brief: quote the title. A parse
+error names the node it is in, and says to quote a value with `: ` in it or write it as a `|` block.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

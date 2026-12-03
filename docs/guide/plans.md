@@ -104,6 +104,11 @@ Every kind also takes:
   as every example here does: on one line, a `: ` in the text fails the whole document, and a ` #` cuts
   the brief short where YAML starts a comment (`issues #327-#329 are closed` keeps only `issues`). The
   import says which node a parse error is in, and warns about a brief a ` #` cut short.
+
+  The same goes for a **`title`** (and a `note`): quote one that has ` #` in it,
+  `title: "6.0 Kafka backport PR (#6132, #6126)"`, or it is stored as `6.0 Kafka backport PR (#6132,`. The import warns
+  about any of the three a ` #` cut short. A comment after any other value (`issue: 74  # the crash`) is yours, and left
+  alone.
 - **`uses`**: the [shared resources](#shared-resources) it holds while it is worked.
 - **`assignee: person`** (issue, slice, test-run-gate, review): keep the node for a person. No agent
   claims it; see [Nodes a person does](#nodes-a-person-does).

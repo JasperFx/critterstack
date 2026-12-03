@@ -438,6 +438,24 @@ public class PlanSchemaTests
     }
 
     [Fact]
+    public void a_one_line_title_cut_short_at_a_comment_is_never_silent()
+    {
+        // Seen 2026-12-03: a stored title read "6.0 Kafka backport PR (#6132," because the rest was a YAML comment.
+        var result = parse(Minimal + "\n    title: 6.0 Kafka backport PR (#6132, #6126 and #6128)\n");
+
+        result.Document!.Nodes.Single().Title.ShouldBe("6.0 Kafka backport PR (#6132,");
+        result.Warnings.ShouldHaveSingleItem().ShouldBe(
+            "node 'fix-it': its title is cut at ' #', where YAML starts a comment — quote it");
+    }
+
+    [Fact]
+    public void a_comment_after_a_value_that_is_not_prose_is_the_authors_and_never_warned_about()
+    {
+        parse(Minimal + "\n    issue: 74  # the bug\n").Warnings.ShouldBeEmpty();
+        parse(Minimal + "\n    title: \"Kafka backport (#6132)\"\n").Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void a_brief_in_a_block_or_quotes_is_never_warned_about()
     {
         parse(Minimal + "\n    brief: |\n      issues #327-#329 are closed\n").Warnings.ShouldBeEmpty();

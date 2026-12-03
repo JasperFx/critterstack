@@ -210,7 +210,7 @@ public static partial class PlanParser
             InDependencyOrder = ordered
         };
 
-        return new PlanParseResult(document, []) { Warnings = [.. YamlTraps.BriefsCutByComments(yaml), .. IgnoredKeys(dto)] };
+        return new PlanParseResult(document, []) { Warnings = [.. YamlTraps.ValuesCutByComments(yaml), .. IgnoredKeys(dto)] };
     }
 
     /// <summary>
