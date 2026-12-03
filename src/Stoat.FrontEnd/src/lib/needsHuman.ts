@@ -1,4 +1,5 @@
 import { shownTitle } from '@/lib/nodeTitle'
+import { failedCheckLabels } from '@/lib/prLine'
 import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
 import { externalLink } from '@/lib/nodeLinks'
 import { mergeAfterLine, mergeRank } from '@/lib/mergeOrder'
@@ -235,7 +236,7 @@ function prState(pr: PullRequest): string {
   const notes = [
     conflicts ? `conflicts with ${pr.base ?? 'its base'}` : null,
     failing
-      ? `checks failing${pr.failingChecks.length ? ` (${pr.failingChecks.join(', ')})` : pr.checkCounts ? ` (${pr.checkCounts.failed} of ${pr.checkCounts.total})` : ''}`
+      ? `checks failing${pr.failingChecks.length ? ` (${failedCheckLabels(pr).join(', ')})` : pr.checkCounts ? ` (${pr.checkCounts.failed} of ${pr.checkCounts.total})` : ''}`
       : pr.checkCounts && pr.checkCounts.running > 0
         ? `CI running (${pr.checkCounts.total - pr.checkCounts.running} of ${pr.checkCounts.total} done)`
         : null,

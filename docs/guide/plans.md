@@ -454,7 +454,8 @@ Two distinctions worth keeping straight:
 
 An issue or `pr` node also carries `prs`: one entry per pull request (an issue's closing PRs, open,
 merged and closed; a `pr` node's own), with its number and URL, its state (`open`, `draft`, `merged`,
-or `closed` without merging), its CI verdict and counts with the **failing checks named**, GitHub's
+or `closed` without merging), its CI verdict and counts with the **failing checks named** and how each ended (a check `cancelled` or
+`timed_out` at its time cap says so, apart from a plain failure), GitHub's
 review decision (`approved`, `changes_requested`, `review_required`), whether it can merge
 (`mergeable`: `mergeable` / `conflicting`; `mergeState`: `clean`, `behind`, `dirty`, …), its head commit
 and when it merged. The plan card shows each as one line, the number linking to the PR:

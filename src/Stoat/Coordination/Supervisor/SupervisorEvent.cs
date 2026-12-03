@@ -171,6 +171,10 @@ public record SupervisorEvent
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SupervisorCounts? Counts { get; init; }
 
+    /// <summary>On <c>ci-progress</c>: each failed check and how it ended (<c>failure</c>, <c>cancelled</c>, <c>timed_out</c>, …), so a
+    /// job cancelled at its time cap can be told from a failure without asking GitHub (critterstack#38). Absent when none failed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<GitHub.FailedCheck>? FailedChecks { get; init; }
+
     /// <summary>More words: the failing checks, a sweep's error, what a contradicting sweep saw.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Detail { get; init; }
 

@@ -154,7 +154,18 @@ public sealed class GitHubStatusCache
 /// counts always were: recording any of it would make every sweep news.
 /// </summary>
 /// <param name="FailingTests">The failing tests the failing checks' annotations name; empty when none do.</param>
-public record PullRequestLive(CheckCounts? Counts, IReadOnlyList<string> FailingChecks, string? MergeState, IReadOnlyList<string>? FailingTests = null);
+public record PullRequestLive(CheckCounts? Counts, IReadOnlyList<string> FailingChecks, string? MergeState, IReadOnlyList<string>? FailingTests = null,
+    IReadOnlyList<FailedCheck>? FailedChecks = null);
+
+/// <summary>A check that failed on a head commit and how it ended, lower-case GitHub words: <c>failure</c>, <c>cancelled</c>,
+/// <c>timed_out</c>, <c>error</c>, <c>startup_failure</c>, … (critterstack#38).</summary>
+public record FailedCheck(string Name, string Conclusion);
+
+public static class FailedCheckWords
+{
+    /// <summary>"test (failure), docs (cancelled)": each failed check with how it ended.</summary>
+    public static string Of(IEnumerable<FailedCheck> failed) => string.Join(", ", failed.Select(x => $"{x.Name} ({x.Conclusion})"));
+}
 
 /// <summary>
 /// A repository's default branch and the CI on its latest commit, from the sweep that already reads the PRs. Memory

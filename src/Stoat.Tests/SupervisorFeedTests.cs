@@ -229,6 +229,32 @@ public class SupervisorFeedTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task a_ci_event_names_each_failed_check_and_how_it_ended()
+    {
+        // critterstack#38: a job cancelled at its time cap and a test failure both counted as "failed".
+        var counts = new CheckCountsCache();
+        var feed = this.feed(counts: counts);
+        await feed.PassAsync(ct);
+        await seed();
+        await observeIssue(1, "open", new ClosingPr(5, "open", false, "failure", HeadSha: "aaa1111aaa"));
+        await feed.PassAsync(ct);
+
+        counts.Record("JasperFx/bobcat#5", new PullRequestLive(new CheckCounts(0, 3, 2, 5), ["test", "long-suite"], null,
+            FailedChecks: [new FailedCheck("test", "failure"), new FailedCheck("long-suite", "cancelled")]));
+        var progress = feed.LookEphemeral(DateTimeOffset.UtcNow).Single();
+
+        progress.FailedChecks.ShouldBe([new FailedCheck("test", "failure"), new FailedCheck("long-suite", "cancelled")]);
+        progress.Summary.ShouldEndWith("(failed: test (failure), long-suite (cancelled))");
+        progress.ToJson().ShouldContain("\"failedChecks\":[{\"name\":\"test\",\"conclusion\":\"failure\"}");
+
+        // The same counts with another way of ending is news.
+        counts.Record("JasperFx/bobcat#5", new PullRequestLive(new CheckCounts(0, 3, 2, 5), ["test", "long-suite"], null,
+            FailedChecks: [new FailedCheck("test", "failure"), new FailedCheck("long-suite", "timed_out")]));
+        feed.LookEphemeral(DateTimeOffset.UtcNow).Single().FailedChecks![1].Conclusion.ShouldBe("timed_out");
+        feed.LookEphemeral(DateTimeOffset.UtcNow).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task a_run_on_a_node_is_ephemeral_activity_on_that_node()
     {
         await _host.Events.InitializeAsync(ct);

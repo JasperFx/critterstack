@@ -142,6 +142,8 @@ export interface PullRequest {
   checkCounts: CheckCounts | null
   /** The checks failing on its head, by name. */
   failingChecks: string[]
+  /** The same checks with how each ended (failure, cancelled, timed_out, …); absent from older servers. */
+  failedChecks?: { name: string; conclusion: string }[] | null
   /** approved | changes_requested | review_required, or null with no review policy. */
   review: string | null
   /** mergeable | conflicting, or null while GitHub is still computing it. */

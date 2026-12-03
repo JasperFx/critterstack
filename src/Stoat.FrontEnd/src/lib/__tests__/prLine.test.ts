@@ -22,6 +22,14 @@ describe('the PR line', () => {
     expect(line[1].tone).toBe('failed')
   })
 
+  it('says how a failed check ended when it was not a plain failure, so a cancelled job reads apart from a failing test', () => {
+    const line = prLine(pr({ checks: 'failure', failingChecks: ['test', 'long-suite'],
+      failedChecks: [{ name: 'test', conclusion: 'failure' }, { name: 'long-suite', conclusion: 'timed_out' }],
+      checkCounts: { running: 0, passed: 4, failed: 2, total: 6 } }))
+    expect(line[1].text).toBe('CI ✕ 2 failed (test, long-suite timed out)')
+    expect(line[1].title).toBe('failing: test (failure), long-suite (timed out)')
+  })
+
   it('says a conflict before CI, because a conflicting PR cannot merge however green it is', () => {
     const line = prLine(pr({ mergeable: 'conflicting', mergeState: 'dirty' }))
     expect(line.map((x) => x.text)).toEqual(['open', 'conflicts with main', 'CI ✓ 6/6'])

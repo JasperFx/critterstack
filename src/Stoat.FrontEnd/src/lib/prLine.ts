@@ -126,17 +126,32 @@ function ciPart(pr: PullRequest): PrPart | null {
   // The failing check's name is what tells a person where to look: "CI ✕ 1 failed (test)".
   // The failing test, when the check names it: "test" alone sends a person into a 2,000-line log.
   const tests = pr.failingTests?.length ? `: ${names(pr.failingTests)}` : ''
+  // A check that did not end in a plain failure says how it ended (critterstack#38): "long-suite cancelled" is a job cut off
+  // at its time cap, which a person reads apart from a test failure.
+  const checks = failedCheckLabels(pr)
   const text = failing
-    ? `CI ✕ ${counts ? `${counts.failed} failed` : 'failing'}${pr.failingChecks.length ? ` (${names(pr.failingChecks)}${tests})` : tests ? ` (${tests.slice(2)})` : ''}`
+    ? `CI ✕ ${counts ? `${counts.failed} failed` : 'failing'}${checks.length ? ` (${names(checks)}${tests})` : tests ? ` (${tests.slice(2)})` : ''}`
     : `CI ${glyph}${counts ? ` ${ciShort(counts)}` : ''}`
 
   return {
     text,
     tone: failing ? 'failed' : running ? 'running' : 'passed',
-    title: pr.failingChecks.length
-      ? `failing: ${pr.failingChecks.join(', ')}${pr.failingTests?.length ? `\ntests: ${pr.failingTests.join(', ')}` : ''}`
+    title: checks.length
+      ? `failing: ${failedCheckTitles(pr).join(', ')}${pr.failingTests?.length ? `\ntests: ${pr.failingTests.join(', ')}` : ''}`
       : undefined,
   }
+}
+
+/** Each failing check's name, with how it ended when that was not a plain failure: `long-suite cancelled`. */
+export function failedCheckLabels(pr: Pick<PullRequest, 'failingChecks' | 'failedChecks'>): string[] {
+  return pr.failedChecks?.length
+    ? pr.failedChecks.map((x) => (x.conclusion === 'failure' ? x.name : `${x.name} ${x.conclusion.replace(/_/g, ' ')}`))
+    : pr.failingChecks
+}
+
+/** Each failing check with how it ended, every one: `test (failure)`, for the tooltip. */
+function failedCheckTitles(pr: PullRequest): string[] {
+  return pr.failedChecks?.length ? pr.failedChecks.map((x) => `${x.name} (${x.conclusion.replace(/_/g, ' ')})`) : pr.failingChecks
 }
 
 /** "resolved at 1a2b3c4, not tested": its head resolved a conflict, CI is off, and the commit gate has not passed on it. */

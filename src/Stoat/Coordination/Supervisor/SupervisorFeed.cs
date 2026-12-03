@@ -33,7 +33,7 @@ public sealed class SupervisorFeed : BackgroundService
     private long _passedSequence;
     private IReadOnlyList<SupervisorFact> _openPrs = [];
     private IReadOnlyDictionary<string, SupervisorFact> _sessions = new Dictionary<string, SupervisorFact>();
-    private readonly Dictionary<string, SupervisorCounts?> _counts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (SupervisorCounts? Counts, string Failed)> _counts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (DateTimeOffset Activity, DateTimeOffset Sent)> _activity = new(StringComparer.Ordinal);
     private DateTimeOffset _trimmedAt = DateTimeOffset.MinValue;
 
@@ -215,15 +215,21 @@ public sealed class SupervisorFeed : BackgroundService
             {
                 var name = $"{pr["repo"]}#{pr["number"]}";
                 open.Add(name);
-                var counts = _checkCounts.For(name) is { } c ? new SupervisorCounts(c.Running, c.Passed, c.Failed, c.Total) : null;
-                if (counts is null || (_counts.TryGetValue(name, out var last) && last == counts)) continue;
+                var live = _checkCounts.LiveFor(name);
+                var counts = live?.Counts is { } c ? new SupervisorCounts(c.Running, c.Passed, c.Failed, c.Total) : null;
+                // critterstack#38: which checks failed and how each ended, so a job cancelled at its time cap reads apart from a test failure.
+                var failed = live?.FailedChecks is { Count: > 0 } checks ? checks : null;
+                var failedKey = string.Join("\n", failed?.Select(x => $"{x.Name}\t{x.Conclusion}") ?? []);
+                if (counts is null || (_counts.TryGetValue(name, out var last) && last.Counts == counts && last.Failed == failedKey)) continue;
 
-                _counts[name] = counts;
+                _counts[name] = (counts, failedKey);
                 published.Add(_log.Publish(new SupervisorEvent
                 {
                     Kind = SupervisorKinds.CiProgress, At = now, Source = "github", Nodes = pr.Nodes, Repository = pr["repo"],
                     Pr = int.TryParse(pr["number"], out var n) ? n : null, Url = pr["url"], Sha = pr["head"], Counts = counts,
+                    FailedChecks = failed,
                     Summary = $"{name} CI: {counts.Passed} passed, {counts.Failed} failed, {counts.Running} running of {counts.Total}"
+                              + (failed is null ? "" : $" (failed: {FailedCheckWords.Of(failed)})")
                 }, $"ci/{name}"));
             }
 

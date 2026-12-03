@@ -65,6 +65,7 @@ The first eight fields are on every event. The rest are left out when they do no
 | `by` | Who said it: the agent behind an asserted observation, a claim's holder. |
 | `until` | On `sweep-throttled`: when the rate limit resets. |
 | `counts` | `{ running, passed, failed, total }`: a PR's checks, or a run's scenarios. A run's `total` is `null` while its size is not known (a suite that announces no count until it ends). |
+| `failedChecks` | On `ci-progress`: each failed check as `{ name, conclusion }`, the conclusion lower-case as GitHub says it (`failure`, `cancelled`, `timed_out`, `error`, …), so a job cancelled at its time cap reads apart from a test failure. Absent when none failed. |
 | `detail` | More words: the failing checks, a sweep's error, what a contradicting sweep saw. |
 | `snapshot` | On a snapshot: the present, as events with no `id`. |
 
@@ -151,7 +152,7 @@ Kept only in memory, so `ephemeral: true`, never stored, and never replayed afte
 
 | Kind | When | Also |
 |---|---|---|
-| `ci-progress` | An open PR's check counts moved. | `counts`, `sha` |
+| `ci-progress` | An open PR's check counts moved, or how one of its failed checks ended. | `counts`, `failedChecks`, `sha` |
 | `run-started`, `run-progressed`, `run-finished` | A Bobcat run tagged for a node started, moved or finished. | `runId`, `tag`, `session`, `state`, `counts`, `url` |
 | `session-activity` | A session did something; at most once a minute a session. Nodes and `plans` as on `session-state`. | `session`, `detail` (when) |
 

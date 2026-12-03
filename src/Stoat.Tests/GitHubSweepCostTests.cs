@@ -145,6 +145,27 @@ public class GitHubSweepCostTests : IDisposable
     }
 
     [Fact]
+    public void a_failed_check_carries_how_it_ended()
+    {
+        // critterstack#38: from what the query already asks, a check run's conclusion and a status context's state.
+        using var document = System.Text.Json.JsonDocument.Parse(
+            """
+            [
+              { "__typename": "CheckRun", "name": "test", "conclusion": "FAILURE", "status": "COMPLETED" },
+              { "__typename": "CheckRun", "name": "long-suite", "conclusion": "CANCELLED", "status": "COMPLETED" },
+              { "__typename": "CheckRun", "name": "slow", "conclusion": "TIMED_OUT", "status": "COMPLETED" },
+              { "__typename": "CheckRun", "name": "docs", "conclusion": "SUCCESS", "status": "COMPLETED" },
+              { "__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR" }
+            ]
+            """);
+
+        GitHubGraph.FailedChecksOf(document.RootElement.EnumerateArray().ToList()).ShouldBe([
+            new FailedCheck("test", "failure"), new FailedCheck("long-suite", "cancelled"), new FailedCheck("slow", "timed_out"),
+            new FailedCheck("ci/legacy", "error")
+        ]);
+    }
+
+    [Fact]
     public void a_query_says_what_it_cost()
         => GitHubGraph.CostOf(sweep()).ShouldBe((3, 4990));
 

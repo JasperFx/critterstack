@@ -25,6 +25,8 @@ namespace Stoat.Coordination.GitHub;
 /// <param name="MergeCommit">The commit its merge made on the base, once merged; null otherwise.</param>
 /// <param name="ResolvedAt">The head that last resolved a conflict on it: a head pushed while it conflicted. Stored on the
 /// observation, so a restart never forgets it.</param>
+/// <param name="FailedChecks">The same failing checks, each with how it ended (<c>failure</c>, <c>cancelled</c>, <c>timed_out</c>,
+/// …): a job cancelled at its time cap reads apart from a test failure (critterstack#38). Empty when none fail.</param>
 /// <param name="ResolvedUntested">With its repository's CI off on purpose, it carries a conflict resolution and the commit gate
 /// has not passed on its head: merge-on-green waits for that. Never set with CI on, where CI runs on every head.</param>
 public record PullRequestView(
@@ -44,7 +46,8 @@ public record PullRequestView(
     BaseRedView? BaseRed = null,
     string? MergeCommit = null,
     string? ResolvedAt = null,
-    bool ResolvedUntested = false)
+    bool ResolvedUntested = false,
+    IReadOnlyList<FailedCheck>? FailedChecks = null)
 {
     public bool IsOpen => State is "open" or "draft";
 
@@ -68,7 +71,8 @@ public record PullRequestView(
         => new(pr.Number, UrlFor(repo, pr.Number),
             pr.Merged ? "merged" : pr.State == "closed" ? "closed" : pr.Draft ? "draft" : "open",
             pr.Checks, live?.Counts, live?.FailingChecks ?? [], pr.Review, pr.Mergeable, live?.MergeState, pr.HeadSha, pr.MergedAt,
-            pr.Base, live?.FailingTests ?? [], baseRed(pr.Base, defaultBranch), pr.MergeCommit, pr.ResolvedAt);
+            pr.Base, live?.FailingTests ?? [], baseRed(pr.Base, defaultBranch), pr.MergeCommit, pr.ResolvedAt,
+            FailedChecks: live?.FailedChecks ?? []);
 
     /// <summary>A <c>pr</c> node's own pull request, from its observation.</summary>
     public static PullRequestView From(string repo, int number, GitHubObservation observation, PullRequestLive? live,
@@ -77,7 +81,7 @@ public record PullRequestView(
             observation.State switch { "merged" => "merged", "closed" => "closed", _ => observation.Draft ? "draft" : "open" },
             observation.Checks, live?.Counts, live?.FailingChecks ?? [], observation.Review, observation.Mergeable, live?.MergeState,
             observation.HeadSha, observation.MergedAt, observation.Base, live?.FailingTests ?? [], baseRed(observation.Base, defaultBranch),
-            observation.MergeCommit, observation.ResolvedAt);
+            observation.MergeCommit, observation.ResolvedAt, FailedChecks: live?.FailedChecks ?? []);
 
     /// <summary>
     /// Stamped where the node's repository and gate evidence are both in hand. Only with CI off: nothing else tests a

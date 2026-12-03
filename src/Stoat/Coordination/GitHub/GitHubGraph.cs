@@ -314,10 +314,11 @@ public static partial class GitHubGraph
             void add(int number, JsonElement pr)
             {
                 var counts = countsOf(pr);
-                var failing = failingChecksOf(pr);
+                var failed = FailedChecksOf(contextsOf(pr));
                 var mergeState = lower(pr, "mergeStateStatus");
-                if (counts is null && failing.Count == 0 && mergeState is null) return;
-                live[$"{owner}/{name}#{number}"] = new PullRequestLive(counts, failing, mergeState, failingTestsOf(contextsOf(pr)));
+                if (counts is null && failed.Count == 0 && mergeState is null) return;
+                live[$"{owner}/{name}#{number}"] = new PullRequestLive(counts, failed.Select(x => x.Name).ToList(), mergeState,
+                    failingTestsOf(contextsOf(pr)), failed);
             }
 
             foreach (var property in repository.EnumerateObject())
@@ -351,7 +352,6 @@ public static partial class GitHubGraph
     }
 
     /// <summary>The names of the checks and status contexts failing on the head commit, in GitHub's order, once each.</summary>
-    private static IReadOnlyList<string> failingChecksOf(JsonElement pr) => failingOf(contextsOf(pr));
 
     /// <summary>The check run and status context nodes of a PR's head commit.</summary>
     private static IReadOnlyList<JsonElement> contextsOf(JsonElement pr)
@@ -387,20 +387,27 @@ public static partial class GitHubGraph
         return contextNodes.EnumerateArray().ToList();
     }
 
-    private static IReadOnlyList<string> failingOf(IEnumerable<JsonElement> contexts)
+    private static IReadOnlyList<string> failingOf(IEnumerable<JsonElement> contexts) => FailedChecksOf(contexts).Select(x => x.Name).ToList();
+
+    /// <summary>
+    /// The checks that failed, each with how it ended, lower-case (critterstack#38): <c>failure</c>, <c>cancelled</c>,
+    /// <c>timed_out</c>, <c>error</c>, … A job cancelled at its workflow's time cap and a test failure both count as failed,
+    /// and only the conclusion tells them apart. Read from what the query already asks, so it costs nothing. Once per name.
+    /// </summary>
+    internal static IReadOnlyList<FailedCheck> FailedChecksOf(IEnumerable<JsonElement> contexts)
     {
-        var failing = new List<string>();
+        var failed = new List<FailedCheck>();
         foreach (var context in contexts)
         {
             // A check run says how it ended in its conclusion; a status context in its state.
             var (label, state) = context.TryGetProperty("context", out _)
                 ? (textOf(context, "context"), textOf(context, "state"))
                 : (textOf(context, "name"), textOf(context, "conclusion"));
-            if (label is null || state is null || Bucket(state) != "failed" || failing.Contains(label)) continue;
-            failing.Add(label);
+            if (label is null || state is null || Bucket(state) != "failed" || failed.Any(x => x.Name == label)) continue;
+            failed.Add(new FailedCheck(label, state.ToLowerInvariant()));
         }
 
-        return failing;
+        return failed;
     }
 
     /// <summary>
