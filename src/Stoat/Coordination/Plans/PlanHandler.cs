@@ -824,7 +824,8 @@ public static class PlanHandler
                 events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineScoped(document.MachineResources) is { Count: > 0 } machine ? machine : null));
             if (document.Model is not null || document.Skills.Count > 0) events.Add(new PlanWorkersDeclared(document.Model, document.Skills, command.By, now));
             events.AddRange(document.Nodes.Select(node => new NodeAdded(node, command.By, now)));
-            return await decide(stream, new PlanRecord(), events, plans, ct);
+            var created = await decide(stream, new PlanRecord(), events, plans, ct);
+            return created.Succeeded ? created with { Warnings = parsed.Warnings } : created;
         }
 
         // The diff: header, then nodes removed / changed / added. A DECLARED colour is the

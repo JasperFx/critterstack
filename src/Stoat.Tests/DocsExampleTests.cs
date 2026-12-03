@@ -24,6 +24,26 @@ public class DocsExampleTests
         parsed.Document!.Nodes.Select(x => x.Id).ShouldBe(["fix-codegen", "ship-fisher", "critterstack-takes-fisher", "critterstack-green"]);
     }
 
+    [Fact]
+    public void every_whole_plan_in_the_plans_guide_parses_as_written_with_no_warning()
+    {
+        var page = File.ReadAllText(Path.Combine(repositoryRoot(), "docs", "guide", "plans.md"));
+        var plans = 0;
+        for (var start = page.IndexOf("```yaml\nschema: 1", StringComparison.Ordinal); start >= 0;
+             start = page.IndexOf("```yaml\nschema: 1", start + 1, StringComparison.Ordinal))
+        {
+            var body = start + "```yaml\n".Length;
+            var parsed = PlanParser.Parse(page[body..page.IndexOf("```", body, StringComparison.Ordinal)]);
+
+            parsed.Errors.ShouldBeEmpty();
+            parsed.Warnings.ShouldBeEmpty();
+            plans++;
+        }
+
+        // The whole plan and the pr node's own (critterstack#33).
+        plans.ShouldBeGreaterThanOrEqualTo(2);
+    }
+
     private static string repositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

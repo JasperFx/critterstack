@@ -77,11 +77,32 @@ The header:
 | `review` | A review of the plan's integration branch as a whole, before its PR. Done when a person has decided every finding the reviewer submitted, or signed off a review that found none; see [Deciding a review](/guide/people#deciding-a-review). |
 | `person` | A step a person does, with nothing on GitHub behind it: recording a demo, publishing by hand. No agent claims it, and it is done when a person presses **mark done** on its card. See [Nodes a person does](#nodes-a-person-does). |
 
+A `pr` node is a pull request that has no issue behind it, a dependency bump say. It names its repository
+and the PR's number:
+
+```yaml
+schema: 1
+plan: bump-fisher
+repos:
+  wolverine: JasperFx/wolverine
+nodes:
+  - id: wolverine-takes-fisher
+    kind: pr
+    repo: wolverine
+    pr: 6150
+    merge: merge-on-green
+    brief: |
+      Only the Fisher pin moves; nothing else changes in this PR.
+```
+
 Every kind also takes:
 
 - **`brief`**: the author's Markdown instructions for whoever works the node: what a session that takes
   the node reads with `get_node`. It never changes status. Stored with `\n` line endings and no trailing
-  whitespace, so a YAML `|` block's last newline or a CRLF save is no change.
+  whitespace, so a YAML `|` block's last newline or a CRLF save is no change. **Write it as a `|` block**,
+  as every example here does: on one line, a `: ` in the text fails the whole document, and a ` #` cuts
+  the brief short where YAML starts a comment (`issues #327-#329 are closed` keeps only `issues`). The
+  import says which node a parse error is in, and warns about a brief a ` #` cut short.
 - **`agent: cloud`**: keep the node for a [cloud agent](/guide/people#cloud-agents).
 - **`uses`**: the [shared resources](#shared-resources) it holds while it is worked.
 - **`model`** (issue, slice, test-run-gate, review): the model a session working this node is asked to

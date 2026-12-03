@@ -146,7 +146,7 @@ public static partial class PlanParser
             var unknownKey = UnknownKeyRegex().Match(detail);
             if (unknownKey.Success) detail = $"unknown key '{unknownKey.Groups[1].Value}'";
 
-            return new PlanParseResult(null, [$"invalid plan document at {e.Start}: {detail}"]);
+            return new PlanParseResult(null, [$"invalid plan document at {e.Start}{YamlTraps.NodeAt(yaml, (int)e.Start.Line)}: {detail}{YamlTraps.HintAt(yaml, (int)e.Start.Line)}"]);
         }
 
         if (dto is null) return new PlanParseResult(null, ["the document is empty"]);
@@ -214,7 +214,7 @@ public static partial class PlanParser
             InDependencyOrder = ordered
         };
 
-        return new PlanParseResult(document, []);
+        return new PlanParseResult(document, []) { Warnings = YamlTraps.BriefsCutByComments(yaml) };
     }
 
     /// <summary>

@@ -413,4 +413,43 @@ public class PlanSchemaTests
         again.FindNode("take-elsewhere")!.Branch.ShouldBe("net11-core");
         again.FindNode("take-wolverine")!.Branch.ShouldBeNull();
     }
+
+    // ------------------------------------------------------------------- critterstack#33
+
+    [Fact]
+    public void a_parse_error_names_the_node_it_is_in_and_what_to_do_about_a_colon()
+    {
+        var result = parse(Minimal + "\n  - id: second\n    kind: issue\n    repo: bobcat\n    brief: Note: keep the signature\n");
+
+        var error = result.Errors.ShouldHaveSingleItem();
+        error.ShouldContain("(node 'second')");
+        error.ShouldContain("the value of 'brief' has ': ' in it: quote it, or write it as a | block");
+    }
+
+    [Fact]
+    public void a_one_line_brief_cut_short_at_a_comment_is_never_silent()
+    {
+        var result = parse(Minimal + "\n    brief: issues #327-#329 are closed, and the rest #stays\n");
+
+        result.Succeeded.ShouldBeTrue();
+        result.Document!.Nodes.Single().Brief.ShouldBe("issues");
+        result.Warnings.ShouldHaveSingleItem().ShouldBe(
+            "node 'fix-it': its brief is cut at ' #', where YAML starts a comment — write it as a | block, or quote it");
+    }
+
+    [Fact]
+    public void a_brief_in_a_block_or_quotes_is_never_warned_about()
+    {
+        parse(Minimal + "\n    brief: |\n      issues #327-#329 are closed\n").Warnings.ShouldBeEmpty();
+        parse(Minimal + "\n    brief: \"issues #327 are closed\"\n").Warnings.ShouldBeEmpty();
+        parse(Minimal + "\n    brief: issue#327 is closed\n").Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void a_plain_brief_running_over_lines_is_warned_about_a_comment_on_any_of_them()
+    {
+        var result = parse(Minimal + "\n    brief: the first line\n      and the second #with a comment\n");
+
+        result.Warnings.ShouldHaveSingleItem().ShouldStartWith("node 'fix-it'");
+    }
 }
