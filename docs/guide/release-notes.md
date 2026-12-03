@@ -179,6 +179,10 @@ no longer keeps a lane on the page.
 **The run console's pages carry critterstack's whole bar** (critterstack#56): the ⚑ count of what waits on you, counted as
 critterstack's own pages count it, **You** and ⓘ About, beside the same tabs, so going to Runs no longer looks like leaving.
 
+**The Memories tab waits for a memory** (critterstack#57). The tab, on critterstack's pages and on the run console's, appears
+once the store holds a memory (archived ones count), and on the first one recorded. `/memories` stays where it was; with
+nothing in it, it says what a memory is and how agents record one. The memory tools are unchanged.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

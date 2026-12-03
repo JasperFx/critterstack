@@ -1,6 +1,7 @@
 import { loadAbout } from '@/lib/about'
 import { currentActor, isAnonymous, setActorName } from '@/lib/actor'
 import { loadConsoleAlert } from '@/lib/consoleAlert'
+import { holdsAny, loadFacets } from '@/lib/memoriesApi'
 
 /**
  * The live half of critterstack's bar on the run console's pages (critterstack#56). The console's pages are Bobcat.Ui's own
@@ -69,11 +70,21 @@ function wireAbout(root: ParentNode): void {
   })
 }
 
+/** The Memories tab, drawn hidden by the host, shows once the store holds a memory, as on the SPA's bar (critterstack#57). */
+function wireMemories(root: ParentNode): void {
+  const tab = root.querySelector<HTMLElement>('[data-cs-memories]')
+  if (!tab) return
+  void loadFacets(true).then((facets) => {
+    if (facets && holdsAny(facets)) tab.hidden = false
+  }).catch(() => undefined)
+}
+
 /** Fill in the bar the host rendered. Every part is optional: a bar without it is left as the host drew it. */
 export function mountConsoleBar(root: ParentNode): void {
   wireAlert(root)
   wireActor(root)
   wireAbout(root)
+  wireMemories(root)
 }
 
 if (typeof document !== 'undefined') {

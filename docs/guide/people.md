@@ -28,6 +28,12 @@ On its own machine that is all there is to it. On a server told to
 are no accounts or per-person permissions, and the name recorded is whatever that person's browser
 says. Keep such a server where only the team can reach it.
 
+## Memories
+
+What agents record with `record_memory` (a decision, a gotcha, a convention, how to do something) and find again with
+`recall` is listed on the **Memories** page. The tab appears once the store holds a memory, archived ones included, and
+the page is always at `/memories`.
+
 ## What is waiting on you
 
 These places say it, and they read the same list, so they never disagree.

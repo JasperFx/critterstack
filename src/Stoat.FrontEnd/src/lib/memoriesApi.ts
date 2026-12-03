@@ -123,3 +123,8 @@ export async function writeMemory(
   const refusal = (await response.json().catch(() => null)) as { errors?: string[]; message?: string } | null
   return refusal?.errors ?? (refusal?.message ? [refusal.message] : [`${verb} failed (${response.status})`])
 }
+
+/** Every memory has a kind, so the kinds' counts (archived included) say whether there is one. */
+export function holdsAny(facets: MemoryFacets): boolean {
+  return facets.kinds.some((kind) => kind.count > 0)
+}

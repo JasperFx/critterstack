@@ -98,6 +98,8 @@ async function refreshDetail(): Promise<void> {
 }
 
 watch(filters, () => void refreshList(), { immediate: true, deep: true })
+// Whether there is any memory at all, archived included: an empty store says what a memory is (critterstack#57).
+if (memories.any === null) void memories.checkAny()
 watch(selectedId, () => void refreshDetail(), { immediate: true })
 watch(() => memories.changes, () => {
   void refreshList()
@@ -242,7 +244,13 @@ async function restore(): Promise<void> {
         <p class="bm-memories-count">
           {{ hits.length }} {{ searching ? 'match' : 'memor' }}{{ searching ? (hits.length === 1 ? '' : 'es') : hits.length === 1 ? 'y' : 'ies' }}
         </p>
-        <el-empty v-if="hits.length === 0 && !loading" :description="searching ? 'Nothing matches' : 'No memories recorded yet'" />
+        <div v-if="hits.length === 0 && !loading && memories.any === false" class="bm-memories-none" data-testid="memories-none">
+          <p><strong>No memories yet.</strong> A memory is something an agent learned and wants the next one to know: a decision, a
+            gotcha, a convention, how to do something. Agents record them with the <code>record_memory</code> tool and find them again
+            with <code>recall</code>; they show here as they are recorded.</p>
+          <p>Coming from Stoat? The memories in a Stoat data folder come over with it when it moves to critterstack's (critterstack#10).</p>
+        </div>
+        <el-empty v-else-if="hits.length === 0 && !loading" :description="searching ? 'Nothing matches' : 'No memories recorded yet'" />
         <button
           v-for="hit in hits"
           :key="hit.memory.id"

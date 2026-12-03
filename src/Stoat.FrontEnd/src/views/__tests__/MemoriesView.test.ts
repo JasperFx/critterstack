@@ -71,6 +71,19 @@ describe('MemoriesView', () => {
     localStorage.clear()
   })
 
+  it('says what a memory is when the store holds none, archived included (critterstack#57)', async () => {
+    vi.stubGlobal('fetch', (url: string) => {
+      const json = (value: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(value) } as Response)
+      if (url.startsWith('/api/memories/facets')) return json({ scopes: [], kinds: [], tags: [] })
+      return json([])
+    })
+    const { wrapper } = await render()
+
+    const none = wrapper.find('[data-testid="memories-none"]')
+    expect(none.text()).toContain('record_memory')
+    expect(useMemoriesStore().any).toBe(false)
+  })
+
   it('lists every memory when nothing is searched', async () => {
     const { wrapper } = await render()
     expect(wrapper.findAll('.bm-memory-row-title').map((t) => t.text())).toEqual(['Title of codegen', 'Title of other'])

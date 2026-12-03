@@ -126,7 +126,9 @@ public static partial class ConsoleShell
         var links = string.Concat(tabs.Select(tab =>
         {
             var active = tab.Href == "/runs" && IsPage(path) ? " is-active" : "";
-            return $"""<a class="cs-shell-tab{active}" href="{tab.Href}">{WebUtility.HtmlEncode(tab.Label)}</a>""";
+            // Memories shows once the store holds one (critterstack#57): drawn hidden, and /console-bar.js shows it.
+            var hidden = tab.Href == "/memories" ? "data-cs-memories hidden " : "";
+            return $"""<a {hidden}class="cs-shell-tab{active}" href="{tab.Href}">{WebUtility.HtmlEncode(tab.Label)}</a>""";
         }));
 
         var back = session is { Length: > 0 }

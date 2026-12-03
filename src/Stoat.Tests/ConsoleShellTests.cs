@@ -95,6 +95,7 @@ public class ConsoleShellTests
         html.ShouldContain("data-cs-alert-count");
         html.ShouldContain("data-cs-actor");
         html.ShouldContain("data-cs-about");
+        html.ShouldContain("""<a data-cs-memories hidden class="cs-shell-tab" href="/memories">Memories</a>""");
         html.ShouldContain($"""<script type="module" src="{ConsoleShell.ConsoleBarScript}"></script>""");
     }
 

@@ -9,6 +9,7 @@ import ActorName from '@/components/ActorName.vue'
 import NeedsHumanAlert from '@/components/NeedsHumanAlert.vue'
 import AgentChat from '@/components/AgentChat.vue'
 import { useChatStore } from '@/stores/chat-store'
+import { useMemoriesStore } from '@/stores/memories-store'
 import { loadRepoIcons } from '@/lib/repoIcons'
 
 const connectionStore = useConnectionStore()
@@ -16,6 +17,8 @@ const route = useRoute()
 const { connect } = useSignalR()
 // One chat for the whole app, opened from the alert, the ready board's strip or a card's question.
 const chat = useChatStore()
+// The Memories tab shows once the store holds a memory (critterstack#57); /memories stays routable.
+const memories = useMemoriesStore()
 
 const showAbout = ref(false)
 // The topbar's Docs link: the guide the current page is about (CritterWatch's docsLink, used everywhere).
@@ -23,6 +26,7 @@ const docs = computed(() => pageDocs(route.path))
 
 onMounted(() => {
   void connect()
+  void memories.checkAny()
   // Repository icons: a cue beside a repository's name wherever it is shown. Refreshed now and then, since the server finds them in the background.
   void loadRepoIcons()
   setInterval(() => void loadRepoIcons(), 10 * 60 * 1000)
@@ -53,7 +57,7 @@ const onBoard = computed(
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
         <!-- The run console's pages are Bobcat.Ui's own SPA on this origin: a page load, not a route. -->
         <a href="/runs" class="bm-tab" data-testid="runs-tab">Runs</a>
-        <router-link to="/memories" class="bm-tab" :class="{ 'is-active': onMemories }">Memories</router-link>
+        <router-link v-if="memories.any || onMemories" to="/memories" class="bm-tab" :class="{ 'is-active': onMemories }" data-testid="memories-tab">Memories</router-link>
         <router-link to="/event-model" class="bm-tab" :class="{ 'is-active': onEventModel }">Event Model</router-link>
       </nav>
       <!-- what waits on a person, reachable from every page. -->

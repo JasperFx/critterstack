@@ -1395,7 +1395,7 @@ and registration refuses it). Notes minted before keep `note-owner-name-n`. **Ca
 one only in case is refused naming the registered one (`case_never_splits_one_repository_into_two`); existing
 stream keys are untouched, so nothing migrates.
 
-**The memories screen** (`/memories/:id?`) rides REST twins of those tools in
+**The memories screen** (`/memories/:id?`; its tab shows only once `memories-store`'s `any` is true, from `/api/memories/facets?archived=true` or a `memory_changed` push, #57, and the console bar's tab likewise) rides REST twins of those tools in
 `MemoryEndpoints`: `GET /api/memories` (list, filters as query: `scope` is a scope PATH such as
 `repository/JasperFx/critterstack`, `kind`, repeated `tag`, `archived`), `/search?q=` (the same
 `IMemorySearch` recall), `/facets`, `/{id}` (links both ways and the whole history), and POST
