@@ -6,6 +6,7 @@ import { usePlansStore, type RepositoryPill } from '@/stores/plans-store'
 import RepoIcon from '@/components/RepoIcon.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
 import IndicatorTip from '@/components/IndicatorTip.vue'
+import PlanNeedCounts from '@/components/PlanNeedCounts.vue'
 import PlansTable from '@/components/PlansTable.vue'
 import ArchivedPlans from '@/components/ArchivedPlans.vue'
 import { byRecentActivity } from '@/lib/planActivity'
@@ -138,6 +139,8 @@ const archives = ref(0)
           </span>
         </IndicatorTip>
       </div>
+
+      <PlanNeedCounts v-if="plans.statusOf(plan.slug)" :slug="plan.slug" :status="plans.statusOf(plan.slug)!" />
 
       <PlanAgents v-if="plans.statusOf(plan.slug)" :status="plans.statusOf(plan.slug)!" />
 

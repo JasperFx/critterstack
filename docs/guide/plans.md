@@ -503,8 +503,11 @@ decision, is a line in the plan's Activity.
 
 The Plans page lists every active plan, most recently active first, as cards or as a table. A card shows its title, how
 long ago it last moved, its slug and node count, a pill per repository (`2/10 wolverine`: done of total there; `plan` for the
-slices, gates and publishes no one repository claims; a spinner while an agent is working one), and the agents holding its
-nodes with their health. Every one of those indicators says what it means when you hover or tab to it.
+slices, gates and publishes no one repository claims; a spinner while an agent is working one), the agents holding its
+nodes with their health, and what the plan needs from you: each group of the plan's needs as a count (`✋ merge 4 · your step 1`)
+and how many cards are broken (`⨯ broken 2`), each opening the plan in the lens that shows them, with the plan's stalled
+headline in amber when work is ready and nothing is running. The table has the same as its Needs column. Every one of those
+indicators says what it means when you hover or tab to it.
 
 ## Reading the plan page
 

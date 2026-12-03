@@ -217,6 +217,24 @@ describe('PlansView', () => {
       for (const tip of page.findAll('.bm-plan-card .bm-tip')) expect(tip.attributes('tabindex')).toBe('0')
     })
 
+    it('says on each card what the plan needs from you, linked to the lens, and whether it is stalled (critterstack#49)', async () => {
+      statuses.train = {
+        ...statuses.train!,
+        nodes: [...statuses.train!.nodes, node('red', { stance: 'broken' })],
+        needs: { stalled: true, headline: 'Nothing is running, and work is ready. To continue:', actions: [{ kind: 'merge', title: 'Merge', count: 2, items: [] }] },
+      } as never
+      const page = await render()
+      const train = page.findAll('.bm-plan-card')[0]!
+
+      expect(train.get('[data-testid="plan-stalled"]').text()).toBe('Nothing is running, and work is ready. To continue:')
+      const counts = train.findAll('[data-testid="plan-need-count"]')
+      expect(counts.map((c) => c.text())).toEqual(['✋ merge 2', '⨯ broken 1'])
+      expect(counts[0]!.attributes('href')).toBe('/plans/train?lens=you')
+      expect(counts[1]!.attributes('href')).toBe('/plans/train?lens=stuck')
+      expect(tipOf(counts[0]!)).toContain('Merge: 2 cards')
+      expect(page.findAll('.bm-plan-card')[1]!.find('[data-testid="plan-needs"]').exists()).toBe(false)
+    })
+
     it('archives a plan once the popconfirm is confirmed, and drops it from the page', async () => {
       const page = await render()
       const train = page.findAll('.bm-plan-card')[0]

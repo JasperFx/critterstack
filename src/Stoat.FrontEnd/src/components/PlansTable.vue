@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import IndicatorTip from '@/components/IndicatorTip.vue'
+import PlanNeedCounts from '@/components/PlanNeedCounts.vue'
 import { computed, nextTick, ref } from 'vue'
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus'
 import { usePlansStore } from '@/stores/plans-store'
@@ -213,6 +214,12 @@ async function archiveAll(): Promise<void> {
         <template #default="{ row }">
           <IndicatorTip v-if="row.live" tip="An agent is working one of its nodes now"><span class="bm-plans-live" /></IndicatorTip>
           {{ row.claimed ?? '—' }}
+        </template>
+      </el-table-column>
+
+      <el-table-column label="Needs" min-width="220">
+        <template #default="{ row }">
+          <PlanNeedCounts v-if="plans.statusOf(row.slug)" :slug="row.slug" :status="plans.statusOf(row.slug)!" compact />
         </template>
       </el-table-column>
 
