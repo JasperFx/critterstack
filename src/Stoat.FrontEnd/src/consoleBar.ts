@@ -23,7 +23,9 @@ function wireAlert(root: ParentNode): void {
     const alert = await loadConsoleAlert()
     if (!alert) return
     badge.dataset.tone = alert.tone
-    badge.title = alert.title
+    // The bar's own tip (critterstack#68): data-tip, which console-shell.css shows on hover and focus, never a native title.
+    badge.setAttribute('data-tip', alert.title)
+    badge.setAttribute('aria-label', alert.title)
     count.textContent = String(alert.count)
   }
   void refresh()

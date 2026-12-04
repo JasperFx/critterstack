@@ -74,11 +74,11 @@ public class ConsoleShellTests
         // critterstack#17: Bobcat stamps the session on the run; the console's own page says nothing of critterstack's agents.
         var html = ConsoleShell.Reshape(Page, "/runs/7f3a", "sess-1234567890");
 
-        html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" title="the agent session that started this run: sess-1234567890">↩ session sess-123</a>""");
+        html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" data-tip="the agent session that started this run: sess-1234567890" aria-label="the agent session that started this run: sess-1234567890">↩ session sess-123</a>""");
 
         // Named as the Agents page names it, the id in the tip (critterstack#70).
         ConsoleShell.Reshape(Page, "/runs/7f3a", "sess-1234567890", "CritterWatch Work")
-            .ShouldContain("""title="the agent session that started this run: sess-1234567890">↩ CritterWatch Work</a>""");
+            .ShouldContain("""aria-label="the agent session that started this run: sess-1234567890">↩ CritterWatch Work</a>""");
         ConsoleShell.Reshape(Page, "/runs").ShouldNotContain("cs-shell-session");
         html.ShouldContain("""<a class="cs-shell-tab" href="/agents">Agents</a>""");
     }
@@ -129,5 +129,16 @@ public class ConsoleShellTests
 
         var css = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "Stoat.FrontEnd", "public", "console-shell.css"));
         System.Text.RegularExpressions.Regex.IsMatch(css, @"\.cs-shell-tab\[hidden\]\s*\{[^}]*display:\s*none").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void the_bars_indicators_carry_a_tip_and_no_native_title()
+    {
+        // critterstack#68: the ⚑ count and the session link say what they mean on data-tip, which console-shell.css shows on hover and focus.
+        var bar = ConsoleShell.Bar("/runs/7f3a", "sess-1234567890", "CritterWatch Work");
+        bar.ShouldContain("data-cs-alert data-tone=\"clear\" data-tip=\"What waits on you\"");
+        bar.ShouldContain("""class="cs-shell-session" href="/agents/sess-1234567890" data-tip=""");
+        var css = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "Stoat.FrontEnd", "public", "console-shell.css"));
+        css.ShouldContain(".cs-shell [data-tip]:hover::after");
     }
 }

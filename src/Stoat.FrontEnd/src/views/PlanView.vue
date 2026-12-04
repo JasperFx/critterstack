@@ -7,10 +7,12 @@ import { layoutDag, rowGeometry } from '@/lib/dagLayout'
 import { externalLink } from '@/lib/nodeLinks'
 import { PLAN_VIEWS, planViewOf, viewParam, type PlanViewKey } from '@/lib/planViews'
 import YamlView from '@/components/YamlView.vue'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
 import { historyWhen, liveProgress as cardLiveProgress } from '@/lib/cardProgress'
 import { mergeAfterLine } from '@/lib/mergeOrder'
+import { provenanceTip } from '@/lib/indicatorTips'
 import { postNote } from '@/lib/planNotes'
 import { answerQuestion, clearLead, leadLabel, questionPrompt } from '@/lib/planQuestions'
 import { reviewLabel } from '@/lib/reviews'
@@ -1569,11 +1571,12 @@ watch([view, status, showDone], async () => {
           :key="`${entry.at}-${i}`"
           class="bm-activity-row"
           :class="[`is-${entry.provenance}`, entry.tone ? `tone-${entry.tone}` : '', { 'is-person': entry.source === 'note' }]"
-          :title="entry.source === 'note' ? 'a person\'s note: their word, moving nothing'
-            : entry.provenance === 'asserted' ? 'asserted: a person or an agent said so' : 'observed: critterstack saw it'"
         >
           <span class="bm-activity-when">{{ historyWhen(entry.at) }}</span>
-          <span class="bm-activity-source">{{ sourceLabel(entry.source) }}</span>
+          <!-- Whose word it is (critterstack#68): observed, asserted, or a person's note. -->
+          <IndicatorTip :tip="entry.source === 'note' ? 'A person\'s note: their word, moving nothing' : provenanceTip(entry.provenance)">
+            <span class="bm-activity-source">{{ sourceLabel(entry.source) }}</span>
+          </IndicatorTip>
           <span class="bm-activity-what">
             <button
               v-if="entry.node && nodeById.has(entry.node)"

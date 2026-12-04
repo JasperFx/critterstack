@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSignalR } from '@/composables/useSignalR'
@@ -42,6 +43,15 @@ const onBoard = computed(
   () =>
     !onPlans.value && !onAgents.value && !onEventModel.value && !onMemories.value && !onRepositories.value && !onTimeline.value,
 )
+
+/** The live connection's dot (critterstack#68): whether the page hears the server's pushes. */
+function connectionTip(status: string): string {
+  return status === 'connected'
+    ? 'Connected: the page hears the server\'s pushes live'
+    : status === 'connecting' || status === 'reconnecting'
+      ? `${status}: the page will catch up when it is back`
+      : `${status}: no live updates; the page polls what it can`
+}
 </script>
 
 <template>
@@ -68,10 +78,12 @@ const onBoard = computed(
       <a :href="docs.href" target="_blank" rel="noopener" class="bm-topbar-docs" :title="`Docs: ${docs.title}`" data-testid="page-docs">Docs ↗</a>
       <button type="button" class="bm-about-trigger" title="About critterstack" aria-label="About critterstack" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
       <!-- below 1280px the word gives way to its dot, and the tooltip keeps it. -->
-      <div class="bm-connection" :data-status="connectionStore.status" :title="connectionStore.status" data-testid="connection">
-        <span class="bm-connection-dot" aria-hidden="true"></span>
-        <span class="bm-connection-word">{{ connectionStore.status }}</span>
-      </div>
+      <IndicatorTip :tip="connectionTip(connectionStore.status)" placement="bottom">
+        <div class="bm-connection" :data-status="connectionStore.status" data-testid="connection">
+          <span class="bm-connection-dot" aria-hidden="true"></span>
+          <span class="bm-connection-word">{{ connectionStore.status }}</span>
+        </div>
+      </IndicatorTip>
     </header>
     <main class="bm-main">
       <router-view />

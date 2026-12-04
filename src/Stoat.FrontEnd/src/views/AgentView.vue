@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { sessionStateTip } from '@/lib/indicatorTips'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import SessionRuns, { type SessionRun } from '@/components/SessionRuns.vue'
 import { lastSaidWords } from '@/lib/lastSaid'
 import ProgressStrip from '@/components/ProgressStrip.vue'
@@ -312,14 +314,14 @@ function when(at: string | null): string {
 
     <template v-else-if="session">
       <h2>
-        <span class="bm-agent-state" :data-state="session.state">{{ session.state }}</span>
+        <IndicatorTip :tip="sessionStateTip(session.state)"><span class="bm-agent-state" :data-state="session.state">{{ session.state }}</span></IndicatorTip>
         {{ session.name ?? session.sessionId }}
       </h2>
 
       <div class="bm-agent-detail-meta">
         <span v-if="session.repository ?? session.project" data-testid="session-repository">{{ session.repository ?? session.project }}</span>
         <span v-if="session.branch">{{ session.branch }}</span>
-        <span v-if="session.stopCause" class="bm-agent-stop">{{ session.stopCause }}</span>
+        <IndicatorTip v-if="session.stopCause" :tip="`How it ended: ${session.stopCause}`"><span class="bm-agent-stop">{{ session.stopCause }}</span></IndicatorTip>
         <span v-if="session.provenance === 'declared'" data-testid="declared-on">declared · on {{ session.declaration?.host }}</span>
         <span v-else>pid {{ session.pid }}</span>
         <span v-if="session.version">v{{ session.version }}</span>

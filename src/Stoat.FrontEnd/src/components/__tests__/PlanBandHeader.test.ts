@@ -36,7 +36,7 @@ describe('PlanBandHeader', () => {
 
     const toggle = band.get('[data-test="row-ci"]')
     expect(toggle.text()).toBe('◯ CI off')
-    expect(toggle.attributes('title')).toContain('set by jeremy')
+    expect(toggle.element.closest('[data-tip]')?.getAttribute('data-tip')).toContain('set by jeremy')
     await toggle.trigger('click')
 
     expect(band.emitted('ci')).toEqual([['JasperFx/wolverine', false]])

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import RepoIcon from '@/components/RepoIcon.vue'
 import { bandName } from '@/lib/planBands'
 import type { CiOff } from '@/lib/ciMode'
@@ -31,28 +32,35 @@ const emit = defineEmits<{
   <div class="bm-band-head" data-test="band-head" :data-repository="repository ?? ''">
     <RepoIcon :repository="repository" :size="16" />
     <strong class="bm-band-name" :title="repository ?? 'Cards that name no repository: gates, slices, publishes no repository claims'">{{ bandName(repository) }}</strong>
-    <span class="bm-band-count" data-test="band-done">{{ done }}/{{ total }} done</span>
-    <span v-if="folded" class="bm-band-count" data-test="band-folded-done" title="Done cards that feed no unfinished work, folded away while Done is off">· {{ folded }} folded</span>
+    <IndicatorTip :tip="`${done} of this repository's ${total} cards are done`">
+      <span class="bm-band-count" data-test="band-done">{{ done }}/{{ total }} done</span>
+    </IndicatorTip>
+    <IndicatorTip v-if="folded" tip="Done cards that feed no unfinished work, folded away while Done is off">
+      <span class="bm-band-count" data-test="band-folded-done">· {{ folded }} folded</span>
+    </IndicatorTip>
 
     <span v-if="borrowedOnly" class="bm-muted">other plans' cards</span>
 
     <!-- One toggle that says CI's state and switches it: "CI on" beside "turn off" said it twice. -->
-    <button
+    <IndicatorTip
       v-if="repository && ciApplies && !borrowedOnly"
-      type="button"
-      class="bm-press bm-ci-toggle"
-      :class="{ 'is-off': !!ciOff }"
-      :aria-pressed="!ciOff"
-      data-test="row-ci"
-      :title="ciOff
+      :tip="ciOff
         ? `${ciOff.sentence} Click to turn CI back on: merge-on-green waits for green again.`
         : 'CI is on: merge-on-green waits for green. Click to turn it off on purpose: nothing waits for checks, changes are proved locally, and only merge-on-green cards merge without them.'"
-      @click="emit('ci', repository, !ciOff)"
-    >{{ ciOff ? '◯ CI off' : '● CI on' }}</button>
+    >
+      <button
+        type="button"
+        class="bm-press bm-ci-toggle"
+        :class="{ 'is-off': !!ciOff }"
+        :aria-pressed="!ciOff"
+        data-test="row-ci"
+        @click="emit('ci', repository, !ciOff)"
+      >{{ ciOff ? '◯ CI off' : '● CI on' }}</button>
+    </IndicatorTip>
 
-    <span v-if="!borrowedOnly" class="bm-band-ready" data-test="band-ready">
-      {{ ready }} ready
-    </span>
+    <IndicatorTip v-if="!borrowedOnly" :tip="`${ready} of its cards are ready: every dependency done, nothing holding them`">
+      <span class="bm-band-ready" data-test="band-ready">{{ ready }} ready</span>
+    </IndicatorTip>
   </div>
 </template>
 

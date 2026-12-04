@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 /**
  * The Event Model page (issue #108): renders the pushed descriptor through the shared
  * @jasperfx/event-model-vue renderer — the same component CritterWatch consumes, which is what
@@ -371,27 +372,29 @@ onBeforeUnmount(() => {
         />
       </el-select>
       <!-- the producers' halves this model is merged from. -->
-      <el-button
-        v-if="model.shownHalves.length > 0"
-        size="small"
-        :type="banner ? 'warning' : 'default'"
-        plain
-        data-testid="open-halves"
-        @click="showHalves = true"
-      >
-        {{ halvesWord(model.shownHalves.length) }}
-      </el-button>
+      <IndicatorTip v-if="model.shownHalves.length > 0" :tip="banner ? 'The producers this model is merged from, and at least one of them is stale: open to see which' : 'The producers this model is merged from, each pushing its half'">
+        <el-button
+          size="small"
+          :type="banner ? 'warning' : 'default'"
+          plain
+          data-testid="open-halves"
+          @click="showHalves = true"
+        >
+          {{ halvesWord(model.shownHalves.length) }}
+        </el-button>
+      </IndicatorTip>
       <!-- what the scaffold and the import could not decide, to work through and clear. -->
-      <el-button
-        v-if="model.warnings.sources.length > 0"
-        size="small"
-        :type="openCount > 0 ? 'warning' : 'default'"
-        plain
-        data-testid="open-warnings"
-        @click="showWarnings = true"
-      >
-        ⚠ {{ openCount }} warning{{ openCount === 1 ? '' : 's' }}
-      </el-button>
+      <IndicatorTip v-if="model.warnings.sources.length > 0" tip="What the scaffold and the import could not decide: fixing and re-running clears one, or a person dismisses it">
+        <el-button
+          size="small"
+          :type="openCount > 0 ? 'warning' : 'default'"
+          plain
+          data-testid="open-warnings"
+          @click="showWarnings = true"
+        >
+          ⚠ {{ openCount }} warning{{ openCount === 1 ? '' : 's' }}
+        </el-button>
+      </IndicatorTip>
     </div>
 
     <el-alert v-if="banner" type="warning" :closable="false" class="bm-em-stale" data-testid="stale-halves">
@@ -534,7 +537,7 @@ onBeforeUnmount(() => {
       <div v-for="half in model.shownHalves" :key="`${half.model}/${half.source}`" class="bm-em-half" :class="{ 'is-stale': half.stale }" data-testid="model-half">
         <div class="bm-em-half-head">
           <strong>{{ halfLabel(half) }}</strong>
-          <el-tag v-if="half.stale" size="small" type="warning">stale?</el-tag>
+          <IndicatorTip v-if="half.stale" :tip="`Flagged, still merged: ${half.stale}`"><el-tag size="small" type="warning" data-testid="half-stale">stale?</el-tag></IndicatorTip>
           <span class="bm-mw-spacer" />
           <el-button size="small" text data-testid="remove-half" @click="dropHalf(half)">remove</el-button>
         </div>

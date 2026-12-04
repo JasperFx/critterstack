@@ -6,6 +6,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { Component } from 'vue'
 import { usePlansStore, type NodeStatus, type PlanStatus, type PlanSummary } from '@/stores/plans-store'
 import { useRunsStore } from '@/stores/runs-store'
+import { drawn, untipped } from './indicators'
 
 // Loaded through a glob rather than an import on purpose: `vue-tsc -b` type-checks whatever a test
 // imports under the vitest config, whose `lib: []` has no DOM — and PlanView (`replaceAll`) and its
@@ -152,6 +153,12 @@ function card(wrapper: Awaited<ReturnType<typeof render>>, title: string) {
 
 function requestsTo(fragment: string) {
   return requests.filter((r) => r.url.includes(fragment))
+}
+
+
+/** What an indicator's tip says (critterstack#68): IndicatorTip carries it on `data-tip`, never a native title. */
+function tipOf(el: { element: { closest(selector: string): { getAttribute(name: string): string | null } | null } }): string | null {
+  return el.element.closest('[data-tip]')?.getAttribute('data-tip') ?? null
 }
 
 describe('PlanView', () => {
@@ -351,7 +358,7 @@ describe('PlanView', () => {
       expect(failing.find('.bm-node-status').text()).toBe('failing')
       expect(failing.find('.bm-node-ready').exists()).toBe(false)
       expect(failing.find('.bm-node-detail').text()).toBe('agent still on it — step http exited 1 after 7s: error NETSDK1005 (critterstack gate exec)')
-      expect(failing.find('.bm-node-step').attributes('title')).toContain('exited 1 after 7s: error NETSDK1005')
+      expect(tipOf(failing.find('.bm-node-step'))).toContain('exited 1 after 7s: error NETSDK1005')
 
       // An orphaned claim's agent is gone: the failure is the verdict, never softened. Its lease still holds the node until
       // it runs out (a claim would be refused), so it is not offered as ready either.
@@ -433,7 +440,7 @@ describe('PlanView', () => {
       const stalled = card(page, 'Title of bump-marten').find('.bm-claim-health')
       expect(stalled.text()).toBe('stalled')
       expect(stalled.classes()).toContain('is-stalled')
-      expect(stalled.attributes('title')).toBe('its session is alive but idle')
+      expect(tipOf(stalled)).toContain('its session is alive but idle')
 
       expect(card(page, 'Title of orphan').find('.bm-claim-health').classes()).toContain('is-orphaned')
       // A held claim is the normal case, and an unlinked one is what every claim looked like before
@@ -1236,8 +1243,8 @@ describe('PlanView', () => {
       const chips = card(page, 'Title of gate').findAll('.bm-node-step')
       expect(chips.map((c) => c.text())).toEqual(['core', 'postgres', 'docs'])
       expect(chips.map((c) => c.classes().find((x) => x.startsWith('is-')))).toEqual(['is-passed', 'is-failed', 'is-pending'])
-      expect(chips[0].attributes('title')).toContain('dotnet test --project src/CoreTests')
-      expect(chips[1].attributes('title')).toContain('(exit 2)')
+      expect(tipOf(chips[0]!)).toContain('dotnet test --project src/CoreTests')
+      expect(tipOf(chips[1]!)).toContain('(exit 2)')
     })
 
     it('shows a running gate\'s count from the server snapshot when the run store has not seen the run', async () => {
@@ -1937,5 +1944,17 @@ describe('PlanView', () => {
       expect(rows(folded)).toContain('fix-codegen')
       expect(folded.get('[data-test="table-folded"]').text()).toBe('1 done card folded away: Done is off.')
     })
+  })
+
+  it('gives every status indicator on the cards, the band headers and the Table a tip (critterstack#68)', async () => {
+    const board = await render()
+    const onCards = ['.bm-node-status', '.bm-node-ready', '.bm-node-stance', '.bm-node-landing', '.bm-node-step', '.bm-claim-health', '.bm-band-ready', '.bm-band-count']
+    expect(drawn(board, onCards)).toBeGreaterThan(0)
+    expect(untipped(board, onCards)).toEqual([])
+
+    const table = await render({ view: 'table' })
+    const inTable = ['.bm-table-status', '.bm-table-ready', '.bm-table-need', '.bm-table-health', '.bm-table-landing', '.bm-table-stance']
+    expect(drawn(table, inTable)).toBeGreaterThan(0)
+    expect(untipped(table, inTable)).toEqual([])
   })
 })

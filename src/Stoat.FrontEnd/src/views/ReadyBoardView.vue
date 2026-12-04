@@ -13,6 +13,8 @@ import { usePlansStore } from '@/stores/plans-store'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { opensZoom } from '@/lib/nodeDetail'
 import { useChatStore } from '@/stores/chat-store'
+import IndicatorTip from '@/components/IndicatorTip.vue'
+import { statusTip } from '@/lib/indicatorTips'
 
 /**
  * The cross-plan ready board — the landing page. Every ready node across every plan, coloured
@@ -64,6 +66,16 @@ const needsHuman = computed(() => buildNeedsHuman(plans.statuses, sessions.value
 // A plan that stopped and says what it needs: on the landing page too, because nobody opens a plan that looks calm.
 const stalledPlans = computed(() => Object.values(plans.statuses).filter((x) => x.needs?.stalled))
 
+/** What each row's reason chip means (critterstack#68). */
+const REASON_TIP: Record<NeedsHumanReason, string> = {
+  prompt: 'An agent is stopped on a permission prompt only a person can answer',
+  question: 'An agent asked a question a person answers',
+  stalled: 'An agent holds a node, alive and idle: the wait-trap',
+  review: 'A pull request ready for your review and merge, or findings to decide',
+  person: 'A step a person does, now ready',
+  partial: 'Partial work to accept or send back',
+}
+
 const REASON_LABEL: Record<NeedsHumanReason, string> = {
   prompt: 'prompt',
   question: 'question',
@@ -104,10 +116,11 @@ function who(row: BoardRow): string | null {
           :to="{ name: 'plan', params: { slug: p.slug } }"
           class="bm-legend-chip"
           :style="{ '--plan-color': p.color }"
-          :title="`${p.ready} ready for an agent to take; ${p.done} of ${p.total} done`"
         >
           <span class="bm-swatch" />{{ p.title }}
-          <span class="bm-legend-count" data-testid="chip-count">{{ chipWords(p) }}</span>
+          <IndicatorTip :tip="`${p.ready} ready for an agent to take; ${p.done} of ${p.total} done`">
+            <span class="bm-legend-count" data-testid="chip-count">{{ chipWords(p) }}</span>
+          </IndicatorTip>
         </router-link>
         <router-link :to="{ name: 'plans' }" class="bm-legend-all">all plans</router-link>
       </div>
@@ -124,7 +137,9 @@ function who(row: BoardRow): string | null {
         <h3>Needs a human <span class="bm-muted">— waiting on a person, not an agent</span></h3>
         <div v-for="item in needsHuman" :key="item.key" class="bm-human-row" :data-reason="item.reason" :style="{ '--plan-color': item.color ?? 'transparent' }">
           <span class="bm-row-bar" />
-          <span class="bm-human-reason">{{ REASON_LABEL[item.reason] }}</span>
+          <IndicatorTip :tip="REASON_TIP[item.reason]">
+            <span class="bm-human-reason">{{ REASON_LABEL[item.reason] }}</span>
+          </IndicatorTip>
           <!-- a question opens a chat with its agent. -->
           <button
             v-if="item.reason === 'question' && item.plan && item.node"
@@ -172,7 +187,9 @@ function who(row: BoardRow): string | null {
           >⚑ {{ who(row) }}</router-link>
           <span v-else-if="who(row)" class="bm-row-claim" :title="who(row)!">⚑ {{ who(row) }}</span>
           <span v-if="leverageLabel(row.node)" class="bm-row-leverage">{{ leverageLabel(row.node) }}</span>
-          <span v-if="row.node.status !== 'open'" class="bm-row-status">{{ row.node.status }}</span>
+          <IndicatorTip v-if="row.node.status !== 'open'" :tip="statusTip(row.node.status)">
+            <span class="bm-row-status">{{ row.node.status }}</span>
+          </IndicatorTip>
         </div>
       </section>
 
@@ -190,7 +207,9 @@ function who(row: BoardRow): string | null {
           <span class="bm-row-kind"><RepoIcon :repository="row.repository" :size="13" /><NodeKindIcon kind="pr" />pr</span>
           <a class="bm-row-title bm-ext" :href="row.pr.url" target="_blank" rel="noopener" :title="row.nodes.map((x) => shownTitle(x)).join('\n')">{{ mergingTitle(row) }} ↗</a>
           <span v-if="mergingCloses(row)" class="bm-row-detail" data-testid="merging-closes">{{ mergingCloses(row) }}</span>
-          <span class="bm-row-status" data-testid="merging-state">{{ mergingWords(row.pr).join(' · ') }}</span>
+          <IndicatorTip tip="Where the pull request stands: a draft, a conflict or red CI is the agent side's to fix; ready for review is a person's merge">
+            <span class="bm-row-status" data-testid="merging-state">{{ mergingWords(row.pr).join(' · ') }}</span>
+          </IndicatorTip>
         </div>
       </section>
 
@@ -218,7 +237,9 @@ function who(row: BoardRow): string | null {
             :title="`open ${row.node.ref}`"
           >{{ row.node.ref }} ↗</a>
           <PrActionLink :prs="row.node.prs" :merge="row.node.merge" :gates="row.node.localGates" compact />
-          <span class="bm-row-status">{{ row.node.status }}</span>
+          <IndicatorTip :tip="statusTip(row.node.status)">
+            <span class="bm-row-status">{{ row.node.status }}</span>
+          </IndicatorTip>
           <span class="bm-row-leverage">{{ leverageLabel(row.node) }}</span>
           <span v-if="row.node.detail" class="bm-row-detail" :title="row.node.detail">{{ row.node.detail }}</span>
         </div>

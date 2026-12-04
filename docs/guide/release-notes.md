@@ -59,6 +59,10 @@ and a long spec name wraps.
 events and aggregates) to its own console, so the Event Model page shows critterstack's slices with their commands, events and
 views, not only what its spec run pushed. A half that has not changed is not written again.
 
+**Every status indicator says what it means** (critterstack#68). Every dot, badge, chip, pill and coloured word that stands for a
+state, on every page and on the run console's bar, has a tooltip on hover and on keyboard focus saying what the state is and, where it
+isn't obvious, why.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

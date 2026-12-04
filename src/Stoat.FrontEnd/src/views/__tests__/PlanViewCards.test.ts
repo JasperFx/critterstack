@@ -144,6 +144,8 @@ async function render() {
 // A clock time is in the local time zone of whoever runs the tests: the snapshot written in Central read 02:00 where CI, on UTC, read 08:00.
 function normalized(html: string): string {
   return html.replace(/ data-v-[0-9a-f]+(-s)?(="")?/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\b\d{1,2}:\d{2}( [AP]M)?/g, 'hh:mm')
+    // An indicator's tooltip (critterstack#68) teleports to a popper container numbered per run.
+    .replace(/el-popper-container-\d+/g, 'el-popper-container')
 }
 
 function cards(wrapper: Awaited<ReturnType<typeof render>>) {

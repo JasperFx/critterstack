@@ -137,12 +137,12 @@ public static partial class ConsoleShell
         }));
 
         var back = session is { Length: > 0 }
-            ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" title="the agent session that started this run: {WebUtility.HtmlEncode(session)}">↩ {WebUtility.HtmlEncode(sessionLabel is { Length: > 0 } ? sessionLabel : $"session {(session.Length > 8 ? session[..8] : session)}")}</a>"""
+            ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" data-tip="the agent session that started this run: {WebUtility.HtmlEncode(session)}" aria-label="the agent session that started this run: {WebUtility.HtmlEncode(session)}">↩ {WebUtility.HtmlEncode(sessionLabel is { Length: > 0 } ? sessionLabel : $"session {(session.Length > 8 ? session[..8] : session)}")}</a>"""
             : "";
 
         // The rest of App.vue's bar (critterstack#56): the ⚑ count, "You" and About. They are filled in by ConsoleBarScript, built from the
         // SPA's own code; without it they stay as drawn here: a link to what waits on you, an empty name, a closed dialog.
-        var alert = """<a class="cs-shell-alert" href="/?waiting=open" data-cs-alert data-tone="clear" title="What waits on you"><span class="cs-shell-alert-icon">⚑</span><span class="cs-shell-alert-count" data-cs-alert-count>·</span></a>""";
+        var alert = """<a class="cs-shell-alert" href="/?waiting=open" data-cs-alert data-tone="clear" data-tip="What waits on you" aria-label="What waits on you"><span class="cs-shell-alert-icon">⚑</span><span class="cs-shell-alert-count" data-cs-alert-count>·</span></a>""";
         var actor = """<label class="cs-shell-actor" title="Who your decisions, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">You <input type="text" placeholder="your name" data-cs-actor /></label>""";
         var about = """<button type="button" class="cs-shell-about" title="About critterstack" aria-label="About critterstack" data-cs-about>ⓘ</button><dialog class="cs-shell-about-dialog" data-cs-about-dialog><h3>About critterstack</h3><div data-cs-about-body></div><button type="button" data-cs-about-close>Close</button></dialog>""";
 

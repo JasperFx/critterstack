@@ -7,6 +7,7 @@ import { bySession, loadProgress, type Progress } from '@/lib/progress'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { agentBoard, missingPlans, type AgentRoster, type RosterSession } from '@/lib/agentBoard'
 import { lastSaidWords } from '@/lib/lastSaid'
+import { sessionStateTip } from '@/lib/indicatorTips'
 import { useChatStore } from '@/stores/chat-store'
 import { usePlansStore } from '@/stores/plans-store'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -206,7 +207,9 @@ function location(session: RosterSession): string {
           :data-gone="lead.gone || undefined"
         >
           <div class="bm-agent-head">
-            <span class="bm-lead-glyph">★</span>
+            <IndicatorTip tip="A plan's lead: the session supervising the run, first to answer its workers' questions">
+              <span class="bm-lead-glyph">★</span>
+            </IndicatorTip>
             <span>lead of</span>
             <router-link
               v-for="p in lead.plans"
@@ -215,14 +218,18 @@ function location(session: RosterSession): string {
               class="bm-lead-plan"
             >{{ planTitle(p.plan) }}</router-link>
             <span class="bm-agent-name">{{ lead.agent }}</span>
-            <span
-              class="bm-agent-state"
-              :data-state="lead.gone ? 'stopped' : (lead.session?.state ?? lead.plans[0]?.state ?? 'unknown')"
-              data-testid="lead-state"
-            >{{ lead.gone ? 'gone' : (lead.session?.state ?? lead.plans[0]?.state ?? 'unknown') }}</span>
+            <IndicatorTip :tip="sessionStateTip(lead.gone ? 'gone' : (lead.session?.state ?? lead.plans[0]?.state ?? 'unknown'))">
+              <span
+                class="bm-agent-state"
+                :data-state="lead.gone ? 'stopped' : (lead.session?.state ?? lead.plans[0]?.state ?? 'unknown')"
+                data-testid="lead-state"
+              >{{ lead.gone ? 'gone' : (lead.session?.state ?? lead.plans[0]?.state ?? 'unknown') }}</span>
+            </IndicatorTip>
             <span class="bm-muted">since {{ when(lead.plans[0]?.since ?? null) }}</span>
             <span v-if="lead.active" class="bm-muted">{{ lead.active }}</span>
-            <span v-if="lead.quiet" class="bm-agent-quiet" data-testid="lead-quiet" :title="QUIET_TITLE">{{ lead.quiet }}</span>
+            <IndicatorTip v-if="lead.quiet" :tip="QUIET_TITLE">
+              <span class="bm-agent-quiet" data-testid="lead-quiet">{{ lead.quiet }}</span>
+            </IndicatorTip>
             <router-link :to="{ name: 'agent', params: { sessionId: lead.sessionId } }" class="bm-agent-when">agent page ↗</router-link>
           </div>
           <!-- Gotcha 8: the session runs and its declaration lapsed, so report_activity is refused while await_questions answers "quiet". -->
@@ -232,7 +239,9 @@ function location(session: RosterSession): string {
           <div v-for="p in lead.plans" :key="p.plan" class="bm-lead-line" data-testid="lead-plan">
             <span v-if="lead.plans.length > 1" class="bm-lead-plan-name">{{ planTitle(p.plan) }}:</span>
             <template v-if="lead.gone">
-              <span class="bm-lead-gone">its session is gone</span>
+              <IndicatorTip tip="The lead's session has ended: its workers' questions go to a person">
+                <span class="bm-lead-gone">its session is gone</span>
+              </IndicatorTip>
               <span>· routed to a person: {{ p.toPerson }}</span>
             </template>
             <template v-else>
@@ -258,7 +267,7 @@ function location(session: RosterSession): string {
         data-testid="session-row"
       >
         <div class="bm-agent-head">
-          <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
+          <IndicatorTip :tip="sessionStateTip(row.session.state)"><span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span></IndicatorTip>
           <IndicatorTip :tip="location(row.session)">
             <router-link
               :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
@@ -268,24 +277,23 @@ function location(session: RosterSession): string {
           </IndicatorTip>
           <span v-if="row.session.repository ?? row.session.project" class="bm-agent-project" :title="row.session.repository ? `${row.session.repository} — from the checkout's git remote` : 'folder name — no git remote could be read'"><RepoIcon :repository="row.session.repository" :size="12" />{{ row.session.repository ?? row.session.project }}</span>
           <span v-if="row.session.branch" class="bm-agent-branch">{{ row.session.branch }}</span>
-          <span
+          <IndicatorTip
             v-if="row.session.provenance === 'declared'"
-            class="bm-agent-provenance"
-            data-testid="declared-badge"
-            title="Nothing on this box can observe this agent — it is on the roster because it declared itself, and its liveness is that declaration's lease"
-          >declared · {{ row.session.declaration?.host }}</span>
+            tip="Nothing on this box can observe this agent — it is on the roster because it declared itself, and its liveness is that declaration's lease"
+          >
+            <span class="bm-agent-provenance" data-testid="declared-badge">declared · {{ row.session.declaration?.host }}</span>
+          </IndicatorTip>
           <!-- One time per row (critterstack#65): the relative time, with the exact moment in its tip. -->
           <IndicatorTip v-if="row.active" :tip="when(row.session.lastActivityAt ?? row.session.startedAt)">
             <span class="bm-agent-active" data-testid="session-active">{{ row.active }}</span>
           </IndicatorTip>
-          <span v-if="row.quiet" class="bm-agent-quiet" data-testid="session-quiet" :title="QUIET_TITLE">{{ row.quiet }}</span>
+          <IndicatorTip v-if="row.quiet" :tip="QUIET_TITLE">
+            <span class="bm-agent-quiet" data-testid="session-quiet">{{ row.quiet }}</span>
+          </IndicatorTip>
           <!-- Decision 8: ended, and still holding a claim its lease keeps: lifted out of the folded list until the lease lapses. -->
-          <span
-            v-if="row.goneHolding"
-            class="bm-agent-gone-holding"
-            data-testid="gone-holding"
-            :title="`${row.session.stopCause ?? 'gone'}: its claim holds until its lease lapses`"
-          >gone, still holding</span>
+          <IndicatorTip v-if="row.goneHolding" :tip="`${row.session.stopCause ?? 'gone'}: its claim holds until its lease lapses`">
+            <span class="bm-agent-gone-holding" data-testid="gone-holding">gone, still holding</span>
+          </IndicatorTip>
           <span v-if="!row.active" class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
         </div>
         <!-- The agent's own word, set apart: what it says it is doing, never a verdict. -->
@@ -318,7 +326,7 @@ function location(session: RosterSession): string {
         <div v-if="showQuiet">
           <div v-for="(row, index) in quietRows" :key="row.session.sessionId" class="bm-agent is-quiet" :class="{ 'is-zebra': index % 2 === 1 }" :data-state="row.session.state">
             <div class="bm-agent-head">
-              <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
+              <IndicatorTip :tip="sessionStateTip(row.session.state)"><span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span></IndicatorTip>
               <IndicatorTip :tip="location(row.session)">
                 <router-link :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }" class="bm-agent-name">
                   {{ row.session.name ?? shortId(row.session.sessionId) }}
@@ -340,7 +348,7 @@ function location(session: RosterSession): string {
         <div v-if="showEnded">
           <div v-for="row in endedRows" :key="row.session.sessionId" class="bm-agent is-ended" :data-state="row.session.state">
             <div class="bm-agent-head">
-              <span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span>
+              <IndicatorTip :tip="sessionStateTip(row.session.state)"><span class="bm-agent-state" :data-state="row.session.state">{{ row.session.state }}</span></IndicatorTip>
               <IndicatorTip :tip="location(row.session)">
                 <router-link
                   :to="{ name: 'agent', params: { sessionId: row.session.sessionId } }"
@@ -348,7 +356,9 @@ function location(session: RosterSession): string {
                 >{{ row.session.name ?? shortId(row.session.sessionId) }}</router-link>
               </IndicatorTip>
               <span v-if="row.session.repository ?? row.session.project" class="bm-agent-project" :title="row.session.repository ? `${row.session.repository} — from the checkout's git remote` : 'folder name — no git remote could be read'"><RepoIcon :repository="row.session.repository" :size="12" />{{ row.session.repository ?? row.session.project }}</span>
-              <span v-if="row.session.stopCause" class="bm-agent-stop">{{ row.session.stopCause }}</span>
+              <IndicatorTip v-if="row.session.stopCause" :tip="`How it ended: ${row.session.stopCause}`">
+                <span class="bm-agent-stop">{{ row.session.stopCause }}</span>
+              </IndicatorTip>
               <span class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
               <button class="bm-agent-eject" type="button" title="Hide this session from your roster" @click="dismiss(row.session.sessionId)">
                 eject
@@ -373,9 +383,9 @@ function location(session: RosterSession): string {
       <section v-if="board.trees.some((t) => t.contested || t.needsCleanup)" class="bm-agent-section">
         <h3>Worktrees needing a look</h3>
         <div v-for="tree in board.trees.filter((t) => t.contested || t.needsCleanup)" :key="tree.tree" class="bm-agent-claim">
-          <span class="bm-claim-health" :class="tree.contested ? 'is-stalled' : 'is-orphaned'">
-            {{ tree.contested ? 'contested' : 'needs cleanup' }}
-          </span>
+          <IndicatorTip :tip="tree.contested ? 'Contested: more than one live session works in this checkout' : 'Needs cleanup: a worktree whose sessions are all gone, still on disk'">
+            <span class="bm-claim-health" :class="tree.contested ? 'is-stalled' : 'is-orphaned'">{{ tree.contested ? 'contested' : 'needs cleanup' }}</span>
+          </IndicatorTip>
           <span class="bm-agent-note">{{ tree.tree }}</span>
           <!-- Each session by its name, linked to its page, as the rest of the page names it (critterstack#65). -->
           <span v-if="tree.owners.length > 0" class="bm-agent-note" data-testid="tree-owners">

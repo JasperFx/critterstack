@@ -6,6 +6,7 @@ import type { EventModelDescriptor } from '@jasperfx/event-model-vue'
 import EventModelPage from '../EventModelPage.vue'
 import { useEventModelStore } from '@/stores/event-model-store'
 import { useRunsStore } from '@/stores/runs-store'
+import { drawn, untipped } from './indicators'
 
 /**
  * The page around the shared renderer (issue #108): descriptor in, slice colouring from run
@@ -319,5 +320,21 @@ describe('EventModelPage — viewport in the URL (#296)', () => {
 
     expect(wrapper.find('[data-testid="model-name"]').text()).toBe('— critterstack')
     expect(wrapper.find('[data-testid="open-halves"]').text()).toBe('2 halves')
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    seedStores()
+    const model = useEventModelStore()
+    model.descriptor = { ...descriptor(), name: 'Stoat' }
+    model.halves = [{ source: 'default', model: 'Stoat', publishedAt: '2026-12-01T00:00:00Z', slices: 1, merged: true, stale: 'pushed 9 days before the newest half' }]
+    vi.spyOn(model, 'loadHalves').mockResolvedValue()
+    vi.spyOn(model, 'loadChoices').mockResolvedValue()
+    vi.spyOn(model, 'loadWarnings').mockResolvedValue()
+
+    const wrapper = await mountPage()
+    await flushPromises()
+    const indicators = ['[data-testid="open-halves"]', '[data-testid="open-warnings"]', '[data-testid="half-stale"]']
+    expect(drawn(wrapper, indicators)).toBeGreaterThan(0)
+    expect(untipped(wrapper, indicators)).toEqual([])
   })
 })

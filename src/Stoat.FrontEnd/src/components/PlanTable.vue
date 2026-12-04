@@ -11,6 +11,8 @@ import { activityWords, ciCell, lastActivityAt, NEED_LABELS, TABLE_GROUPS, type 
 import { historyWhen } from '@/lib/cardProgress'
 import { stanceIcons, withBlockers } from '@/lib/stances'
 import { mergeAfterLine } from '@/lib/mergeOrder'
+import IndicatorTip from '@/components/IndicatorTip.vue'
+import { claimHealthTip, needTip, readyTip, stanceTip, statusTip } from '@/lib/indicatorTips'
 
 /**
  * The plan as rows: the same facts and cues as the cards (status colour, the needs, claim health, the PR line,
@@ -108,11 +110,21 @@ function rowClick(event: MouseEvent, id: string): void {
             :style="{ '--plan-color': node(id).color }"
             @click="rowClick($event, id)"
           >
-            <td class="bm-col-stance" :title="stanceTitle(node(id))">{{ node(id).stance && node(id).stance !== 'waiting' ? stanceIcons[node(id).stance!] : '' }}</td>
+            <td class="bm-col-stance">
+              <IndicatorTip v-if="node(id).stance && node(id).stance !== 'waiting'" :tip="stanceTip(node(id).stance!, stanceTitle(node(id)))">
+                <span class="bm-table-stance">{{ stanceIcons[node(id).stance!] }}</span>
+              </IndicatorTip>
+            </td>
             <td class="bm-col-status">
-              <span class="bm-table-status" :title="node(id).stanceWhy ?? shownDetail(node(id)) ?? undefined">{{ shownStatus(node(id)) }}</span>
-              <span v-if="landingText(node(id))" class="bm-table-landing" data-test="row-landing" :title="landingTitle(node(id))">· {{ landingText(node(id)) }}</span>
-              <span v-if="showsReady(node(id))" class="bm-table-ready">ready</span>
+              <IndicatorTip :tip="statusTip(shownStatus(node(id)), node(id).stanceWhy ?? shownDetail(node(id)))">
+                <span class="bm-table-status">{{ shownStatus(node(id)) }}</span>
+              </IndicatorTip>
+              <IndicatorTip v-if="landingText(node(id))" :tip="landingTitle(node(id)) ?? ''">
+                <span class="bm-table-landing" data-test="row-landing">· {{ landingText(node(id)) }}</span>
+              </IndicatorTip>
+              <IndicatorTip v-if="showsReady(node(id))" :tip="readyTip(node(id).launch?.detail)">
+                <span class="bm-table-ready">ready</span>
+              </IndicatorTip>
             </td>
             <td class="bm-col-node">
               <div class="bm-table-id">
@@ -126,7 +138,9 @@ function rowClick(event: MouseEvent, id: string): void {
             <td class="bm-col-kind" data-test="row-kind"><NodeKindIcon :kind="node(id).kind" /> {{ node(id).kind }}</td>
             <td class="bm-col-repo"><RepoIcon :repository="node(id).repository" :size="12" />{{ node(id).repository ?? '—' }}</td>
             <td class="bm-col-needs">
-              <span v-for="need in node(id).needs ?? []" :key="need" class="bm-table-need" :class="`is-${need}`">{{ NEED_LABELS[need] ?? need }}</span>
+              <IndicatorTip v-for="need in node(id).needs ?? []" :key="need" :tip="needTip(need)">
+                <span class="bm-table-need" :class="`is-${need}`">{{ NEED_LABELS[need] ?? need }}</span>
+              </IndicatorTip>
               <!-- A merge that should follow an upstream PR still open, in the server's words. -->
               <div v-if="mergeAfterLine(node(id))" class="bm-table-after" data-test="row-merge-after">{{ mergeAfterLine(node(id)) }}</div>
             </td>
@@ -143,7 +157,9 @@ function rowClick(event: MouseEvent, id: string): void {
                   :title="`open the agent page for ${node(id).claimedBy}`"
                 >⚑ {{ node(id).claimedBy }}</router-link>
                 <span v-else>⚑ {{ node(id).claimedBy }}</span>
-                <span v-if="claimAlarm(node(id))" class="bm-table-health" :class="`is-${claimAlarm(node(id))}`" :title="node(id).claimHealthReason ?? ''">{{ claimAlarm(node(id)) }}</span>
+                <IndicatorTip v-if="claimAlarm(node(id))" :tip="claimHealthTip(claimAlarm(node(id))!, node(id).claimHealthReason)">
+                  <span class="bm-table-health" :class="`is-${claimAlarm(node(id))}`">{{ claimAlarm(node(id)) }}</span>
+                </IndicatorTip>
               </template>
               <span v-if="node(id).question" class="bm-table-question" :title="node(id).question!.text">? {{ node(id).questionRoute === 'lead' ? 'with lead' : 'asks' }}</span>
             </td>

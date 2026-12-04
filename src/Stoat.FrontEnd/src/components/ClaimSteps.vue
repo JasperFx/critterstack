@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { verdictTip } from '@/lib/indicatorTips'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { verdictWords } from '@/lib/runVerdict'
 import { computed } from 'vue'
 import type { ClaimStepView } from '@/lib/claimSteps'
@@ -40,18 +42,20 @@ const done = computed(() => props.steps.filter((s) => s.state === 'done' || s.st
         :data-step="step.id"
         data-testid="claim-step"
       >
-        <span class="bm-step-glyph" aria-hidden="true">{{ GLYPHS[step.state] ?? '?' }}</span> <span class="bm-step-title">{{ step.title }}</span>
+        <IndicatorTip :tip="`${step.state}: the holder's word on this step, never a verdict`"><span class="bm-step-glyph">{{ GLYPHS[step.state] ?? '?' }}</span></IndicatorTip> <span class="bm-step-title">{{ step.title }}</span>
         <span v-if="step.gate" class="bm-step-tag" :title="`runs the ${step.gate} repository gate`">{{ step.gate }}</span>
         <span v-if="step.exitCode !== null" class="bm-step-tag" data-testid="step-exit">exit {{ step.exitCode }}</span>
         <!-- Observed, not asserted: a run carrying this step's tag. -->
-        <span
-          v-if="step.evidence"
-          class="bm-step-evidence"
-          :data-verdict="step.evidence.verdict"
-          data-testid="step-evidence"
-          :title="`observed: the latest run tagged ${step.evidence.tag}`"
-        >run {{ step.evidence.verdict === 'none' ? 'not seen yet' : verdictWords(step.evidence.verdict) }}</span>
-        <span v-if="step.stalled" class="bm-step-stalled" data-testid="step-stalled">stalled</span>
+        <IndicatorTip v-if="step.evidence" :tip="`Observed: the latest run tagged ${step.evidence.tag}. ${verdictTip(step.evidence.verdict)}`">
+          <span
+            class="bm-step-evidence"
+            :data-verdict="step.evidence.verdict"
+            data-testid="step-evidence"
+          >run {{ step.evidence.verdict === 'none' ? 'not seen yet' : verdictWords(step.evidence.verdict) }}</span>
+        </IndicatorTip>
+        <IndicatorTip v-if="step.stalled" tip="Stalled: reported running and untouched for a claim's lease">
+          <span class="bm-step-stalled" data-testid="step-stalled">stalled</span>
+        </IndicatorTip>
         <div v-if="step.note && !compact" class="bm-step-note">{{ step.note }}</div>
       </li>
     </ol>

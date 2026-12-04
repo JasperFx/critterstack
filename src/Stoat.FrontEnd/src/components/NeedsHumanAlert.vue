@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { buildNeedsHuman, type NeedsHumanItem, type RosterSession } from '@/lib/needsHuman'
@@ -70,18 +71,19 @@ function workThrough(): void {
 
 <template>
   <div class="bm-alert" :data-tone="tone">
-    <button
-      type="button"
-      class="bm-alert-badge"
-      data-testid="alert-badge"
-      :title="!plans.complete ? 'Reading the plans…' : count === 0 ? 'Nothing is waiting on you' : `${count} waiting on you`"
-      :aria-expanded="open"
-      @click="open = !open"
-    >
-      <span class="bm-alert-icon">⚑</span>
-      <!-- No number until every plan's status is in (critterstack#62): a partial count is never the count. -->
-      <span v-if="plans.complete" class="bm-alert-count" data-testid="alert-count">{{ count }}</span>
-    </button>
+    <IndicatorTip :tip="!plans.complete ? 'Reading the plans…' : count === 0 ? 'Nothing is waiting on you' : `${count} waiting on you: questions first, then merges, partial work, stalled claims and your own steps`" placement="bottom">
+      <button
+        type="button"
+        class="bm-alert-badge"
+        data-testid="alert-badge"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <span class="bm-alert-icon">⚑</span>
+        <!-- No number until every plan's status is in (critterstack#62): a partial count is never the count. -->
+        <span v-if="plans.complete" class="bm-alert-count" data-testid="alert-count">{{ count }}</span>
+      </button>
+    </IndicatorTip>
     <div v-if="open" class="bm-alert-menu" role="menu" data-testid="alert-menu">
       <div v-if="items.length === 0" class="bm-alert-empty">Nothing is waiting on you.</div>
       <button v-else-if="count > 0" type="button" class="bm-alert-work" data-testid="alert-work-through" @click="workThrough">

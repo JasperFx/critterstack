@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useChatStore } from '@/stores/chat-store'
 import ReadyBoardView from '../ReadyBoardView.vue'
 import type { NodeStatus, PlanStatus, PlanSummary } from '@/stores/plans-store'
+import { drawn, untipped } from './indicators'
 
 /**
  * The landing page: every ready node across every plan by leverage, the junctions the most work
@@ -273,5 +274,12 @@ describe('ReadyBoardView', () => {
     await page.find('[data-testid="strip-chat"]').trigger('click')
 
     expect(useChatStore().target).toEqual({ plan: 'train', node: 'docs' })
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    const page = await render()
+    const indicators = ['.bm-row-status', '.bm-human-reason', '.bm-legend-count', '[data-testid="merging-state"]']
+    expect(drawn(page, indicators)).toBeGreaterThan(0)
+    expect(untipped(page, indicators)).toEqual([])
   })
 })

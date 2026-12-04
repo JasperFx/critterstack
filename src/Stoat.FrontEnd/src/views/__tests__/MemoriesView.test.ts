@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
 import MemoriesView from '../MemoriesView.vue'
 import { useMemoriesStore } from '@/stores/memories-store'
+import { drawn, untipped } from './indicators'
 
 /**
  * The memories screen against a stubbed wire. What is worth pinning is the screen's
@@ -93,6 +94,13 @@ describe('MemoriesView', () => {
     const { wrapper } = await render('/memories?q=codegen')
     expect(wrapper.findAll('.bm-memory-row')).toHaveLength(1)
     expect(wrapper.find('.bm-memory-row-meta').text()).toContain('lexical')
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    const { wrapper } = await render('/memories?q=codegen')
+    const indicators = ['.bm-memory-matched', '.bm-memory-archived']
+    expect(drawn(wrapper, indicators)).toBeGreaterThan(0)
+    expect(untipped(wrapper, indicators)).toEqual([])
   })
 
   it('opens a memory beside the list: its body rendered, its links, its history newest first', async () => {

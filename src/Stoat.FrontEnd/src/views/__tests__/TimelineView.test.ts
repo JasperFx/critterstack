@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import TimelineView from '../TimelineView.vue'
+import { drawn, untipped } from './indicators'
 
 /** The Timeline page (critterstack#52): lines newest first, each naming agent, repository and node, filtered from the URL. */
 enableAutoUnmount(afterEach)
@@ -70,5 +71,12 @@ describe('TimelineView', () => {
 
     await fold.get('[data-testid="open-fold"]').trigger('click')
     expect(page.get('[data-testid="fold-runs"]').findAll('a').map((a) => a.attributes('href'))).toEqual(['/runs/Core', '/runs/McpTests', '/runs/Http'])
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    const page = await render()
+    const indicators = ['.bm-timeline-provenance', '.bm-timeline-outcome']
+    expect(drawn(page, indicators)).toBeGreaterThan(0)
+    expect(untipped(page, indicators)).toEqual([])
   })
 })

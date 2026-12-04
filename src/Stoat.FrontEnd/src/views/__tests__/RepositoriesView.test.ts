@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import RepositoriesView from '../RepositoriesView.vue'
 import { statusWords, stepProgress } from '@/lib/repositoryLanes'
+import { drawn, untipped } from './indicators'
 
 /** The lanes as the server derives them; this pins only what the screen does with them. */
 const routerLinkStub = { template: '<a><slot /></a>', props: ['to'] }
@@ -122,6 +123,13 @@ describe('RepositoriesView', () => {
     expect(runs[0]!.find('[data-testid="lane-run-count"]').text()).toBe('×5')
     expect(runs[0]!.text()).toContain('last passed')
   })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    const page = await render()
+    const indicators = ['.bm-state-dot', '.bm-lane-registered', '[data-testid="lane-item-status"]']
+    expect(drawn(page, indicators)).toBeGreaterThan(0)
+    expect(untipped(page, indicators)).toEqual([])
+  })
 })
 
 describe('statusWords', () => {
@@ -137,5 +145,6 @@ describe('stepProgress', () => {
     expect(stepProgress([{ id: 'a', title: 'a', state: 'skipped', stalled: false }, { id: 'b', title: 'b', state: 'running', stalled: false }])).toBe('1 of 2 steps')
     expect(stepProgress(null)).toBeNull()
   })
+
 
 })

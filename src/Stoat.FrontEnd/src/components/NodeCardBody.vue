@@ -18,6 +18,8 @@ import { PersonIcon } from '@/lib/cardIcons'
 import { stanceIcons } from '@/lib/stances'
 import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
 import { mergeAfterLine } from '@/lib/mergeOrder'
+import IndicatorTip from '@/components/IndicatorTip.vue'
+import { claimHealthTip, readyTip, stanceTip, statusTip } from '@/lib/indicatorTips'
 
 /**
  * A card's progress parts (#246's "one card, two pages"): the head line, the title, the claim line, the detail
@@ -76,13 +78,13 @@ const answerTitle = computed(() => {
       title="A step a person does: no agent is offered it"
     >{{ PersonIcon }}</span>
     <!-- What keeps it from moving, in one glyph: a person, something broken, a control. -->
-    <span
-      v-if="['you', 'broken', 'held'].includes(node.stance ?? '')"
-      class="bm-node-stance"
-      :class="`is-${node.stance}`"
-      data-test="node-stance"
-      :title="node.stanceWhy ?? undefined"
-    >{{ stanceIcons[node.stance!] }}</span>
+    <IndicatorTip v-if="['you', 'broken', 'held'].includes(node.stance ?? '')" :tip="stanceTip(node.stance!, node.stanceWhy)">
+      <span
+        class="bm-node-stance"
+        :class="`is-${node.stance}`"
+        data-test="node-stance"
+      >{{ stanceIcons[node.stance!] }}</span>
+    </IndicatorTip>
     <!-- A gate with a step running: the in-progress widget stands where the state pill
          would, and says how far through its steps it is. The pill is back once nothing runs. -->
     <span
@@ -92,17 +94,13 @@ const answerTitle = computed(() => {
       :title="`${tallyWords(gateTally(node)!)} — ${shownDetail(node)}`"
     ><span class="bm-spinner" />{{ gateLiveText(gateTally(node)!) }}</span>
     <template v-else>
-      <span
-        class="bm-node-status"
-        :title="shownStatus(node) === 'failing' ? 'failed, and the agent holding it is still working on it' : undefined"
-      >{{ shownStatus(node) }}</span>
+      <IndicatorTip :tip="statusTip(shownStatus(node))">
+        <span class="bm-node-status">{{ shownStatus(node) }}</span>
+      </IndicatorTip>
       <!-- done, and its PR still open, so what depends on it waits: "done · landing #790". -->
-      <span
-        v-if="landingText(node)"
-        class="bm-node-landing"
-        data-testid="node-landing"
-        :title="landingTitle(node)"
-      >· {{ landingText(node) }}</span>
+      <IndicatorTip v-if="landingText(node)" :tip="landingTitle(node) ?? ''">
+        <span class="bm-node-landing" data-testid="node-landing">· {{ landingText(node) }}</span>
+      </IndicatorTip>
       <span
         v-if="isWorked(node)"
         class="bm-spinner"
@@ -115,18 +113,16 @@ const answerTitle = computed(() => {
         :title="tallyWords(gateTally(node)!)"
       >{{ describeTally(gateTally(node)!) }}</span>
     </template>
-    <span
-      v-if="hold"
-      class="bm-node-ready"
-      :class="`is-held-${hold!.kind}`"
-      data-testid="launch-hold"
-      :title="hold!.title"
-    >{{ hold!.label }}</span>
-    <span
-      v-else-if="showsReady(node)"
-      class="bm-node-ready"
-      :title="node.launch?.detail"
-    >ready</span>
+    <IndicatorTip v-if="hold" :tip="hold!.title">
+      <span
+        class="bm-node-ready"
+        :class="`is-held-${hold!.kind}`"
+        data-testid="launch-hold"
+      >{{ hold!.label }}</span>
+    </IndicatorTip>
+    <IndicatorTip v-else-if="showsReady(node)" :tip="readyTip(node.launch?.detail)">
+      <span class="bm-node-ready">ready</span>
+    </IndicatorTip>
     <router-link
       v-if="sliceBadge(warnings, node.slice)"
       class="bm-node-model-warnings"
@@ -186,14 +182,9 @@ const answerTitle = computed(() => {
       :title="answerTitle"
       @click="emit('answer', node)"
     >{{ node.questionRoute === 'lead' ? '? with lead' : '? answer' }}</button>
-    <span
-      v-if="claimAlarm(node)"
-      class="bm-claim-health"
-      :class="`is-${claimAlarm(node)}`"
-      :title="node.claimHealthReason ?? ''"
-    >
-      {{ claimAlarm(node) }}
-    </span>
+    <IndicatorTip v-if="claimAlarm(node)" :tip="claimHealthTip(claimAlarm(node)!, node.claimHealthReason)">
+      <span class="bm-claim-health" :class="`is-${claimAlarm(node)}`">{{ claimAlarm(node) }}</span>
+    </IndicatorTip>
   </div>
   <!-- A merge that should follow an upstream PR still open leads the line in amber, like a diamond: no new row. -->
   <div
@@ -215,22 +206,25 @@ const answerTitle = computed(() => {
         :class="{ 'is-stalled': progress!.stalled > 0 }"
       >{{ describeProgress(progress!) }}</span>
     </template>
-    <span
+    <IndicatorTip
       v-for="step in node.steps ?? []"
       :key="step.id"
-      class="bm-node-step"
-      :class="[`is-${step.state}`, step.failure ? `is-failure-${step.failure}` : '']"
-      :data-failure="step.failure ?? undefined"
-      :title="`${step.title ?? step.id}: ${stepStateWord(step)}${step.evidence === 'run' ? ' (Bobcat run)' : step.evidence === 'exec' ? ' (gate exec)' : ''}${failureTitle(step) ? `\n${failureTitle(step)}` : ''}${step.reason ? `\n${step.reason}` : step.exitCode !== null && step.exitCode !== 0 ? ` (exit ${step.exitCode})` : ''}${step.run ? `\n${step.run}` : ''}`"
-    >{{ failureChip(step) ? `${step.id} ${failureChip(step)}` : step.id }}</span>
+      :tip="`${step.title ?? step.id}: ${stepStateWord(step)}${step.evidence === 'run' ? ' (Bobcat run)' : step.evidence === 'exec' ? ' (gate exec)' : ''}${failureTitle(step) ? `\n${failureTitle(step)}` : ''}${step.reason ? `\n${step.reason}` : step.exitCode !== null && step.exitCode !== 0 ? ` (exit ${step.exitCode})` : ''}${step.run ? `\n${step.run}` : ''}`"
+    >
+      <span
+        class="bm-node-step"
+        :class="[`is-${step.state}`, step.failure ? `is-failure-${step.failure}` : '']"
+        :data-failure="step.failure ?? undefined"
+      >{{ failureChip(step) ? `${step.id} ${failureChip(step)}` : step.id }}</span>
+    </IndicatorTip>
     <!-- A gate with no steps says the same on the gate. -->
-    <span
-      v-if="!node.steps?.length && failureChip(node)"
-      class="bm-node-step is-failed"
-      :class="`is-failure-${node.failure}`"
-      :data-failure="node.failure"
-      :title="failureTitle(node)"
-    >{{ failureChip(node) }}</span>
+    <IndicatorTip v-if="!node.steps?.length && failureChip(node)" :tip="failureTitle(node) ?? failureChip(node)!">
+      <span
+        class="bm-node-step is-failed"
+        :class="`is-failure-${node.failure}`"
+        :data-failure="node.failure"
+      >{{ failureChip(node) }}</span>
+    </IndicatorTip>
   </div>
   <!-- What its worker reports doing (critterstack#51): one row, its steps' bar and the running step. Described, never decided. -->
   <div

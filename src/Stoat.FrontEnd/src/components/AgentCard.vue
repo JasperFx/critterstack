@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { claimHealthTip } from '@/lib/indicatorTips'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { verdictWords } from '@/lib/runVerdict'
 import { computed } from 'vue'
 import ClaimSteps from '@/components/ClaimSteps.vue'
@@ -62,12 +64,9 @@ function shortId(id: string): string {
           </div>
           <div v-if="strip.active || strip.quiet || strip.lease" class="bm-strip-line">
             <span v-if="strip.active" data-testid="strip-active">{{ strip.active }}</span>
-            <span
-              v-if="strip.quiet"
-              class="bm-strip-quiet"
-              data-testid="strip-quiet"
-              title="No tool call for this long. A label only: whether the agent is there is the session probe's word, on the claim"
-            >{{ strip.quiet }}</span>
+            <IndicatorTip v-if="strip.quiet" tip="No tool call for this long. A label only: whether the agent is there is the session probe's word, on the claim">
+              <span class="bm-strip-quiet" data-testid="strip-quiet">{{ strip.quiet }}</span>
+            </IndicatorTip>
             <span v-if="strip.lease" class="bm-strip-muted">{{ strip.lease }}</span>
           </div>
           <ClaimSteps v-if="card.claim?.steps?.length" :steps="card.claim.steps" compact />
@@ -90,7 +89,9 @@ function shortId(id: string): string {
     <router-link :to="{ name: 'plan', params: { slug: card.plan } }" class="bm-agent-claim-node">
       {{ card.plan }}/{{ card.node }}
     </router-link>
-    <span v-if="card.claim" class="bm-claim-health" :class="`is-${card.claim.health}`" :title="card.claim.reason ?? ''">{{ card.claim.health }}</span>
+    <IndicatorTip v-if="card.claim" :tip="claimHealthTip(card.claim.health, card.claim.reason)">
+      <span class="bm-claim-health" :class="`is-${card.claim.health}`">{{ card.claim.health }}</span>
+    </IndicatorTip>
     <span v-if="showAgent && card.claim" class="bm-agent-note">{{ card.claim.agent }}</span>
     <span v-if="card.claim?.note" class="bm-agent-note" :title="card.claim.note">{{ card.claim.note }}</span>
     <span

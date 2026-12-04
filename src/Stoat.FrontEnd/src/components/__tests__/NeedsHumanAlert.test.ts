@@ -52,4 +52,10 @@ describe('NeedsHumanAlert', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="alert-count"]').text()).toBe('0')
   })
+
+  it('says what the ⚑ count means in its tip (critterstack#68)', async () => {
+    const wrapper = mount(NeedsHumanAlert, { global: { stubs: { PersonQueue: true } } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="alert-badge"]').element.closest('[data-tip]')?.getAttribute('data-tip')).toBeTruthy()
+  })
 })

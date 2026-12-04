@@ -1013,7 +1013,9 @@ pushed in when `aria-pressed`); a round pill is a status.
 
 **Indicators say what they mean** (critterstack#48): `components/IndicatorTip.vue` is the one tooltip for an indicator (Element Plus
 `ElTooltip`, on hover and on focus, `tabindex="0"`, the text also on `data-tip` for tests, since a native `title` shows late and never on
-touch). The Plans page wraps every indicator in it; other pages take it as they are reviewed. **Controls read as controls**. Below 1280px the top bar's
+touch). Since critterstack#68 every page does: the tip texts are `lib/indicatorTips.ts` (status, stance, claim health, session state,
+verdict, provenance, ready, need), and each page's test lists its indicator classes and fails on one with no tip
+(`views/__tests__/indicators.ts` `untipped`). The run console's bar (server HTML) uses `data-tip`, shown by `console-shell.css`. **Controls read as controls**. Below 1280px the top bar's
 tabs and gaps tighten and the connection is a dot. A person's step carries `PersonIcon` (👤, `lib/cardIcons.ts`) on the card, "Ready for you" and the
 ⚑ menu and queue. A card shows ⛰ heavy (#191) and 🔒 exclusive (#221) as marks, not controls (`NodeStatusView.Heavy` /
 `Exclusive`): they are set where the plan is authored (`uses`, `exclusive`). A `NodeMachineUseChanged` from earlier versions' card toggle still

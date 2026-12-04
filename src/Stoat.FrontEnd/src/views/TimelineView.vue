@@ -9,6 +9,7 @@ import { consoleHref } from '@/lib/runConsole'
 import { agentWords, filterTimeline, foldTimeline, loadTimeline, timelineChoices, TIMELINE_KINDS, type TimelineFilter, type TimelineLine } from '@/lib/timeline'
 import { loadProgress, type Progress } from '@/lib/progress'
 import { usePlansStore } from '@/stores/plans-store'
+import { verdictTip } from '@/lib/indicatorTips'
 
 /**
  * The Timeline (critterstack#52): what every agent on this machine did, newest first: progress, runs, claims and reports, commits
@@ -126,7 +127,7 @@ onUnmounted(() => {
         </IndicatorTip>
         <span class="bm-timeline-kind">runs</span>
         <span class="bm-timeline-summary">
-          <span class="bm-timeline-outcome" :data-tone="row.tone">{{ OUTCOME[row.tone] }}</span>
+          <IndicatorTip :tip="verdictTip(row.tone)"><span class="bm-timeline-outcome" :data-tone="row.tone">{{ OUTCOME[row.tone] }}</span></IndicatorTip>
           <button type="button" class="bm-link-button" data-testid="open-fold" @click="toggleFold(row.first)">{{ row.summary }}</button>
         </span>
         <span class="bm-timeline-where">
@@ -137,7 +138,7 @@ onUnmounted(() => {
         </span>
         <ul v-if="openedFolds.has(foldKey(row.first))" class="bm-timeline-tree" data-testid="fold-runs">
           <li v-for="run in row.runs" :key="run.run ?? run.at" :data-tone="run.tone ?? undefined">
-            <span class="bm-timeline-outcome" :data-tone="run.tone ?? undefined">{{ OUTCOME[run.tone ?? ''] ?? '' }}</span>
+            <IndicatorTip :tip="verdictTip(run.tone ?? '')"><span class="bm-timeline-outcome" :data-tone="run.tone ?? undefined">{{ OUTCOME[run.tone ?? ''] ?? '' }}</span></IndicatorTip>
             <a :href="consoleHref(run.link ?? `/runs/${run.run}`)">{{ run.summary }}</a>
             <span class="bm-timeline-when"> · {{ when(run.at) }}</span>
           </li>
@@ -151,7 +152,7 @@ onUnmounted(() => {
         </IndicatorTip>
         <span class="bm-timeline-kind">{{ line.kind }}</span>
         <span class="bm-timeline-summary">
-          <span v-if="line.tone && OUTCOME[line.tone]" class="bm-timeline-outcome" :data-tone="line.tone" data-testid="line-outcome">{{ OUTCOME[line.tone] }}</span>
+          <IndicatorTip v-if="line.tone && OUTCOME[line.tone]" :tip="verdictTip(line.tone)"><span class="bm-timeline-outcome" :data-tone="line.tone" data-testid="line-outcome">{{ OUTCOME[line.tone] }}</span></IndicatorTip>
           <button v-if="line.progress" type="button" class="bm-link-button" data-testid="open-progress" @click="toggle(line)">{{ line.summary }}</button>
           <a v-else-if="line.run" :href="consoleHref(line.link ?? `/runs/${line.run}`)">{{ line.summary }}</a>
           <a v-else-if="line.link" :href="line.link" target="_blank" rel="noopener">{{ line.summary }}</a>

@@ -269,3 +269,28 @@ a {
 a.bm-spec-link {
   overflow-wrap: anywhere;
 }
+
+/* An indicator's tip on the console bar (critterstack#68), the SPA's IndicatorTip in CSS: on hover and on keyboard focus, never late. */
+.cs-shell [data-tip] {
+  position: relative;
+}
+
+.cs-shell [data-tip]:hover::after,
+.cs-shell [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 320px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bc-coat);
+  color: var(--bc-ground);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}

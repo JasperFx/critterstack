@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useChatStore } from '@/stores/chat-store'
 import AgentsView from '../AgentsView.vue'
+import { drawn, untipped } from './indicators'
 
 /**
  * The agent roster over GET /api/agents (issue #11): the live sessions and what each holds with
@@ -213,7 +214,7 @@ describe('AgentsView', () => {
     expect(build.find('.bm-agent-branch').text()).toBe('main')
     // Where it runs is the name's tooltip, not a line of its own (critterstack#50).
     expect(build.find('.bm-agent-cwd').exists()).toBe(false)
-    expect(build.find('[data-tip]').attributes('data-tip')).toBe('/Users/me/code/stoat · pid 4242 · sess-running…')
+    expect(build.find('[data-testid="session-name"]').element.closest('[data-tip]')!.getAttribute('data-tip')).toBe('/Users/me/code/stoat · pid 4242 · sess-running…')
 
     // No name: the short id stands in. No git remote: the folder name, and the tooltip says so.
     const waiting = agent(page, 'sess-waiting…')
@@ -237,7 +238,7 @@ describe('AgentsView', () => {
     const stalled = claims[1].find('.bm-claim-health')
     expect(stalled.text()).toBe('stalled')
     expect(stalled.classes()).toContain('is-stalled')
-    expect(stalled.attributes('title')).toBe('its session has been idle for 25 minutes')
+    expect(stalled.element.closest('[data-tip]')!.getAttribute('data-tip')).toContain('its session has been idle for 25 minutes')
     expect(claims[1].find('[data-testid="claim-steps"]').exists()).toBe(false)
   })
 
@@ -246,7 +247,7 @@ describe('AgentsView', () => {
 
     const remote = agent(page, 'codex-on-buildbox')
     expect(remote.find('[data-testid="declared-badge"]').text()).toBe('declared · buildbox')
-    expect(remote.find('[data-tip]').attributes('data-tip')).toBe('/srv/code/marten · on buildbox · decl-remote-…')
+    expect(remote.find('.bm-agent-name').element.closest('[data-tip]')!.getAttribute('data-tip')).toBe('/srv/code/marten · on buildbox · decl-remote-…')
     expect(remote.find('[data-tip]').attributes('data-tip')).not.toContain('pid')
     expect(remote.find('[data-testid="declared-activity"]').text()).toBe('“running the gate”')
     expect(agent(page, 'stoat-build').find('[data-testid="declared-badge"]').exists()).toBe(false)
@@ -324,6 +325,14 @@ describe('AgentsView', () => {
     expect(said.text()).toMatch(/^said .+: <b>Batch 8<\/b> is pushed/)
     expect(said.find('b').exists()).toBe(false)
     expect(said.attributes('title')).toBe('<b>Batch 8</b> is pushed (8a33dcc..27c3e56).')
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    const page = await render()
+    const indicators = ['.bm-agent-state', '.bm-claim-health', '.bm-agent-quiet', '.bm-agent-gone-holding', '.bm-agent-provenance',
+      '.bm-agent-run-verdict', '.bm-step-evidence', '.bm-step-glyph', '.bm-step-stalled', '.bm-strip-quiet', '.bm-lead-glyph', '.bm-agent-stop']
+    expect(drawn(page, indicators)).toBeGreaterThan(0)
+    expect(untipped(page, indicators)).toEqual([])
   })
 
   it('flags a contested worktree and one left to clean up, and no healthy tree', async () => {
@@ -576,4 +585,5 @@ describe('AgentsView, the board', () => {
       expect(page.find('.bm-ended-toggle').exists()).toBe(false)
     })
   })
+
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { actorName, currentActor } from '@/lib/actor'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
@@ -266,10 +267,10 @@ async function restore(): Promise<void> {
           <span class="bm-memory-row-excerpt">{{ hit.memory.excerpt }}</span>
           <span class="bm-memory-row-meta">
             {{ hit.memory.scope }} · {{ ago(hit.memory.updatedAt) }}
-            <span v-if="hit.memory.archived"> · archived</span>
-            <span v-if="searching && hit.matchedBy.length" :title="`found by ${hit.matchedBy.join(' and ')}`">
-              · {{ hit.matchedBy.join('+') }}
-            </span>
+            <IndicatorTip v-if="hit.memory.archived" tip="Archived: kept with its history, out of recall until restored"><span class="bm-memory-archived"> · archived</span></IndicatorTip>
+            <IndicatorTip v-if="searching && hit.matchedBy.length" :tip="`Found by ${hit.matchedBy.join(' and ')}: lexical is a word match, semantic is meaning`">
+              <span class="bm-memory-matched">· {{ hit.matchedBy.join('+') }}</span>
+            </IndicatorTip>
           </span>
         </button>
       </section>

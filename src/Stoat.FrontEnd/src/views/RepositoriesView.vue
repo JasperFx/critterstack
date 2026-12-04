@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { verdictWords } from '@/lib/runVerdict'
 import { foldRuns } from '@/lib/runFold'
+import IndicatorTip from '@/components/IndicatorTip.vue'
+import { claimHealthTip, sessionStateTip, statusTip, verdictTip } from '@/lib/indicatorTips'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -100,7 +102,9 @@ function githubUrl(slug: string): string {
     <section v-for="lane in lanes?.lanes ?? []" :key="lane.slug" class="bm-lane" :data-slug="lane.slug">
       <header class="bm-lane-head">
         <a :href="githubUrl(lane.slug)" target="_blank" rel="noopener" class="bm-lane-slug"><RepoIcon :repository="lane.slug" :size="16" />{{ lane.slug }}</a>
-        <span v-if="lane.registered" class="bm-lane-registered" data-testid="lane-registered" title="Registered: its packages, CI, gates and notes are recorded">registered</span>
+        <IndicatorTip v-if="lane.registered" tip="Registered: its packages, CI, gates and notes are recorded">
+          <span class="bm-lane-registered" data-testid="lane-registered">registered</span>
+        </IndicatorTip>
         <span class="bm-lane-counts">
           <span v-if="lane.working.length">{{ lane.working.length }} in progress</span>
           <span v-if="lane.ready.length">{{ lane.ready.length }} ready</span>
@@ -129,7 +133,7 @@ function githubUrl(slug: string): string {
             :data-state="agent.state"
           >
             <span class="bm-lane-agent-head">
-              <span class="bm-state-dot" />
+              <IndicatorTip :tip="sessionStateTip(agent.state)"><span class="bm-state-dot" /></IndicatorTip>
               <span class="bm-lane-agent-name">{{ agentName(agent) }}</span>
               <span class="bm-lane-muted">{{ agent.state }}<span v-if="agent.provenance === 'declared'"> · declared</span></span>
             </span>
@@ -156,11 +160,11 @@ function githubUrl(slug: string): string {
             <span class="bm-lane-muted">
               <span class="bm-lane-plan">{{ item.plan }}</span> ·
               <a v-if="item.openPr" :href="item.openPr.url" target="_blank" rel="noopener" data-testid="lane-item-pr">{{ statusWords(item) }}</a>
-              <span v-else data-testid="lane-item-status">{{ statusWords(item) }}</span>
+              <IndicatorTip v-else :tip="statusTip(item.status)"><span data-testid="lane-item-status">{{ statusWords(item) }}</span></IndicatorTip>
             </span>
             <span v-if="column.key !== 'working' && item.why" class="bm-lane-why" data-testid="lane-item-why">{{ item.why }}</span>
             <span v-if="item.claimedBy" class="bm-lane-claim" :data-health="item.claimHealth ?? 'unlinked'">
-              <span class="bm-state-dot" />
+              <IndicatorTip :tip="claimHealthTip(item.claimHealth ?? 'unlinked')"><span class="bm-state-dot" /></IndicatorTip>
               <router-link v-if="item.claimSession" :to="{ name: 'agent', params: { sessionId: item.claimSession } }">{{ item.claimedBy }}</router-link>
               <span v-else>{{ item.claimedBy }}</span>
               <span class="bm-lane-muted"> · {{ item.claimHealth ?? 'unlinked' }}</span>
@@ -188,7 +192,7 @@ function githubUrl(slug: string): string {
             :data-verdict="run.verdict"
             data-testid="lane-run"
           >
-            <span class="bm-state-dot" />
+            <IndicatorTip :tip="verdictTip(run.verdict)"><span class="bm-state-dot" /></IndicatorTip>
             <span class="bm-lane-run-suite">{{ run.suite }}<span v-if="count > 1" data-testid="lane-run-count"> ×{{ count }}</span></span>
             <span v-if="run.framework" class="bm-lane-run-framework" data-testid="lane-run-framework">{{ run.framework }}</span>
             <span v-if="run.tag" class="bm-lane-muted bm-lane-run-tag" data-testid="lane-run-tag" :title="`BOBCAT_RUN_TAG ${run.tag}`">{{ run.tag }}</span>
@@ -214,7 +218,7 @@ function githubUrl(slug: string): string {
           :data-state="agent.state"
         >
           <span class="bm-lane-agent-head">
-            <span class="bm-state-dot" />
+            <IndicatorTip :tip="sessionStateTip(agent.state)"><span class="bm-state-dot" /></IndicatorTip>
             <span class="bm-lane-agent-name">{{ agentName(agent) }}</span>
             <span class="bm-lane-muted">{{ agent.state }}</span>
           </span>

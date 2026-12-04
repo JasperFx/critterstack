@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import AgentView from '../AgentView.vue'
+import { drawn, untipped } from './indicators'
 
 /**
  * Issue #11 — the deep-link route. What is worth testing here is precisely what an INTERNAL
@@ -280,5 +281,14 @@ describe('AgentView', () => {
     expect(card.get('[data-testid="worker-strip"]').text()).toContain('net11 / marten-tfm')
     // On its own page, the strip does not link back to it.
     expect(card.find('.bm-strip-session').exists()).toBe(false)
+  })
+
+  it('gives every status indicator a tip (critterstack#68)', async () => {
+    vi.stubGlobal('fetch', stubFetch({ status: 200, body: session({ provenance: 'declared', pid: 0, declaration }) }))
+    const view = mountView()
+    await flushPromises()
+    const indicators = ['.bm-agent-state', '.bm-agent-stop', '.bm-agent-run-verdict', '.bm-step-evidence', '.bm-claim-health']
+    expect(drawn(view, indicators)).toBeGreaterThan(0)
+    expect(untipped(view, indicators)).toEqual([])
   })
 })

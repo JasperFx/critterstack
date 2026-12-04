@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { verdictTip } from '@/lib/indicatorTips'
+import IndicatorTip from '@/components/IndicatorTip.vue'
 import { verdictWords } from '@/lib/runVerdict'
 import GateProgressBar from '@/components/GateProgressBar.vue'
 import { formatRelative } from '@/composables/time'
@@ -53,7 +55,9 @@ function when(at: string | null | undefined): string {
   <div class="bm-session-runs" :class="{ 'is-compact': compact }">
     <div v-for="{ latest: entry, count } in lines" :key="entry.run.runId" class="bm-session-run" data-testid="session-run">
       <a :href="entry.href ?? consoleHref(`/runs/${entry.run.runId}`)" class="bm-agent-run" :data-verdict="entry.run.verdict">
-        <span class="bm-agent-run-verdict">{{ count > 1 ? `last ${verdictWords(entry.run.verdict)}` : verdictWords(entry.run.verdict) }}</span>
+        <IndicatorTip :tip="verdictTip(entry.run.verdict)">
+          <span class="bm-agent-run-verdict">{{ count > 1 ? `last ${verdictWords(entry.run.verdict)}` : verdictWords(entry.run.verdict) }}</span>
+        </IndicatorTip>
         <span class="bm-agent-run-suite">{{ entry.run.suite }}<span v-if="count > 1" class="bm-agent-run-count" data-testid="run-count"> ×{{ count }}</span></span>
         <span v-if="entry.run.framework" class="bm-agent-run-framework" data-testid="run-framework">{{ entry.run.framework }}</span>
         <span v-if="entry.tag" class="bm-agent-run-tag" :title="`BOBCAT_RUN_TAG ${entry.tag}`">{{ entry.tag }}</span>
