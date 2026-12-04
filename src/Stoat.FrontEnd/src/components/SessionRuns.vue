@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { verdictWords } from '@/lib/runVerdict'
 import GateProgressBar from '@/components/GateProgressBar.vue'
 import { formatRelative } from '@/composables/time'
 import { gateProgress, type LiveRunProgress } from '@/lib/gateProgress'
@@ -46,7 +47,7 @@ function when(at: string | null | undefined): string {
   <div class="bm-session-runs" :class="{ 'is-compact': compact }">
     <div v-for="entry in runs" :key="entry.run.runId" class="bm-session-run" data-testid="session-run">
       <a :href="entry.href ?? consoleHref(`/runs/${entry.run.runId}`)" class="bm-agent-run" :data-verdict="entry.run.verdict">
-        <span class="bm-agent-run-verdict">{{ entry.run.verdict }}</span>
+        <span class="bm-agent-run-verdict">{{ verdictWords(entry.run.verdict) }}</span>
         <span class="bm-agent-run-suite">{{ entry.run.suite }}</span>
         <span v-if="entry.run.framework" class="bm-agent-run-framework" data-testid="run-framework">{{ entry.run.framework }}</span>
         <span v-if="entry.tag" class="bm-agent-run-tag" :title="`BOBCAT_RUN_TAG ${entry.tag}`">{{ entry.tag }}</span>
@@ -102,6 +103,10 @@ function when(at: string | null | undefined): string {
 .bm-agent-run[data-verdict='orphaned'] .bm-agent-run-verdict,
 .bm-agent-run-failed {
   color: var(--bm-state-failed);
+}
+
+.bm-agent-run[data-verdict='empty'] .bm-agent-run-verdict {
+  color: var(--bm-state-retrying);
 }
 
 .bm-agent-run[data-verdict='running'] .bm-agent-run-verdict {

@@ -301,11 +301,10 @@ public static class AgentRoster
     private static ClaimRunView runView(Bobcat.BobcatRun run)
         => new(run.RunId, run.Suite, run.Finished, run.ExitCode, run.Passed, run.Failed, verdictOf(run));
 
-    /// <summary>A run's verdict in the step vocabulary. An orphaned run proved nothing, so it failed.</summary>
+    /// <summary>A run's verdict in the step vocabulary. An orphaned run proved nothing, so it failed; one that ran no tests is
+    /// <c>empty</c>, never passed (<see cref="Bobcat.RunVerdicts"/>).</summary>
     private static string verdictOf(Bobcat.BobcatRun run)
-        => !run.Finished && !run.Orphaned ? "running"
-            : run.ExitCode == 0 && !run.Orphaned ? "passed"
-            : "failed";
+        => run.Orphaned ? "failed" : Bobcat.RunVerdicts.Of(run);
 
     /// <summary>Every node's alias-resolved repository, keyed the way claims are — the input the
     /// inferred half of correlation needs.</summary>

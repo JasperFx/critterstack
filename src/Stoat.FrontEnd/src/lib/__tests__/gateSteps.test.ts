@@ -113,4 +113,13 @@ describe('runCard', () => {
     expect(runCard(run())).toMatchObject({ outcome: 'running', words: 'CoreTests running', duration: null })
     expect(runCard(run({ orphaned: true })).outcome).toBe('orphaned')
   })
+
+  it('never reads a finished run that ran no tests as passed: amber, no tests ran (bobcat#906)', () => {
+    const nothing = { passed: 0, failed: 0, passedOnRetry: 0, indeterminate: 0, acceptanceFailing: null }
+    expect(runCard(run({ finished: true, exitCode: 0, counts: nothing }))).toMatchObject({ outcome: 'empty', words: 'CoreTests: no tests ran' })
+    // Something broke before any test: red says that better than amber.
+    expect(runCard(run({ finished: true, exitCode: 1, counts: nothing })).outcome).toBe('failed')
+    const unit = { name: 'CoreTests.net10.0', runId: 'u1', suite: 'CoreTests', state: 'empty', exitCode: 0, at: null }
+    expect(unitCard(unit, undefined)).toMatchObject({ outcome: 'empty', words: 'CoreTests.net10.0: no tests ran' })
+  })
 })

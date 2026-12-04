@@ -7,6 +7,12 @@ under critterstack's bar. See [The Bobcat UI](https://bobcat.jasperfx.net/bobcat
 critterstack's other pages: the same tabs, the ⚑ count of what waits on you (it opens the list on critterstack's own page),
 **You** and ⓘ About.
 
+Each run says who ran it: a run started from an agent session shows that session's name, as the
+[Agents page](/guide/people#watching-the-agents-work) names it, and links to the session's page there. A run from a session
+critterstack has never seen shows its id, shortened. A finished run that ran no tests reads amber, "no tests ran", never
+green, on the run board and wherever critterstack lists a run (a node's runs, a session's runs, the Repositories page, the
+Activity and the Timeline); one that ran nothing and exited non-zero reads failed.
+
 You do not need `bobcat ui` as well. Started after critterstack, it sees a console on 5525 and stands aside; started
 before, it holds the port and critterstack says so and does not start. See
 [critterstack and `bobcat ui`](/reference/ports#critterstack-and-bobcat-ui).

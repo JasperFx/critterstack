@@ -425,6 +425,11 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   over `Models()`; `GET /api/event-model/models`, the page's model picker, #58), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
   (`Coordination/EventModel/ModelWarnings.cs`), the halves. Do not reach into Bobcat.Ui's internals: a missing member
   is a Bobcat issue.
+- **Who ran a run** (Bobcat.Ui 1.2.9, bobcat#906): `AddBobcatUi`'s options overload sets `DescribeSession` to
+  `Coordination/Sessions/RunSessionLinks.DescribeAsync` (the Agents page's name for the session, linked to `/agents/{id}`; a session
+  never seen is left to Bobcat). A run that ran no tests is `RunVerdicts.Empty` ("no tests ran", amber) wherever critterstack gives
+  a run a verdict, by the console's own rule; it decides no gate. Run settling (bobcat#886, `Monitor:SettleSeconds`) is left off,
+  its default for a composing host: critterstack still reads `RunProjection.Scenarios` on finished runs (bobcat#911, for 1.3).
 - **Theory rows and acceptance counts are the projection's** since Bobcat.Ui 1.2.4 (bobcat#878):
   `ScenarioProjection.ParentSpecId` / `Lifecycle`, `RunProjection.AcceptanceFailing` / `DroppedEvents`. `SpecOutcomes.Group`
   folds rows under `ParentSpecId`; `SpecOutcomes.AcceptanceFailingCount` is the publisher's count, else the scenarios

@@ -820,6 +820,7 @@ async function answer(): Promise<void> {
 .bm-nd-run-card.is-failed a,
 .bm-nd-run-card.is-orphaned a { color: var(--bm-state-failed); }
 .bm-nd-run-card.is-running a { color: var(--bm-state-running); }
+.bm-nd-run-card.is-empty a { color: var(--bm-state-retrying); }
 
 .bm-nd-incomplete {
   display: block;
@@ -964,6 +965,10 @@ async function answer(): Promise<void> {
 
 .bm-nd-timeline-row.tone-failed {
   color: var(--bm-state-failed);
+}
+
+.bm-nd-timeline-row.tone-empty {
+  color: var(--bm-state-retrying);
 }
 
 .bm-nd-source {

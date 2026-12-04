@@ -86,6 +86,7 @@ public static class AgentTimeline
             {
                 "running" => $"{run.Suite} running",
                 "passed" => $"{run.Suite} passed",
+                RunVerdicts.Empty => $"{run.Suite}: {RunVerdicts.NothingRan}",
                 "orphaned" => $"{run.Suite} stopped without finishing",
                 _ => $"{run.Suite} failed{(run.Failed is > 0 ? $" ({run.Failed} failed)" : "")}"
             };

@@ -50,9 +50,8 @@ public static class ClaimStepViews
             step.StartedAt, step.UpdatedAt, stalled);
     }
 
-    /// <summary>A run's verdict in the step vocabulary. An orphaned run proved nothing, so it failed.</summary>
+    /// <summary>A run's verdict in the step vocabulary. An orphaned run proved nothing, so it failed; one that ran no tests is
+    /// <c>empty</c>, never passed (<see cref="Bobcat.RunVerdicts"/>).</summary>
     private static string verdictOf(Bobcat.BobcatRun run)
-        => !run.Finished && !run.Orphaned ? "running"
-            : run.ExitCode == 0 && !run.Orphaned ? "passed"
-            : "failed";
+        => run.Orphaned ? "failed" : Bobcat.RunVerdicts.Of(run);
 }

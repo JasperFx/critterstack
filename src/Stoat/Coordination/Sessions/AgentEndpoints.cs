@@ -110,7 +110,7 @@ public static class AgentEndpoints
     public static IReadOnlyList<AgentRunSighting> Sightings(MonitorRunRegistry runs)
         => runs.ReadAll<IReadOnlyList<AgentRunSighting>>(all => all.Select(r => new AgentRunSighting(
             RepositoryLanes.Verdict(r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt,
-                r.Command, r.Tag),
+                r.Command, r.Tag, r.PassedOnRetry, r.Indeterminate),
             r.Repository, r.Tag, r.Session, r.Finished || r.Orphaned ? null : Gates.LiveRunProgress.From(r))).ToList());
 
     /// <summary>

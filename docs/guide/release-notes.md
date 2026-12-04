@@ -20,6 +20,10 @@ with `CritterStack:RunReceiverUrl`, `CRITTERSTACK_RUN_RECEIVER_URL`, setup's `--
 `critterstack gate exec` used to build. A `bobcat ui` started after critterstack stands aside; one already on 5525 makes
 critterstack say so and not start. See [Ports and wire contracts](/reference/ports).
 
+**Who ran a run, and a run that ran nothing** (Bobcat 1.2.9, bobcat#906). The run console names the agent session that
+started a run as the Agents page does and links to its page. A finished run that ran no tests reads amber, "no tests ran",
+never green, on the run board and wherever critterstack lists a run.
+
 **A node's runs beside its agent's activity** (critterstack#16). The node view lists every Bobcat run tagged for the node, one
 of its gate steps or a step its holder declared, with a live bar and a link to the run, beside the claim's lease, steps and
 reports; the plan's Activity carries the claim's steps and each run's start and finish, with the live count while it runs

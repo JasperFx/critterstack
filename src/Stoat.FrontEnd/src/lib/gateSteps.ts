@@ -4,6 +4,7 @@ import { consoleHref } from '@/lib/runConsole'
 import { specHref } from '@/lib/specLinks'
 import { shortDuration } from '@/lib/gateProgress'
 import { formatDuration } from '@/composables/time'
+import { EMPTY_VERDICT, NOTHING_RAN, ranNothing } from '@/lib/runVerdict'
 
 /**
  * A test-run gate's declared steps, tallied: what the card says in a few characters while
@@ -94,12 +95,15 @@ export function unitCard(unit: GateUnitView, run: RunState | undefined): RunCard
     const card = runCard(run)
     return { ...card, words: card.words.startsWith(run.suite) ? `${label}${card.words.slice(run.suite.length)}` : `${label}: ${card.words}` }
   }
-  const outcome: RunCard['outcome'] = unit.state === 'running' ? 'running' : unit.state === 'passed' ? 'passed' : 'failed'
+  const outcome: RunCard['outcome'] =
+    unit.state === 'running' ? 'running' : unit.state === 'passed' ? 'passed' : unit.state === EMPTY_VERDICT ? 'empty' : 'failed'
   return {
     runId: unit.runId,
     suite: unit.suite,
     outcome,
-    words: outcome === 'failed' ? `${label} failed${unit.exitCode !== null ? ` (exit ${unit.exitCode})` : ''}` : `${label} ${outcome}`,
+    words: outcome === 'failed'
+      ? `${label} failed${unit.exitCode !== null ? ` (exit ${unit.exitCode})` : ''}`
+      : outcome === 'empty' ? `${label}: ${NOTHING_RAN}` : `${label} ${outcome}`,
     duration: null,
     href: consoleHref(`/runs/${unit.runId}`),
     droppedEvents: null,
@@ -136,7 +140,8 @@ export function stepDuration(step: Pick<GateStepView, 'durationMs'>): string | n
 export interface RunCard {
   runId: string
   suite: string
-  outcome: 'running' | 'passed' | 'failed' | 'orphaned'
+  /** `empty`: it finished and ran no tests (bobcat#906), amber, never green. */
+  outcome: 'running' | 'passed' | 'failed' | 'orphaned' | 'empty'
   /** "CoreTests passed (118 clean, 2 on retry)". */
   words: string
   /** How long it took, once it has both stamps; null while running. */
@@ -157,6 +162,9 @@ export function runCard(run: RunState): RunCard {
   } else if (!run.finished) {
     outcome = 'running'
     words = `${run.suite} running`
+  } else if (run.exitCode === 0 && ranNothing(run)) {
+    outcome = 'empty'
+    words = `${run.suite}: ${NOTHING_RAN}`
   } else if (run.exitCode === 0) {
     outcome = 'passed'
     const parts = [`${counts?.passed ?? 0} clean`]

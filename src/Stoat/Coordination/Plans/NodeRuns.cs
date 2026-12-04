@@ -51,9 +51,8 @@ public static class NodeRuns
             run.TotalScenarios, run.ScenariosFinished, run.Passed, run.Failed, run.AcceptanceFailing,
             run.Finished || run.Orphaned ? null : live.For(run.RunId), Href(run.RunId), run.Session);
 
-    /// <summary><c>running</c>, <c>passed</c>, <c>failed</c> or <c>orphaned</c>.</summary>
-    public static string StateOf(BobcatRun run)
-        => run.Orphaned ? "orphaned" : !run.Finished ? "running" : run.ExitCode == 0 ? "passed" : "failed";
+    /// <summary><c>running</c>, <c>passed</c>, <c>failed</c>, <c>orphaned</c> or <c>empty</c> (no tests ran): <see cref="RunVerdicts"/>.</summary>
+    public static string StateOf(BobcatRun run) => RunVerdicts.Of(run);
 
     /// <summary>Every tag that speaks for the node, with the step each names.</summary>
     public static NodeRunTags TagsOf(string plan, PlanNode node, NodeClaim? claim)

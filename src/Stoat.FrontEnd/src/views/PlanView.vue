@@ -2219,6 +2219,10 @@ a.bm-activity-summary {
   color: var(--bm-state-failed);
 }
 
+.bm-activity-row.tone-empty .bm-activity-summary {
+  color: var(--bm-state-retrying);
+}
+
 .bm-activity-row.tone-running .bm-activity-summary {
   color: var(--bm-state-running);
 }

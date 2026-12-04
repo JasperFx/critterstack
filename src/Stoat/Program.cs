@@ -316,7 +316,12 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.SignalRBatch
 //
 // idleShutdown: false is load-bearing, not tidiness: the ceiling stops a console nobody owns, and this process is a
 // coordination server that agents park on. Arming it would take the coordinator down because no run published for hours.
-builder.Services.AddBobcatUi(builder.Configuration, idleShutdown: false);
+//
+// Who ran a run (bobcat#906): the console names a run's agent session as the Agents page does and links to its page.
+// Run settling (bobcat#886, Monitor:SettleSeconds) stays off here, its default for a composing host: critterstack still
+// reads RunProjection.Scenarios on finished runs (bobcat#911 moves that for 1.3).
+builder.Services.AddBobcatUi(builder.Configuration, idleShutdown: false,
+    options => options.DescribeSession = Stoat.Coordination.Sessions.RunSessionLinks.DescribeAsync);
 
 // The Event Model tools' warnings (critterstack's own, beside Bobcat.Ui's model files in the run data folder).
 builder.Services.AddSingleton(sp => new Stoat.Coordination.EventModel.ModelWarningStore(

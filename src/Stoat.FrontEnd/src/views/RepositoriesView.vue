@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { verdictWords } from '@/lib/runVerdict'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -188,7 +189,7 @@ function githubUrl(slug: string): string {
             <span v-if="run.framework" class="bm-lane-run-framework" data-testid="lane-run-framework">{{ run.framework }}</span>
             <span v-if="run.tag" class="bm-lane-muted bm-lane-run-tag" data-testid="lane-run-tag" :title="`BOBCAT_RUN_TAG ${run.tag}`">{{ run.tag }}</span>
             <span class="bm-lane-muted">
-              {{ run.verdict }}<span v-if="run.failed"> ({{ run.failed }} failed)</span> · {{ ago(run.finishedAt ?? run.startedAt) }}
+              {{ verdictWords(run.verdict) }}<span v-if="run.failed"> ({{ run.failed }} failed)</span> · {{ ago(run.finishedAt ?? run.startedAt) }}
             </span>
           </router-link>
         </div>
@@ -435,6 +436,10 @@ a.bm-lane-run:hover {
 [data-verdict='failed'] .bm-state-dot,
 [data-verdict='orphaned'] .bm-state-dot {
   background: var(--bm-state-failed);
+}
+
+[data-verdict='empty'] .bm-state-dot {
+  background: var(--bm-state-retrying);
 }
 
 [data-verdict='running'] .bm-state-dot {

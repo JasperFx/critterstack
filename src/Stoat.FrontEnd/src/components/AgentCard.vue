@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { verdictWords } from '@/lib/runVerdict'
 import { computed } from 'vue'
 import ClaimSteps from '@/components/ClaimSteps.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
@@ -97,7 +98,7 @@ function shortId(id: string): string {
       class="bm-agent-note"
       data-testid="claim-run"
       :title="`the latest run tagged ${card.plan}/${card.node}`"
-    >run {{ card.claim.run.verdict }}</span>
+    >run {{ verdictWords(card.claim.run.verdict) }}</span>
     <ClaimSteps v-if="card.claim?.steps?.length" :steps="card.claim.steps" compact />
   </div>
 </template>

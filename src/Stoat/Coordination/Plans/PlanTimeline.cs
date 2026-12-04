@@ -370,7 +370,7 @@ public static class PlanTimeline
                     yield return line(run.StartedAt ?? e.At, $"run {what} started", null, e.Sequence - 1);
 
                 if (before is { Orphaned: false, Finished: false } or null && (run.Finished || run.Orphaned))
-                    yield return line(e.At, finished(what, run), run.Orphaned ? "failed" : run.ExitCode == 0 ? "passed" : "failed", e.Sequence);
+                    yield return line(e.At, finished(what, run), run.Orphaned ? "failed" : RunVerdicts.Of(run), e.Sequence);
             }
         }
 
@@ -382,6 +382,7 @@ public static class PlanTimeline
                   + (run.TotalScenarios is { } total ? $" of {total}" : "")
                   + (run.AcceptanceFailing is > 0 ? $"; acceptance: failing {run.AcceptanceFailing}" : "")
                 : "";
+            if (run.ExitCode == 0 && RunVerdicts.RanNothing(run)) return $"run {what} finished: {RunVerdicts.NothingRan}";
             return run.ExitCode == 0 ? $"run {what} passed{counts}" : $"run {what} failed (exit {run.ExitCode?.ToString() ?? "?"}){counts}";
         }
     }

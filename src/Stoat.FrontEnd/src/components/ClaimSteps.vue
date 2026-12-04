@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { verdictWords } from '@/lib/runVerdict'
 import { computed } from 'vue'
 import type { ClaimStepView } from '@/lib/claimSteps'
 
@@ -49,7 +50,7 @@ const done = computed(() => props.steps.filter((s) => s.state === 'done' || s.st
           :data-verdict="step.evidence.verdict"
           data-testid="step-evidence"
           :title="`observed: the latest run tagged ${step.evidence.tag}`"
-        >run {{ step.evidence.verdict === 'none' ? 'not seen yet' : step.evidence.verdict }}</span>
+        >run {{ step.evidence.verdict === 'none' ? 'not seen yet' : verdictWords(step.evidence.verdict) }}</span>
         <span v-if="step.stalled" class="bm-step-stalled" data-testid="step-stalled">stalled</span>
         <div v-if="step.note && !compact" class="bm-step-note">{{ step.note }}</div>
       </li>
@@ -122,6 +123,11 @@ const done = computed(() => props.steps.filter((s) => s.state === 'done' || s.st
 .bm-step-evidence[data-verdict='failed'] {
   background: var(--bm-state-failed-bg);
   color: var(--bm-state-failed);
+}
+
+.bm-step-evidence[data-verdict='empty'] {
+  background: var(--bm-state-retrying-bg);
+  color: var(--bm-state-retrying);
 }
 
 .bm-step-evidence[data-verdict='none'] {

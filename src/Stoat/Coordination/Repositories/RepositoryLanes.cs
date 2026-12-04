@@ -1,3 +1,4 @@
+using Stoat.Coordination.Bobcat;
 using Stoat.Coordination.Sessions;
 
 namespace Stoat.Coordination.Repositories;
@@ -214,9 +215,10 @@ public static partial class RepositoryLanes
     /// <summary>A console run, reduced to what a lane shows.</summary>
     public static LaneRunView Verdict(
         Guid runId, string suite, string? branch, bool finished, bool orphaned, int? exitCode,
-        int? passed, int? failed, DateTimeOffset? startedAt, DateTimeOffset? finishedAt, string? command = null, string? tag = null)
+        int? passed, int? failed, DateTimeOffset? startedAt, DateTimeOffset? finishedAt, string? command = null, string? tag = null,
+        int? passedOnRetry = null, int? indeterminate = null)
         => new(runId, suite, branch,
-            orphaned ? "orphaned" : !finished ? "running" : exitCode == 0 ? "passed" : "failed",
+            RunVerdicts.Of(finished, orphaned, exitCode, RunVerdicts.RanNothing(finished, orphaned, passed, failed, passedOnRetry, indeterminate)),
             passed, failed, startedAt, finishedAt, FrameworkOf(tag, command), tag is { Length: > 0 } ? tag : null);
 
     /// <summary>

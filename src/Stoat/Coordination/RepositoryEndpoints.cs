@@ -57,7 +57,8 @@ public static class RepositoryEndpoints
         => RepositoryLanes.For(
             await plans.LoadAsync(ct), await observations.LoadAsync(ct), await repositories.LoadAsync(ct),
             runs.All().Select(r => new RunSighting(r.RepositorySlug, RepositoryLanes.Verdict(
-                r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt, r.Command, r.Tag))),
+                r.RunId, r.Suite, r.Branch, r.Finished, r.Orphaned, r.ExitCode, r.Passed, r.Failed, r.StartedAt, r.FinishedAt, r.Command, r.Tag,
+                r.PassedOnRetry, r.Indeterminate))),
             DateTimeOffset.UtcNow);
 
     /// <summary>A person turns the repository's CI off on purpose, <c>reason</c> saying why. A person's; over MCP only a plan's

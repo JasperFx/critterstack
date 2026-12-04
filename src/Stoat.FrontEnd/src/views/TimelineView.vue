@@ -170,6 +170,10 @@ onUnmounted(() => {
   color: var(--bm-state-failed);
 }
 
+.bm-timeline-line[data-tone='empty'] .bm-timeline-summary {
+  color: var(--bm-state-retrying);
+}
+
 .bm-timeline-when,
 .bm-timeline-kind {
   font-size: 11px;
