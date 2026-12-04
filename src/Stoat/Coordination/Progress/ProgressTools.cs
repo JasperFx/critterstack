@@ -63,8 +63,8 @@ public class ProgressTools
     [Description(
         "Report on a progress: a step's state (queued, running, done, failed, skipped), how far it is inside (done, total, unit: " +
         "'37 of 120 tests'), a note or exit code, and/or a message. A step it does not have is added. A field left out keeps its " +
-        "value; unknownTotal makes the step's total unknown. 'speak' asks that the message be read aloud to the person, where a page " +
-        "offers that.")]
+        "value; unknownTotal makes the step's total unknown. 'speak' asks that the message be read aloud by critterstack's voice queue when a person has turned it on (#53); " +
+        "until then it is recorded and not spoken.")]
     public static async Task<string> ReportProgress(
         IMessageBus bus, IObservationReader observations, ProgressTicks ticks,
         [Description("The progress id.")] string id,

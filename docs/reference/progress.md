@@ -127,7 +127,7 @@ has is left as it is and listed in `ignored`.
 | `note` | The reporter's word on the step: what it is doing, why it failed. |
 | `exitCode` | The step's command's exit code. |
 | `message` | A line for the progress, a step's or the whole progress's: kept as its latest message and as a line in its history. |
-| `speak` | `true` asks that the message be read aloud to the person, where a page offers that. It decides nothing. |
+| `speak` | `true` asks that the message be read aloud by critterstack's voice queue when a person has turned it on (#53). Until then the field is accepted and recorded, and not spoken. It decides nothing. |
 | `title`, `parent`, `runTag` | For a step the report adds, or to set them on one it names. |
 
 At least one of `step` and `message` is required. A field left out keeps its value. Reports are applied in the order

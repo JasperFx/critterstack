@@ -144,7 +144,7 @@ node, a gate or a merge.
 |---|---|
 | `start_progress` | Start one: a `name`, its `steps` in order (`{ id, title?, runTag?, steps? }`, nested as deep as needed), and `session`, `plan` + `node`, `repository`, `by`. Give an `id` to be able to start again safely; left out, one is minted. A step with a `runTag` follows the Bobcat run under that tag on its own. |
 | `add_progress_steps` | Add steps after the start, under `parent` or at the top level. A step id it already has is left as it is. |
-| `report_progress` | A step's state (`queued`, `running`, `done`, `failed`, `skipped`), how far it is inside (`done`, `total`, `unit`; `unknownTotal` for a moving bar), a `note` or `exitCode`, and/or a `message` (`speak` asks that it be read aloud). A step it does not have is added. A report that changes nothing records nothing. |
+| `report_progress` | A step's state (`queued`, `running`, `done`, `failed`, `skipped`), how far it is inside (`done`, `total`, `unit`; `unknownTotal` for a moving bar), a `note` or `exitCode`, and/or a `message` (`speak` asks that it be read aloud by critterstack's voice queue when a person has turned it on). A step it does not have is added. A report that changes nothing records nothing. |
 | `finish_progress` | `done`, `failed` or `cancelled` (left out: `failed` when a step failed, else `done`). It takes no reports after. |
 | `get_progress` | One progress by `id`, or the list, newest report first, by `session`, `plan` and `node`, `repository` and `state` (`open`, `finished` or `all`; by default the open ones and those finished within the hour). |
 
