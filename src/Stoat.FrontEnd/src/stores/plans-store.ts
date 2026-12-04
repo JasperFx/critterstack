@@ -426,6 +426,15 @@ export const usePlansStore = defineStore('plans', () => {
   const statuses = ref<Record<string, PlanStatus>>({})
   /** Slugs whose status endpoint answered 409 — registered, but the document has errors. */
   const invalid = ref<Record<string, string[]>>({})
+  /** The plan list has been read once: until then nobody knows how many statuses make the whole. */
+  const listed = ref(false)
+
+  /**
+   * Every valid plan's status is in (critterstack#62): a count over them is the whole count. ⚑ showed 5 while the page loaded, then
+   * 9, a number that was never the count; it shows none until this is true.
+   */
+  const complete = computed(() =>
+    listed.value && summaries.value.filter((p) => p.valid).every((p) => !!statuses.value[p.slug] || !!invalid.value[p.slug]))
 
   const allPlans = computed(() => summaries.value)
 
@@ -442,6 +451,7 @@ export const usePlansStore = defineStore('plans', () => {
       const response = await fetchImpl('/api/plans')
       if (!response.ok) return
       summaries.value = (await response.json()) as PlanSummary[]
+      listed.value = true
     } catch {
       // Best-effort: a dead backend keeps the last list rather than blanking the view.
     }
@@ -489,5 +499,5 @@ export const usePlansStore = defineStore('plans', () => {
     runActivity.value = activity
   }
 
-  return { summaries, statuses, invalid, allPlans, summaryOf, statusOf, fetchPlans, fetchStatus, applyStatus, dropPlan, runActivity, noteRunActivity }
+  return { summaries, statuses, invalid, listed, complete, allPlans, summaryOf, statusOf, fetchPlans, fetchStatus, applyStatus, dropPlan, runActivity, noteRunActivity }
 })

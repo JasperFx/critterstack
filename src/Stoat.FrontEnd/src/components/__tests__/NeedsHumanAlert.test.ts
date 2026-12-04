@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import NeedsHumanAlert from '../NeedsHumanAlert.vue'
+import { usePlansStore } from '@/stores/plans-store'
 
 const query: Record<string, string> = {}
 vi.mock('vue-router', () => ({ useRoute: () => ({ query }), useRouter: () => ({ push: vi.fn() }) }))
@@ -30,5 +31,25 @@ describe('NeedsHumanAlert', () => {
     const wrapper = mount(NeedsHumanAlert, { global: { stubs: { PersonQueue: true } } })
     await flushPromises()
     expect(wrapper.find('[data-testid="alert-menu"]').text()).toContain('Nothing is waiting on you.')
+  })
+
+  it('shows no count until every plan’s status is in, then the whole count (critterstack#62)', async () => {
+    const plans = [{ slug: 'a', valid: true }, { slug: 'b', valid: true }]
+    let releaseB: () => void = () => {}
+    const statusB = new Promise<void>((resolve) => (releaseB = resolve))
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/api/plans') return { ok: true, json: () => Promise.resolve(plans) } as Response
+      if (url.includes('/b/')) await statusB
+      return { ok: true, status: 200, json: () => Promise.resolve({ slug: url.includes('/a/') ? 'a' : 'b', title: 'x', color: '#123', nodes: [], ready: [] }) } as Response
+    })
+
+    const wrapper = mount(NeedsHumanAlert, { global: { stubs: { PersonQueue: true } } })
+    await flushPromises()
+    expect(usePlansStore().statuses.a).toBeDefined()
+    expect(wrapper.find('[data-testid="alert-count"]').exists()).toBe(false)
+
+    releaseB()
+    await flushPromises()
+    expect(wrapper.find('[data-testid="alert-count"]').text()).toBe('0')
   })
 })

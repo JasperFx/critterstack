@@ -250,6 +250,14 @@ function who(row: BoardRow): string | null {
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+  /* The legend takes the header's remaining width, so "all plans" stays on the chips' line (critterstack#62). */
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.bm-legend-all {
+  white-space: nowrap;
 }
 
 .bm-legend-chip {

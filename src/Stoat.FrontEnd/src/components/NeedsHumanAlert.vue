@@ -74,12 +74,13 @@ function workThrough(): void {
       type="button"
       class="bm-alert-badge"
       data-testid="alert-badge"
-      :title="count === 0 ? 'Nothing is waiting on you' : `${count} waiting on you`"
+      :title="!plans.complete ? 'Reading the plans…' : count === 0 ? 'Nothing is waiting on you' : `${count} waiting on you`"
       :aria-expanded="open"
       @click="open = !open"
     >
       <span class="bm-alert-icon">⚑</span>
-      <span class="bm-alert-count">{{ count }}</span>
+      <!-- No number until every plan's status is in (critterstack#62): a partial count is never the count. -->
+      <span v-if="plans.complete" class="bm-alert-count" data-testid="alert-count">{{ count }}</span>
     </button>
     <div v-if="open" class="bm-alert-menu" role="menu" data-testid="alert-menu">
       <div v-if="items.length === 0" class="bm-alert-empty">Nothing is waiting on you.</div>

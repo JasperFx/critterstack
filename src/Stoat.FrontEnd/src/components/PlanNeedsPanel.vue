@@ -22,7 +22,7 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
       <span>{{ needs.headline }}</span>
     </h3>
     <div v-for="action in needs.actions" :key="action.kind" class="bm-plan-need" data-test="plan-need">
-      <strong><span v-if="action.kind === 'person'" data-test="person-icon" title="Steps a person does">{{ PersonIcon }} </span>{{ action.title }} <span class="bm-plan-need-count">{{ action.count }}</span></strong>
+      <strong><span v-if="action.kind === 'person'" class="bm-plan-need-icon" data-test="person-icon" title="Steps a person does">{{ PersonIcon }}</span>{{ action.title }} <span class="bm-plan-need-count">{{ action.count }}</span></strong>
       <!-- On the ready board a person's steps are listed once, under Needs a human (critterstack#61): the box points there. -->
       <ul v-if="plan && action.kind === 'person'">
         <li><a href="#needs-a-human" data-test="person-pointer">{{ action.count }} waiting for you — under Needs a human</a></li>
@@ -78,6 +78,11 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.bm-plan-need-icon {
+  /* The template's whitespace condensing ate the space after the icon (critterstack#62): a margin cannot be eaten. */
+  margin-right: 4px;
 }
 
 .bm-plan-need-count {
