@@ -89,6 +89,8 @@ describe('RepositoriesView', () => {
     expect(merging.find('h4').text()).toBe('Waiting on merge')
     expect(merging.find('[data-testid="lane-item-pr"]').text()).toBe('PR #80 open')
     expect(merging.find('[data-testid="lane-item-pr"]').attributes('href')).toBe('https://github.com/JasperFx/stoat/pull/80')
+    // The header counts what waits on a merge too (critterstack#69).
+    expect(page.find('[data-testid="lane-merging-count"]').text()).toBe('1 merging')
 
     const waiting = page.find('[data-column="waiting"]')
     expect(waiting.find('[data-testid="lane-item-status"]').text()).toBe('no issue yet')

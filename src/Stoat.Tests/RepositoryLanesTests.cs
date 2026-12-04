@@ -178,6 +178,68 @@ public class RepositoryLanesTests
         merging.Needs.ShouldContain("merge");
     }
 
+    private const string PrPlan =
+        """
+        schema: 1
+        plan: prs
+        repos:
+          wolverine: JasperFx/wolverine
+          marten: JasperFx/marten
+        nodes:
+          - id: wv-6160
+            kind: pr
+            repo: wolverine
+            pr: 6160
+          - id: wv-6153
+            kind: issue
+            repo: wolverine
+            issue: 6153
+          - id: marten-5710
+            kind: pr
+            repo: marten
+            pr: 5710
+        """;
+
+    private static RepositoryLanesView prLanes(params GitHubObservation[] observed)
+    {
+        var parsed = PlanParser.Parse(PrPlan);
+        parsed.Errors.ShouldBeEmpty();
+        var registry = new PlanRegistry([new RegisteredPlan("prs", PlanSource.Store, parsed.Document, null, Now, [])]);
+        var gitHub = new GitHubStatusCache();
+        foreach (var x in observed) gitHub.Upsert(x);
+        return RepositoryLanes.For(registry, ObservationStores.Empty() with { GitHub = gitHub },
+            repositories(repo("JasperFx/aaa-busy"), repo("JasperFx/wolverine"), repo("JasperFx/marten")),
+            [run("JasperFx/aaa-busy", "Busy.Tests", 1, finished: false)], Now);
+    }
+
+    [Fact]
+    public void an_open_pr_node_waits_on_a_merge_and_is_never_ready_work()
+    {
+        // critterstack#69: wolverine's Ready column held PR nodes with CI failing or running.
+        var view = prLanes(
+            new GitHubObservation("JasperFx/wolverine#6160", "pr", "open", "7.0 fixes", [], [], [], false, Now, Checks: "failure"),
+            new GitHubObservation("JasperFx/wolverine#6153", "issue", "open", "t", [], [], [], false, Now));
+
+        var wolverine = lane(view, "JasperFx/wolverine");
+        wolverine.Ready.ShouldNotContain(i => i.Node == "wv-6160");
+        wolverine.Merging.ShouldHaveSingleItem().OpenPr!.Number.ShouldBe(6160);
+        wolverine.Ready.ShouldContain(i => i.Node == "wv-6153");
+    }
+
+    [Fact]
+    public void a_lane_with_something_waiting_on_a_person_comes_before_a_busier_one()
+    {
+        // marten's one PR is ready for review, so it is Jeremy's merge: marten leads, ahead of a lane with a run in flight.
+        var view = prLanes(
+            new GitHubObservation("JasperFx/marten#5710", "pr", "open", "Cold events", [], [], [], false, Now, Checks: "success"),
+            new GitHubObservation("JasperFx/wolverine#6160", "pr", "open", "7.0 fixes", [], [], [], false, Now, Checks: "failure"));
+
+        view.Lanes.First().Slug.ShouldBe("JasperFx/marten");
+        RepositoryLanes.NeedsPerson(lane(view, "JasperFx/marten")).ShouldBeTrue();
+        // wolverine's PR is red: no person owes it a merge yet (critterstack#61).
+        RepositoryLanes.NeedsPerson(lane(view, "JasperFx/wolverine")).ShouldBeFalse();
+    }
+
     [Fact]
     public void a_lane_made_only_by_a_session_idle_for_days_goes_with_it()
     {

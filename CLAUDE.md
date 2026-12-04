@@ -1257,7 +1257,8 @@ slug that is registered, owns a plan item, has an agent in it, or ran a suite (c
 lane). Items split into being worked / ready / waiting, with done only counted. A stopped session
 holding nothing is not a presence, and a live one with no readable remote is listed as unplaced,
 not dropped. Slices and gates name no repository and are in no lane. ⚠️ `Ready` is what an agent may take: an issue that is
-`pr-open` (and nobody holds) is `Merging` with its `OpenPr`, since it waits on a merge (#55). An `AgentRoster.IsQuiet` session (idle,
+`pr-open` (and nobody holds) is `Merging` with its `OpenPr`, since it waits on a merge (#55), and so is a pr node with its PR open
+(#69); a lane with any item whose `Needs` is non-empty sorts first (`RepositoryLanes.NeedsPerson`), and the header counts merging. An `AgentRoster.IsQuiet` session (idle,
 holding nothing, quiet past `QuietAfter`, a day; the Agents page's fold) is no presence, so a lane only it made is gone. Items carry
 the node's `Needs` and `StanceWhy` (`Why`), runs their `Framework` and `Tag`; the page draws only non-empty sections.
 

@@ -103,6 +103,7 @@ function githubUrl(slug: string): string {
         <span class="bm-lane-counts">
           <span v-if="lane.working.length">{{ lane.working.length }} in progress</span>
           <span v-if="lane.ready.length">{{ lane.ready.length }} ready</span>
+          <span v-if="lane.merging?.length" data-testid="lane-merging-count">{{ lane.merging.length }} merging</span>
           <span v-if="lane.waiting.length">{{ lane.waiting.length }} waiting</span>
           <span v-if="lane.done">{{ lane.done }} done</span>
         </span>

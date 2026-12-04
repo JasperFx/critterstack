@@ -113,8 +113,9 @@ public static partial class RepositoryLanes
                 }
 
                 var claim = claims.GetValueOrDefault((plan.Slug, node.Id));
-                var openPr = view.OpenPrs is { Count: > 0 } open
-                    ? view.Prs?.FirstOrDefault(p => open.Contains(p.Number)) is { } pr ? new LanePrView(pr.Number, pr.Url) : null
+                // An issue's open closing PR, or a pr node's own open PR (critterstack#69): either waits on a merge.
+                var openPr = view.Kind is "issue" or "pr" && view.Prs?.FirstOrDefault(p => p.IsOpen && (view.OpenPrs is not { Count: > 0 } open || open.Contains(p.Number))) is { } pr
+                    ? new LanePrView(pr.Number, pr.Url)
                     : null;
                 list(items, slug).Add(new LaneItemView(
                     plan.Slug, plan.Document.Color, node.Id, view.Kind, view.Title, view.Status, view.Ready, view.Ref,
@@ -179,9 +180,11 @@ public static partial class RepositoryLanes
             };
         });
 
-        // Busiest first: someone there, then work in hand, then work to pick up.
+        // What waits on a person first (critterstack#69: marten's one item waited on Jeremy near the bottom), then busiest first: someone
+        // there, then work in hand, then work to pick up.
         var ordered = lanes
-            .OrderByDescending(l => l.Agents.Count(a => a.State != SessionStates.Stopped))
+            .OrderByDescending(NeedsPerson)
+            .ThenByDescending(l => l.Agents.Count(a => a.State != SessionStates.Stopped))
             .ThenByDescending(l => l.Working.Count)
             .ThenByDescending(l => l.Ready.Count)
             .ThenByDescending(l => l.Waiting.Count)
@@ -194,8 +197,12 @@ public static partial class RepositoryLanes
     /// <summary>Someone holds it, or it is observably in flight.</summary>
     private static bool isWorked(LaneItemView item) => item.ClaimedBy is not null || item.Status == "running";
 
-    /// <summary>An issue whose pull request is open: what it waits on is a merge.</summary>
-    private static bool isMerging(LaneItemView item) => item.Status == "pr-open";
+    /// <summary>An issue or pr node whose pull request is open: what it waits on is a merge, never an agent (critterstack#55, #69).</summary>
+    private static bool isMerging(LaneItemView item) => item.Kind is "issue" or "pr" && item.OpenPr is not null;
+
+    /// <summary>Something in the lane waits on a person: any item whose <see cref="LaneItemView.Needs"/> is not empty.</summary>
+    public static bool NeedsPerson(RepositoryLaneView lane)
+        => lane.Working.Concat(lane.Ready).Concat(lane.Waiting).Concat(lane.Merging).Any(x => x.Needs.Count > 0);
 
     private static int presence(string state) => state switch
     {
