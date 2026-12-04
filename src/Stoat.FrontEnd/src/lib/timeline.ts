@@ -16,6 +16,60 @@ export interface TimelineLine {
   tone: 'passed' | 'failed' | 'running' | string | null
   progress: string | null
   run: string | null
+  /** A run line's suite; absent from an older server. */
+  suite?: string | null
+}
+
+/** A line as the page shows it: one line, or a session's runs that followed one another, folded (critterstack#67). */
+export type TimelineRow =
+  | { folded: false; line: TimelineLine }
+  | { folded: true; first: TimelineLine; runs: TimelineLine[]; summary: string; tone: 'passed' | 'failed' | 'empty' }
+
+/** Who a line is about: the agent's name, else "unknown session" for a session critterstack never saw (critterstack#67). */
+export function agentWords(line: Pick<TimelineLine, 'agent' | 'session'>): string | null {
+  return line.agent ?? (line.session ? 'unknown session' : null)
+}
+
+/**
+ * A session's runs that follow one another, in one repository with nothing else between them, are one line: `CritterWatch Work ran
+ * 14 suites: 13 passed, McpTests failed`, which opens to the suites (critterstack#67, the Agents page's rule from #65). A running run
+ * keeps a line of its own until it finishes, and so does a run alone.
+ */
+export function foldTimeline(lines: TimelineLine[]): TimelineRow[] {
+  const rows: TimelineRow[] = []
+  let streak: TimelineLine[] = []
+  const flush = (): void => {
+    if (streak.length >= 2) rows.push(fold(streak))
+    else for (const line of streak) rows.push({ folded: false, line })
+    streak = []
+  }
+  for (const line of lines) {
+    const foldable = line.kind === 'run' && line.tone !== 'running' && !!line.session
+    const joins = foldable && streak.length > 0 && streak[0]!.session === line.session && (streak[0]!.repository ?? '') === (line.repository ?? '')
+    if (!joins) flush()
+    if (foldable) streak.push(line)
+    else rows.push({ folded: false, line })
+  }
+  flush()
+  return rows
+}
+
+function fold(runs: TimelineLine[]): TimelineRow {
+  const first = runs[0]!
+  const passed = runs.filter((x) => x.tone === 'passed').length
+  const failed = runs.filter((x) => x.tone === 'failed').map((x) => x.suite ?? 'a suite')
+  const empty = runs.filter((x) => x.tone === 'empty').length
+  const parts = [`${passed} passed`]
+  if (failed.length) parts.push(`${failed.length > 2 ? `${failed.slice(0, 2).join(', ')} and ${failed.length - 2} more` : failed.join(' and ')} failed`)
+  if (empty) parts.push(`${empty} ran no tests`)
+  const who = agentWords(first) ?? 'a session'
+  return {
+    folded: true,
+    first,
+    runs,
+    summary: `${who} ran ${runs.length} suites: ${parts.join(', ')}`,
+    tone: failed.length ? 'failed' : empty ? 'empty' : 'passed',
+  }
 }
 
 export interface TimelineFilter {

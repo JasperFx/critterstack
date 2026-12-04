@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterTimeline, loadTimeline, timelineChoices, type TimelineLine } from '@/lib/timeline'
+import { agentWords, filterTimeline, foldTimeline, loadTimeline, timelineChoices, type TimelineLine } from '@/lib/timeline'
 
 /** The Timeline page's filters and reads (critterstack#52). */
 function line(overrides: Partial<TimelineLine> = {}): TimelineLine {
@@ -28,5 +28,31 @@ describe('timeline', () => {
     const answer = (body: unknown) => (() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)) as unknown as typeof fetch
     expect(await loadTimeline(answer([line()]))).toHaveLength(1)
     expect(await loadTimeline(answer({}))).toBeNull()
+  })
+})
+
+describe('the Timeline folds a session’s runs (critterstack#67)', () => {
+  const run = (suite: string, tone: string, overrides: Partial<TimelineLine> = {}) =>
+    line({ kind: 'run', provenance: 'observed', summary: `${suite} ${tone}`, suite, tone, session: 's-1', agent: 'CritterWatch Work', repository: 'JasperFx/critterwatch', run: suite, ...overrides })
+
+  it('folds runs that follow one another in one session and repository, naming what failed', () => {
+    const rows = foldTimeline([run('Core', 'passed'), run('McpTests', 'failed'), run('Http', 'passed'), line({ kind: 'claim', summary: 'claimed' }), run('Alone', 'passed')])
+    expect(rows.map((x) => x.folded)).toEqual([true, false, false])
+    const folded = rows[0]!
+    if (!folded.folded) throw new Error('expected a fold')
+    expect(folded.summary).toBe('CritterWatch Work ran 3 suites: 2 passed, McpTests failed')
+    expect(folded.tone).toBe('failed')
+    expect(folded.runs).toHaveLength(3)
+  })
+
+  it('keeps a running run, and a run from another session, on a line of its own', () => {
+    const rows = foldTimeline([run('Core', 'running'), run('Http', 'passed'), run('Docs', 'passed', { session: 's-2' })])
+    expect(rows.every((x) => !x.folded)).toBe(true)
+  })
+
+  it('says unknown session for a session critterstack never saw', () => {
+    expect(agentWords({ agent: null, session: 'd31c6a07' })).toBe('unknown session')
+    expect(agentWords({ agent: 'net11-lead', session: 's-1' })).toBe('net11-lead')
+    expect(agentWords({ agent: null, session: null })).toBeNull()
   })
 })

@@ -19,7 +19,9 @@ namespace Stoat.Coordination.Timeline;
 public record AgentTimelineLine(
     DateTimeOffset At, string Kind, string Provenance, string Summary, string? Session = null, string? Agent = null,
     string? Repository = null, string? Plan = null, string? Node = null, string? Link = null, string? Tone = null,
-    string? Progress = null, Guid? Run = null);
+    string? Progress = null, Guid? Run = null,
+    // A run line's suite, so the page can fold a session's runs that follow one another into one line (critterstack#67).
+    string? Suite = null);
 
 /// <summary>One plan's Activity lines with what the Timeline needs beside them: the plan, and each node's repository.</summary>
 public record PlanActivity(string Plan, IReadOnlyList<TimelineEntry> Entries, IReadOnlyDictionary<string, string?> Repositories);
@@ -44,8 +46,12 @@ public static class AgentTimeline
         int limit = DefaultLimit)
     {
         var known = sessions.GroupBy(x => x.SessionId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        // A session the roster knows is its name, else its short id; one it never saw is no name at all (critterstack#67): the page says
+        // "unknown session" with the id in its tip, where a raw id read as an agent's name.
         string? agentOf(string? session, string? fallback = null)
-            => session is null ? fallback : known.GetValueOrDefault(session)?.Name ?? fallback ?? shortId(session);
+            => session is null ? fallback
+                : known.GetValueOrDefault(session) is { } seen ? seen.Name ?? fallback ?? shortId(session)
+                : fallback;
         string? repositoryOf(string? session) => session is null ? null : known.GetValueOrDefault(session)?.Repository;
 
         var lines = new List<AgentTimelineLine>();
@@ -92,7 +98,7 @@ public static class AgentTimeline
             };
             lines.Add(new AgentTimelineLine(run.StartedAt!.Value, "run", "observed", summary + (run.Tag is { } tag ? $" · {tag}" : ""), run.Session,
                 agentOf(run.Session), repositoryOfRun?.Invoke(run.RunId.ToString()) ?? repositoryOf(run.Session), null, null,
-                NodeRuns.Href(run.RunId), state == "orphaned" ? "failed" : state, Run: run.RunId));
+                NodeRuns.Href(run.RunId), state == "orphaned" ? "failed" : state, Run: run.RunId, Suite: run.Suite));
         }
 
         // Progress: its start, each step starting and finishing, its messages and its finish. An agent's word, or its script's.

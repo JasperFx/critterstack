@@ -46,6 +46,11 @@ also on the Repositories page), and a contested worktree names its sessions, lin
 transcript's tail: `said 4m ago: Batch 8 is pushed…`, the whole line in its tip. It is kept in memory, never stored, and decides
 nothing.
 
+**The Timeline reads the way runs went** (critterstack#67). The ◉ / ✎ mark only says observed or asserted, in grey, and each line
+colours its outcome word: red failed, blue running, amber no tests ran, green passed. A session's runs that follow one another are
+one line (`CritterWatch Work ran 14 suites: 13 passed, McpTests failed`) that opens to the suites, and a session critterstack never saw
+reads "unknown session", its id in the tip.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

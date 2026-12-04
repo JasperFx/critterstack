@@ -53,4 +53,22 @@ describe('TimelineView', () => {
     const page = await render({ kind: 'run' })
     expect(page.findAll('[data-testid="timeline-line"]').map((x) => x.attributes('data-kind'))).toEqual(['run'])
   })
+
+  it('folds a session’s runs into one line that opens to its suites, colours the outcome word and names an unknown session (critterstack#67)', async () => {
+    const run = (suite: string, tone: string, at: string) => ({ at, kind: 'run', provenance: 'observed', summary: `${suite} ${tone}`, session: 'd31c6a07',
+      agent: null, repository: 'JasperFx/critterwatch', plan: null, node: null, link: `/runs/${suite}`, tone, progress: null, run: suite, suite })
+    const runs = [run('Core', 'passed', '2026-12-03T10:03:00Z'), run('McpTests', 'failed', '2026-12-03T10:02:00Z'), run('Http', 'passed', '2026-12-03T10:01:00Z')]
+    vi.stubGlobal('fetch', (url: string) =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve(url.startsWith('/api/timeline') ? runs : []) } as Response))
+    const page = await render()
+
+    const fold = page.get('[data-testid="timeline-fold"]')
+    expect(fold.get('[data-testid="open-fold"]').text()).toBe('unknown session ran 3 suites: 2 passed, McpTests failed')
+    expect(fold.get('.bm-timeline-outcome').attributes('data-tone')).toBe('failed')
+    expect(fold.get('.bm-timeline-agent').text()).toBe('unknown session')
+    expect(fold.find('[data-testid="fold-runs"]').exists()).toBe(false)
+
+    await fold.get('[data-testid="open-fold"]').trigger('click')
+    expect(page.get('[data-testid="fold-runs"]').findAll('a').map((a) => a.attributes('href'))).toEqual(['/runs/Core', '/runs/McpTests', '/runs/Http'])
+  })
 })

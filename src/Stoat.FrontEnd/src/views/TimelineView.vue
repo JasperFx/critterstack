@@ -6,7 +6,7 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import ProgressStrip from '@/components/ProgressStrip.vue'
 import { formatRelative, useNow } from '@/composables/time'
 import { consoleHref } from '@/lib/runConsole'
-import { filterTimeline, loadTimeline, timelineChoices, TIMELINE_KINDS, type TimelineFilter, type TimelineLine } from '@/lib/timeline'
+import { agentWords, filterTimeline, foldTimeline, loadTimeline, timelineChoices, TIMELINE_KINDS, type TimelineFilter, type TimelineLine } from '@/lib/timeline'
 import { loadProgress, type Progress } from '@/lib/progress'
 import { usePlansStore } from '@/stores/plans-store'
 
@@ -34,6 +34,22 @@ function query(name: string): string | null {
 
 const filter = computed<TimelineFilter>(() => ({ agent: query('agent'), repository: query('repository'), plan: query('plan'), kind: query('kind') }))
 const shown = computed(() => filterTimeline(lines.value, filter.value))
+/** A session's runs that follow one another fold into one line (critterstack#67), which opens to its suites. */
+const rows = computed(() => foldTimeline(shown.value))
+const openedFolds = ref<Set<string>>(new Set())
+function foldKey(line: TimelineLine): string {
+  return `${line.session}|${line.at}|${line.run}`
+}
+function toggleFold(line: TimelineLine): void {
+  const next = new Set(openedFolds.value)
+  const key = foldKey(line)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  openedFolds.value = next
+}
+
+/** The outcome as a word, coloured; the provenance mark beside it stays neutral (critterstack#67: a green ◉ read as a pass). */
+const OUTCOME: Record<string, string> = { passed: 'passed', failed: 'failed', running: 'running', empty: 'no tests ran' }
 const choices = computed(() => timelineChoices(lines.value))
 
 function setFilter(name: keyof TimelineFilter, value: string | null): void {
@@ -102,20 +118,49 @@ onUnmounted(() => {
     <el-empty v-if="loaded && shown.length === 0" :description="lines.length === 0 ? 'Nothing yet: no agent has claimed, reported, run or committed anything here' : 'Nothing matches these filters'" />
 
     <ol class="bm-timeline-lines">
-      <li v-for="(line, index) in shown" :key="`${line.at}|${line.kind}|${index}`" class="bm-timeline-line" :data-kind="line.kind" :data-tone="line.tone ?? undefined" data-testid="timeline-line">
+      <template v-for="(row, index) in rows" :key="row.folded ? `fold|${foldKey(row.first)}` : `${row.line.at}|${row.line.kind}|${index}`">
+      <li v-if="row.folded" class="bm-timeline-line" data-kind="run" :data-tone="row.tone" data-testid="timeline-fold">
+        <span class="bm-timeline-when">{{ when(row.first.at) }}</span>
+        <IndicatorTip tip="Observed: critterstack saw it">
+          <span class="bm-timeline-provenance" data-provenance="observed">◉</span>
+        </IndicatorTip>
+        <span class="bm-timeline-kind">runs</span>
+        <span class="bm-timeline-summary">
+          <span class="bm-timeline-outcome" :data-tone="row.tone">{{ OUTCOME[row.tone] }}</span>
+          <button type="button" class="bm-link-button" data-testid="open-fold" @click="toggleFold(row.first)">{{ row.summary }}</button>
+        </span>
+        <span class="bm-timeline-where">
+          <IndicatorTip :tip="row.first.agent ? row.first.session! : `A session critterstack never saw: ${row.first.session}`">
+            <router-link :to="{ name: 'agent', params: { sessionId: row.first.session! } }" class="bm-timeline-agent">{{ agentWords(row.first) }}</router-link>
+          </IndicatorTip>
+          <span v-if="row.first.repository" class="bm-timeline-repo"><RepoIcon :repository="row.first.repository" :size="12" />{{ row.first.repository }}</span>
+        </span>
+        <ul v-if="openedFolds.has(foldKey(row.first))" class="bm-timeline-tree" data-testid="fold-runs">
+          <li v-for="run in row.runs" :key="run.run ?? run.at" :data-tone="run.tone ?? undefined">
+            <span class="bm-timeline-outcome" :data-tone="run.tone ?? undefined">{{ OUTCOME[run.tone ?? ''] ?? '' }}</span>
+            <a :href="consoleHref(run.link ?? `/runs/${run.run}`)">{{ run.summary }}</a>
+            <span class="bm-timeline-when"> · {{ when(run.at) }}</span>
+          </li>
+        </ul>
+      </li>
+      <template v-else>
+      <li v-for="line in [row.line]" :key="`${line.at}|${line.kind}`" class="bm-timeline-line" :data-kind="line.kind" :data-tone="line.tone ?? undefined" data-testid="timeline-line">
         <span class="bm-timeline-when">{{ when(line.at) }}</span>
         <IndicatorTip :tip="line.provenance === 'observed' ? 'Observed: critterstack saw it' : 'Asserted: an agent or a person said so'">
           <span class="bm-timeline-provenance" :data-provenance="line.provenance">{{ line.provenance === 'observed' ? '◉' : '✎' }}</span>
         </IndicatorTip>
         <span class="bm-timeline-kind">{{ line.kind }}</span>
         <span class="bm-timeline-summary">
+          <span v-if="line.tone && OUTCOME[line.tone]" class="bm-timeline-outcome" :data-tone="line.tone" data-testid="line-outcome">{{ OUTCOME[line.tone] }}</span>
           <button v-if="line.progress" type="button" class="bm-link-button" data-testid="open-progress" @click="toggle(line)">{{ line.summary }}</button>
           <a v-else-if="line.run" :href="consoleHref(line.link ?? `/runs/${line.run}`)">{{ line.summary }}</a>
           <a v-else-if="line.link" :href="line.link" target="_blank" rel="noopener">{{ line.summary }}</a>
           <template v-else>{{ line.summary }}</template>
         </span>
         <span class="bm-timeline-where">
-          <router-link v-if="line.session" :to="{ name: 'agent', params: { sessionId: line.session } }" class="bm-timeline-agent">{{ line.agent ?? line.session.slice(0, 8) }}</router-link>
+          <IndicatorTip v-if="line.session" :tip="line.agent ? line.session : `A session critterstack never saw: ${line.session}`">
+            <router-link :to="{ name: 'agent', params: { sessionId: line.session } }" class="bm-timeline-agent">{{ agentWords(line) }}</router-link>
+          </IndicatorTip>
           <span v-else-if="line.agent" class="bm-timeline-agent">{{ line.agent }}</span>
           <span v-if="line.repository" class="bm-timeline-repo"><RepoIcon :repository="line.repository" :size="12" />{{ line.repository }}</span>
           <router-link v-if="line.plan && line.node" :to="{ name: 'plan-node', params: { slug: line.plan, nodeId: line.node } }" class="bm-timeline-node">{{ line.plan }}/{{ line.node }}</router-link>
@@ -134,6 +179,8 @@ onUnmounted(() => {
           </ul>
         </div>
       </li>
+      </template>
+      </template>
     </ol>
   </div>
 </template>
@@ -166,13 +213,16 @@ onUnmounted(() => {
   font-size: 13px;
 }
 
-.bm-timeline-line[data-tone='failed'] .bm-timeline-summary {
-  color: var(--bm-state-failed);
+.bm-timeline-outcome {
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.bm-timeline-line[data-tone='empty'] .bm-timeline-summary {
-  color: var(--bm-state-retrying);
-}
+.bm-timeline-outcome[data-tone='passed'] { color: var(--bm-state-passed); }
+.bm-timeline-outcome[data-tone='failed'] { color: var(--bm-state-failed); }
+.bm-timeline-outcome[data-tone='running'] { color: var(--bm-state-running); }
+.bm-timeline-outcome[data-tone='empty'] { color: var(--bm-state-retrying); }
 
 .bm-timeline-when,
 .bm-timeline-kind {
@@ -180,8 +230,9 @@ onUnmounted(() => {
   color: var(--stoat-neutral-500);
 }
 
-.bm-timeline-provenance[data-provenance='observed'] {
-  color: var(--bm-state-passed);
+.bm-timeline-provenance {
+  /* Neutral on purpose (critterstack#67): it says observed or asserted, never how anything went. */
+  color: var(--stoat-neutral-500);
 }
 
 .bm-timeline-where {

@@ -78,6 +78,20 @@ public class AgentTimelineTests
     }
 
     [Fact]
+    public void a_run_from_a_session_nobody_saw_names_no_agent_and_a_nameless_known_one_its_short_id()
+    {
+        // critterstack#67: a raw id where the agent's name goes read as a name. The page says "unknown session" instead.
+        var stranger = new BobcatRun(Guid.NewGuid(), "McpTests", true, false, 1, Now, null, 10, 10, 8, 2, 0, 0, Session: "d31c6a07-aaaa-bbbb");
+        var nameless = new BobcatRun(Guid.NewGuid(), "Marten.Tests", true, false, 0, Now.AddMinutes(-1), null, 10, 10, 10, 0, 0, 0, Session: "s-2");
+
+        var lines = build(runs: [stranger, nameless]);
+
+        lines.Single(x => x.Run == stranger.RunId).Agent.ShouldBeNull();
+        lines.Single(x => x.Run == stranger.RunId).Session.ShouldBe("d31c6a07-aaaa-bbbb");
+        lines.Single(x => x.Run == nameless.RunId).Agent.ShouldBe("s-2");
+    }
+
+    [Fact]
     public void a_question_is_a_line_when_asked_and_another_when_answered()
     {
         var claim = new NodeClaim
