@@ -68,17 +68,11 @@ public record ArchivePlan(string Slug, string By)
 /// the fine-grained events that make up the difference — importing the same document twice is
 /// a no-op, and the stream reads the same whether a plan was built by tools or imported.
 /// <para>
-/// <paramref name="SeedOnly"/> was the plans directory's shape, and nothing sends it since that directory went
-/// (critterstack#43); the rule stays with the purge tombstone it respects. <b>The store is the master copy</b>,
-/// and a file only ever SEEDS a plan the store has never had. A plan the store knows — edited since,
-/// or archived — is left exactly as it is, so a stale file can neither undo an edit made over the API
-/// or MCP nor bring back a plan a person archived. Both happened: the seed shape once applied a file's
-/// adds and changes (only its removals were held back), and an archive lasted until the next restart,
-/// when the plan came back rebuilt from its file with everything authored since lost. Changing a stored
-/// plan from a document is an explicit <c>import_plan</c> / <c>PUT</c>, where importing it IS the act.
+/// Importing a document IS the act: it changes a stored plan, and reopens an archived one as a new plan. There is no
+/// seed-only shape any more: the plans folder that seeded at every start went with critterstack#43, and its last option with it.
 /// </para>
 /// </summary>
-public record ImportPlan(string Slug, string Yaml, string By, bool SeedOnly = false, bool FromAgent = false)
+public record ImportPlan(string Slug, string Yaml, string By, bool FromAgent = false)
 {
     public string PlanRecordId => PlanRecord.KeyFor(Slug);
 
@@ -177,14 +171,6 @@ public record ClearPlanLead(string Slug, string By, string? Session = null, stri
 public record PlanCommandResult(PlanRecord? Plan, IReadOnlyList<string> Errors, int EventsAppended, bool NotFound = false)
 {
     public bool Succeeded => Errors.Count == 0;
-
-    /// <summary>A <see cref="ImportPlan.SeedOnly"/> import found the plan already stored — active or
-    /// archived — and left it as it is, appending nothing. The store is the master copy.</summary>
-    public bool AlreadyStored { get; init; }
-
-    /// <summary>A <see cref="ImportPlan.SeedOnly"/> import found the plan purged and did
-    /// not bring it back. The store has no plan, and that is what it should keep having.</summary>
-    public bool Purged { get; init; }
 
     /// <summary>What a person should know about a command that succeeded: an import that kept a node's
     /// merge policy the document left out, or a brief the document cut short. Never a refusal.</summary>
@@ -672,7 +658,6 @@ public static class PlanHandler
 
     public static async Task<PlanCommandResult> Handle(
         ImportPlan command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
-        [Entity(Required = false)] PurgedPlan? purged,
         IPlanReader plans, DateTimeOffset now, CancellationToken ct)
     {
         var parsed = PlanParser.Parse(command.Yaml);
@@ -696,18 +681,6 @@ public static class PlanHandler
         if (command.FromAgent && AgentTakesPersonNode(document.Nodes, plan is { Archived: false } ? plan.Nodes : []) is { } taken)
         {
             return PlanCommandResult.Refused(taken);
-        }
-
-        // The store is the master copy: a file seeds only a plan it has never had.
-        if (plan is not null && command.SeedOnly)
-        {
-            return new PlanCommandResult(plan, [], 0) { AlreadyStored = true };
-        }
-
-        // ...and "never had" does not include "had, and a person purged".
-        if (plan is null && purged is not null && command.SeedOnly)
-        {
-            return new PlanCommandResult(null, [], 0) { Purged = true };
         }
 
         if (plan is null || plan.Archived)

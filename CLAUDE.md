@@ -681,9 +681,8 @@ time-dependent, so a field added to `PlanNode` must reach `ToSpec` or that test 
 (critterstack#43, decided 2026-12-03): a plan is edited only through the MCP tools or `critterstack plan`
 (`Hosting/PlanCommand.cs`, answered before any host, over the REST routes; each write answers `eventsRecorded` and
 `warnings`), and a file reaches the store only through `plan import` / `import_plan` / `PUT`. `PlanFileImportService`,
-`PlanImporter`, `CritterStack:PlansPath` and `POST /api/plans/rescan` are gone. `ImportPlan.SeedOnly` (create a plan the
-store has never had, else append nothing, `AlreadyStored` / `Purged`) has no caller since; it stays with the `PurgedPlan`
-tombstone it respects (`ImportSemanticsTests`, `PlanPurgeTests`). A document that leaves a node's `merge` out keeps the
+`PlanImporter`, `CritterStack:PlansPath` and `POST /api/plans/rescan` are gone, and `ImportPlan.SeedOnly` with them (decided
+2026-12-03): an import always changes the plan it names. A document that leaves a node's `merge` out keeps the
 policy the node has (critterstack#35, `PlanDocument.MergeUnstated`, a warning per node kept). `NuGetFeeds` never caches
 a miss: a feed configured after startup resolves on the next sweep. A declared `color:` in a document is the
 author's word and is honored, never remapped (issue #20). The agent work loop has REST twins
@@ -702,8 +701,8 @@ Archiving removes a plan from the active set and keeps its stream. **Purging** (
 plan's stream, claim streams and baselines with their documents, after exporting its YAML to
 `CritterStack:PurgedPath`. People only, no MCP tool; refused while an active plan depends on it. The seam has
 no stream delete, so `IStreamPurger` is a critterstack seam with Fisher's `TombstoneStream` in `Persistence/`.
-⚠️ A `PurgedPlan` tombstone is what stops the directory import (`SeedOnly`, "never had it")
-bringing a purged plan straight back from its file: `PlanPurgeTests` is named for that refusal.
+The purge still stores a `PurgedPlan` document (slug, title, by, when, export path), so stores written before load as they did;
+since `SeedOnly` went nothing refuses on it, and an import of the slug makes the plan anew.
 
 **Dependencies cross plans** (decided 2026-08-21): `depends_on` is a bare id or a qualified
 `plan/node` reference to a node another plan owns (`PlanRefs`). `PlanStatus.ForAll` derives every

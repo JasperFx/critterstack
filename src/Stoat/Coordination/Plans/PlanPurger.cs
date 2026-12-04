@@ -5,10 +5,9 @@ using Stoat.Coordination.Observations;
 namespace Stoat.Coordination.Plans;
 
 /// <summary>
-/// What is left of a purged plan: its slug, so a seed-only import (<see cref="ImportPlan.SeedOnly"/>) cannot bring it back.
-/// A seed creates only a plan the store has never had, and after a purge the store has no record of it. The plans folder that
-/// seeded at every start is gone (critterstack#43); the tombstone stays. An explicit import or <c>create_plan</c> of the same
-/// slug is not stopped: making a plan on purpose IS the act.
+/// What is left of a purged plan: its slug, title, who purged it, when, and where its YAML was exported. The seed-only import it
+/// once stopped is gone (critterstack#43); the record stays, and stores written before still load it. An import or
+/// <c>create_plan</c> of the same slug is not stopped: making a plan on purpose IS the act.
 /// </summary>
 public class PurgedPlan
 {

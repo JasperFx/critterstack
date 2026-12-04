@@ -107,20 +107,6 @@ public class PlanPurgeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_purged_plan_is_never_brought_back_by_a_seed_import()
-    {
-        await givenAWorkedPlanAsync();
-        (await _purger.PurgeAsync("doomed", "doomed", "jeremy", Noon, ct)).Succeeded.ShouldBeTrue();
-
-        // The seed shape the plans folder used (gone since critterstack#43) still respects the tombstone.
-        var seeded = await send(new ImportPlan("doomed", Doomed, "file:doomed.yaml", SeedOnly: true));
-
-        seeded.Purged.ShouldBeTrue();
-        (await _host.Plans.LoadAsync(ct)).Find("doomed").ShouldBeNull();
-        (await eventsOnAsync(PlanRecord.KeyFor("doomed"))).ShouldBe(0);
-    }
-
-    [Fact]
     public async Task an_active_plan_is_never_purged()
     {
         await givenAWorkedPlanAsync(archive: false);

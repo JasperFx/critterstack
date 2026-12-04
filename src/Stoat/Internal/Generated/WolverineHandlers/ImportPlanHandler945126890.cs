@@ -33,11 +33,8 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((Stoat.Coordination.Plans.ImportPlan)context.Envelope.Message).PlanRecordId);
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "Stoat.Coordination.Plans.PlanRecord");
             
-            // Try to load the existing saga document
-            var purged = await documentSession.LoadAsync<Stoat.Coordination.Plans.PurgedPlan>(((Stoat.Coordination.Plans.ImportPlan)context.Envelope.Message).PurgedPlanId, cancellation).ConfigureAwait(false);
-            
             // The actual message execution
-            var outgoing1 = await Stoat.Coordination.Plans.PlanHandler.Handle(importPlan, stream_stream, purged, _planReader, now, cancellation).ConfigureAwait(false);
+            var outgoing1 = await Stoat.Coordination.Plans.PlanHandler.Handle(importPlan, stream_stream, _planReader, now, cancellation).ConfigureAwait(false);
 
             
             // Outgoing, cascaded message

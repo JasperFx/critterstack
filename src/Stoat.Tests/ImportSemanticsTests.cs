@@ -112,49 +112,6 @@ public class ImportSemanticsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task a_seed_import_never_changes_a_plan_the_store_already_has()
-    {
-        // The kept-nodes sequence, widened: file-seeded plan, node added through the API, then a file
-        // that has since drifted — retitled, and missing that node — arrives the way a restart
-        // re-imports the directory.
-        (await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml", SeedOnly: true)))
-            .Succeeded.ShouldBeTrue();
-
-        (await send(new AddPlanNode("tinted",
-                new NodeSpec { Id = "pr-1", Kind = "pr", Repo = "JasperFx/stoat", Pr = 22, DependsOn = ["a"] },
-                "api")))
-            .Succeeded.ShouldBeTrue();
-
-        var drifted = DocWithColor.Replace("title: Tinted", "title: Retitled in the file");
-        var reimport = await send(new ImportPlan("tinted", drifted, "file:tinted.yaml", SeedOnly: true));
-        reimport.Succeeded.ShouldBeTrue();
-        reimport.AlreadyStored.ShouldBeTrue();
-        reimport.EventsAppended.ShouldBe(0);
-
-        // The store won on both counts.
-        var plan = (await load("tinted"))!.Document!;
-        plan.Title.ShouldBe("Tinted");
-        plan.Nodes.Select(x => x.Id).ShouldBe(["a", "pr-1"]);
-    }
-
-    [Fact]
-    public async Task a_seed_import_never_resurrects_an_archived_plan()
-    {
-        // The plan's file stays in the directory after an archive, and every restart re-imports
-        // the directory: the archive lasted until the next restart, and the plan came back rebuilt
-        // from the stale file.
-        (await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml", SeedOnly: true))).Succeeded.ShouldBeTrue();
-        (await send(new ArchivePlan("tinted", "stoat-ui"))).Succeeded.ShouldBeTrue();
-
-        var restart = await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml", SeedOnly: true));
-
-        restart.Succeeded.ShouldBeTrue();
-        restart.AlreadyStored.ShouldBeTrue();
-        restart.EventsAppended.ShouldBe(0);
-        (await load("tinted")).ShouldBeNull();
-    }
-
-    [Fact]
     public async Task an_explicit_import_still_reopens_an_archived_plan()
     {
         (await send(new ImportPlan("tinted", DocWithColor, "file:tinted.yaml"))).Succeeded.ShouldBeTrue();

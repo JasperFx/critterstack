@@ -322,29 +322,6 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         ThenNoEvents();
     }
 
-    [Fact]
-    [BobcatSlice(SliceType = typeof(ImportPlan), Domain = "Plans")]
-    public async Task A_directory_import_never_changes_a_plan_the_store_already_has()
-    {
-        // The store is the master copy: a stale file must neither delete work authored over the API
-        // or MCP nor overwrite an edit made there since.
-
-        // Given an imported plan since retitled and given a node over the API
-        await GivenEvents(typeof(PlanRecord), stream("imported"), created("imported", "Retitled over the API"), added("design"),
-            added("build", PlanNodeKind.Issue, "design"), added("hotfix"));
-
-        // When the older file is imported as a seed (the shape the plans folder used, gone since critterstack#43)
-        await WhenSent(new ImportPlan("imported", Document, "spec", SeedOnly: true));
-
-        // Then nothing is appended — no header change back to the file's title, no NodeRemoved
-        ThenNoEvents();
-
-        // And the stored plan is exactly as it was
-        var plan = await Document<PlanRecord>(stream("imported"));
-        plan.Title.ShouldBe("Retitled over the API");
-        plan.Nodes.ShouldContain(n => n.Id == "hotfix");
-    }
-
     // ------------------------------------------------------------------- the ready rule
 
     private record StatusNode(string Id, string Status, bool Ready);
