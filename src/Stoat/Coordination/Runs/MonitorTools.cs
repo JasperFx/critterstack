@@ -64,7 +64,7 @@ public class MonitorTools
         return await detail(registry, resolved.Value, run => toJson(new
         {
             run = summarize(run),
-            scenarios = run.Scenarios
+            scenarios = (run.ResidentScenarios ?? [])
                 .OrderBy(s => s.Feature).ThenBy(s => s.Scenario)
                 .Select(s => new
                 {
@@ -170,7 +170,7 @@ public class MonitorTools
         // Every failing step and cell, live or settled (critterstack#60): a settled run's detail is read back from its archive.
         return await detail(registry, resolved.Value, run =>
         {
-            var groups = SpecOutcomes.Group(run.Scenarios);
+            var groups = SpecOutcomes.Group((run.ResidentScenarios ?? []));
             return toJson(new
             {
                 runId = run.RunId,
@@ -233,7 +233,7 @@ public class MonitorTools
 
     /// <summary>The run's data-driven specifications, each with its rows' folded verdict.</summary>
     private static object[] parentsOf(RunProjection run)
-        => SpecOutcomes.Group(run.Scenarios)
+        => SpecOutcomes.Group((run.ResidentScenarios ?? []))
             .Where(g => g.HasRows)
             .Select(object (g) => new { identity = g.Identity, outcome = g.Outcome ?? "running", rows = g.Rows.Select(r => r.Uid).ToArray() })
             .ToArray();
@@ -560,11 +560,11 @@ public class MonitorTools
         // Every step, cell and prior attempt, live or settled (critterstack#60).
         return await detail(registry, resolved.Value, run =>
         {
-            var groups = SpecOutcomes.Group(run.Scenarios);
+            var groups = SpecOutcomes.Group((run.ResidentScenarios ?? []));
             ScenarioProjection? scenario;
             if (uid != null)
             {
-                scenario = run.Scenarios.FirstOrDefault(s => s.Uid == uid);
+                scenario = (run.ResidentScenarios ?? []).FirstOrDefault(s => s.Uid == uid);
                 if (scenario == null)
                 {
                     // A data-driven method's identity: its rows ran, the method did not.

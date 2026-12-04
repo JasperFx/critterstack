@@ -66,10 +66,10 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // Then Bobcat.Ui's endpoint took the whole body
         response.IsSuccessStatusCode.ShouldBeTrue();
         var registry = Host.Services.GetRequiredService<MonitorRunRegistry>();
-        registry.Read(runId, run => run.Scenarios.Single().Uid).ShouldBe("Discounts/applied (tier: Gold)");
+        registry.Read(runId, run => run.ResidentScenarios!.Single().Uid).ShouldBe("Discounts/applied (tier: Gold)");
 
         // And the row names the method it folds under
-        registry.Read(runId, run => run.Scenarios.Single().ParentSpecId).ShouldBe("Discounts/applied");
+        registry.Read(runId, run => run.ResidentScenarios!.Single().ParentSpecId).ShouldBe("Discounts/applied");
     }
 
     [Fact]

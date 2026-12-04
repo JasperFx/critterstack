@@ -319,17 +319,10 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.SignalRBatch
 //
 // Who ran a run (bobcat#906): the console names a run's agent session as the Agents page does and links to its page.
 //
-// Run settling is ON (critterstack#60, bobcat#886): a finished run quiet for Monitor:SettleSeconds (30, as `bobcat ui`) keeps only
-// its RunProjection.Outcomes in memory and reads its detail back from its archive. Every critterstack reader of a finished run
-// reads Outcomes or MonitorRunRegistry.ReadDetailAsync, never Scenarios, so settling changes nothing it says (RunSettlingTests).
-// The default sits under every other source, so Monitor:SettleSeconds in settings or the environment, or
-// BOBCAT_MONITOR_SETTLE_SECONDS, still wins; zero turns it off.
-builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Memory.MemoryConfigurationSource
-{
-    InitialData = Environment.GetEnvironmentVariable(Bobcat.Ui.Runs.MonitorRunRegistry.SettleSecondsVariable) is { Length: > 0 }
-        ? []
-        : new Dictionary<string, string?> { [RunSettling.Key] = RunSettling.DefaultSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture) }
-});
+// Run settling is ON (critterstack#60): from Bobcat.Ui 1.3 (bobcat#911) AddBobcatUi settles a finished run quiet for 30 seconds, as
+// `bobcat ui` does, and keeps only its RunProjection.Outcomes in memory. Monitor:SettleSeconds or BOBCAT_MONITOR_SETTLE_SECONDS, which
+// Bobcat reads itself, still wins; zero turns it off. Every critterstack reader of a finished run reads Outcomes or
+// MonitorRunRegistry.ReadDetailAsync, and ResidentScenarios only on a run in flight (RunSettlingTests).
 builder.Services.AddBobcatUi(builder.Configuration, idleShutdown: false,
     options => options.DescribeSession = Stoat.Coordination.Sessions.RunSessionLinks.DescribeAsync);
 

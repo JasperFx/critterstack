@@ -24,16 +24,16 @@ namespace Internal.Generated.WolverineHandlers
             _monitorRunRegistry = monitorRunRegistry;
         }
 
-        public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
+        public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "Bobcat.Ui.Agent.AgentEndpoints").SetTag("http.route", "/api/agent/failing-spec").SetTag("http.request.method", "GET");
             var runId = httpContext.Request.Query["runId"];
             var uid = httpContext.Request.Query["uid"];
             
             // The actual HTTP request handler execution
-            var result = Bobcat.Ui.Agent.AgentEndpoints.FailingSpec(_monitorRunRegistry, _eventModelStore, runId, uid);
+            var result = await Bobcat.Ui.Agent.AgentEndpoints.FailingSpec(_monitorRunRegistry, _eventModelStore, httpContext.RequestAborted, runId, uid).ConfigureAwait(false);
 
-            return result.ExecuteAsync(httpContext);
+            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
         }
     }
 

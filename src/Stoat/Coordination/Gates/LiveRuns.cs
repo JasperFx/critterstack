@@ -22,13 +22,13 @@ public record LiveRunProgress(Guid RunId, int Done, int? Total, int InFlight, in
 {
     /// <summary>The run console's in-flight run as the gate reads it: the supervisor's heartbeat first,
     /// the scenarios the console has folded second, so an in-process run with no supervisor still counts.</summary>
-    /// <remarks>Counts come from <see cref="RunProjection.Outcomes"/> (critterstack#60). A stall is checked against the scenarios
-    /// only while the run holds its detail, which a run in flight always does: a settled run has finished, and none is in flight.</remarks>
+    /// <remarks>Counts come from <see cref="RunProjection.Outcomes"/> (critterstack#60). A stall is checked against
+    /// <see cref="RunProjection.ResidentScenarios"/>, which a run in flight always holds: a settled run's is null, and none is in flight.</remarks>
     public static LiveRunProgress From(RunProjection run)
     {
         var counts = run.Outcomes.Counts;
         var progress = run.Progress;
-        var finished = run.HasDetail ? run.Scenarios.Where(s => s.Outcome is not null).Select(s => s.Uid).ToHashSet(StringComparer.Ordinal) : null;
+        var finished = run.ResidentScenarios?.Where(s => s.Outcome is not null).Select(s => s.Uid).ToHashSet(StringComparer.Ordinal);
         var done = progress?.Completed ?? counts.Finished;
         // A total the run has already passed was the wrong one (a whole project's count under a filter): unknown, as the run
         // console reads it since bobcat#893, never "16 of 6"

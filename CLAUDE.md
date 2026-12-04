@@ -432,14 +432,13 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   a step's run or a unit run that ran no tests is `GateEvidence.Empty`, and the gate stays `waiting` with "no tests ran"
   (`a_run_that_ran_no_tests_never_passes_a_gate`); a red exit still fails it, and a green exec run with no Bobcat run in its
   window is unchanged.
-- ⚠️ **Run settling is ON** (critterstack#60, decided 2026-12-03, bobcat#886): `Program.cs` defaults `Monitor:SettleSeconds` to 30
-  (`Hosting/RunSettling.cs`) under every other source, so a setting or `BOBCAT_MONITOR_SETTLE_SECONDS` still wins. A settled run keeps
-  only `RunProjection.Outcomes`, and `Scenarios` is EMPTY on it. So nothing here reads `Scenarios` on a run that may have finished:
-  board-wide reads take `Outcomes` (`LocalRunsClient`, `GateFailures.From`, `SpecOutcomes.AcceptanceFailingCount` / `GroupOutcomes`,
-  `flaky_ledger`, `slice_coverage`, every run summary) and one run's detail goes through `MonitorRunRegistry.ReadDetailAsync`
-  (`run_status`, `failing_tests`, `failing_spec`, `export_run`, which are async now). `LiveRunProgress.From` reads `Scenarios` only
-  while `HasDetail`. `RunSettlingTests` settles a run and compares everything read off it before and after. Bobcat 1.3 renames
-  `Scenarios` to `ResidentScenarios` (bobcat#911): a version bump and the rename.
+- ⚠️ **Run settling is ON** (critterstack#60, decided 2026-12-03): since Bobcat.Ui 1.3 (bobcat#911) `AddBobcatUi` settles a finished
+  run quiet for 30 seconds by default (`Monitor:SettleSeconds` or `BOBCAT_MONITOR_SETTLE_SECONDS`, which Bobcat reads itself, still wins;
+  0 turns it off). A settled run keeps only `RunProjection.Outcomes`, and `ResidentScenarios` is NULL on it. So board-wide reads take
+  `Outcomes` (`LocalRunsClient`, `GateFailures.From`, `SpecOutcomes.AcceptanceFailingCount` / `GroupOutcomes`, `flaky_ledger`,
+  `slice_coverage`, every run summary) and one run's detail goes through `MonitorRunRegistry.ReadDetailAsync` (`run_status`,
+  `failing_tests`, `failing_spec`, `export_run`, async). `LiveRunProgress.From` reads `ResidentScenarios` only for the stall check, on a
+  run in flight. `RunSettlingTests` settles a run and compares everything read off it before and after.
 - **Theory rows and acceptance counts are the projection's** since Bobcat.Ui 1.2.4 (bobcat#878):
   `ScenarioProjection.ParentSpecId` / `Lifecycle`, `RunProjection.AcceptanceFailing` / `DroppedEvents`. `SpecOutcomes.Group`
   folds rows under `ParentSpecId`; `SpecOutcomes.AcceptanceFailingCount` is the publisher's count, else the scenarios
