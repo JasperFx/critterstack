@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReadyBoard, leverageLabel, mergingCloses, mergingTitle, mergingWords } from '../readyBoard'
+import { buildReadyBoard, chipWords, leverageLabel, mergingCloses, mergingTitle, mergingWords } from '../readyBoard'
 import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
 
 function node(id: string, plan: string, color: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
@@ -123,5 +123,12 @@ describe('readyBoard: ready now and merging (critterstack#61)', () => {
     expect(mergingCloses(rebase!)).toBeNull()
     expect(mergingWords(pr(9, { checks: 'pending' }))).toEqual(['CI running'])
     expect(mergingWords(pr(9))).toEqual(['ready for review'])
+  })
+})
+
+describe('readyBoard: plan chips (critterstack#64)', () => {
+  it('says what each count counts: ready, and done as the Plans page counts it', () => {
+    const board = buildReadyBoard({ p: plan('p', '#123', [node('a', 'p', '#123', { ready: true }), node('b', 'p', '#123', { status: 'done' }), node('c', 'p', '#123')]) })
+    expect(chipWords(board.plans[0]!)).toBe('1 ready · 1/3 done')
   })
 })

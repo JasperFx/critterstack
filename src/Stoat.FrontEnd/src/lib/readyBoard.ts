@@ -25,6 +25,8 @@ export interface BoardPlan {
   title: string
   color: string
   ready: number
+  /** Finished, as the Plans page counts it (critterstack#64: "14/33" read as progress and was ready over total). */
+  done: number
   total: number
 }
 
@@ -56,6 +58,7 @@ export function buildReadyBoard(statuses: Record<string, PlanStatus>, blockingLi
     title: s.title,
     color: s.color,
     ready: s.nodes.filter((n) => n.ready).length,
+    done: s.nodes.filter((n) => n.status === 'done').length,
     total: s.nodes.length,
   }))
 
@@ -121,6 +124,11 @@ export function mergingCloses(row: MergingRow): string | null {
   const issues = row.nodes.filter((x) => x.kind === 'issue').map((x) => x.id)
   if (issues.length === 0) return null
   return issues.length <= 2 ? `closes ${issues.join(' and ')}` : `closes ${issues.slice(0, 2).join(', ')} and ${issues.length - 2} more`
+}
+
+/** A plan chip's words: `14 ready · 16/33 done`, each count saying what it counts. */
+export function chipWords(plan: BoardPlan): string {
+  return `${plan.ready} ready · ${plan.done}/${plan.total} done`
 }
 
 /** "unblocks 4 across 2 other plans" — or nothing, when a node is a leaf. */

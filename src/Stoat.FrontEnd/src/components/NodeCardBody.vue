@@ -17,6 +17,7 @@ import { isWorked, landingText, landingTitle, shownDetail, showsReady, shownStat
 import { PersonIcon } from '@/lib/cardIcons'
 import { stanceIcons } from '@/lib/stances'
 import { claimAlarm, detailText, detailTitle, detailWarns, gateRow, gateTally, historyWhen, progressWidth } from '@/lib/cardProgress'
+import { mergeAfterLine } from '@/lib/mergeOrder'
 
 /**
  * A card's progress parts (#246's "one card, two pages"): the head line, the title, the claim line, the detail
@@ -244,7 +245,7 @@ const answerTitle = computed(() => {
     </span>
     <span class="bm-node-work-line">{{ progressLine(work) }}</span>
   </div>
-  <PrLines v-if="node.prs?.length" :prs="node.prs!" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" />
+  <PrLines v-if="node.prs?.length" :prs="node.prs!" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" :after="mergeAfterLine(node)" />
   <slot name="controls" />
 </template>
 

@@ -6,7 +6,7 @@ import { shownDetail } from '@/lib/cardMotion'
 import { proofWarns, withProof } from '@/lib/gateProof'
 import { skewLine, withSkew } from '@/lib/versionSkew'
 import { brokeBaseLine, brokeBaseTitle, withBrokeBase } from '@/lib/brokeBase'
-import { mergeAfterLine, withMergeAfter } from '@/lib/mergeOrder'
+
 import { withBlockers } from '@/lib/stances'
 
 /**
@@ -60,17 +60,20 @@ export function historyWhen(at: string): string {
   })
 }
 
-/** The detail line as the card shows it: the broke-base attribution, the merge order, the skew, the proof and the blockers, then the detail. */
+/**
+ * The detail line as the card shows it: the broke-base attribution, the skew, the proof and the blockers, then the detail. The merge order
+ * stands beneath the PR it is about instead (PrLines' `after`, critterstack#64), so the card names that PR once.
+ */
 export function detailText(node: NodeStatus): string {
-  return withBrokeBase(node, withMergeAfter(node, withSkew(node, withProof(node, withBlockers(node, shownDetail(node))))))
+  return withBrokeBase(node, withSkew(node, withProof(node, withBlockers(node, shownDetail(node)))))
 }
 
 /** The detail line's tooltip: the broke-base sentence on its own line, then the rest. */
 export function detailTitle(node: NodeStatus): string {
-  return [brokeBaseTitle(node), withMergeAfter(node, withSkew(node, withProof(node, withBlockers(node, shownDetail(node)))))].filter(Boolean).join('\n')
+  return [brokeBaseTitle(node), withSkew(node, withProof(node, withBlockers(node, shownDetail(node))))].filter(Boolean).join('\n')
 }
 
-/** Whether the detail line reads amber: a dirty proof, a skewed pin, a red base this merged, or a merge that should wait. */
+/** Whether the detail line reads amber: a dirty proof, a skewed pin or a red base this merged. */
 export function detailWarns(node: NodeStatus): boolean {
-  return proofWarns(node) || skewLine(node) !== null || brokeBaseLine(node) !== null || mergeAfterLine(node) !== null
+  return proofWarns(node) || skewLine(node) !== null || brokeBaseLine(node) !== null
 }

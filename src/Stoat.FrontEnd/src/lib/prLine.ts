@@ -19,7 +19,7 @@ export interface PrPart {
  * Mergeability comes before CI on purpose: a PR that conflicts with its base cannot merge however green it is, and
  * that is what a person scanning a column needs first.
  */
-export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null): PrPart[] {
+export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null, brief = false): PrPart[] {
   const parts: PrPart[] = [stateOf(pr, now)]
   if (pr.state === 'merged' || pr.state === 'closed') return parts
 
@@ -33,7 +33,7 @@ export function prLine(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | n
   // CI off on purpose: said as such, so a PR with no checks never reads as one waiting for them. A conflict resolution
   // under CI off says it in that place, since it is what the merge waits for: the commit gate on that head.
   const untested = resolvedPart(pr, ciOff)
-  const ci = pr.redOnBase && pr.baseRed ? mainRedPart(pr) : ciPart(pr) ?? untested ?? (ciOff ? { text: 'CI off', tone: 'muted' as const, title: ciOff.sentence } : null)
+  const ci = pr.redOnBase && pr.baseRed ? mainRedPart(pr) : ciPart(pr, brief) ?? untested ?? (ciOff ? { text: 'CI off', tone: 'muted' as const, title: ciOff.sentence } : null)
   if (ci) parts.push(ci)
   if (untested && ci !== untested) parts.push(untested)
 
@@ -100,6 +100,18 @@ function moveOf(pr: PullRequest, merge: string | null | undefined, gates: LocalG
     : { move: 'Needs your merge', tone: null }
 }
 
+/**
+ * Whose move it is, as one more part of the open PR's line (critterstack#64: the card said the PR three times). Only what the line does
+ * not already say: `your merge`, `merges on green`, a gate standing in for CI, a resolution not tested. CI, conflicts, a draft, a red base,
+ * a review and being behind are the line's own parts.
+ */
+export function movePart(pr: PullRequest, merge?: string | null, gates?: LocalGate[] | null): PrPart | null {
+  const action = prAction([pr], merge, gates)
+  if (!action) return null
+  if (/^(CI |Conflicts|Draft|Held|Behind|Changes requested)/.test(action.move)) return null
+  return { text: action.move === 'Needs your merge' ? 'your merge' : action.move.charAt(0).toLowerCase() + action.move.slice(1), tone: action.tone }
+}
+
 /** The whole line as text, for a tooltip or a test. */
 export function prLineText(pr: PullRequest, now: Date = new Date(), ciOff: CiOff | null = null): string {
   return `⇄ #${pr.number}  ${prLine(pr, now, ciOff)
@@ -115,7 +127,8 @@ function stateOf(pr: PullRequest, now: Date): PrPart {
   return { text: 'open', tone: null }
 }
 
-function ciPart(pr: PullRequest): PrPart | null {
+/** `brief` (the plan's Table, critterstack#64): the failing checks by name only, `CI ✕ 1 failed (CISqlite)`; the tests stay in the title. */
+function ciPart(pr: PullRequest, brief = false): PrPart | null {
   if (!pr.checks && !pr.checkCounts) return null
 
   const failing = pr.checks === 'failure' || pr.checks === 'error' || (pr.checkCounts?.failed ?? 0) > 0
@@ -125,7 +138,7 @@ function ciPart(pr: PullRequest): PrPart | null {
 
   // The failing check's name is what tells a person where to look: "CI ✕ 1 failed (test)".
   // The failing test, when the check names it: "test" alone sends a person into a 2,000-line log.
-  const tests = pr.failingTests?.length ? `: ${names(pr.failingTests)}` : ''
+  const tests = !brief && pr.failingTests?.length ? `: ${names(pr.failingTests)}` : ''
   // A check that did not end in a plain failure says how it ended (critterstack#38): "long-suite cancelled" is a job cut off
   // at its time cap, which a person reads apart from a test failure.
   const checks = failedCheckLabels(pr)
@@ -138,7 +151,7 @@ function ciPart(pr: PullRequest): PrPart | null {
     tone: failing ? 'failed' : running ? 'running' : 'passed',
     title: checks.length
       ? `failing: ${failedCheckTitles(pr).join(', ')}${pr.failingTests?.length ? `\ntests: ${pr.failingTests.join(', ')}` : ''}`
-      : undefined,
+      : pr.failingTests?.length ? `tests: ${pr.failingTests.join(', ')}` : undefined,
   }
 }
 

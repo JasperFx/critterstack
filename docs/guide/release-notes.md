@@ -34,6 +34,10 @@ the needs panel, ⚑, the Ready page and the event stream all agree. An issue wa
 your steps once, under Needs a human, gives open PRs a **Merging** group of their own, leads a PR closing several issues with the
 PR's own title, and says "unblocks N steps" everywhere. A merge is never ordered after its own PR.
 
+**A PR is said once on a card** (critterstack#64). A card's PR line carries the PR's number, state, CI, mergeability and whose move it
+is, with the merge order beneath it only when there is one; the plan's Table names a failing check in one line, with the rest in its
+tip. A card whose GitHub title is its own title says it once, and the Ready page's plan chips read `14 ready · 16/33 done`.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

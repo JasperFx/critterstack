@@ -83,7 +83,11 @@ export function shownDetail(node: {
   note?: string | null
   detail?: string | null
   observedTitle?: string | null
+  title?: string | null
 }): string {
-  const said = node.note ?? node.detail ?? node.observedTitle ?? ''
+  // The GitHub title stands on the detail line only where it says something the card's title does not (critterstack#64): when it IS
+  // the title (or stands in for a missing one, lib/nodeTitle.ts), the card says it once.
+  const observed = node.observedTitle && node.title && node.observedTitle.trim() !== node.title.trim() ? node.observedTitle : null
+  const said = node.note ?? node.detail ?? observed ?? ''
   return isFailingInProgress(node) ? `agent still on it — ${said}` : said
 }

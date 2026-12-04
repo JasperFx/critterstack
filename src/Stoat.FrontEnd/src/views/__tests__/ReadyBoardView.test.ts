@@ -107,11 +107,11 @@ describe('ReadyBoardView', () => {
     expect(requests).toContain('/api/agents')
   })
 
-  it('shows each plan in the legend with how much of it is ready, linking to it', async () => {
+  it('shows each plan in the legend with how much of it is ready and done, linking to it', async () => {
     const page = await render()
 
     const chips = page.findAll('.bm-legend-chip')
-    expect(chips.map((c) => c.text())).toEqual(['JasperFx core 1/2', 'Release train 2/5'])
+    expect(chips.map((c) => c.text())).toEqual(['JasperFx core 1 ready · 0/2 done', 'Release train 2 ready · 1/5 done'])
     expect(chips[1].attributes('style')).toContain('--plan-color: #0ea5e9')
     expect(linkTarget(chips[0])).toEqual({ name: 'plan', params: { slug: 'jasperfx' } })
   })

@@ -4,7 +4,7 @@ import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { shownTitle, titleTooltip } from '@/lib/nodeTitle'
-import { buildReadyBoard, leverageLabel, mergingCloses, mergingTitle, mergingWords, type BoardRow } from '@/lib/readyBoard'
+import { buildReadyBoard, chipWords, leverageLabel, mergingCloses, mergingTitle, mergingWords, type BoardRow } from '@/lib/readyBoard'
 import { buildNeedsHuman, type NeedsHumanReason, type RosterSession } from '@/lib/needsHuman'
 import { externalLink } from '@/lib/nodeLinks'
 import RepoIcon from '@/components/RepoIcon.vue'
@@ -104,10 +104,10 @@ function who(row: BoardRow): string | null {
           :to="{ name: 'plan', params: { slug: p.slug } }"
           class="bm-legend-chip"
           :style="{ '--plan-color': p.color }"
-          :title="`${p.ready} ready of ${p.total}`"
+          :title="`${p.ready} ready for an agent to take; ${p.done} of ${p.total} done`"
         >
           <span class="bm-swatch" />{{ p.title }}
-          <span class="bm-legend-count">{{ p.ready }}/{{ p.total }}</span>
+          <span class="bm-legend-count" data-testid="chip-count">{{ chipWords(p) }}</span>
         </router-link>
         <router-link :to="{ name: 'plans' }" class="bm-legend-all">all plans</router-link>
       </div>

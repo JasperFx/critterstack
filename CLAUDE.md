@@ -848,7 +848,8 @@ need carries `NodeStatusView.MergeOrder` (`Rank` in its plan, `After`, `Words`):
 not `Landing.Done`, so a landing node or a not-done one), walking through a not-done node with none and stopping at a done one. The rank is the depth under open PRs
 (never graph depth: a merge with nothing open above it can go now), then `RepositoryOrder.For`, then `Holds`, then document order. `PlanNeeds` sorts the merge
 group by it before `MaxItems` and carries `Words` as `PlanNeedItem.After` (`after #790 (weasel-tfm): this depends on it`; another repository's PR is named
-`JasperFx/jasperfx#1157`). The SPA only renders it (`lib/mergeOrder.ts`): the panel's line, the card's detail lead (amber, no new row), the table's needs cell and
+`JasperFx/jasperfx#1157`). The SPA only renders it (`lib/mergeOrder.ts`): the panel's line, the card's line beneath its open PR's line (`PrLines`' `after`, amber, one more PR line in
+`cardHeight`; critterstack#64 made the card say a PR once, so the card has no PR action badge), the table's needs cell and
 the strip (`needsHuman.ts` sorts a plan's reviews by the rank). Refused answers: `a_dependents_merge_is_never_offered_ahead_of_its_upstreams_open_pr`,
 `a_merge_naming_no_open_upstream_carries_no_after_line`. The table keeps the board's reading order, which is upstream first by band and column.
 

@@ -908,7 +908,8 @@ describe('PlanView', () => {
         status = trainStatus({
           needs: { ...needs, actions: [{ kind: 'merge', title: 'Merge', count: 1, items: [{ label: '#3301: Bump Marten', node: 'bump-marten', after: words }] }] },
           nodes: trainStatus().nodes.map((n) => (n.id === 'bump-marten'
-            ? { ...n, needs: ['merge'], stance: 'you', mergeOrder: { rank: 0, after: [{ node: 'fix-codegen', pr: 790, url: 'https://github.com/o/r/pull/790' }], words } }
+            ? { ...n, needs: ['merge'], stance: 'you', mergeOrder: { rank: 0, after: [{ node: 'fix-codegen', pr: 790, url: 'https://github.com/o/r/pull/790' }], words },
+                prs: [{ number: 3301, url: 'https://github.com/o/r/pull/3301', state: 'open', checks: 'success', checkCounts: null, failingChecks: [], review: null, mergeable: 'mergeable', mergeState: null, headSha: null, mergedAt: null, base: 'main' }] }
             : n)),
         })
         return render(view ? { view } : undefined)
@@ -916,8 +917,11 @@ describe('PlanView', () => {
 
       const board = await withOrder()
       expect(board.get('.bm-plan-needs [data-test="need-after"]').text()).toBe(words)
-      expect(card(board, 'Title of bump-marten').get('.bm-node-detail').text()).toContain(words)
-      expect(card(board, 'Title of docs').get('.bm-node-detail').text()).not.toContain('after #')
+      // Beneath the PR it is about, and only there (critterstack#64): the card names #3301 once.
+      expect(card(board, 'Title of bump-marten').get('[data-test="pr-after"]').text()).toBe(words)
+      expect(card(board, 'Title of bump-marten').get('.bm-node-detail').text()).not.toContain('after #')
+      expect(card(board, 'Title of bump-marten').findAll('[data-test="pr-line"]')).toHaveLength(1)
+      expect(card(board, 'Title of docs').find('[data-test="pr-after"]').exists()).toBe(false)
 
       const table = await withOrder('table')
       expect(table.get('tr[data-node-id="bump-marten"] [data-test="row-merge-after"]').text()).toBe(words)

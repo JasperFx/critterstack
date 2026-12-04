@@ -131,7 +131,7 @@ function rowClick(event: MouseEvent, id: string): void {
               <div v-if="mergeAfterLine(node(id))" class="bm-table-after" data-test="row-merge-after">{{ mergeAfterLine(node(id)) }}</div>
             </td>
             <td class="bm-col-pr" data-test="row-pr">
-              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" />
+              <PrLines v-if="node(id).prs?.length" :prs="node(id).prs!" :merge="node(id).merge" :gates="node(id).localGates" :ci-off="node(id).ciOff" brief />
               <span v-else-if="ciCell(node(id))" class="bm-table-ci" :class="`is-${ciCell(node(id))!.tone}`" data-test="row-ci" :title="ciCell(node(id))!.title">{{ ciCell(node(id))!.text }}</span>
             </td>
             <td class="bm-col-activity" data-test="row-activity" :title="activity(node(id)).title">{{ activity(node(id)).words }}</td>

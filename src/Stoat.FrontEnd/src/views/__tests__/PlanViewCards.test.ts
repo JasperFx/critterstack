@@ -172,11 +172,11 @@ describe('the plan board card', () => {
 
   it('a cards height never changes because its body moved', async () => {
     const heights = Object.fromEntries([...cards(await render())].map(([id, c]) => [id, c.attributes('style')!.match(/height: (\d+)px/)![1]]))
-    // cardHeight's arithmetic (CARD_H 118, a long title +17, a claim +17, a PR line +15, the PR's action +28), each as tall as the
+    // cardHeight's arithmetic (CARD_H 118, a long title +17, a claim +17, a PR line +15, the merge order beneath it +15), each as tall as the
     // tallest card in its row of its band: as PlanView placed them before the body moved.
     expect(heights).toEqual({
-      'pr-issue': '178', 'gate-run': '135', 'stalled': '135', 'landing': '161', 'broke-base': '118', 'stale-gate': '118',
-      'person-step': '135', 'waits': '178', 'held-ready': '118', 'gate-gone': '118', 'jasperfx/publish-core': '118',
+      'pr-issue': '165', 'gate-run': '135', 'stalled': '135', 'landing': '133', 'broke-base': '118', 'stale-gate': '118',
+      'person-step': '135', 'waits': '165', 'held-ready': '118', 'gate-gone': '118', 'jasperfx/publish-core': '118',
     })
   })
 
@@ -185,7 +185,9 @@ describe('the plan board card', () => {
     const prIssue = all.get('pr-issue')!
     expect(prIssue.find('.bm-node-status').text()).toBe('pr-open')
     expect(prIssue.find('[data-test="pr-line"]').text()).toContain('#3401')
-    expect(prIssue.find('.bm-node-detail').classes()).toContain('is-proof-warn')
+    // The PR once (critterstack#64): no action badge, the merge order beneath its line.
+    expect(prIssue.find('[data-test="pr-action"]').exists()).toBe(false)
+    expect(prIssue.find('[data-test="pr-after"]').text()).toBe('after #3399 (pr-first): this depends on it')
 
     const gate = all.get('gate-run')!
     expect(gate.find('[data-testid="gate-live"]').exists()).toBe(true)

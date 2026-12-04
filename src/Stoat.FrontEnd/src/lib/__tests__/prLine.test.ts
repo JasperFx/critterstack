@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequest } from '@/stores/plans-store'
-import { prAction, prLine, prLineText } from '../prLine'
+import { movePart, prAction, prLine, prLineText } from '../prLine'
 
 function pr(overrides: Partial<PullRequest> = {}): PullRequest {
   return {
@@ -129,5 +129,23 @@ describe('a conflict resolution with CI off', () => {
 
   it('reads a green PR the same as ever with CI on, resolution or not', () => {
     expect(prLineText(pr({ resolvedAt: '1a2b3c4d5e6f70', resolvedUntested: false }))).toBe('⇄ #587  open · CI ✓ 6/6')
+  })
+})
+
+describe('the PR said once (critterstack#64)', () => {
+  it('names only the failing checks in the Table, with the tests in the part’s tip', () => {
+    const red = pr({ checks: 'failure', failingChecks: ['CISqlite'], failingTests: ['SqliteTests.SqliteMessageStore_with_IdAndDestination_Identity'],
+      checkCounts: { running: 0, passed: 5, failed: 1, total: 6 } })
+    const ci = prLine(red, new Date(), null, true)[1]!
+    expect(ci.text).toBe('CI ✕ 1 failed (CISqlite)')
+    expect(ci.title).toContain('SqliteTests.SqliteMessageStore_with_IdAndDestination_Identity')
+  })
+
+  it('adds whose move it is only where the line does not already say it', () => {
+    expect(movePart(pr(), 'manual-review')).toEqual({ text: 'your merge', tone: null })
+    expect(movePart(pr(), 'merge-on-green')).toEqual({ text: 'merges on green', tone: 'muted' })
+    expect(movePart(pr({ checks: 'failure' }), 'manual-review')).toBeNull()
+    expect(movePart(pr({ mergeable: 'conflicting' }), 'manual-review')).toBeNull()
+    expect(movePart(pr({ state: 'merged' }), 'manual-review')).toBeNull()
   })
 })

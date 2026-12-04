@@ -10,7 +10,7 @@ import YamlView from '@/components/YamlView.vue'
 import PlanAgents from '@/components/PlanAgents.vue'
 import NodeCardBody from '@/components/NodeCardBody.vue'
 import { historyWhen, liveProgress as cardLiveProgress } from '@/lib/cardProgress'
-import { prAction } from '@/lib/prLine'
+import { mergeAfterLine } from '@/lib/mergeOrder'
 import { postNote } from '@/lib/planNotes'
 import { answerQuestion, clearLead, leadLabel, questionPrompt } from '@/lib/planQuestions'
 import { reviewLabel } from '@/lib/reviews'
@@ -171,8 +171,7 @@ const PR_LINE = 15
 // A progress tied to the node (critterstack#51): a 13px row plus the column's 4px gap.
 const WORK_LINE = 17
 
-// The open PR's action (PrActionLink): a 24px row plus the column's 4px gap.
-const PR_ACTION = 28
+// The merge order beneath the open PR's line (PrLines' `after`, critterstack#64): one more PR line's height.
 
 // A title wraps to a second line rather than cutting off: one 17px line more. Still arithmetic, never measured: a title
 // longer than a line holds at 13px semibold in the card's 215px of text (about 30 characters) is given its second line.
@@ -185,7 +184,8 @@ function cardHeight(node: NodeStatus): number {
   return CARD_H + (shownTitle(node).length > TITLE_CHARS ? TITLE_LINE : 0) + (titleIsObserved(node) ? ID_LINE : 0)
     + (node.claimedBy ? CLAIM_LINE : 0)
     + (workOf(node) ? WORK_LINE : 0)
-    + Math.min(node.prs?.length ?? 0, 3) * PR_LINE + (prAction(node.prs) ? PR_ACTION : 0)
+    + Math.min(node.prs?.length ?? 0, 3) * PR_LINE
+    + (mergeAfterLine(node) && node.prs?.some((x) => x.state === 'open' || x.state === 'draft') ? PR_LINE : 0)
 }
 
 /**

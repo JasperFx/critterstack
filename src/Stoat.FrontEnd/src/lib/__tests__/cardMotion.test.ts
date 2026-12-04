@@ -143,3 +143,12 @@ describe('a done card still landing its PR', () => {
     expect(landingTitle({ landing: null })).toBeUndefined()
   })
 })
+
+describe('the card says its title once (critterstack#64)', () => {
+  const base = { claimedBy: null, status: 'open', note: null, detail: null }
+  it('leaves the GitHub title off the detail line when it is the card’s title', () => {
+    expect(shownDetail({ ...base, title: 'Read the cold part of an event stream', observedTitle: 'Read the cold part of an event stream' })).toBe('')
+    expect(shownDetail({ ...base, title: '', observedTitle: 'Stands in for a missing title' })).toBe('')
+    expect(shownDetail({ ...base, title: 'Cold events', observedTitle: 'Read the cold part of an event stream' })).toBe('Read the cold part of an event stream')
+  })
+})
