@@ -53,6 +53,10 @@ Two settings bound two different things.
 | `Monitor:RetentionRuns` (default 5) | How many runs the board lists, **per job** (a repository plus a suite), so a busy repository cannot push a quiet one's runs out. |
 | `Monitor:RetentionDays` (default 14) | How long an archive is kept. The only setting that ever deletes a file. |
 
+A finished run quiet for `Monitor:SettleSeconds` (default 30, as `bobcat ui`) **settles**: critterstack keeps only its counts
+and each spec's verdict in memory, and reads the rest back from its archive when you open it, export it or ask an MCP tool for
+its failures. Nothing you see changes; set it to 0 to keep every run's detail in memory.
+
 A run that falls off the list is *ejected*: its archive moves to `ejected/` and is not deleted. A **live run is never
 ejected automatically**, since its publisher's next event would bring it back. An **orphaned run**, whose publisher went
 silent for `Monitor:OrphanSeconds` (default 30), can be.

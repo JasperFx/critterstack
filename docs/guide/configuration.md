@@ -109,6 +109,7 @@ The run console is Bobcat's own (`Bobcat.Ui`), so it reads the same `Monitor:` /
 | `Monitor:RetentionDays` | `BOBCAT_MONITOR_RETENTION_DAYS` | `14` | Ages out run archives that have not changed for this many days. **The only setting that ever deletes an archive file.** `0` turns aging off. |
 | `Monitor:RetentionRuns` | `BOBCAT_MONITOR_RETENTION_RUNS` | `5` | How many runs the board lists **per job** (a repository plus a suite), so a busy repository cannot push a quiet one's runs out. Older runs are *ejected*: their archive moves to `ejected/` and is not deleted. |
 | `Monitor:OrphanSeconds` | `BOBCAT_MONITOR_ORPHAN_SECONDS` | `30` | How long a live run may go silent before the board calls it orphaned. `0` turns live detection off. |
+| `Monitor:SettleSeconds` | `BOBCAT_MONITOR_SETTLE_SECONDS` | `30` | How long a finished run stays quiet before only its counts and verdicts stay in memory and its detail is read back from its archive. `0` keeps every run's detail in memory. |
 | `CritterStack:EventModelStaleAfterDays` | | `7` | How far a producer's Event Model half may trail the newest half of its model before it is flagged stale. Flagged, never dropped. |
 
 ## The command-line tools

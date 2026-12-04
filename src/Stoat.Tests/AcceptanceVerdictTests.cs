@@ -140,15 +140,15 @@ public class AcceptanceVerdictTests : IDisposable
     }
 
     [Fact]
-    public void the_mcp_tools_never_list_an_acceptance_spec_as_failing_and_name_it_apart()
+    public async Task the_mcp_tools_never_list_an_acceptance_spec_as_failing_and_name_it_apart()
     {
-        var failing = parse(MonitorTools.FailingTests(_registry, runId.ToString()));
+        var failing = parse((await MonitorTools.FailingTests(_registry, runId.ToString())));
         failing.GetProperty("failing").GetArrayLength().ShouldBe(0);
         failing.GetProperty("acceptanceFailing").EnumerateArray()
             .Select(x => x.GetProperty("uid").GetString())
             .ShouldBe(["Cart/Applying a coupon", "Cart/Gift wrap"]);
 
-        var status = parse(MonitorTools.RunStatus(_registry, runId.ToString()));
+        var status = parse((await MonitorTools.RunStatus(_registry, runId.ToString())));
         var counts = status.GetProperty("run").GetProperty("counts");
         counts.GetProperty("failed").GetInt32().ShouldBe(0);
         counts.GetProperty("acceptanceFailing").GetInt32().ShouldBe(2);
@@ -158,7 +158,7 @@ public class AcceptanceVerdictTests : IDisposable
             .GetProperty("lifecycle").GetString().ShouldBe("Acceptance");
 
         // Nothing failed, so failing_spec says so rather than handing over an Acceptance spec as red.
-        parse(MonitorTools.FailingSpec(_registry, new Bobcat.Ui.EventModel.EventModelStore(_dataPath), runId.ToString()))
+        parse((await MonitorTools.FailingSpec(_registry, new Bobcat.Ui.EventModel.EventModelStore(_dataPath), runId.ToString())))
             .GetProperty("message").GetString().ShouldBe("nothing failed in this run");
     }
 }

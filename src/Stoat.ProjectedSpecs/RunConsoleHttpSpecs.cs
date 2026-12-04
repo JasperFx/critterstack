@@ -39,6 +39,15 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     [Fact]
+    public void The_composed_console_settles_a_finished_run_after_thirty_quiet_seconds_as_bobcat_ui_does()
+    {
+        // critterstack#60: every finished-run reader reads Outcomes or ReadDetailAsync, so settling is on (Monitor:SettleSeconds).
+        var registry = Host.Services.GetRequiredService<MonitorRunRegistry>();
+        registry.SettlingEnabled.ShouldBeTrue();
+        registry.SettleAfter.ShouldBe(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public async Task A_publishers_batch_lands_in_the_composed_registry_and_its_theory_rows_fold_under_their_method()
     {
         var runId = Guid.NewGuid();

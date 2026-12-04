@@ -28,6 +28,10 @@ never green, on the run board and wherever critterstack lists a run.
 failed, passed on retry or indeterminate proves nothing: under the gate's own tag, a step's tag or a unit's, the gate or the step
 stays not done and says "no tests ran", ready to run again. A red exit code still fails it.
 
+**Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
+only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
+tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.
+
 **A node's runs beside its agent's activity** (critterstack#16). The node view lists every Bobcat run tagged for the node, one
 of its gate steps or a step its holder declared, with a live bar and a link to the run, beside the claim's lease, steps and
 reports; the plan's Activity carries the claim's steps and each run's start and finish, with the live count while it runs

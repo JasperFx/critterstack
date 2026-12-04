@@ -71,9 +71,9 @@ public class MonitorToolsTests : IDisposable
     }
 
     [Fact]
-    public void run_status_defaults_to_the_most_recent_run_and_shows_live_steps()
+    public async Task run_status_defaults_to_the_most_recent_run_and_shows_live_steps()
     {
-        var status = parse(MonitorTools.RunStatus(_registry));
+        var status = parse((await MonitorTools.RunStatus(_registry)));
 
         status.GetProperty("run").GetProperty("suite").GetString().ShouldBe("Newer");
 
@@ -88,9 +88,9 @@ public class MonitorToolsTests : IDisposable
     }
 
     [Fact]
-    public void failing_tests_surfaces_errors_and_failed_steps()
+    public async Task failing_tests_surfaces_errors_and_failed_steps()
     {
-        var failing = parse(MonitorTools.FailingTests(_registry, runningRun.ToString()))
+        var failing = parse((await MonitorTools.FailingTests(_registry, runningRun.ToString())))
             .GetProperty("failing").EnumerateArray().ToArray();
 
         var bad = failing.ShouldHaveSingleItem();
@@ -113,9 +113,9 @@ public class MonitorToolsTests : IDisposable
     }
 
     [Fact]
-    public void export_run_renders_ctrf_for_the_requested_run()
+    public async Task export_run_renders_ctrf_for_the_requested_run()
     {
-        var ctrf = parse(MonitorTools.ExportRun(_registry, finishedRun.ToString()));
+        var ctrf = parse((await MonitorTools.ExportRun(_registry, finishedRun.ToString())));
         ctrf.GetProperty("reportFormat").GetString().ShouldBe("CTRF");
         ctrf.GetProperty("results").GetProperty("summary").GetProperty("tests").GetInt32().ShouldBe(2);
     }
@@ -167,11 +167,11 @@ public class MonitorToolsTests : IDisposable
     }
 
     [Fact]
-    public void bad_run_ids_come_back_as_error_payloads_not_exceptions()
+    public async Task bad_run_ids_come_back_as_error_payloads_not_exceptions()
     {
-        parse(MonitorTools.RunStatus(_registry, "not-a-guid")).GetProperty("error").GetString()
+        parse((await MonitorTools.RunStatus(_registry, "not-a-guid"))).GetProperty("error").GetString()
             .ShouldContain("not a run id");
-        parse(MonitorTools.ExportRun(_registry, format: "yaml")).GetProperty("error").GetString()
+        parse((await MonitorTools.ExportRun(_registry, format: "yaml"))).GetProperty("error").GetString()
             .ShouldContain("unknown format");
     }
 }

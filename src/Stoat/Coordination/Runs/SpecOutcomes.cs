@@ -61,13 +61,26 @@ public static class SpecOutcomes
     /// scenarios the console saw (a supervisor's <c>run_finished</c> carries no count, while its workers' scenarios do).
     /// Null when neither says anything, so an older run does not read as "0 acceptance failing".
     /// </summary>
+    /// <remarks>Read from <see cref="RunProjection.Outcomes"/>, which a settled run keeps (critterstack#60).</remarks>
     public static int? AcceptanceFailingCount(RunProjection run)
-        => run.AcceptanceFailing ?? AcceptanceFailingCount(run, run.Scenarios);
+        => run.AcceptanceFailing ?? (run.Outcomes.Counts.AcceptanceFailing is var seen and > 0 ? seen : null);
 
-    /// <summary><see cref="AcceptanceFailingCount(RunProjection)"/> over scenarios the caller has already read, since each read
-    /// of <see cref="RunProjection.Scenarios"/> rebuilds Bobcat.Ui's forwarded-test mirror (JasperFx/bobcat#885).</summary>
-    public static int? AcceptanceFailingCount(RunProjection run, IEnumerable<ScenarioProjection> scenarios)
-        => run.AcceptanceFailing ?? (scenarios.Count(s => IsAcceptanceFailing(s.Outcome)) is var seen and > 0 ? seen : null);
+    /// <summary>
+    /// A run's specification verdicts, grouped as <see cref="Group"/> groups scenarios: a row under its <c>ParentSpecId</c>, any
+    /// other under its own uid, in uid order. Read from <see cref="RunProjection.Outcomes"/>, so a settled run reads exactly as a
+    /// live one (critterstack#60). Forwarded tests have no row there: they are not specifications.
+    /// </summary>
+    public static IReadOnlyList<OutcomeGroup> GroupOutcomes(IEnumerable<ScenarioOutcome> specifications)
+        => specifications
+            .GroupBy(s => s.ParentSpecId ?? s.Uid, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g =>
+            {
+                var rows = g.Where(s => s.ParentSpecId is not null).OrderBy(s => s.Uid, StringComparer.Ordinal).ToList();
+                var self = g.Where(s => s.ParentSpecId is null).Select(s => (ScenarioOutcome?)s).FirstOrDefault();
+                return new OutcomeGroup(g.Key, self, rows);
+            })
+            .ToList();
 
     /// <summary>
     /// A run's scenarios grouped by the specification they belong to: a row under its
@@ -85,6 +98,15 @@ public static class SpecOutcomes
                 return new SpecGroup(g.Key, self, rows);
             })
             .ToList();
+}
+
+/// <summary>One specification's verdicts in a run, from <see cref="RunProjection.Outcomes"/>: <see cref="SpecGroup"/>'s shape over the
+/// compact rows a settled run keeps.</summary>
+public sealed record OutcomeGroup(string Identity, ScenarioOutcome? Self, IReadOnlyList<ScenarioOutcome> Rows)
+{
+    public bool HasRows => Rows.Count > 0;
+
+    public string? Outcome => HasRows ? SpecOutcomes.Fold(Rows.Select(r => r.Outcome)) : Self?.Outcome;
 }
 
 /// <summary>

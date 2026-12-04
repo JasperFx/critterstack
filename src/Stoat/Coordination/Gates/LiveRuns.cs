@@ -22,12 +22,14 @@ public record LiveRunProgress(Guid RunId, int Done, int? Total, int InFlight, in
 {
     /// <summary>The run console's in-flight run as the gate reads it: the supervisor's heartbeat first,
     /// the scenarios the console has folded second, so an in-process run with no supervisor still counts.</summary>
+    /// <remarks>Counts come from <see cref="RunProjection.Outcomes"/> (critterstack#60). A stall is checked against the scenarios
+    /// only while the run holds its detail, which a run in flight always does: a settled run has finished, and none is in flight.</remarks>
     public static LiveRunProgress From(RunProjection run)
     {
-        var scenarios = run.Scenarios;
+        var counts = run.Outcomes.Counts;
         var progress = run.Progress;
-        var settled = scenarios.Where(s => s.Outcome is not null).ToList();
-        var done = progress?.Completed ?? settled.Count;
+        var finished = run.HasDetail ? run.Scenarios.Where(s => s.Outcome is not null).Select(s => s.Uid).ToHashSet(StringComparer.Ordinal) : null;
+        var done = progress?.Completed ?? counts.Finished;
         // A total the run has already passed was the wrong one (a whole project's count under a filter): unknown, as the run
         // console reads it since bobcat#893, never "16 of 6"
         var total = progress?.Total ?? run.TotalScenarios;
@@ -37,11 +39,11 @@ public record LiveRunProgress(Guid RunId, int Done, int? Total, int InFlight, in
             done,
             total is { } known && done > known ? null : total,
             progress?.InFlight ?? 0,
-            run.Stalls.Count(stall => scenarios.FirstOrDefault(s => s.Uid == stall.Uid)?.Outcome is null),
+            finished is null ? 0 : run.Stalls.Count(stall => !finished.Contains(stall.Uid)),
             progress?.LongestRunningDisplayName,
-            Passed: progress?.Passed ?? (progress is null ? settled.Count(s => SpecOutcomes.IsGreen(s.Outcome)) : null),
-            Failed: progress?.Failed ?? (progress is null ? settled.Count(s => SpecOutcomes.IsFailure(s.Outcome)) : null),
-            Retried: progress?.Retried ?? (progress is null ? scenarios.Count(s => s.Attempt > 1) : null),
+            Passed: progress?.Passed ?? (progress is null ? counts.CleanPass + counts.PassOnRetry : null),
+            Failed: progress?.Failed ?? (progress is null ? counts.Failed + counts.Aborted : null),
+            Retried: progress?.Retried ?? (progress is null ? counts.Retried : null),
             WorkersBusy: progress?.WorkersBusy,
             ElapsedMs: progress?.ElapsedMs);
     }

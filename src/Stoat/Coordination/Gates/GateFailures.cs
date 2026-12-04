@@ -81,18 +81,21 @@ public static class GateFailures
 
     /// <summary>
     /// A run's failing tests as the card names them, from the run console's memory: one entry per specification (a
-    /// data-driven spec's rows under its method's identity, as <c>failing_tests</c> lists them), in identity order.
+    /// data-driven spec's rows under its method's identity, as <c>failing_tests</c> lists them), in identity order. Read from
+    /// <see cref="RunProjection.Outcomes"/>' failures, which a settled run keeps (critterstack#60): each carries the scenario's
+    /// message, else its first failing step's, as this read before.
     /// </summary>
     public static IReadOnlyList<FailingTestView> From(RunProjection run)
-        => SpecOutcomes.Group(run.Scenarios)
-            .Where(g => g.HasRows ? g.Rows.Any(r => SpecOutcomes.IsFailure(r.Outcome)) : SpecOutcomes.IsFailure(g.Self?.Outcome))
+        => run.Outcomes.Failures
+            .GroupBy(f => f.ParentSpecId ?? f.Uid, StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g =>
             {
-                var scenario = g.HasRows ? g.Rows.First(r => SpecOutcomes.IsFailure(r.Outcome)) : g.Self!;
+                var rows = g.Where(f => f.ParentSpecId is not null).OrderBy(f => f.Uid, StringComparer.Ordinal).ToList();
+                var failure = rows.Count > 0 ? rows[0] : g.First();
                 // A test only the supervisor forwarded carries the worker's test id as its uid; its name is the display name.
-                var name = !g.HasRows && scenario.State is not null && scenario.Scenario is { Length: > 0 } display ? display : g.Identity;
-                return new FailingTestView(name, FirstLine(scenario.ErrorMessage ?? scenario.Steps.FirstOrDefault(x => x.ErrorMessage is { Length: > 0 })?.ErrorMessage),
-                    run.RunId, g.Identity);
+                var name = rows.Count == 0 && failure.State is not null && failure.Name is { Length: > 0 } display ? display : g.Key;
+                return new FailingTestView(name, FirstLine(failure.Message), run.RunId, g.Key);
             })
             .ToList();
 

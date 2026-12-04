@@ -180,11 +180,11 @@ public class TheoryRowTests : IDisposable
     }
 
     [Fact]
-    public void failing_tests_lists_a_theory_once_under_its_method_with_its_failing_rows_nested()
+    public async Task failing_tests_lists_a_theory_once_under_its_method_with_its_failing_rows_nested()
     {
         var runId = recordTheoryRun();
 
-        var failing = parse(MonitorTools.FailingTests(_registry, runId.ToString())).GetProperty("failing");
+        var failing = parse((await MonitorTools.FailingTests(_registry, runId.ToString()))).GetProperty("failing");
 
         var entry = failing.EnumerateArray().ShouldHaveSingleItem();
         entry.GetProperty("uid").GetString().ShouldBe(Parent);
@@ -197,7 +197,7 @@ public class TheoryRowTests : IDisposable
     }
 
     [Fact]
-    public void failing_spec_takes_the_methods_identity_and_hands_back_its_rows()
+    public async Task failing_spec_takes_the_methods_identity_and_hands_back_its_rows()
     {
         var runId = recordTheoryRun();
         _store.TryStore(model).ShouldBeNull();
@@ -205,8 +205,8 @@ public class TheoryRowTests : IDisposable
         // Named, and as the default "first failing".
         foreach (var json in new[]
                  {
-                     MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Parent),
-                     MonitorTools.FailingSpec(_registry, _store, runId.ToString())
+                     (await MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Parent)),
+                     (await MonitorTools.FailingSpec(_registry, _store, runId.ToString()))
                  })
         {
             var spec = parse(json);
@@ -218,7 +218,7 @@ public class TheoryRowTests : IDisposable
         }
 
         // A row's own detail names its method, and the slices are the method's.
-        var silver = parse(MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Silver));
+        var silver = parse((await MonitorTools.FailingSpec(_registry, _store, runId.ToString(), Silver)));
         silver.GetProperty("parentSpecId").GetString().ShouldBe(Parent);
         silver.GetProperty("slices")[0].GetProperty("slice").GetString().ShouldBe("ApplyDiscount");
     }
@@ -252,11 +252,11 @@ public class TheoryRowTests : IDisposable
     }
 
     [Fact]
-    public void run_status_names_each_rows_method_and_lists_the_folded_methods()
+    public async Task run_status_names_each_rows_method_and_lists_the_folded_methods()
     {
         var runId = recordTheoryRun(silverOutcome: "CleanPass");
 
-        var status = parse(MonitorTools.RunStatus(_registry, runId.ToString()));
+        var status = parse((await MonitorTools.RunStatus(_registry, runId.ToString())));
 
         status.GetProperty("scenarios").EnumerateArray().Single(x => x.GetProperty("uid").GetString() == Gold)
             .GetProperty("parentSpecId").GetString().ShouldBe(Parent);

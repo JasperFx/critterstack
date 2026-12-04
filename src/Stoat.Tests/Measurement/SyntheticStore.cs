@@ -385,7 +385,7 @@ public sealed class SyntheticStore
             }
         }
 
-        var (onBoard, scenarios) = registry.ReadAll(all => (all.Count(), all.Sum(r => (long)r.Scenarios.Count)));
+        var (onBoard, scenarios) = registry.ReadAll(all => (all.Count(), all.Sum(r => (long)r.ScenarioCount)));
         return (written, onBoard, scenarios);
     }
 }

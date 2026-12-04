@@ -52,14 +52,16 @@ public class MonitorTools
         "stalled (in flight past their threshold), and the supervisor's latest progress " +
         "heartbeat with the longest-running test and peak worker RSS — all empty or null for " +
         "an in-process run. Omit runId for the most recent run.")]
-    public static string RunStatus(
+    public static async Task<string> RunStatus(
         MonitorRunRegistry registry,
-        [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null)
+        [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null,
+        CancellationToken cancellationToken = default)
     {
         var resolved = resolve(registry, runId, out var problem);
         if (resolved == null) return problem!;
 
-        return registry.Read(resolved.Value, run => toJson(new
+        // The whole detail, live or settled (critterstack#60): a settled run's scenarios are read back from its archive.
+        return await detail(registry, resolved.Value, run => toJson(new
         {
             run = summarize(run),
             scenarios = run.Scenarios
@@ -146,7 +148,7 @@ public class MonitorTools
                     at = p.At
                 }
                 : null
-        })) ?? error($"run {resolved} disappeared while reading");
+        }), cancellationToken);
     }
 
     [McpServerTool(Name = "failing_tests")]
@@ -157,14 +159,16 @@ public class MonitorTools
         "failing_spec. Acceptance specs not yet passing are listed apart in 'acceptanceFailing': " +
         "they do not fail the run. Omit runId for the most recent run. An empty 'failing' list " +
         "means nothing has failed (so far — check run_status for whether the run is still going).")]
-    public static string FailingTests(
+    public static async Task<string> FailingTests(
         MonitorRunRegistry registry,
-        [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null)
+        [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null,
+        CancellationToken cancellationToken = default)
     {
         var resolved = resolve(registry, runId, out var problem);
         if (resolved == null) return problem!;
 
-        return registry.Read(resolved.Value, run =>
+        // Every failing step and cell, live or settled (critterstack#60): a settled run's detail is read back from its archive.
+        return await detail(registry, resolved.Value, run =>
         {
             var groups = SpecOutcomes.Group(run.Scenarios);
             return toJson(new
@@ -203,7 +207,7 @@ public class MonitorTools
                         : new { uid = g.Identity, errorMessage = g.Self!.ErrorMessage })
                     .ToArray()
             });
-        }) ?? error($"run {resolved} disappeared while reading");
+        }, cancellationToken);
     }
 
     private static object failingEntry(ScenarioProjection s) => new
@@ -250,45 +254,58 @@ public class MonitorTools
             filter = parsed;
         }
 
-        static bool flaky(ScenarioProjection s) => s.Outcome == SpecOutcomes.PassOnRetry || s.RetryReasons.Count > 0;
-
         // A theory's flaky rows are one entry under the method's identity, so the ledger
         // keeps the history the method had before its rows became specifications, rather than
-        // starting a new line per row.
+        // starting a new line per row. Read from Outcomes.Retried (every scenario that passed on retry or carries a retry
+        // reason), which a settled run keeps (critterstack#60); a row group's outcome is its rows' folded verdict.
         return registry.ReadAll(runs => toJson(runs
             .Where(r => filter == null || r.RunId == filter)
-            .SelectMany(r => SpecOutcomes.Group(r.Scenarios)
-                .Where(g => g.HasRows ? g.Rows.Any(flaky) : flaky(g.Self!))
-                .Select(g => g.HasRows
-                    ? (object)new
+            .SelectMany(r =>
+            {
+                var outcomes = r.Outcomes;
+                var verdicts = SpecOutcomes.GroupOutcomes(outcomes.Specifications).ToDictionary(g => g.Identity, StringComparer.Ordinal);
+                return outcomes.Retried
+                    .GroupBy(x => x.ParentSpecId ?? x.Uid, StringComparer.Ordinal)
+                    .OrderBy(g => g.Key, StringComparer.Ordinal)
+                    .Select(g =>
                     {
-                        runId = r.RunId,
-                        suite = r.Suite,
-                        repository = r.Repository,
-                        branch = r.Branch,
-                        uid = g.Identity,
-                        outcome = g.Outcome ?? "running",
-                        attempts = g.Rows.Where(flaky).Max(s => s.Attempts ?? s.Attempt),
-                        retryReasons = g.Rows.Where(flaky).SelectMany(s => s.RetryReasons).ToList(),
-                        rows = g.Rows.Where(flaky).Select(s => new
+                        var rows = g.Where(x => x.ParentSpecId is not null).OrderBy(x => x.Uid, StringComparer.Ordinal).ToList();
+                        if (rows.Count > 0)
                         {
-                            uid = s.Uid,
-                            outcome = s.Outcome ?? "running",
-                            attempts = s.Attempts ?? s.Attempt,
-                            retryReasons = s.RetryReasons
-                        }).ToArray()
-                    }
-                    : new
-                    {
-                        runId = r.RunId,
-                        suite = r.Suite,
-                        repository = r.Repository,
-                        branch = r.Branch,
-                        uid = g.Self!.Uid,
-                        outcome = g.Self.Outcome ?? "running",
-                        attempts = g.Self.Attempts ?? g.Self.Attempt,
-                        retryReasons = g.Self.RetryReasons
-                    }))
+                            return (object)new
+                            {
+                                runId = r.RunId,
+                                suite = r.Suite,
+                                repository = r.Repository,
+                                branch = r.Branch,
+                                uid = g.Key,
+                                outcome = verdicts.GetValueOrDefault(g.Key)?.Outcome ?? "running",
+                                attempts = rows.Max(x => x.Attempts),
+                                retryReasons = rows.SelectMany(x => x.Reasons).ToList(),
+                                rows = rows.Select(x => new
+                                {
+                                    uid = x.Uid,
+                                    outcome = x.Outcome ?? "running",
+                                    attempts = x.Attempts,
+                                    retryReasons = x.Reasons
+                                }).ToArray()
+                            };
+                        }
+
+                        var self = g.First();
+                        return new
+                        {
+                            runId = r.RunId,
+                            suite = r.Suite,
+                            repository = r.Repository,
+                            branch = r.Branch,
+                            uid = self.Uid,
+                            outcome = self.Outcome ?? "running",
+                            attempts = self.Attempts,
+                            retryReasons = self.Reasons
+                        };
+                    });
+            })
             .ToArray()));
     }
 
@@ -371,18 +388,20 @@ public class MonitorTools
     [Description(
         "Export a run's results: 'ctrf' (rich JSON — retries, flakiness, steps) or 'junit' " +
         "(lossy XML for CI ingestion). Omit runId for the most recent run.")]
-    public static string ExportRun(
+    public static async Task<string> ExportRun(
         MonitorRunRegistry registry,
         [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null,
-        [Description("'ctrf' (default) or 'junit'.")] string format = "ctrf")
+        [Description("'ctrf' (default) or 'junit'.")] string format = "ctrf",
+        CancellationToken cancellationToken = default)
     {
         var resolved = resolve(registry, runId, out var problem);
         if (resolved == null) return problem!;
 
+        // The whole detail, live or settled (critterstack#60).
         var rendered = format.ToLowerInvariant() switch
         {
-            "ctrf" => registry.Read(resolved.Value, CtrfExport.Render),
-            "junit" => registry.Read(resolved.Value, JUnitExport.Render),
+            "ctrf" => await detail(registry, resolved.Value, CtrfExport.Render, cancellationToken),
+            "junit" => await detail(registry, resolved.Value, JUnitExport.Render, cancellationToken),
             _ => null
         };
 
@@ -454,8 +473,9 @@ public class MonitorTools
 
         // The latest completed verdict per spec identity, across every run this console knows.
         // A scenario still running is not evidence yet.
+        // From Outcomes, which a settled run keeps (critterstack#60): a row per specification its worker published.
         var evidence = registry.ReadAll(runs => runs
-            .SelectMany(r => r.Scenarios
+            .SelectMany(r => r.Outcomes.Specifications
                 .Where(s => s.Outcome != null)
                 .Select(s => new SpecEvidence(r.RunId, r.Suite, s.Uid, s.Outcome!, s.FinishedAt, s.ParentSpecId)))
             .GroupBy(e => e.Uid)
@@ -524,19 +544,21 @@ public class MonitorTools
         "and the Event Model slices the spec is bound to. A data-driven test's method identity " +
         "returns every row's outcome and the full detail of each row that did not pass. Omit uid " +
         "for the run's first failing scenario; omit runId for the most recent run.")]
-    public static string FailingSpec(
+    public static async Task<string> FailingSpec(
         MonitorRunRegistry registry,
         EventModelStore store,
         [Description("Run id from list_runs; omit for the most recent run.")] string? runId = null,
         [Description(
             "Spec identity {Feature}/{Scenario}; omit for the run's first failing scenario. " +
             "A uid naming a passing scenario still returns its detail.")]
-        string? uid = null)
+        string? uid = null,
+        CancellationToken cancellationToken = default)
     {
         var resolved = resolve(registry, runId, out var problem);
         if (resolved == null) return problem!;
 
-        return registry.Read(resolved.Value, run =>
+        // Every step, cell and prior attempt, live or settled (critterstack#60).
+        return await detail(registry, resolved.Value, run =>
         {
             var groups = SpecOutcomes.Group(run.Scenarios);
             ScenarioProjection? scenario;
@@ -575,7 +597,7 @@ public class MonitorTools
             }
 
             return toJson(scenarioDetail(run, store, scenario));
-        }) ?? error($"run {resolved} disappeared while reading");
+        }, cancellationToken);
     }
 
     private static object scenarioDetail(RunProjection run, EventModelStore store, ScenarioProjection scenario) => new
@@ -780,9 +802,21 @@ public class MonitorTools
             .ToArray() ?? [];
     }
 
+    /// <summary>
+    /// One run's full detail through <see cref="MonitorRunRegistry.ReadDetailAsync{T}"/> (critterstack#60): a live run under the
+    /// registry's lock, a settled one folded back from its archive. A run that left the board, or whose archive is gone or
+    /// unreadable, answers an error saying which; its summary still stands on <c>list_runs</c>.
+    /// </summary>
+    private static async Task<string> detail(MonitorRunRegistry registry, Guid runId, Func<RunProjection, string> reader, CancellationToken ct)
+    {
+        var read = await registry.ReadDetailAsync(runId, reader, ct);
+        return read.Succeeded ? read.Value! : error(read.Problem ?? $"run {runId} disappeared while reading");
+    }
+
+    /// <summary>A run's summary, from <see cref="RunProjection.Outcomes"/>' counts, which a settled run keeps (critterstack#60).</summary>
     private static object summarize(RunProjection run)
     {
-        var scenarios = run.Scenarios;
+        var counts = run.Outcomes.Counts;
         return new
         {
             runId = run.RunId,
@@ -800,13 +834,13 @@ public class MonitorTools
             totalScenarios = run.TotalScenarios,
             counts = new
             {
-                completed = scenarios.Count(s => s.Outcome != null),
-                passed = scenarios.Count(s => s.Outcome is "CleanPass" or "PassOnRetry"),
-                failed = scenarios.Count(s => s.Outcome is "Failed" or "Aborted"),
-                passedOnRetry = scenarios.Count(s => s.Outcome == "PassOnRetry"),
+                completed = counts.Finished,
+                passed = counts.CleanPass + counts.PassOnRetry,
+                failed = counts.Failed + counts.Aborted,
+                passedOnRetry = counts.PassOnRetry,
                 // bobcat#545: Acceptance specs not yet passing — neither passed nor failed.
-                acceptanceFailing = scenarios.Count(s => SpecOutcomes.IsAcceptanceFailing(s.Outcome)),
-                running = scenarios.Count(s => s.Outcome == null)
+                acceptanceFailing = counts.AcceptanceFailing,
+                running = counts.Running
             },
             // What the publisher reported, else what was seen; null when nothing said.
             acceptanceFailing = SpecOutcomes.AcceptanceFailingCount(run)

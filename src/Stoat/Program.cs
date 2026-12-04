@@ -318,8 +318,18 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Stoat.SignalRBatch
 // coordination server that agents park on. Arming it would take the coordinator down because no run published for hours.
 //
 // Who ran a run (bobcat#906): the console names a run's agent session as the Agents page does and links to its page.
-// Run settling (bobcat#886, Monitor:SettleSeconds) stays off here, its default for a composing host: critterstack still
-// reads RunProjection.Scenarios on finished runs (bobcat#911 moves that for 1.3).
+//
+// Run settling is ON (critterstack#60, bobcat#886): a finished run quiet for Monitor:SettleSeconds (30, as `bobcat ui`) keeps only
+// its RunProjection.Outcomes in memory and reads its detail back from its archive. Every critterstack reader of a finished run
+// reads Outcomes or MonitorRunRegistry.ReadDetailAsync, never Scenarios, so settling changes nothing it says (RunSettlingTests).
+// The default sits under every other source, so Monitor:SettleSeconds in settings or the environment, or
+// BOBCAT_MONITOR_SETTLE_SECONDS, still wins; zero turns it off.
+builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Memory.MemoryConfigurationSource
+{
+    InitialData = Environment.GetEnvironmentVariable(Bobcat.Ui.Runs.MonitorRunRegistry.SettleSecondsVariable) is { Length: > 0 }
+        ? []
+        : new Dictionary<string, string?> { [RunSettling.Key] = RunSettling.DefaultSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture) }
+});
 builder.Services.AddBobcatUi(builder.Configuration, idleShutdown: false,
     options => options.DescribeSession = Stoat.Coordination.Sessions.RunSessionLinks.DescribeAsync);
 

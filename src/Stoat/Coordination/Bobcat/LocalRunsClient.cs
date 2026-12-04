@@ -38,16 +38,16 @@ public sealed class LocalRunsClient : IBobcatRunsClient
         => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatRun>>(all => all.Select(ToRun).ToList()));
 
     /// <summary>
-    /// The whole board in ONE acquisition of the registry's gate, reading each run's
-    /// <see cref="RunProjection.Scenarios"/> once (critterstack#21).
+    /// The whole board in ONE acquisition of the registry's gate, reading each run's <see cref="RunProjection.Outcomes"/>
+    /// (critterstack#21, #60).
     /// </summary>
     /// <remarks>
-    /// The sweep used to take the gate once for the summaries and once more per run for its scenarios, and to read
-    /// <c>Scenarios</c> two or three times per run per sweep (the finished count, the acceptance count, the detail): each read
-    /// rebuilds Bobcat.Ui's forwarded-test mirror (JasperFx/bobcat#885), and ingestion waits on the gate meanwhile. Inside
-    /// the gate this only COPIES: the summary and the finished scenarios' six fields. Folding them into verdicts, sorting and
-    /// recording all happen outside it, in <see cref="BobcatPoller"/>. A scenario still running is progress, never evidence,
-    /// so it is not copied.
+    /// The sweep used to take the gate once for the summaries and once more per run for its scenarios. Inside the gate this
+    /// only COPIES: the summary and the finished specifications' verdicts. Folding them into verdicts, sorting and recording
+    /// all happen outside it, in <see cref="BobcatPoller"/>. A scenario still running is progress, never evidence, so it is
+    /// not copied. <c>Outcomes</c> is what a settled run keeps (bobcat#886), so a run reads the same before and after it
+    /// settles; it holds a row only for a specification its worker published, never a forwarded plain test, which spec
+    /// evidence leaves out anyway (#18).
     /// </remarks>
     public Task<IReadOnlyList<BobcatBoardRun>> FetchBoardAsync(CancellationToken ct)
         => Task.FromResult(_registry.ReadAll<IReadOnlyList<BobcatBoardRun>>(all =>
@@ -61,7 +61,7 @@ public sealed class LocalRunsClient : IBobcatRunsClient
     /// The board's run ids and a copy of just the runs <paramref name="read"/> asks for, in ONE acquisition of the registry's
     /// gate (critterstack#21, fix 2): an incremental sweep's read. Taking the ids and the copies together means the two can
     /// never disagree about which runs are on the board. Naming a run costs nothing; only the runs asked for have their
-    /// <see cref="RunProjection.Scenarios"/> read and copied, so the time inside the gate follows what changed, not the board.
+    /// <see cref="RunProjection.Outcomes"/> copied, so the time inside the gate follows what changed, not the board.
     /// </summary>
     /// <remarks>
     /// Bobcat.Ui's <c>ReadRuns</c> (bobcat#887) reads named runs alone, but the sweep also needs every id on the board, to drop
@@ -81,26 +81,25 @@ public sealed class LocalRunsClient : IBobcatRunsClient
             return new BobcatBoardDelta(board, copied);
         }));
 
-    // Inside the gate: the summary and the finished scenarios' six fields, nothing folded.
+    // Inside the gate: the summary and the finished specifications' verdicts, nothing folded.
     private static BobcatBoardRun copy(RunProjection r)
+        => new(ToRun(r), finishedOf(r.Outcomes));
+
+    private static List<BobcatScenario> finishedOf(RunOutcomes outcomes)
     {
-        var scenarios = r.Scenarios;
-        var finished = new List<BobcatScenario>(scenarios.Count);
-        foreach (var s in scenarios)
+        var finished = new List<BobcatScenario>(outcomes.Specifications.Count);
+        foreach (var s in outcomes.Specifications)
         {
             if (s.Outcome is null) continue;
-            finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State));
+            finished.Add(new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature));
         }
 
-        return new BobcatBoardRun(toRun(r, finished.Count, SpecOutcomes.AcceptanceFailingCount(r, scenarios)), finished);
+        return finished;
     }
 
-    /// <summary>The console's run as critterstack observes it.</summary>
+    /// <summary>The console's run as critterstack observes it, from what a settled run keeps too (critterstack#60).</summary>
     public static BobcatRun ToRun(RunProjection r)
-    {
-        var scenarios = r.Scenarios;
-        return toRun(r, scenarios.Count(s => s.Outcome != null), SpecOutcomes.AcceptanceFailingCount(r, scenarios));
-    }
+        => toRun(r, r.Outcomes.Counts.Finished, SpecOutcomes.AcceptanceFailingCount(r));
 
     private static BobcatRun toRun(RunProjection r, int scenariosFinished, int? acceptanceFailing)
         => new(
@@ -121,7 +120,7 @@ public sealed class LocalRunsClient : IBobcatRunsClient
             r.Session);
 
     public Task<IReadOnlyList<BobcatScenario>> FetchScenariosAsync(Guid runId, CancellationToken ct)
-        => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Scenarios
-            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature, s.State))
+        => Task.FromResult(_registry.Read<IReadOnlyList<BobcatScenario>>(runId, run => run.Outcomes.Specifications
+            .Select(s => new BobcatScenario(s.Uid, s.Outcome, s.FinishedAt, s.ParentSpecId, s.Feature))
             .ToList()) ?? []);
 }
