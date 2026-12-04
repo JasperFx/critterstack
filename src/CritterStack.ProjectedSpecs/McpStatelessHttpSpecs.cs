@@ -51,4 +51,24 @@ public class McpStatelessHttpSpecs(SpecHost spec) : HostedSpec(spec)
             text.ShouldContain("it takes no 'plan'");
         }
     }
+
+    [Fact]
+    public async Task A_tool_class_is_never_left_off_the_mcp_server()
+    {
+        // critterstack#51's ProgressTools carried [McpServerToolType] and was never passed to WithTools, so a served host listed 86
+        // tools, not 91, and nothing failed. Every tool of every such class in the app's assembly is listed, whatever the class.
+        var expected = typeof(CritterStack.Coordination.PlanTools).Assembly.GetTypes()
+            .Where(t => t.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolTypeAttribute), false).Length > 0)
+            .SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance)
+                .Select(m => (Type: t.Name, Tool: (m.GetCustomAttributes(typeof(ModelContextProtocol.Server.McpServerToolAttribute), false)
+                    .SingleOrDefault() as ModelContextProtocol.Server.McpServerToolAttribute)?.Name)))
+            .Where(x => x.Tool is not null)
+            .ToList();
+        expected.ShouldNotBeEmpty();
+
+        var (_, answer) = await postAsync("""{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""");
+        var listed = answer["result"]!["tools"]!.AsArray().Select(x => x!["name"]!.GetValue<string>()).ToHashSet();
+
+        expected.Where(x => !listed.Contains(x.Tool!)).Select(x => $"{x.Type}.{x.Tool}").ShouldBeEmpty();
+    }
 }

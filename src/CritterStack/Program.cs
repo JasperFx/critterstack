@@ -353,11 +353,14 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     .WithTools<MemoryTools>()
     .WithTools<AgentTools>()
     .WithTools<CritterStack.Coordination.Leads.LeadTools>()
-    // The lead's relays of a person's decisions. McpProfileHttpSpecs fails for any tool class left off this list.
+    // The lead's relays of a person's decisions.
     .WithTools<CritterStack.Coordination.Leads.LeadRelayTools>()
     .WithTools<MonitorTools>()
     // The supervisor event stream and the one thing a supervisor tells it (critterstack#8).
     .WithTools<CritterStack.Coordination.Supervisor.SupervisorTools>()
+    // Named, nested progress (critterstack#51). Every [McpServerToolType] class must be on this list:
+    // McpStatelessHttpSpecs.A_tool_class_is_never_left_off_the_mcp_server finds them by reflection and fails for one left off.
+    .WithTools<CritterStack.Coordination.Progress.ProgressTools>()
     // A call with a missing or misnamed argument is told which, and what the tool takes, instead of the SDK's
     // "An error occurred invoking …" (McpArguments).
     .WithRequestFilters(filters => filters.AddCallToolFilter(CritterStack.Coordination.McpArguments.Filter));
