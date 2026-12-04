@@ -69,6 +69,18 @@ const board = computed(() => (roster.value ? agentBoard(roster.value, plans.stat
 const activeRows = computed(() => [...(board.value?.working ?? []), ...(board.value?.idle ?? [])]
   .filter((row) => !dismissed.value.has(row.session.sessionId)))
 
+/** The live rows under a heading each, with its count (critterstack#65: only Leads had one, and the rest ran together under it). */
+const sections = computed(() => [
+  { key: 'working', title: 'Holding claims', rows: (board.value?.working ?? []).filter((row) => !dismissed.value.has(row.session.sessionId)) },
+  { key: 'idle', title: 'Live, holding nothing', rows: (board.value?.idle ?? []).filter((row) => !dismissed.value.has(row.session.sessionId)) },
+].filter((x) => x.rows.length > 0))
+
+/** A session as the page names it, for a contested tree's owners: its name, else its short id (critterstack#65). */
+function sessionName(sessionId: string): string {
+  const session = roster.value?.sessions.find((x) => x.sessionId === sessionId)
+  return session?.name ?? shortId(sessionId)
+}
+
 const endedRows = computed(() => (board.value?.ended ?? []).filter((row) => !dismissed.value.has(row.session.sessionId)))
 
 /** Live sessions holding nothing and quiet for more than a day: folded at the bottom (critterstack#50). */
@@ -234,8 +246,10 @@ function location(session: RosterSession): string {
         </div>
       </section>
 
+      <section v-for="section in sections" :key="section.key" class="bm-agent-section" :data-testid="`section-${section.key}`">
+      <h3>{{ section.title }} <span class="bm-muted" data-testid="section-count">{{ section.rows.length }}</span></h3>
       <div
-        v-for="(row, index) in activeRows"
+        v-for="(row, index) in section.rows"
         :key="row.session.sessionId"
         class="bm-agent"
         :class="{ 'is-zebra': index % 2 === 1 }"
@@ -259,7 +273,10 @@ function location(session: RosterSession): string {
             data-testid="declared-badge"
             title="Nothing on this box can observe this agent — it is on the roster because it declared itself, and its liveness is that declaration's lease"
           >declared · {{ row.session.declaration?.host }}</span>
-          <span v-if="row.active" class="bm-agent-active" data-testid="session-active">{{ row.active }}</span>
+          <!-- One time per row (critterstack#65): the relative time, with the exact moment in its tip. -->
+          <IndicatorTip v-if="row.active" :tip="when(row.session.lastActivityAt ?? row.session.startedAt)">
+            <span class="bm-agent-active" data-testid="session-active">{{ row.active }}</span>
+          </IndicatorTip>
           <span v-if="row.quiet" class="bm-agent-quiet" data-testid="session-quiet" :title="QUIET_TITLE">{{ row.quiet }}</span>
           <!-- Decision 8: ended, and still holding a claim its lease keeps: lifted out of the folded list until the lease lapses. -->
           <span
@@ -268,7 +285,7 @@ function location(session: RosterSession): string {
             data-testid="gone-holding"
             :title="`${row.session.stopCause ?? 'gone'}: its claim holds until its lease lapses`"
           >gone, still holding</span>
-          <span class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
+          <span v-if="!row.active" class="bm-agent-when">{{ when(row.session.lastActivityAt ?? row.session.startedAt) }}</span>
         </div>
         <!-- The agent's own word, set apart: what it says it is doing, never a verdict. -->
         <div v-if="row.session.declaration?.activity" class="bm-agent-activity" data-testid="declared-activity">
@@ -284,6 +301,7 @@ function location(session: RosterSession): string {
         <!-- What it said it is doing, step by step (critterstack#51). -->
         <ProgressStrip v-if="progress[row.session.sessionId]?.length" :progress="progress[row.session.sessionId]!" />
       </div>
+      </section>
 
       <!-- Live, holding nothing, and quiet for more than a day: folded like the ended ones, so the few at work are not lost among them. -->
       <section v-if="quietRows.length > 0" class="bm-agent-section" data-testid="quiet-sessions">
@@ -354,7 +372,10 @@ function location(session: RosterSession): string {
             {{ tree.contested ? 'contested' : 'needs cleanup' }}
           </span>
           <span class="bm-agent-note">{{ tree.tree }}</span>
-          <span v-if="tree.owners.length > 0" class="bm-agent-note">{{ tree.owners.join(', ') }}</span>
+          <!-- Each session by its name, linked to its page, as the rest of the page names it (critterstack#65). -->
+          <span v-if="tree.owners.length > 0" class="bm-agent-note" data-testid="tree-owners">
+            <template v-for="(owner, i) in tree.owners" :key="owner"><span v-if="i > 0">, </span><router-link :to="{ name: 'agent', params: { sessionId: owner } }" :title="owner">{{ sessionName(owner) }}</router-link></template>
+          </span>
         </div>
       </section>
     </template>

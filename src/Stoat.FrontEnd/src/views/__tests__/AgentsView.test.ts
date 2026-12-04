@@ -136,7 +136,7 @@ describe('AgentsView', () => {
     const runs = agent(page, 'stoat-build').findAll('[data-testid="session-run"]')
     expect(runs).toHaveLength(2)
     expect(runs[0]!.find('a').attributes('href')).toBe('/runs/r-live')
-    expect(runs[0]!.text()).toContain('started by this session')
+    expect(runs[0]!.text()).not.toContain('started by this session')
     expect(runs[0]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(true)
     expect(runs[1]!.text()).toContain('2 failed')
     expect(runs[1]!.findComponent({ name: 'GateProgressBar' }).exists()).toBe(false)
@@ -167,8 +167,11 @@ describe('AgentsView', () => {
     expect(agent(page, 'stale-desk').classes()).toContain('is-quiet')
     expect(agent(page, 'stale-desk').text()).toContain('active 36 days ago')
 
-    const rows = page.findAll('[data-testid="session-row"]')
-    expect(rows.map((r) => r.classes().includes('is-zebra'))).toEqual(rows.map((_, i) => i % 2 === 1))
+    // Striped within each group, under its heading (critterstack#65).
+    for (const section of page.findAll('[data-testid^="section-"]').filter((x) => x.find('h3').exists())) {
+      const rows = section.findAll('[data-testid="session-row"]')
+      expect(rows.map((r) => r.classes().includes('is-zebra'))).toEqual(rows.map((_, i) => i % 2 === 1))
+    }
     expect(page.text()).not.toContain('no plan work')
 
     const runs = agent(page, 'stoat-build').findAll('[data-testid="session-run"]')
@@ -301,6 +304,19 @@ describe('AgentsView', () => {
     expect(row.text()).toContain('packing')
   })
 
+  it('gives each group of live sessions a heading with its count, and each row its time once (critterstack#65)', async () => {
+    const page = await render()
+    const sections = page.findAll('[data-testid^="section-"]').filter((x) => x.find('h3').exists())
+    expect(sections.length).toBeGreaterThan(0)
+    for (const section of sections) {
+      expect(['Holding claims', 'Live, holding nothing'].some((t) => section.find('h3').text().startsWith(t))).toBe(true)
+      expect(section.find('[data-testid="section-count"]').text()).toBe(String(section.findAll('[data-testid="session-row"]').length))
+    }
+    const row = page.findAll('[data-testid="session-row"]').find((r) => r.find('[data-testid="session-active"]').exists())!
+    expect(row.find('.bm-agent-when').exists()).toBe(false)
+    expect(row.find('[data-testid="session-active"]').element.parentElement!.getAttribute('data-tip')).toMatch(/\d/)
+  })
+
   it('flags a contested worktree and one left to clean up, and no healthy tree', async () => {
     const page = await render()
 
@@ -308,7 +324,8 @@ describe('AgentsView', () => {
     const rows = section.findAll('.bm-agent-claim')
     expect(rows).toHaveLength(2)
     expect(rows[0].find('.bm-claim-health').text()).toBe('contested')
-    expect(rows[0].text()).toContain('sess-running-0001, sess-other')
+    // Each session by its name, linked to its page (critterstack#65); one the roster does not list keeps its short id.
+    expect(rows[0].find('[data-testid="tree-owners"]').text()).toBe('stoat-build, sess-other')
     expect(rows[1].find('.bm-claim-health').text()).toBe('needs cleanup')
     expect(rows[1].text()).toContain('/Users/me/code/stoat/.claude/worktrees/agent-9')
     expect(section.text()).not.toContain('/Users/me/code/bobcat')

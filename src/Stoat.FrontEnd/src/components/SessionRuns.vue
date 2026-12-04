@@ -5,6 +5,8 @@ import { formatRelative } from '@/composables/time'
 import { gateProgress, type LiveRunProgress } from '@/lib/gateProgress'
 import { consoleHref } from '@/lib/runConsole'
 import { useRunsStore } from '@/stores/runs-store'
+import { computed } from 'vue'
+import { foldRuns } from '@/lib/runFold'
 
 /**
  * A session's Bobcat runs (critterstack#17), strongest link first, each saying how it was tied to the session: one Bobcat
@@ -24,12 +26,16 @@ export interface SessionRun {
   href?: string | null
 }
 
-defineProps<{ runs: SessionRun[]; compact?: boolean; now?: number }>()
+const props = defineProps<{ runs: SessionRun[]; compact?: boolean; now?: number }>()
+
+/** A suite that passed again and again is one line (critterstack#65); a running, red or empty run keeps its own. */
+const lines = computed(() => foldRuns(props.runs, (x) => x.run))
 
 const store = useRunsStore()
 
-const LINK_WORDS: Record<string, string> = {
-  session: 'started by this session',
+// A run this session started is the ordinary case and says nothing (critterstack#65); one tied to it some other way is worth noticing.
+const LINK_WORDS: Record<string, string | null> = {
+  session: null,
   claim: 'for a node it holds',
   inferred: 'inferred from its checkout',
 }
@@ -45,15 +51,15 @@ function when(at: string | null | undefined): string {
 
 <template>
   <div class="bm-session-runs" :class="{ 'is-compact': compact }">
-    <div v-for="entry in runs" :key="entry.run.runId" class="bm-session-run" data-testid="session-run">
+    <div v-for="{ latest: entry, count } in lines" :key="entry.run.runId" class="bm-session-run" data-testid="session-run">
       <a :href="entry.href ?? consoleHref(`/runs/${entry.run.runId}`)" class="bm-agent-run" :data-verdict="entry.run.verdict">
-        <span class="bm-agent-run-verdict">{{ verdictWords(entry.run.verdict) }}</span>
-        <span class="bm-agent-run-suite">{{ entry.run.suite }}</span>
+        <span class="bm-agent-run-verdict">{{ count > 1 ? `last ${verdictWords(entry.run.verdict)}` : verdictWords(entry.run.verdict) }}</span>
+        <span class="bm-agent-run-suite">{{ entry.run.suite }}<span v-if="count > 1" class="bm-agent-run-count" data-testid="run-count"> ×{{ count }}</span></span>
         <span v-if="entry.run.framework" class="bm-agent-run-framework" data-testid="run-framework">{{ entry.run.framework }}</span>
         <span v-if="entry.tag" class="bm-agent-run-tag" :title="`BOBCAT_RUN_TAG ${entry.tag}`">{{ entry.tag }}</span>
         <span v-if="entry.run.failed" class="bm-agent-run-failed">{{ entry.run.failed }} failed</span>
         <span class="bm-agent-when">{{ when(entry.run.finishedAt ?? entry.run.startedAt) }}</span>
-        <span class="bm-agent-run-link" :data-link="entry.link">{{ LINK_WORDS[entry.link] }}</span>
+        <span v-if="LINK_WORDS[entry.link]" class="bm-agent-run-link" :data-link="entry.link">{{ LINK_WORDS[entry.link] }}</span>
       </a>
       <GateProgressBar v-if="bar(entry)" :progress="bar(entry)!" :now="now" />
     </div>

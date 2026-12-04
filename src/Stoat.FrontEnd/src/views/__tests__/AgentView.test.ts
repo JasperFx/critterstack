@@ -220,7 +220,8 @@ describe('AgentView', () => {
     const rows = view.find('[data-testid="runs"]').findAll('.bm-agent-run').map((r) => r.text())
     expect(rows[0]).toContain('Stoat.Specs')
     expect(rows[0]).toContain('2 failed')
-    expect(rows[0]).toContain('started by this session')
+    // A run this session started says nothing about it (critterstack#65); one tied to it another way says how.
+    expect(rows[0]).not.toContain('started by this session')
     expect(rows[1]).toContain('inferred from its checkout')
   })
 

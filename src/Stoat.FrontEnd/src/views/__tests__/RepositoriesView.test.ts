@@ -109,6 +109,19 @@ describe('RepositoriesView', () => {
     expect(runs.map((r) => r.find('[data-testid="lane-run-framework"]').text())).toEqual(['net10.0', 'net11.0'])
     expect(runs[1]!.find('[data-testid="lane-run-tag"]').text()).toBe('train/gate/core/CoreTests.net11.0')
   })
+
+  it('folds a suite’s repeated passing runs into one line, as the Agents page does (critterstack#65)', async () => {
+    const lane = (lanes.lanes as Record<string, unknown>[])[0]!
+    lane.runs = [0, 1, 2, 3, 4].map((i) => ({
+      runId: `r${i}`, suite: 'Stoat.ProjectedSpecs', branch: 'main', verdict: 'passed', passed: 9, failed: 0, startedAt: null, finishedAt: null, framework: null, tag: null,
+    }))
+    const page = await render()
+
+    const runs = page.findAll('[data-testid="lane-run"]')
+    expect(runs).toHaveLength(1)
+    expect(runs[0]!.find('[data-testid="lane-run-count"]').text()).toBe('×5')
+    expect(runs[0]!.text()).toContain('last passed')
+  })
 })
 
 describe('statusWords', () => {
@@ -124,4 +137,5 @@ describe('stepProgress', () => {
     expect(stepProgress([{ id: 'a', title: 'a', state: 'skipped', stalled: false }, { id: 'b', title: 'b', state: 'running', stalled: false }])).toBe('1 of 2 steps')
     expect(stepProgress(null)).toBeNull()
   })
+
 })

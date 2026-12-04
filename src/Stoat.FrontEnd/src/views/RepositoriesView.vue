@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { verdictWords } from '@/lib/runVerdict'
+import { foldRuns } from '@/lib/runFold'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
@@ -178,19 +179,21 @@ function githubUrl(slug: string): string {
 
         <div v-if="lane.runs.length > 0" class="bm-lane-col" data-column="runs">
           <h4>Recent runs</h4>
+          <!-- A suite that passed again and again is one line (critterstack#65): its newest run's verdict and link. -->
           <router-link
-            v-for="run in lane.runs"
+            v-for="{ latest: run, count } in foldRuns(lane.runs, (x) => x)"
             :key="run.runId"
             :to="{ name: 'run', params: { runId: run.runId } }"
             class="bm-lane-run"
             :data-verdict="run.verdict"
+            data-testid="lane-run"
           >
             <span class="bm-state-dot" />
-            <span class="bm-lane-run-suite">{{ run.suite }}</span>
+            <span class="bm-lane-run-suite">{{ run.suite }}<span v-if="count > 1" data-testid="lane-run-count"> ×{{ count }}</span></span>
             <span v-if="run.framework" class="bm-lane-run-framework" data-testid="lane-run-framework">{{ run.framework }}</span>
             <span v-if="run.tag" class="bm-lane-muted bm-lane-run-tag" data-testid="lane-run-tag" :title="`BOBCAT_RUN_TAG ${run.tag}`">{{ run.tag }}</span>
             <span class="bm-lane-muted">
-              {{ verdictWords(run.verdict) }}<span v-if="run.failed"> ({{ run.failed }} failed)</span> · {{ ago(run.finishedAt ?? run.startedAt) }}
+              {{ count > 1 ? 'last ' : '' }}{{ verdictWords(run.verdict) }}<span v-if="run.failed"> ({{ run.failed }} failed)</span> · {{ ago(run.finishedAt ?? run.startedAt) }}
             </span>
           </router-link>
         </div>

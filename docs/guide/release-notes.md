@@ -38,6 +38,10 @@ PR's own title, and says "unblocks N steps" everywhere. A merge is never ordered
 is, with the merge order beneath it only when there is one; the plan's Table names a failing check in one line, with the rest in its
 tip. A card whose GitHub title is its own title says it once, and the Ready page's plan chips read `14 ready · 16/33 done`.
 
+**The Agents page reads at a glance** (critterstack#65). Each group of live sessions has a heading with its count, each row says its time
+once (the exact moment in its tip), a suite that passed again and again is one line (`Stoat.ProjectedSpecs ×3 · last passed 3m ago`,
+also on the Repositories page), and a contested worktree names its sessions, linked to their pages.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.
