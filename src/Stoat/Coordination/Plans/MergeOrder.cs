@@ -53,20 +53,23 @@ public static class MergeOrder
         var stamped = new Dictionary<string, NodeStatusView>(views);
 
         // The nearest open PRs upstream: a node with one stops the walk (its own line names what is above it), a done one ends it, anything else is
-        // walked through, so a dependent two hops below an open PR still says so.
+        // walked through, so a dependent two hops below an open PR still says so. An upstream whose open PR is one of the node's OWN open PRs
+        // (one PR closing both issues) is walked through as if it had none (critterstack#63): a merge is never ordered after itself, and so one
+        // PR never ranks below itself either.
         var afters = new Dictionary<string, IReadOnlyList<string>>();
         IReadOnlyList<string> afterOf(string key)
         {
             if (afters.TryGetValue(key, out var known)) return known;
             afters[key] = []; // a cycle guard: the handler refuses cycles, so this only covers a stale snapshot
 
+            var own = (views.GetValueOrDefault(key)?.Prs ?? []).Where(x => x.IsOpen).Select(x => x.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var found = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var todo = new Stack<string>((deps.GetValueOrDefault(key) ?? []).Reverse());
             while (todo.TryPop(out var dep))
             {
                 if (!seen.Add(dep) || !views.TryGetValue(dep, out var upstream)) continue;
-                if (OpenPr(upstream) is not null) found.Add(dep);
+                if (OpenPr(upstream) is { } open && !own.Contains(open.Url)) found.Add(dep);
                 else if (!Landing.Done(upstream))
                 {
                     foreach (var further in (deps.GetValueOrDefault(dep) ?? []).Reverse()) todo.Push(further);

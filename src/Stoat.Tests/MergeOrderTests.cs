@@ -171,4 +171,38 @@ public class MergeOrderTests
         needs.Actions.Single(x => x.Kind == NodeNeeds.Merge).Items.Select(x => x.Node).ShouldBe(["b", "d", "a", "c"]);
         stamped["p/c"].MergeOrder!.Words.ShouldBe("after #1 (a): this depends on it");
     }
+
+    [Fact]
+    public void a_merge_is_never_ordered_after_its_own_pr()
+    {
+        // critterstack#63: wolverine#6160 closes both issues. delete-by-id depends on fixes, and both carry #6160 open: no "after #6160".
+        // Above them, an upstream with a PR of its own is still named, walked to through the shared PR.
+        var views = new Dictionary<string, NodeStatusView>
+        {
+            ["p/base"] = merging("base", "JasperFx/wolverine", 0, 6100),
+            ["p/fixes"] = merging("fixes", "JasperFx/wolverine", 1, 6160, "base"),
+            ["p/delete-by-id"] = merging("delete-by-id", "JasperFx/wolverine", 0, 6160, "fixes"),
+        };
+        var deps = views.ToDictionary(x => x.Key, x => x.Value.DependsOn.Select(d => $"p/{d}").ToArray());
+
+        var stamped = MergeOrder.Stamp(views, deps, [("p", ["p/base", "p/fixes", "p/delete-by-id"], ["JasperFx/wolverine"])]);
+
+        stamped["p/delete-by-id"].MergeOrder!.Words.ShouldBe("after #6100 (base): this depends on it");
+        stamped["p/fixes"].MergeOrder!.Words.ShouldBe("after #6100 (base): this depends on it");
+        // One PR never ranks below itself: both of #6160's nodes sit one level under #6100.
+        stamped["p/fixes"].MergeOrder!.Rank.ShouldBeLessThan(3);
+        stamped["p/delete-by-id"].MergeOrder!.Rank.ShouldBeLessThan(3);
+        stamped["p/base"].MergeOrder!.Rank.ShouldBe(0);
+
+        // With nothing else upstream, the shared PR names no "after" at all.
+        var alone = new Dictionary<string, NodeStatusView>
+        {
+            ["p/fixes"] = merging("fixes", "JasperFx/wolverine", 1, 6160),
+            ["p/delete-by-id"] = merging("delete-by-id", "JasperFx/wolverine", 0, 6160, "fixes"),
+        };
+        var aloneDeps = alone.ToDictionary(x => x.Key, x => x.Value.DependsOn.Select(d => $"p/{d}").ToArray());
+        var both = MergeOrder.Stamp(alone, aloneDeps, [("p", ["p/fixes", "p/delete-by-id"], ["JasperFx/wolverine"])]);
+        both["p/delete-by-id"].MergeOrder!.Words.ShouldBeNull();
+        both["p/delete-by-id"].MergeOrder!.After.ShouldBeEmpty();
+    }
 }
