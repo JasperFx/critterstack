@@ -131,6 +131,9 @@
       Bumped again 2026-12-03: every Bobcat package 1.3.0 (bobcat#911: RunProjection.Scenarios is ResidentScenarios, null once a
       run settles, and AddBobcatUi settles at 30s by default). Nothing else moved.
 
+      Bumped again 2026-12-03: every Bobcat package 1.3.1 (bobcat#915: a gate's unit runs grouped under one row on /runs; bobcat#918)
+      and JasperFx / JasperFx.Events 3.20.2 (no API change; jasperfx#1328 sends command discovery's lines to stderr).
+
       Version floors that are load-bearing, not preferences:
        - WolverineFx >= 6.28.2 — below it a handler parameter typed to a
          JasperFx.Events.Documents contract compiles, binds, runs, and SILENTLY DISCARDS the
@@ -139,8 +142,8 @@
        - Fisher >= 1.0.2 — 1.0.1 against Weasel 9.25.0 threw from readForeignKeysAsync for
          any document with a foreign key.
     -->
-    <PackageVersion Include="JasperFx" Version="3.20.1" />
-    <PackageVersion Include="JasperFx.Events" Version="3.20.1" />
+    <PackageVersion Include="JasperFx" Version="3.20.2" />
+    <PackageVersion Include="JasperFx.Events" Version="3.20.2" />
 
     <!--
       The SQLite JasperFx.Events store. Fisher bundles the JasperFx.Events source generator in
@@ -266,17 +269,17 @@
          package 6.51.2; Marten stays at 9.50.3. JasperFx 2.91.0 also ships jasperfx#1021, which flipped
          EventModelSpecs' claim-slice tripwire back to agreement. The wire's run_progress split and
          run_finished.droppedEvents (bobcat#767/#771) are now on the real records ContractRoundTripTests reflects. -->
-    <PackageVersion Include="Bobcat" Version="1.3.0" />
-    <PackageVersion Include="Bobcat.Generators" Version="1.3.0" />
-    <PackageVersion Include="Bobcat.Xunit" Version="1.3.0" />
+    <PackageVersion Include="Bobcat" Version="1.3.1" />
+    <PackageVersion Include="Bobcat.Generators" Version="1.3.1" />
+    <PackageVersion Include="Bobcat.Xunit" Version="1.3.1" />
     <!-- The run console as a package (bobcat#871): the run board, the Event Model canvas, /api/ingest and the run wire,
          composed into the critterstack host with AddBobcatUi (critterstack#5). Moves with Bobcat. net10.0 only; the net11.0
          build takes the same assembly. -->
-    <PackageVersion Include="Bobcat.Ui" Version="1.3.0" />
+    <PackageVersion Include="Bobcat.Ui" Version="1.3.1" />
     <!-- The Event Model import's library (critterstack#6): `critterstack import-event-model` and `critterstack model import`
          run Bobcat's reader, segmentation and C# writer. Only the command moved here; the library stays Bobcat's, since
          WolverineFx.Bobcat.EventModel (write-specs) reads the stubs it writes. Moves with Bobcat. -->
-    <PackageVersion Include="Bobcat.EventModel" Version="1.3.0" />
+    <PackageVersion Include="Bobcat.EventModel" Version="1.3.1" />
     <!-- CritterStackSpec / CritterStackScenario left Bobcat core in 1.0.0-rc.2 (bobcat#744) for WolverineFx.Bobcat, under the
          same namespaces (wolverine#5082). Stoat.ProjectedSpecs alone references it; the Stoat app still references no Bobcat. -->
     <!-- PRERELEASE: waits for Wolverine 7.0.0 GA, with the rest of the WolverineFx set. -->
