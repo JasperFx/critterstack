@@ -63,8 +63,11 @@ public sealed class SessionPoller
         var changed = 0;
         var seen = new Dictionary<string, AgentSessionObservation>();
 
-        foreach (var session in sessions)
+        foreach (var read in sessions)
         {
+            // What the agent last said (critterstack#66) is memory: kept in the activity cache, and the observation goes on without it.
+            if (read.LastSaid is { } said) _activity?.RecordSaid(read.SessionId, said);
+            var session = read with { LastSaid = null };
             seen[session.SessionId] = session;
 
             // A tool call is not news to the store (SameAs ignores activity), but it is to a person asking whether an agent has

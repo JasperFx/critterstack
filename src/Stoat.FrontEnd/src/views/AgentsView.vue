@@ -6,6 +6,7 @@ import ProgressStrip from '@/components/ProgressStrip.vue'
 import { bySession, loadProgress, type Progress } from '@/lib/progress'
 import NodeDetailDialog from '@/components/NodeDetailDialog.vue'
 import { agentBoard, missingPlans, type AgentRoster, type RosterSession } from '@/lib/agentBoard'
+import { lastSaidWords } from '@/lib/lastSaid'
 import { useChatStore } from '@/stores/chat-store'
 import { usePlansStore } from '@/stores/plans-store'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -300,6 +301,10 @@ function location(session: RosterSession): string {
         <SessionRuns v-if="roster?.runs?.[row.session.sessionId]?.length" :runs="roster.runs[row.session.sessionId]!" compact data-testid="agent-runs" />
         <!-- What it said it is doing, step by step (critterstack#51). -->
         <ProgressStrip v-if="progress[row.session.sessionId]?.length" :progress="progress[row.session.sessionId]!" />
+        <!-- What it last said (critterstack#66), after any running step: text only, the whole line in its tip. -->
+        <div v-if="lastSaidWords(row.session.lastSaid, now)" class="bm-agent-said" data-testid="last-said" :title="row.session.lastSaid!.text">
+          {{ lastSaidWords(row.session.lastSaid, now) }}
+        </div>
       </div>
       </section>
 
@@ -392,6 +397,15 @@ function location(session: RosterSession): string {
 </template>
 
 <style scoped>
+.bm-agent-said {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--stoat-neutral-500);
+}
+
 .bm-agent {
   padding: 10px 8px;
   border-bottom: 1px solid var(--bm-divider);

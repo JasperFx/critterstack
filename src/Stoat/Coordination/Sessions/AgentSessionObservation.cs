@@ -129,7 +129,10 @@ public record AgentSessionObservation(
     // the folder-name heuristic in Project is left, and correlation says it inferred.
     string? Repository = null,
     // What an awaiting-input session waits on, Claude Code's own words, e.g. "permission prompt"; null otherwise.
-    string? WaitingFor = null)
+    string? WaitingFor = null,
+    // The agent's last line of text, from the transcript tail (critterstack#66). MEMORY: the poller hands it to the activity cache and
+    // records the observation without it, and SameAs ignores it, so a session that talks appends nothing.
+    SessionLine? LastSaid = null)
 {
     /// <summary>
     /// Same session in the same coordination-relevant state — <see cref="ObservedAt"/> and

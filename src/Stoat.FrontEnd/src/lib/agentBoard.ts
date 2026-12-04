@@ -62,6 +62,8 @@ export interface RosterSession {
   provenance: string
   repository?: string | null
   declaration: RosterDeclaration | null
+  /** Its last line of text, from the transcript tail, in the server's memory (critterstack#66); absent from an older server. */
+  lastSaid?: import('@/lib/lastSaid').LastSaid | null
 }
 
 export interface RosterTree {

@@ -42,6 +42,10 @@ tip. A card whose GitHub title is its own title says it once, and the Ready page
 once (the exact moment in its tip), a suite that passed again and again is one line (`Stoat.ProjectedSpecs ×3 · last passed 3m ago`,
 also on the Repositories page), and a contested worktree names its sessions, linked to their pages.
 
+**An agent's last line** (critterstack#66). The Agents page and a session's page say what the agent last said, read from its
+transcript's tail: `said 4m ago: Batch 8 is pushed…`, the whole line in its tip. It is kept in memory, never stored, and decides
+nothing.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

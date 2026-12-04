@@ -111,7 +111,9 @@ public record AgentSessionView(
     // when the session last did anything, from the sweep's memory: the newer of its latest tool call and
     // LastActivityAt (the last TRANSITION), so never older than that. Memory only; after a restart it is LastActivityAt until
     // the first sweep.
-    DateTimeOffset? ActiveAt = null);
+    DateTimeOffset? ActiveAt = null,
+    // The agent's last line of text and when (critterstack#66): memory only, never stored. Describes; nothing decides on it.
+    SessionLine? LastSaid = null);
 
 /// <summary>
 /// What an agent declared about itself — ASSERTED, and shown as such. On an observed session this
@@ -210,7 +212,8 @@ public static class AgentRoster
                 x.Provenance,
                 stores.Declarations.Find(x.SessionId) is { } declared ? declarationView(declared, now) : null,
                 x.Repository,
-                stores.SessionActivity.ActiveAt(x)))
+                stores.SessionActivity.ActiveAt(x),
+                stores.SessionActivity.SaidBy(x.SessionId)))
             // Most-recent first: the agent working now is the one you came to see, and a roster
             // that grows a tail of long-dead sessions must not bury it. ActiveAt is the sweep's
             // latest reading, never older than the last transition; StartedAt and the

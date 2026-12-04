@@ -21,8 +21,12 @@ public sealed record TranscriptTail(
     string? Branch,
     bool Interrupted,
     bool MidTurn,
-    bool CleanExit = false)
+    bool CleanExit = false,
+    SessionLine? LastSaid = null)
 {
+    /// <summary>The longest last line a session's row carries (critterstack#66): its first line, cut to this.</summary>
+    public const int SaidLength = 160;
+
     /// <summary>The record Claude Code writes on its way out of a graceful exit, last in the file. Checked on 2.1.314: a
     /// <c>/exit</c> leaves it last, and a session killed by SIGKILL, SIGTERM or SIGHUP, idle or mid-turn, leaves none, so it is
     /// never a turn's end being mistaken for an exit.</summary>
@@ -76,6 +80,8 @@ public sealed record TranscriptTail(
         var midTurn = false;
         var sawConversation = false;
         string? lastRecord = null;
+        SessionLine? said = null;
+        DateTimeOffset? recordAt = null;
 
         for (var i = dropFirstLine ? 1 : 0; i < lines.Length; i++)
         {
@@ -98,10 +104,12 @@ public sealed record TranscriptTail(
             {
                 if (root.ValueKind != JsonValueKind.Object) continue;
 
+                recordAt = null;
                 if (text(root, "timestamp") is { Length: > 0 } stamp
                     && DateTimeOffset.TryParse(stamp, out var parsed))
                 {
                     lastActivity = parsed;
+                    recordAt = parsed;
                 }
 
                 if (text(root, "gitBranch") is { Length: > 0 } observedBranch) branch = observedBranch;
@@ -119,6 +127,8 @@ public sealed record TranscriptTail(
                     // would have followed. One that ends in text is the end of the turn.
                     interrupted = false;
                     midTurn = hasBlock(content, "tool_use");
+                    // The agent's own words, never a tool call: its last text, first line (critterstack#66).
+                    if (lastText(content) is { } words && recordAt is { } at) said = new SessionLine(words, at);
                     continue;
                 }
 
@@ -131,7 +141,7 @@ public sealed record TranscriptTail(
         }
 
         return sawConversation || lastActivity is not null || branch is not null
-            ? new TranscriptTail(lastActivity, branch, interrupted, midTurn, lastRecord == ExitRecord)
+            ? new TranscriptTail(lastActivity, branch, interrupted, midTurn, lastRecord == ExitRecord, said)
             : lastRecord == ExitRecord ? Empty with { CleanExit = true } : Empty;
     }
 
@@ -150,6 +160,23 @@ public sealed record TranscriptTail(
         }
 
         return false;
+    }
+
+    /// <summary>An assistant record's last text block, its first non-blank line, cut to <see cref="SaidLength"/>; null with no text.</summary>
+    private static string? lastText(JsonElement? content)
+    {
+        string? last = null;
+        if (content is { ValueKind: JsonValueKind.String } plain) last = plain.GetString();
+        else if (content is { ValueKind: JsonValueKind.Array } blocks)
+        {
+            foreach (var block in blocks.EnumerateArray())
+            {
+                if (block.ValueKind == JsonValueKind.Object && text(block, "type") == "text" && text(block, "text") is { Length: > 0 } words) last = words;
+            }
+        }
+
+        var line = last?.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
+        return line is null ? null : line.Length <= SaidLength ? line : line[..(SaidLength - 1)] + "…";
     }
 
     private static bool carriesInterrupt(JsonElement? content)
@@ -177,3 +204,6 @@ public sealed record TranscriptTail(
             ? value.GetString()
             : null;
 }
+
+/// <summary>What a session last said and when (critterstack#66): the agent's last line of text from its transcript tail. Memory only.</summary>
+public sealed record SessionLine(string Text, DateTimeOffset At);

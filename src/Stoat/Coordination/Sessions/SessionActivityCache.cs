@@ -11,6 +11,22 @@ public sealed class SessionActivityCache
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _bySession = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SessionLine> _said = new(StringComparer.Ordinal);
+
+    /// <summary>The agent's last line of text the sweep read (critterstack#66). Never moves backwards, like the activity.</summary>
+    public void RecordSaid(string sessionId, SessionLine said)
+    {
+        lock (_gate)
+        {
+            if (!_said.TryGetValue(sessionId, out var known) || said.At >= known.At) _said[sessionId] = said;
+        }
+    }
+
+    /// <summary>What the session last said, or null when no sweep of this process has read a line of its text.</summary>
+    public SessionLine? SaidBy(string sessionId)
+    {
+        lock (_gate) return _said.GetValueOrDefault(sessionId);
+    }
 
     /// <summary>What the sweep read for one session. Never moves backwards: a tail read during a rewrite says less, not earlier.</summary>
     public void Record(string sessionId, DateTimeOffset at)

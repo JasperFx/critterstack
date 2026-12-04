@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SessionRuns, { type SessionRun } from '@/components/SessionRuns.vue'
+import { lastSaidWords } from '@/lib/lastSaid'
 import ProgressStrip from '@/components/ProgressStrip.vue'
 import { loadProgress, type Progress } from '@/lib/progress'
 import AgentCard from '@/components/AgentCard.vue'
@@ -74,6 +75,8 @@ interface SessionView {
   /** The canonical owner/name from the checkout's git remote; null when unreadable. */
   repository?: string | null
   declaration: DeclarationView | null
+  /** Its last line of text, from the transcript tail, in the server's memory (critterstack#66). */
+  lastSaid?: import('@/lib/lastSaid').LastSaid | null
 }
 
 /**
@@ -380,6 +383,11 @@ function when(at: string | null): string {
         <ProgressStrip :progress="progress" />
       </section>
 
+      <!-- What it last said (critterstack#66): text only, after any running step, the whole line in its tip. -->
+      <div v-if="lastSaidWords(session.lastSaid)" class="bm-agent-said" data-testid="last-said" :title="session.lastSaid!.text">
+        {{ lastSaidWords(session.lastSaid) }}
+      </div>
+
       <section v-if="runs.length > 0" class="bm-agent-section" data-testid="runs">
         <h3>Test runs</h3>
         <!-- Strongest link first, and every one says which it is: a run stamped by this session is
@@ -437,6 +445,12 @@ function when(at: string | null): string {
 </template>
 
 <style scoped>
+.bm-agent-said {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--stoat-neutral-500);
+}
+
 /* #246: the claims as cards, two or three across, as on the Agents page. */
 .bm-agent-cards {
   display: grid;

@@ -317,6 +317,15 @@ describe('AgentsView', () => {
     expect(row.find('[data-testid="session-active"]').element.parentElement!.getAttribute('data-tip')).toMatch(/\d/)
   })
 
+  it('says under a row what the agent last said, text only, with the whole line in its tip (critterstack#66)', async () => {
+    ;((roster as { sessions: Record<string, unknown>[] }).sessions)[0]!.lastSaid = { text: '<b>Batch 8</b> is pushed (8a33dcc..27c3e56).', at: new Date().toISOString() }
+    const page = await render()
+    const said = agent(page, 'stoat-build').find('[data-testid="last-said"]')
+    expect(said.text()).toMatch(/^said .+: <b>Batch 8<\/b> is pushed/)
+    expect(said.find('b').exists()).toBe(false)
+    expect(said.attributes('title')).toBe('<b>Batch 8</b> is pushed (8a33dcc..27c3e56).')
+  })
+
   it('flags a contested worktree and one left to clean up, and no healthy tree', async () => {
     const page = await render()
 

@@ -57,6 +57,41 @@ public class SessionActivityHostTests : IAsyncLifetime
         view.LastActivityAt.ShouldBe(first);
         view.ActiveAt.ShouldBe(second);
     }
+    [Fact]
+    public async Task a_last_line_of_text_never_appends_an_agent_session_event()
+    {
+        // critterstack#66: what the agent last said is memory, like its activity. Talking is not a transition.
+        var ct = TestContext.Current.CancellationToken;
+
+        using var claude = new ClaudeDirectory();
+        var tree = claude.Tree("stoat");
+        var first = DateTimeOffset.UtcNow.AddSeconds(-20);
+        var second = first.AddSeconds(15);
+
+        claude.Session("s2", 100, tree, alive: true, status: "idle")
+            .Transcript("s2", tree, Transcripts.Assistant("Batch 7 is pushed.", first));
+
+        var activity = _host.Services.GetRequiredService<SessionActivityCache>();
+        var poller = new SessionPoller(claude.Source(), _host.Recorder, NullLogger<SessionPoller>.Instance, activity: activity);
+        (await poller.SweepAsync(ct)).ShouldBe(1);
+
+        // It says something else, a tool call between: the store hears nothing new.
+        claude.Transcript("s2", tree, Transcripts.Assistant("Batch 7 is pushed.", first), Transcripts.ToolUse("Bash", first.AddSeconds(5)),
+            Transcripts.Assistant($"Batch 8 is pushed (8a33dcc..27c3e56).\nThe rest of the report{new string('x', 300)}", second));
+        (await poller.SweepAsync(ct)).ShouldBe(0);
+
+        await using (var session = _host.Store.QuerySession())
+        {
+            var events = await session.Events.FetchStreamAsync(AgentSessionState.KeyFor("s2"), token: ct);
+            events.Select(x => x.Data.GetType()).ShouldBe([typeof(AgentSessionObserved)]);
+            ((AgentSessionObserved)events.Single().Data).Observation.LastSaid.ShouldBeNull();
+        }
+
+        // ...but the roster carries its last line, first line only.
+        var view = AgentRoster.For(new PlanRegistry([]), await _host.Reader.LoadAsync(ct)).Sessions.ShouldHaveSingleItem();
+        view.LastSaid!.Text.ShouldBe("Batch 8 is pushed (8a33dcc..27c3e56).");
+        view.LastSaid.At.ShouldBe(second);
+    }
 }
 
 public class SessionActivityTests

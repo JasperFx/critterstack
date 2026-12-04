@@ -269,7 +269,8 @@ public sealed class ClaudeFileSessionSource : IClaudeSessionSource
                 : [],
             now,
             Repository: _repositories.SlugFor(tree),
-            WaitingFor: state == SessionStates.AwaitingInput ? session.WaitingFor : null);
+            WaitingFor: state == SessionStates.AwaitingInput ? session.WaitingFor : null,
+            LastSaid: tail.LastSaid);
     }
 
     private static string deriveState(SessionFile session, bool alive, TranscriptTail tail, bool fresh)

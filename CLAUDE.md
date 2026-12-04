@@ -608,7 +608,9 @@ Four things that cost real time to get right, in `ClaudeSessionSource.cs` and `S
   `LastActivityAt` on the snapshot is as old as the last transition — it is informational, and
   nothing derives from it. The fresh reading is kept in MEMORY: `SessionPoller` hands it to the
   `SessionActivityCache` singleton (like `CheckCountsCache`), `ObservationStores.SessionActivity` carries it and
-  `AgentSessionView.ActiveAt` is the newer of it and `LastActivityAt`
+  `AgentSessionView.ActiveAt` is the newer of it and `LastActivityAt`, and the agent's last line of text (critterstack#66,
+  `TranscriptTail.LastSaid`, first line cut to 160) rides the same cache as `AgentSessionView.LastSaid`: the poller records the observation
+  WITHOUT it (`a_last_line_of_text_never_appends_an_agent_session_event`), and nothing decides on it;
   (`live_activity_is_never_older_than_the_last_transition`), so empty after a restart until the first sweep; the roster
   sorts on it. Nothing is appended (`a_tool_call_never_appends_an_agent_session_event`).
 
