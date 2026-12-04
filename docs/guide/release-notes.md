@@ -55,6 +55,10 @@ reads "unknown session", its id in the tip.
 the session that started it as the Agents page does (its id in the tip), the bar scrolls inside itself rather than widening the page,
 and a long spec name wraps.
 
+**critterstack's own Event Model** (critterstack#71). At start-up critterstack publishes its own half of its model (its handlers,
+events and aggregates) to its own console, so the Event Model page shows critterstack's slices with their commands, events and
+views, not only what its spec run pushed. A half that has not changed is not written again.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

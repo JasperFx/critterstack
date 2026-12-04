@@ -382,6 +382,10 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     // "An error occurred invoking …" (McpArguments).
     .WithRequestFilters(filters => filters.AddCallToolFilter(Stoat.Coordination.McpArguments.Filter));
 
+// critterstack's own Event Model half (critterstack#71), published once the host has started: only for a start that serves, and the
+// publisher stands down unless the server binds with Kestrel, so a test host, `codegen` and `describe` never write to this machine's store.
+if (DefaultAddress.StartServes(args)) builder.Services.AddHostedService<Stoat.Coordination.EventModel.OwnEventModelPublisher>();
+
 var app = builder.Build();
 
 // Something already on 5525 (a `bobcat ui`, another critterstack, anything): say what, stop, and leave it running. Only

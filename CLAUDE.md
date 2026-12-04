@@ -1658,6 +1658,13 @@ every half of a model through the same DELETE. Each half carries its own slice c
 one through Bobcat.Ui's `DELETE /api/event-model/{source}?name={model}` (the drawer sends the model: one source may push
 halves of several models); its next push brings it back.
 
+**critterstack's own half** (critterstack#71, `Coordination/EventModel/OwnEventModel.cs`): `OwnEventModelPublisher` assembles the "Stoat"
+model from the host's own sources (`EventModelDiscovery`, what `EventModelSpecs` assembles minus the spec assembly's half) once the host
+has started and stores it as source `default`, repository `JasperFx/critterstack` (root only when running from a critterstack checkout),
+unless the stored half is the same descriptor. Registered only for a start that serves, and it stands down unless the server binds with
+Kestrel, so a test host never writes to this machine's store. ⚠️ The host half carries a slice per HTTP endpoint too (query slices).
+`OwnEventModelSpecs` pins it.
+
 ### The Event Model tools' warnings
 
 `wolverine scaffold --json` (wolverine#4928) and `critterstack import-event-model --json` (bobcat#454, here since #6) each write what they
