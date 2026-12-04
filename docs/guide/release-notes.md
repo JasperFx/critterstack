@@ -207,6 +207,36 @@ progress, Bobcat runs, claims and reports, gate runs, commits and pull requests,
 and plan node and saying whether it is an agent's word or observed. Filters by agent, repository, plan and kind; a progress line
 opens its steps and a run line its page (`GET /api/timeline`). The run console's bar has the tab too.
 
+**There is no plans folder; `critterstack plan` edits a plan** (critterstack#43). A plan is changed only through the MCP tools or
+`critterstack plan list|create|import|export|add-node|change-node|remove-node|link|unlink|bind|archive`, over the REST routes, and a
+file reaches the store only through `plan import`, `import_plan` or `PUT /api/plans/{slug}`. The folder import, `CritterStack:PlansPath`
+and `POST /api/plans/rescan` are gone. Every plan write answers `eventsRecorded` and its `warnings`. The Plans page no longer shows a
+plan's source.
+
+**An import keeps a node's merge policy when the document says nothing** (critterstack#35). Importing a document that leaves a node's
+`merge` out keeps the policy the node has, with a warning naming each node kept, so an export edited by hand never turns a person's
+merge-on-green back to manual review.
+
+**`critterstack mcp` and `critterstack events`** (critterstack#32). `critterstack mcp list` names every tool, and `critterstack mcp call
+<tool> [json]` calls one and prints its answer, with no JSON-RPC to speak. `critterstack events` prints the supervisor stream's events,
+one per line, and `--until` stops at the first of the kinds named.
+
+**A failed check says how it ended** (critterstack#38). A pull request's failed checks carry their conclusion (`failure`, `cancelled`,
+`timed_out`, …) on `plan_status`, `get_node` and the event stream's `ci-progress` (`failedChecks`), and the card's PR line says
+`long-suite timed out`, so a job cancelled at its time cap reads apart from a failure.
+
+**A card names its issue's title** (critterstack#34). A node with no `title:` shows the title GitHub observed for its issue or pull
+request, on the card, the table, the ready board, the needs and the zoom, with the node's id on a muted line beneath.
+
+**A taken port says who holds it** (critterstack#31). A start that finds 5525 taken names the process holding it, and for a `bobcat ui`
+says that stopping it loses nothing, with the command to stop it.
+
+**A filtered snapshot keeps what the live stream would** (critterstack#37). Reading the event stream with a plan filter and no cursor
+now answers that plan's open needs and its sessions, as the stream itself would.
+
+**`dotnet pack` refuses a package with no web UI** (critterstack#29). Packing without `-p:EmbedFrontend=true` fails and names the flag,
+and `./build.sh PackLocal` packs a build of your own; see [A build of your own](/guide/installation#a-build-of-your-own).
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.
