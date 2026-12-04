@@ -1610,7 +1610,7 @@ script: exit 0 and a stderr line, and `start` still prints an id). The superviso
 `-step` / `-finished` on its next pass; `ProgressTicks` publishes the ephemeral `progress-tick` from the report path, one per step per 5s.
 `ProgressRetentionService` removes one finished or silent past `CritterStack:ProgressRetentionDays` (7). The Agents page, a session's page and a
 node's zoom draw it (`components/ProgressStrip.vue`, `lib/progress.ts`). ⚠️ It describes: nothing in a plan's derivation reads it
-(`a_progress_never_moves_a_nodes_status`). Claim steps (`declare_node_steps`) are unchanged beside it. Not built: a node CARD's progress (the zoom has it), grouping a push gate's runs under its progress on `/runs` (Bobcat's, bobcat#905), and the Timeline page (#52).
+(`a_progress_never_moves_a_nodes_status`). Claim steps (`declare_node_steps`) are unchanged beside it. A node's CARD carries the newest running progress tied to it as one row (`lib/nodeProgress.ts` `progressByNode`, `NodeCardBody`'s `work`, `WORK_LINE` in `cardHeight`), which the plan page reads from `GET /api/progress?plan=` every 10s while some runs, else every 30s, since nothing pushes a report. Not built here: grouping a push gate's runs under its progress on `/runs` (Bobcat's, JasperFx/bobcat#915).
 
 ### The Timeline page (critterstack#52)
 

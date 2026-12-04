@@ -47,6 +47,19 @@ describe('NodeCardBody', () => {
     expect(card.find('.bm-node-detail').text()).toBe('PR #3401 open')
   })
 
+  it('draws the running progress tied to the node on one row, and nothing without one (critterstack#51)', () => {
+    const work = {
+      v: 1, id: 'p-1', name: 'PushGate', state: 'running', session: 's-1', plan: 'train', node: 'fix', repository: null, by: 'worker',
+      startedAt: '2026-12-03T12:00:00Z', reportedAt: '2026-12-03T12:05:00Z', finishedAt: null, message: null, stalled: false,
+      counts: { total: 4, done: 1, running: 1, failed: 0, skipped: 0, queued: 2 }, current: ['core'],
+      steps: [{ id: 'core', title: 'CoreTests', state: 'running', done: 37, total: 120 }],
+    }
+    const row = render({ node: node(), work }).find('[data-testid="node-progress"]')
+    expect(row.find('.bm-node-work-line').text()).toBe('PushGate 1/4 · CoreTests 37/120')
+    expect(row.findAll('.bm-node-work-bar > span').map((x) => x.attributes('data-segment'))).toEqual(['done', 'running', 'queued'])
+    expect(render({ node: node() }).find('[data-testid="node-progress"]').exists()).toBe(false)
+  })
+
   it('shows the issue\'s observed title for a node whose plan gave it none, with the id still on the card', () => {
     const card = render({ node: node({ id: 'wv-6128', title: 'wv-6128', observedTitle: 'Kafka listener recovers' }) }).find('.bm-node')
     expect(card.find('.bm-node-title').text()).toBe('Kafka listener recovers')

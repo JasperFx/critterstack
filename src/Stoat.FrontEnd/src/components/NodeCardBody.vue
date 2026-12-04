@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { progressLine, segments, type Progress } from '@/lib/progress'
 import { computed } from 'vue'
 import { shownTitle, titleIsObserved, titleTooltip } from '@/lib/nodeTitle'
 import type { NodeStatus } from '@/stores/plans-store'
@@ -36,7 +37,9 @@ const props = withDefaults(defineProps<{
   hold?: { kind: string; label: string; title: string } | null
   /** The Event Model tools' warnings, for a slice card's badge. */
   warnings?: ModelWarnings
-}>(), { borrowed: false, progress: null, hold: null, warnings: () => NO_WARNINGS })
+  /** The running progress tied to this node (critterstack#51, `progressByNode`), or null: one line, which `cardHeight` counts. */
+  work?: Progress | null
+}>(), { borrowed: false, progress: null, hold: null, warnings: () => NO_WARNINGS, work: null })
 
 const emit = defineEmits<{ answer: [node: NodeStatus] }>()
 
@@ -227,6 +230,19 @@ const answerTitle = computed(() => {
       :data-failure="node.failure"
       :title="failureTitle(node)"
     >{{ failureChip(node) }}</span>
+  </div>
+  <!-- What its worker reports doing (critterstack#51): one row, its steps' bar and the running step. Described, never decided. -->
+  <div
+    v-if="work"
+    class="bm-node-work"
+    :class="{ 'is-stalled': work.stalled }"
+    data-testid="node-progress"
+    :title="`${work.name}${work.by ? ` (${work.by})` : ''}${work.stalled ? ': nothing reported for 30 minutes' : ''}${work.message ? ` · ${work.message}` : ''}`"
+  >
+    <span class="bm-node-work-bar">
+      <span v-for="segment in segments(work.counts)" :key="segment.state" :data-segment="segment.state" :style="{ flexGrow: segment.share }" />
+    </span>
+    <span class="bm-node-work-line">{{ progressLine(work) }}</span>
   </div>
   <PrLines v-if="node.prs?.length" :prs="node.prs!" :merge="node.merge" :gates="node.localGates" :ci-off="node.ciOff" />
   <slot name="controls" />
@@ -559,6 +575,43 @@ a.bm-node-agent:hover {
   color: var(--bm-state-retrying);
   border-color: var(--bm-state-retrying);
   border-style: dashed;
+}
+
+/* A progress tied to the node (critterstack#51): a short bar of its steps and the running step, on one row. */
+.bm-node-work {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--stoat-neutral-300);
+}
+
+.bm-node-work.is-stalled .bm-node-work-line {
+  color: var(--bm-state-retrying);
+}
+
+.bm-node-work-bar {
+  flex: none;
+  display: flex;
+  width: 48px;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--stoat-surface-soft);
+}
+
+.bm-node-work-bar [data-segment='done'] { background: var(--bm-state-passed); }
+.bm-node-work-bar [data-segment='running'] { background: var(--bm-state-running); }
+.bm-node-work-bar [data-segment='failed'] { background: var(--bm-state-failed); }
+.bm-node-work-bar [data-segment='queued'] { background: var(--stoat-neutral-700); }
+
+.bm-node-work-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* It passed on a dirty tree, so it proves nothing until it runs again or a person accepts it. */

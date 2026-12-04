@@ -57,6 +57,8 @@ import NodePicker from '@/components/NodePicker.vue'
 import PlanTable from '@/components/PlanTable.vue'
 import { doneParam, foldedDone, foldedWords, loadShowDone, saveShowDone, showsDone } from '@/lib/doneFold'
 import { boardRoom } from '@/lib/boardRoom'
+import { loadProgress, type Progress } from '@/lib/progress'
+import { PROGRESS_POLL_QUIET_MS, PROGRESS_POLL_RUNNING_MS, progressByNode } from '@/lib/nodeProgress'
 
 /** `nodeId` is the zoomed-in node, from the `/plans/{slug}/nodes/{id}` deep link. */
 const props = defineProps<{ slug: string; nodeId?: string }>()
@@ -102,6 +104,36 @@ onUnmounted(() => {
   if (timer !== null) clearInterval(timer)
 })
 
+// The progress tied to this plan's nodes (critterstack#51), on their cards. Nothing pushes a report, so the page reads it: every
+// 10s while some of it runs, every 30s otherwise. A failed read keeps what the cards show.
+const work = ref<Map<string, Progress>>(new Map())
+let workTimer: ReturnType<typeof setTimeout> | null = null
+let workSlug = props.slug
+let workStopped = false
+async function readWork(): Promise<void> {
+  const slug = props.slug
+  const read = await loadProgress(fetch, { plan: slug })
+  if (workStopped) return
+  if (read && slug === props.slug) work.value = progressByNode(read, slug)
+  if (workTimer !== null) clearTimeout(workTimer)
+  workTimer = setTimeout(() => void readWork(), work.value.size > 0 ? PROGRESS_POLL_RUNNING_MS : PROGRESS_POLL_QUIET_MS)
+}
+onMounted(() => void readWork())
+watch(() => props.slug, (slug) => {
+  if (slug === workSlug) return
+  workSlug = slug
+  work.value = new Map()
+  void readWork()
+})
+onUnmounted(() => {
+  workStopped = true
+  if (workTimer !== null) clearTimeout(workTimer)
+  workTimer = null
+})
+function workOf(node: NodeStatus): Progress | null {
+  return node.plan === props.slug ? work.value.get(node.id) ?? null : null
+}
+
 const status = computed(() => plans.statusOf(props.slug))
 
 /** The plan dropdown beside the title, and the words it is narrowed to. */
@@ -136,6 +168,9 @@ const CLAIM_LINE = 17
 // Each PR line: an 11px line plus the column's 4px gap, at most three of them (PrLines).
 const PR_LINE = 15
 
+// A progress tied to the node (critterstack#51): a 13px row plus the column's 4px gap.
+const WORK_LINE = 17
+
 // The open PR's action (PrActionLink): a 24px row plus the column's 4px gap.
 const PR_ACTION = 28
 
@@ -149,6 +184,7 @@ const ID_LINE = 14
 function cardHeight(node: NodeStatus): number {
   return CARD_H + (shownTitle(node).length > TITLE_CHARS ? TITLE_LINE : 0) + (titleIsObserved(node) ? ID_LINE : 0)
     + (node.claimedBy ? CLAIM_LINE : 0)
+    + (workOf(node) ? WORK_LINE : 0)
     + Math.min(node.prs?.length ?? 0, 3) * PR_LINE + (prAction(node.prs) ? PR_ACTION : 0)
 }
 
@@ -1321,6 +1357,7 @@ watch([view, status, showDone], async () => {
               :progress="liveProgress(nodeById.get(placed.id)!)"
               :hold="launchHold(nodeById.get(placed.id)!)"
               :warnings="eventModel.warnings"
+              :work="workOf(nodeById.get(placed.id)!)"
               @answer="answer"
             >
               <template #head>

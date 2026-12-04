@@ -71,6 +71,8 @@ Wrap the calls so a critterstack that is not running never fails the build, as t
 
 - **The Agents page**: under each session, its open progress, a bar of done, running, failed and queued steps, and the
   running step's own count. A session's own page shows the same, and so does a node's zoom for a progress tied to the node.
+  The node's card on the plan page carries one row of it while it runs: a short bar of its steps and the running step with its
+  count.
 - **The event stream**: `progress-started`, `progress-step` and `progress-finished`, and the ephemeral `progress-tick`, so a
   supervisor sees its workers' steps. See [Progress events](/reference/events#kinds-progress).
 - **`get_progress`** and `GET /api/progress`, by session, plan and node, or repository.
