@@ -129,7 +129,12 @@ public class SupervisorFeedTests : IAsyncLifetime
         // A push that is already green by the next pass is a push and a pass.
         await observeIssue(1, "open", new ClosingPr(5, "open", false, "success", HeadSha: "ccc2222ccc"));
         var pushed = await _host.Feed.PassAsync(ct);
-        pushed.Select(x => x.Kind).ShouldBe([SupervisorKinds.PrPushed, SupervisorKinds.ChecksPassed], ignoreOrder: true);
+        pushed.Where(x => x.Kind is not (SupervisorKinds.NeedAppeared or SupervisorKinds.NeedCleared)).Select(x => x.Kind)
+            .ShouldBe([SupervisorKinds.PrPushed, SupervisorKinds.ChecksPassed], ignoreOrder: true);
+        // Green again, the PR is ready for review: a person's merge appears (critterstack#61), and not while it was red, when the
+        // node was broken on the agent side instead.
+        pushed.Single(x => x.Kind == SupervisorKinds.NeedAppeared).Need.ShouldBe(NodeNeeds.Merge);
+        red.ShouldNotBeNull();
         pushed.Single(x => x.Kind == SupervisorKinds.ChecksPassed).Sha.ShouldBe("ccc2222ccc");
 
         await observeIssue(1, "closed", new ClosingPr(5, "merged", true, "success", HeadSha: "ccc2222ccc", MergeCommit: "ddd3333ddd",

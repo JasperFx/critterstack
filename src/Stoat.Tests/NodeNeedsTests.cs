@@ -47,11 +47,20 @@ public class NodeNeedsTests
     }
 
     [Fact]
-    public void an_open_or_draft_pr_owes_a_merge_only_under_manual_review()
+    public void an_open_pr_owes_a_merge_only_under_manual_review()
     {
         PlanNeeds.Of(node("open") with { Prs = [pr(1, "closed"), pr(2, "open")] }).ShouldBe([NodeNeeds.Merge]);
-        PlanNeeds.Of(node("draft") with { Prs = [pr(1, "draft")] }).ShouldBe([NodeNeeds.Merge]);
         PlanNeeds.Of(node("green", merge: "merge-on-green") with { Prs = [pr(1, "open")] }).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void a_pr_not_ready_for_review_never_owes_a_person_a_merge()
+    {
+        // critterstack#61: a draft, a conflict or red CI is the agent side's to fix first. CI still running is ready for review.
+        PlanNeeds.Of(node("draft") with { Prs = [pr(1, "draft")] }).ShouldBeEmpty();
+        PlanNeeds.Of(node("conflicts") with { Prs = [pr(1, "open") with { Mergeable = "conflicting" }] }).ShouldBeEmpty();
+        PlanNeeds.Of(node("red") with { Prs = [pr(1, "open") with { Checks = "failure" }] }).ShouldBeEmpty();
+        PlanNeeds.Of(node("running") with { Prs = [pr(1, "open") with { Checks = "pending" }] }).ShouldBe([NodeNeeds.Merge]);
     }
 
     [Fact]
@@ -129,8 +138,13 @@ public class NodeNeedsTests
 
         merge.Count.ShouldBe(1);
         var line = merge.Items.Single();
-        line.Label.ShouldBe("#6145 closes Title of wv-6126, Title of wv-6128, +1");
+        line.Label.ShouldBe("PR #6145 closes Title of wv-6126, Title of wv-6128, +1");
         line.Node.ShouldBe("wv-6126");
+
+        // With the PR's own title read, it leads, and the issues are counted (critterstack#61).
+        NodeStatusView titled(NodeStatusView x) => x with { Prs = [shared with { Title = "7.0 fixes: Oracle dead-letter duplicates" }] };
+        PlanNeeds.For(own.Select(titled).ToList())!.Actions.Single(x => x.Kind == NodeNeeds.Merge).Items.Single().Label
+            .ShouldBe("PR #6145: 7.0 fixes: Oracle dead-letter duplicates · closes 3 issues");
         line.Nodes.ShouldBe(["wv-6126", "wv-6128", "wv-6127"]);
         line.Holds.ShouldBe(4);
 

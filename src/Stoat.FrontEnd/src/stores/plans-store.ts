@@ -169,6 +169,8 @@ export interface PullRequest {
   resolvedAt?: string | null
   /** CI is off and the commit gate has not passed on its head since that resolution: merge-on-green waits. */
   resolvedUntested?: boolean
+  /** The PR's own title, from the server's sweep memory (critterstack#61); null after a restart until the next sweep. */
+  title?: string | null
 }
 
 /** What a person can owe on one node. */

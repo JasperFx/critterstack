@@ -727,7 +727,15 @@ pushed statuses (`lib/readyBoard.ts`). Its **"needs a human" strip** (`lib/needs
 blocked on a permission prompt (the roster, polled), questions for a person, stalled claims, partial work, a person's
 nodes, and open PRs under `manual-review` (an issue's open closing PR
 links to the PR itself; `merge-on-green` is left out, since no person is asked to review it).
-`NodeStatusView.Merge` carries the policy. The link/unlink endpoints take the dependency in the
+`NodeStatusView.Merge` carries the policy. ⚠️ **A PR is a person's merge only once it is ready for review** (critterstack#61, decided
+2026-12-03): `PullRequestView.ReadyForReview` (open, not a draft, no conflicts, CI not failing; running is fine) gates `NodeNeeds.Merge`
+(`PlanNeeds.toMerge`), so the cards, the panel, ⚑, the strip (which reads `node.needs`) and the supervisor stream agree; before it the
+stance is `broken` or `moving`. ⚠️ An issue or pr node with an open PR is never `Ready` (`PlanStatus.ForAll`): it waits on the PR, so
+`next_ready_nodes`, the Table, the cards and the board's **Ready now** leave it out, and the board lists it under **Merging**
+(`lib/readyBoard.ts` `mergingRows`, one row per PR). Ready now also leaves out a person's step: it is listed once, under Needs a human,
+and a stalled plan's box on the board points there. A merge line leads with the PR's own title (`PullRequestView.Title`, sweep memory
+from `PullRequestLive.Title`, never stored). `MergeOrder` walks through an upstream whose open PR is the node's own (#63,
+`a_merge_is_never_ordered_after_its_own_pr`). The link/unlink endpoints take the dependency in the
 body/query — a slash in a path segment does not survive routing.
 
 Node kinds: `issue`, `pr`, `publish`, `consume`, `test-run-gate`, `slice`, `review`, `person`. Publish/consume are

@@ -4,7 +4,7 @@ import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { shownTitle, titleTooltip } from '@/lib/nodeTitle'
-import { buildReadyBoard, leverageLabel, type BoardRow } from '@/lib/readyBoard'
+import { buildReadyBoard, leverageLabel, mergingCloses, mergingTitle, mergingWords, type BoardRow } from '@/lib/readyBoard'
 import { buildNeedsHuman, type NeedsHumanReason, type RosterSession } from '@/lib/needsHuman'
 import { externalLink } from '@/lib/nodeLinks'
 import RepoIcon from '@/components/RepoIcon.vue'
@@ -120,7 +120,7 @@ function who(row: BoardRow): string | null {
     <template v-else>
       <PlanNeedsPanel v-for="stalled in stalledPlans" :key="stalled.slug" :needs="stalled.needs!" :plan="stalled" />
 
-      <section v-if="needsHuman.length > 0" class="bm-section bm-needs-human" aria-label="Needs a human">
+      <section v-if="needsHuman.length > 0" id="needs-a-human" class="bm-section bm-needs-human" aria-label="Needs a human">
         <h3>Needs a human <span class="bm-muted">— waiting on a person, not an agent</span></h3>
         <div v-for="item in needsHuman" :key="item.key" class="bm-human-row" :data-reason="item.reason" :style="{ '--plan-color': item.color ?? 'transparent' }">
           <span class="bm-row-bar" />
@@ -173,6 +173,24 @@ function who(row: BoardRow): string | null {
           <span v-else-if="who(row)" class="bm-row-claim" :title="who(row)!">⚑ {{ who(row) }}</span>
           <span v-if="leverageLabel(row.node)" class="bm-row-leverage">{{ leverageLabel(row.node) }}</span>
           <span v-if="row.node.status !== 'open'" class="bm-row-status">{{ row.node.status }}</span>
+        </div>
+      </section>
+
+      <!-- What waits on a merge (critterstack#61): one row per PR, the issues it closes, its CI and mergeability. Never ready work. -->
+      <section v-if="board.merging.length > 0" class="bm-section" data-testid="merging">
+        <h3>Merging <span class="bm-muted">— waiting on a pull request, not on an agent taking it</span></h3>
+        <div
+          v-for="row in board.merging"
+          :key="`${row.plan}/${row.pr.url}`"
+          class="bm-row bm-row-merging"
+          data-testid="merging-row"
+          :style="{ '--plan-color': row.color }"
+        >
+          <span class="bm-row-bar" />
+          <span class="bm-row-kind"><RepoIcon :repository="row.repository" :size="13" /><NodeKindIcon kind="pr" />pr</span>
+          <a class="bm-row-title bm-ext" :href="row.pr.url" target="_blank" rel="noopener" :title="row.nodes.map((x) => shownTitle(x)).join('\n')">{{ mergingTitle(row) }} ↗</a>
+          <span v-if="mergingCloses(row)" class="bm-row-detail" data-testid="merging-closes">{{ mergingCloses(row) }}</span>
+          <span class="bm-row-status" data-testid="merging-state">{{ mergingWords(row.pr).join(' · ') }}</span>
         </div>
       </section>
 

@@ -38,7 +38,7 @@ public static partial class GitHubGraph
         query.Append("fragment IssueBits on Issue { state title ");
         query.Append("assignees(first: 10) { nodes { login } } ");
         query.Append("labels(first: 20) { nodes { name } } ");
-        query.Append("closedByPullRequestsReferences(first: 10) { nodes { number state merged ...Checks ...PrFacts } } } ");
+        query.Append("closedByPullRequestsReferences(first: 10) { nodes { number title state merged ...Checks ...PrFacts } } } ");
         query.Append("fragment PrBits on PullRequest { state title isDraft merged ...Checks ...PrFacts ");
         query.Append("labels(first: 20) { nodes { name } } } ");
         // The head commit's CI verdict, folded by GitHub itself across every workflow and
@@ -316,9 +316,10 @@ public static partial class GitHubGraph
                 var counts = countsOf(pr);
                 var failed = FailedChecksOf(contextsOf(pr));
                 var mergeState = lower(pr, "mergeStateStatus");
-                if (counts is null && failed.Count == 0 && mergeState is null) return;
+                var title = textOf(pr, "title");
+                if (counts is null && failed.Count == 0 && mergeState is null && title is null) return;
                 live[$"{owner}/{name}#{number}"] = new PullRequestLive(counts, failed.Select(x => x.Name).ToList(), mergeState,
-                    failingTestsOf(contextsOf(pr)), failed);
+                    failingTestsOf(contextsOf(pr)), failed, title);
             }
 
             foreach (var property in repository.EnumerateObject())

@@ -28,6 +28,12 @@ never green, on the run board and wherever critterstack lists a run.
 failed, passed on retry or indeterminate proves nothing: under the gate's own tag, a step's tag or a unit's, the gate or the step
 stays not done and says "no tests ran", ready to run again. A red exit code still fails it.
 
+**A PR is a person's merge only once it is ready for review** (critterstack#61, #63). An open PR asks you to review and merge
+only when it is not a draft, has no conflicts and its CI is not failing; before that its card reads stuck on the agent side, and
+the needs panel, ⚑, the Ready page and the event stream all agree. An issue waiting on its PR is never `ready`. The Ready page lists
+your steps once, under Needs a human, gives open PRs a **Merging** group of their own, leads a PR closing several issues with the
+PR's own title, and says "unblocks N steps" everywhere. A merge is never ordered after its own PR.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

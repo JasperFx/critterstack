@@ -171,16 +171,22 @@ public static class PlanNeeds
 
     private static PlanNeedItem mergeLine(IReadOnlyList<NodeStatusView> nodes, GitHub.PullRequestView pr, Func<IReadOnlyList<string>, int>? heldBy)
     {
+        // The PR's own title leads (critterstack#61): "closes" followed by one issue's title read as that issue's title. Before the sweep has
+        // read the title (after a restart), the node's title or the issues it closes stand in.
         var first = nodes[0];
-        if (nodes.Count == 1) return new PlanNeedItem($"#{pr.Number}: {first.Title}", first.Id, Link: pr.Url, After: first.MergeOrder?.Words);
+        if (nodes.Count == 1) return new PlanNeedItem($"PR #{pr.Number}: {pr.Title ?? first.Title}", first.Id, Link: pr.Url, After: first.MergeOrder?.Words);
 
         var ids = nodes.Select(x => x.Id).ToList();
-        var named = string.Join(", ", nodes.Take(2).Select(x => x.Title)) + (nodes.Count > 2 ? $", +{nodes.Count - 2}" : "");
+        var label = pr.Title is { Length: > 0 } title
+            ? $"PR #{pr.Number}: {title} · closes {nodes.Count} issues"
+            : $"PR #{pr.Number} closes {string.Join(", ", nodes.Take(2).Select(x => x.Title)) + (nodes.Count > 2 ? $", +{nodes.Count - 2}" : "")}";
         var holds = heldBy?.Invoke(ids) ?? nodes.Max(x => x.Holds ?? 0);
-        return new PlanNeedItem($"#{pr.Number} closes {named}", first.Id, Link: pr.Url, Holds: holds > 0 ? holds : null, After: first.MergeOrder?.Words,
+        return new PlanNeedItem(label, first.Id, Link: pr.Url, Holds: holds > 0 ? holds : null, After: first.MergeOrder?.Words,
             Nodes: ids);
     }
 
+    /// <summary>The open PRs a person owes a merge on under manual review: only one ready for review (critterstack#61). A draft, a conflict or
+    /// red CI is the agent side's to fix first, so the cards, the panel, ⚑ and the supervisor stream never ask a person for it.</summary>
     private static IEnumerable<GitHub.PullRequestView> toMerge(NodeStatusView node)
-        => (node.Prs ?? []).Where(pr => pr.IsOpen && node.Merge == "manual-review");
+        => (node.Prs ?? []).Where(pr => pr.ReadyForReview && node.Merge == "manual-review");
 }

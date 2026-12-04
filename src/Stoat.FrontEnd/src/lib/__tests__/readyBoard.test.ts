@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildReadyBoard, leverageLabel } from '../readyBoard'
-import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
+import { buildReadyBoard, leverageLabel, mergingCloses, mergingTitle, mergingWords } from '../readyBoard'
+import type { NodeStatus, PlanStatus, PullRequest } from '@/stores/plans-store'
 
 function node(id: string, plan: string, color: string, overrides: Partial<NodeStatus> = {}): NodeStatus {
   return {
@@ -86,5 +86,42 @@ describe('readyBoard', () => {
     expect(leverageLabel(node('x', 'p', '#000', { unblocks: 4, unblocksPlans: ['a', 'b'] }))).toBe(
       'unblocks 4 steps across 2 other plans',
     )
+  })
+})
+
+function pr(number: number, overrides: Partial<PullRequest> = {}): PullRequest {
+  return {
+    number, url: `https://github.com/JasperFx/wolverine/pull/${number}`, state: 'open', checks: 'success', checkCounts: null, failingChecks: [],
+    review: null, mergeable: 'mergeable', mergeState: null, headSha: null, mergedAt: null, base: 'main', ...overrides,
+  }
+}
+
+describe('readyBoard: ready now and merging (critterstack#61)', () => {
+  it('keeps a person’s step out of Ready now: it is listed once, under Needs a human', () => {
+    const board = buildReadyBoard({ p: plan('p', '#123', [node('review', 'p', '#123', { kind: 'review', ready: true, forPerson: true }), node('fix', 'p', '#123', { ready: true })]) })
+    expect(board.ready.map((x) => x.node.id)).toEqual(['fix'])
+  })
+
+  it('lists one row per open PR, naming the issues it closes, with its CI and mergeability', () => {
+    const shared = pr(6160, { checks: 'failure', title: '7.0 fixes: Oracle dead-letter duplicates' })
+    const board = buildReadyBoard({
+      p: plan('p', '#123', [
+        node('wv-6153', 'p', '#123', { status: 'pr-open', prs: [shared] }),
+        node('wv-6154', 'p', '#123', { status: 'pr-open', prs: [shared] }),
+        node('wv-6155', 'p', '#123', { status: 'pr-open', prs: [shared] }),
+        node('marten-5710', 'p', '#123', { kind: 'pr', status: 'open', prs: [pr(5710, { mergeable: 'conflicting', base: 'master' })] }),
+        node('closed', 'p', '#123', { status: 'done', prs: [pr(1, { state: 'merged' })] }),
+      ]),
+    })
+
+    expect(board.merging.map((x) => x.pr.number)).toEqual([6160, 5710])
+    const [six, rebase] = board.merging
+    expect(mergingTitle(six!)).toBe('PR #6160: 7.0 fixes: Oracle dead-letter duplicates')
+    expect(mergingCloses(six!)).toBe('closes wv-6153, wv-6154 and 1 more')
+    expect(mergingWords(six!.pr)).toEqual(['CI failing'])
+    expect(mergingWords(rebase!.pr)).toEqual(['conflicts with master'])
+    expect(mergingCloses(rebase!)).toBeNull()
+    expect(mergingWords(pr(9, { checks: 'pending' }))).toEqual(['CI running'])
+    expect(mergingWords(pr(9))).toEqual(['ready for review'])
   })
 })

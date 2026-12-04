@@ -36,6 +36,9 @@ export interface NeedsHumanItem {
   node?: string | null
   /** A merge's place in its plan's merge order, the server's: the strip lists a plan's merges upstream first. */
   order?: number
+  /** The PR's own number and title, on a merge row: a PR closing several issues leads with them (critterstack#61). */
+  prNumber?: number
+  prTitle?: string | null
   color: string | null
 }
 
@@ -97,7 +100,7 @@ export function buildNeedsHuman(statuses: Record<string, PlanStatus>, sessions: 
           reason: 'person',
           key: `person/${status.slug}/${node.id}`,
           title: shownTitle(node),
-          why: node.unblocks ? `ready for you. Unblocks ${node.unblocks} node${node.unblocks === 1 ? '' : 's'}` : 'ready for you',
+          why: node.unblocks ? `ready for you · unblocks ${node.unblocks} step${node.unblocks === 1 ? '' : 's'}` : 'ready for you',
           href: externalLink(node),
           to: { name: 'plan', params: { slug: status.slug } },
           plan: status.slug,
@@ -172,8 +175,14 @@ export function onePerPullRequest(items: NeedsHumanItem[]): NeedsHumanItem[] {
     if (!group || group.length === 1) return item
     const sorted = [...group].sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
     const first = sorted[0]!
+    const key = `review/${first.plan}/pr/${first.href}`
+    // The PR's own title leads, then how many issues it closes (critterstack#61): "closes" and one issue's title read as that issue.
+    if (first.prTitle && first.prNumber !== undefined) {
+      const rest = first.why.replace(/^PR #\d+ closes this issue, /, '')
+      return { ...first, key, title: `PR #${first.prNumber}: ${first.prTitle}`, why: `closes ${sorted.length} issues, ${rest}` }
+    }
     const named = sorted.slice(0, 2).map((x) => x.title).join(', ') + (sorted.length > 2 ? `, +${sorted.length - 2}` : '')
-    return { ...first, key: `review/${first.plan}/pr/${first.href}`, title: `closes ${named}` }
+    return { ...first, key, title: `closes ${named}` }
   })
 }
 
@@ -194,6 +203,9 @@ function stalled(status: PlanStatus, node: NodeStatus): NeedsHumanItem {
 
 function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   if (node.merge !== 'manual-review') return []
+  // The server says what a person owes (critterstack#61): a merge only on a PR ready for review (not a draft, no conflicts, CI not
+  // failing), so this strip, the cards, ⚑ and the supervisor stream agree. Before that the PR is stuck on the agent side, not here.
+  if (node.needs && !node.needs.includes('merge')) return []
 
   // Upstream first, and a dependent says what it should follow: both the server's, on the node.
   const base = { reason: 'review' as const, title: shownTitle(node), to: null, plan: status.slug, color: status.color, order: mergeRank(node) }
@@ -202,7 +214,7 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
 
   // With the PRs themselves, one row per open PR saying what a reviewer would hit first: a conflict, red CI
   // with the failing check named, a review decision. A PR that cannot merge is not simply "waiting for review".
-  const open = (node.prs ?? []).filter((pr) => pr.state === 'open' || pr.state === 'draft')
+  const open = (node.prs ?? []).filter((pr) => node.needs ? readyForReview(pr) : pr.state === 'open' || pr.state === 'draft')
   // A done issue still landing its PR owes the same review: what depends on it waits for that merge.
   if (open.length > 0 && (node.kind === 'pr' ? node.status === 'open' : node.status === 'pr-open' || !!node.landing)) {
     return open.map((pr) => ({
@@ -210,6 +222,8 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
       key: node.kind === 'pr' ? `review/${status.slug}/${node.id}` : `review/${status.slug}/${node.id}/${pr.number}`,
       why: ordered(`${node.kind === 'pr' ? 'PR' : `PR #${pr.number} closes this issue,`} ${prState(pr)}${node.ciOff && !pr.checks ? ' — CI off' : ''}`),
       href: pr.url,
+      prNumber: pr.number,
+      prTitle: pr.title ?? null,
     }))
   }
 
@@ -238,6 +252,12 @@ function reviews(status: PlanStatus, node: NodeStatus): NeedsHumanItem[] {
   }
 
   return []
+}
+
+/** The server's `ReadyForReview` (critterstack#61): open, not a draft, no conflicts, CI not failing. */
+export function readyForReview(pr: PullRequest): boolean {
+  const conflicts = pr.conflicts ?? (pr.mergeable === 'conflicting' || pr.mergeState === 'dirty')
+  return pr.state === 'open' && !conflicts && pr.checks !== 'failure' && pr.checks !== 'error'
 }
 
 /** "waiting for review", or what stands in the way first. */

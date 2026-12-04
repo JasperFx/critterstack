@@ -42,9 +42,12 @@ These places say it, and they read the same list, so they never disagree.
   is stopped on each, then merges and partial work, stalled claims, and nodes of your own.
   Clicking a question opens the chat below.
 - **The ready board's "needs a human" strip** (the landing page): agents blocked on a permission prompt,
-  questions for a person, PRs open under `manual-review`, partial
+  questions for a person, PRs ready for review under `manual-review`, partial
   work to accept, stalled claims (alive, idle and holding a node), and nodes of yours that have come
-  ready.
+  ready. Your steps are listed here once: a stalled plan's box above it says "5 waiting for you" and
+  points here, and **Ready now** lists only work an agent can take. Open pull requests have their own
+  **Merging** group, one row per PR with the issues it closes, its CI and whether it conflicts: an issue
+  waiting on its PR is never ready work, on the board, the plan's cards and Table, or `next_ready_nodes`.
 - **A plan's page**: what the plan needs from you, at the top, grouped by action (answer a question,
   fix a red default branch, merge, accept partial work, decide findings, a node of
   yours, publish to the real feed, bump a package, align a version, bind an issue), with a "stalled"
@@ -65,7 +68,10 @@ moves you off the one in front of you.
 **Merges are listed in the order they should land**: a PR comes after every open PR upstream of it, in
 any plan, and one that depends on an open PR says so (`after #790 (weasel-tfm): this depends on it`)
 on the plan's needs, its card, its table row and the strip. critterstack cannot stop a merge out of order on
-GitHub; it says the order instead. A PR that closes several nodes is one line (`#6145 closes wv-6126, wv-6128, +4`),
+GitHub; it says the order instead. **A PR is your merge only once it is ready for review**: open, not a draft, no
+conflicts, CI not failing (still running is fine). Before that it is stuck on the agent side, and its card says why
+(`its PR conflicts`, `CI failing`); no count, strip or event asks you for it. A PR that closes several nodes is one line,
+led by the PR's own title (`PR #6160: 7.0 fixes… · closes 6 issues`),
 placed by its most urgent node, and what it unblocks counts each waiting card once; each card still says it owes the
 merge.
 

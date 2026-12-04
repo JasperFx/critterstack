@@ -899,7 +899,7 @@ describe('PlanView', () => {
       })
       const page = await render()
 
-      expect(page.get('.bm-plan-needs [data-test="need-holds"]').text()).toBe('unblocks 142')
+      expect(page.get('.bm-plan-needs [data-test="need-holds"]').text()).toBe('unblocks 142 steps')
     })
 
     it('says what a dependent’s merge should follow, on the panel, the card and the table row', async () => {

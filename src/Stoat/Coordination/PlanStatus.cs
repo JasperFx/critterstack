@@ -659,7 +659,10 @@ public static class PlanStatus
             // fixing the plan is the action) and so is "running" (the suite is already in
             // flight; dispatching another run is not the move).
             // A review with findings waits on a person, and one that is fixing waits on its fix nodes: neither is ready work.
+            // An issue or pr node with an open PR waits on that PR, never on an agent taking it (critterstack#61): not ready, so the card,
+            // the Table, the Ready page and next_ready_nodes agree.
             var ready = view.Status is not ("done" or "missing" or "running" or "findings" or "fixing" or "partial")
+                        && !(node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && view.Prs?.Any(x => x.IsOpen) == true)
                         && entry.Deps.All(doneKeys.Contains);
 
             var reach = transitiveDependents(entry.Key, dependents);

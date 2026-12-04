@@ -173,7 +173,7 @@ describe('a node a person does', () => {
   it('asks for them once it is ready, saying what it unblocks', () => {
     const items = buildNeedsHuman(plan('p', [node('review', { forPerson: true, ready: true, unblocks: 6, title: 'Review the Event Model' })]), [])
 
-    expect(items.map((x) => [x.reason, x.title, x.why])).toEqual([['person', 'Review the Event Model', 'ready for you. Unblocks 6 nodes']])
+    expect(items.map((x) => [x.reason, x.title, x.why])).toEqual([['person', 'Review the Event Model', 'ready for you · unblocks 6 steps']])
   })
 
   it('stays quiet until then, and once it is done', () => {
@@ -187,5 +187,28 @@ describe('a partial', () => {
     const items = buildNeedsHuman(plan('p', [node('page', { status: 'partial', detail: 'partial: 2 of 5 — left out: the state page' })]), [])
 
     expect(items.map((x) => [x.reason, x.why])).toEqual([['partial', 'partial: 2 of 5 — left out: the state page']])
+  })
+})
+
+describe('needs a human: a merge only once the PR is ready for review (critterstack#61)', () => {
+  const pr = (number: number, overrides: Record<string, unknown> = {}) => ({
+    number, url: `https://github.com/JasperFx/wolverine/pull/${number}`, state: 'open', checks: 'success', checkCounts: null, failingChecks: [],
+    review: null, mergeable: 'mergeable', mergeState: null, headSha: null, mergedAt: null, base: 'main', ...overrides,
+  })
+
+  it('never asks a person to review a PR the server says owes no merge: red CI, a conflict or a draft', () => {
+    const items = buildNeedsHuman(plan('p', [
+      node('red', { status: 'pr-open', merge: 'manual-review', needs: [], prs: [pr(6160, { checks: 'failure' })] }),
+      node('rebase', { kind: 'pr', status: 'open', merge: 'manual-review', needs: [], prs: [pr(5710, { mergeable: 'conflicting' })] }),
+    ]), [])
+    expect(items).toEqual([])
+  })
+
+  it('leads a PR closing several issues with the PR’s own title, then how many it closes', () => {
+    const shared = pr(6160, { title: '7.0 fixes: Oracle dead-letter duplicates' })
+    const items = buildNeedsHuman(plan('p', ['a', 'b', 'c'].map((id) => node(id, { status: 'pr-open', merge: 'manual-review', needs: ['merge'], prs: [shared] }))), [])
+    expect(items).toHaveLength(1)
+    expect(items[0]!.title).toBe('PR #6160: 7.0 fixes: Oracle dead-letter duplicates')
+    expect(items[0]!.why).toBe('closes 3 issues, waiting for review')
   })
 })

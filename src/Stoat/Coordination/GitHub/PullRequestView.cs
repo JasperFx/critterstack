@@ -29,6 +29,8 @@ namespace Stoat.Coordination.GitHub;
 /// …): a job cancelled at its time cap reads apart from a test failure (critterstack#38). Empty when none fail.</param>
 /// <param name="ResolvedUntested">With its repository's CI off on purpose, it carries a conflict resolution and the commit gate
 /// has not passed on its head: merge-on-green waits for that. Never set with CI on, where CI runs on every head.</param>
+/// <param name="Title">The PR's own title, from the sweep's memory (critterstack#61), never stored; null until the first sweep after a
+/// restart. A merge line leads with it, since a PR closing six issues is not any one of them.</param>
 public record PullRequestView(
     int Number,
     string Url,
@@ -47,7 +49,8 @@ public record PullRequestView(
     string? MergeCommit = null,
     string? ResolvedAt = null,
     bool ResolvedUntested = false,
-    IReadOnlyList<FailedCheck>? FailedChecks = null)
+    IReadOnlyList<FailedCheck>? FailedChecks = null,
+    string? Title = null)
 {
     public bool IsOpen => State is "open" or "draft";
 
@@ -61,6 +64,12 @@ public record PullRequestView(
     public bool CiFailing => Checks is "failure" or "error";
 
     /// <summary>
+    /// A person can review and merge it now (critterstack#61): open, not a draft, no conflicts, CI not failing (running is fine). Before
+    /// that it is no person's merge: it is stuck on the agent side, and its node's stance says why (<see cref="Plans.NodeStances"/>).
+    /// </summary>
+    public bool ReadyForReview => State == "open" && !Conflicts && !CiFailing;
+
+    /// <summary>
     /// Red because its base is: its CI fails, and every check failing on it fails on the default branch too. No
     /// agent can fix that in its own PR; the fix belongs on main. Unknown failing checks (before the first sweep) are not this.
     /// </summary>
@@ -72,7 +81,7 @@ public record PullRequestView(
             pr.Merged ? "merged" : pr.State == "closed" ? "closed" : pr.Draft ? "draft" : "open",
             pr.Checks, live?.Counts, live?.FailingChecks ?? [], pr.Review, pr.Mergeable, live?.MergeState, pr.HeadSha, pr.MergedAt,
             pr.Base, live?.FailingTests ?? [], baseRed(pr.Base, defaultBranch), pr.MergeCommit, pr.ResolvedAt,
-            FailedChecks: live?.FailedChecks ?? []);
+            FailedChecks: live?.FailedChecks ?? [], Title: live?.Title);
 
     /// <summary>A <c>pr</c> node's own pull request, from its observation.</summary>
     public static PullRequestView From(string repo, int number, GitHubObservation observation, PullRequestLive? live,
@@ -81,7 +90,7 @@ public record PullRequestView(
             observation.State switch { "merged" => "merged", "closed" => "closed", _ => observation.Draft ? "draft" : "open" },
             observation.Checks, live?.Counts, live?.FailingChecks ?? [], observation.Review, observation.Mergeable, live?.MergeState,
             observation.HeadSha, observation.MergedAt, observation.Base, live?.FailingTests ?? [], baseRed(observation.Base, defaultBranch),
-            observation.MergeCommit, observation.ResolvedAt, FailedChecks: live?.FailedChecks ?? []);
+            observation.MergeCommit, observation.ResolvedAt, FailedChecks: live?.FailedChecks ?? [], Title: observation.Title ?? live?.Title);
 
     /// <summary>
     /// Stamped where the node's repository and gate evidence are both in hand. Only with CI off: nothing else tests a

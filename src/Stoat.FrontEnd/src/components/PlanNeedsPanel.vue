@@ -23,7 +23,11 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
     </h3>
     <div v-for="action in needs.actions" :key="action.kind" class="bm-plan-need" data-test="plan-need">
       <strong><span v-if="action.kind === 'person'" data-test="person-icon" title="Steps a person does">{{ PersonIcon }} </span>{{ action.title }} <span class="bm-plan-need-count">{{ action.count }}</span></strong>
-      <ul>
+      <!-- On the ready board a person's steps are listed once, under Needs a human (critterstack#61): the box points there. -->
+      <ul v-if="plan && action.kind === 'person'">
+        <li><a href="#needs-a-human" data-test="person-pointer">{{ action.count }} waiting for you — under Needs a human</a></li>
+      </ul>
+      <ul v-else>
         <template v-for="item in action.items" :key="item.label">
           <PlanNeedLine :item="item" :plan="plan?.slug" @jump="(node) => emit('jump', node)" />
           <li v-if="action.kind === 'fix-base' && item.node && addsBaseFix?.(item.node)" class="bm-need-fix">
@@ -36,7 +40,7 @@ const emit = defineEmits<{ jump: [node: string]; 'add-base-fix': [node: string] 
           </li>
         </template>
       </ul>
-      <span v-if="action.count > action.items.length" class="bm-plan-need-more">and {{ action.count - action.items.length }} more</span>
+      <span v-if="action.count > action.items.length && !(plan && action.kind === 'person')" class="bm-plan-need-more">and {{ action.count - action.items.length }} more</span>
     </div>
   </section>
 </template>

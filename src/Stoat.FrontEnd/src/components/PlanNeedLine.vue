@@ -35,7 +35,7 @@ async function copy(command: string): Promise<void> {
     <span v-else>{{ item.label }}</span>
     <!-- A merge that should follow an upstream PR still open: the server's words, so the order is said where the merge is offered. -->
     <span v-if="item.after" class="bm-need-after" data-test="need-after">{{ item.after }}</span>
-    <span v-if="item.holds" class="bm-need-holds" data-test="need-holds" :title="`${item.holds} cards wait on it`">unblocks {{ item.holds }}</span>
+    <span v-if="item.holds" class="bm-need-holds" data-test="need-holds" :title="`${item.holds} steps wait on it`">unblocks {{ item.holds }} step{{ item.holds === 1 ? '' : 's' }}</span>
     <a v-if="item.node && item.link" data-test="need-pr" :href="item.link" target="_blank" rel="noopener" title="Open the pull request">PR ↗</a>
     <!-- A command always on its own line under its label: wrapping only when it did not fit left some repositories on one
          line and others on two, and the eye could not tell which label a command belonged to. -->

@@ -155,7 +155,7 @@ public sealed class GitHubStatusCache
 /// </summary>
 /// <param name="FailingTests">The failing tests the failing checks' annotations name; empty when none do.</param>
 public record PullRequestLive(CheckCounts? Counts, IReadOnlyList<string> FailingChecks, string? MergeState, IReadOnlyList<string>? FailingTests = null,
-    IReadOnlyList<FailedCheck>? FailedChecks = null);
+    IReadOnlyList<FailedCheck>? FailedChecks = null, string? Title = null);
 
 /// <summary>A check that failed on a head commit and how it ended, lower-case GitHub words: <c>failure</c>, <c>cancelled</c>,
 /// <c>timed_out</c>, <c>error</c>, <c>startup_failure</c>, … (critterstack#38).</summary>

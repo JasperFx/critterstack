@@ -208,7 +208,8 @@ public class PlanStatusDerivationTests : IAsyncLifetime
         said.Single(x => x.Kind == SupervisorKinds.PrMerged).Sha.ShouldBe("ddd3333ddd");
         said.Single(x => x.Kind == SupervisorKinds.IssueClosed).Issue.ShouldBe(1);
         said.Single(x => x.Kind == SupervisorKinds.NodeStatus && x.Nodes.Single().Node == "fix").State.ShouldBe("done");
-        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedCleared && x.Need == "claim" && x.Nodes.Single().Node == "fix");
+        // An issue with an open PR waits on the PR, never on a claim (critterstack#61): its merge is what clears.
+        said.ShouldContain(x => x.Kind == SupervisorKinds.NeedCleared && x.Need == NodeNeeds.Merge && x.Nodes.Single().Node == "fix");
 
         // Nothing changed since: another pass over the same derivation says nothing, and the page is pushed nothing.
         (await _feed.IntervalPassAsync(ct)).ShouldBeEmpty();
