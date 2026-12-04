@@ -14,65 +14,71 @@ Agents use it to watch GitHub CI, and possibly to have a pull request merged onc
 request. When a feature is in doubt, this rule decides it. The phases that get critterstack from what it started as
 to 1.0 are listed on #1; it is built as part of the .NET 11 release train.
 
-It started on 2026-11-30 as a snapshot of Stoat 0.6.0, whose design decisions of record are in Stoat's private
-repository and are not carried here. Machines running an installed Stoat keep it until the switch-over phase (#10).
+It started on 2026-11-30 as a snapshot of an earlier, private tool, whose design decisions of record are not carried here.
 
-## The name: critterstack outside, Stoat inside (critterstack#4)
+## One name: critterstack (critterstack#4, critterstack#72)
 
-What a user or an agent sees says critterstack; **the code keeps its `Stoat.*` namespaces, project names, assembly
-names and the solution `stoat.slnx`** (renaming those is a later, separate decision). Everything that names the product
-goes through a few places:
+The product, the code and the store all say critterstack (decided 2026-12-04, #72: no earlier name remains). The
+namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), the solution `critterstack.slnx`, the folders
+`src/CritterStack*`. Everything that names the product goes through a few places:
 
-- **Package and command**: `PackageId` and `ToolCommandName` `critterstack` in `src/Stoat/Stoat.csproj`; the assembly
-  is still `Stoat.dll`. The package provides no `stoat` command.
+- **Package and command**: `PackageId` and `ToolCommandName` `critterstack` in `src/CritterStack/CritterStack.csproj`.
 - **The data folder**, `Hosting/CritterStackHome.cs`: `~/.critterstack` (`CritterStack:Home` moves it), and every
-  default path inside it (store, icons, purged) is built there. `MoveEarlierFolder` moves an earlier `~/.stoat`
-  once, from `Program.cs`, and says so; with both folders it uses `~/.critterstack` and says `~/.stoat` was left alone;
-  a failed move, or a Stoat server still answering on 5526, leaves `~/.stoat` untouched and stops start-up with the
-  command to move it by hand. ⚠️ It runs only for a start that uses the data (`StartUsesData`: the server and
-  `db-compact`, never `codegen` or `describe`) and only when some path defaults into the folder: `./build.sh Codegen`
-  and both spec hosts set `CritterStack__Home` to a temp folder. `CritterStackHomeTests` run against temporary home
-  folders only; **nothing here may ever exercise the move against a real home folder** (a live Stoat on this box uses
-  `~/.stoat`).
-- **Settings**, `Stoat/Hosting/ProductSettings.cs`: the code reads every key under its `Stoat:` name, and
-  `AddCritterStackSettings` (added last in `Program.cs`) answers a `Stoat:` key with the `CritterStack:` value when one is
-  set, children included, so the new name wins. `ProductSettings.Variable` reads `CRITTERSTACK_URL`
-  (and any other `CRITTERSTACK_` name) before its `STOAT_` name. A test host built without
-  `Program` (`StoatHost`, a bare `ConfigurationBuilder`) sees `Stoat:` keys only. Messages name the new keys
-  (`LocalRequestGuard.AllowRemoteSetting`). `ProductSettingsTests` pins one family per test.
-- **Setup**: the `.mcp.json` server is `critterstack` (`ClaudeSetup.ServerName`); setup's records live in
-  `{claude}/critterstack`, moved once from `{claude}/stoat`. By record, a `stoat` entry an earlier setup wrote is
-  replaced (`RepositoryRecord.Name` is null in such a record); an edited or hand-written one is left and said. The MCP
-  `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change** (an agent-facing
-  contract; the skills that name them are renamed in JasperFx/ai-skills#506).
-- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`); `X-Stoat-Person` is still
-  accepted, and every refusal test runs under both. The SPA sends neither today: no route asks.
+  default path inside it (store, icons, purged) is built there. `StartUsesData` says which starts use the data (the server
+  and `db-compact`, never `codegen` or `describe`). `./build.sh Codegen` and both spec hosts set `CritterStack__Home` to a temp
+  folder, and `CritterStackHomeTests` run against temporary home folders only.
+- **Settings**, `Hosting/ProductSettings.cs`: the `CritterStack:` section (`CritterStack__X`) and the `CRITTERSTACK_*` variables
+  (`ProductSettings.Variable`). Nothing else is read.
+- **Setup**: the `.mcp.json` server is `critterstack` (`ClaudeSetup.ServerName`); setup's records live in `{claude}/critterstack`.
+  By record, an entry setup wrote under another name (`RepositoryRecord.Name`) is replaced; an edited or hand-written one is
+  left and said. The MCP `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change**
+  (an agent-facing contract; the skills that name them are renamed in JasperFx/ai-skills#506).
+- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on no route today:
+  no route asks.
 - **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
   (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
   `docs/index.md`, `docs/guide` and `docs/reference` into its `critterstack/` folder with the links rebased, and the
   website is built and deployed from there. Change a page here, then run the sync there. `docs/.vitepress` only previews
-  the source locally (`npm run docs`); there is no separate docs deploy. Never `stoat.jasperfx.net`.
+  the source locally (`npm run docs`); there is no separate docs deploy.
 - **The web UI's look**: CritterWatch's light theme (Element Plus light, JasperFx orange `#da6109`), set in
-  `src/Stoat.FrontEnd/src/styles/variables.css` on the `--stoat-*` tokens every component reads (each ramp runs from most
-  contrast with the ground to least). The top bar and favicon show the JasperFx company avatar
-  (`public/jasperfx-avatar.png`) until critterstack has a mark.
+  `src/CritterStack.FrontEnd/src/styles/variables.css` on the `--cs-*` tokens every component reads (each ramp runs from most
+  contrast with the ground to least). Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
+  the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.
 - **Versions**: the package is 0.5.0; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
 
-⚠️ **Names the store or a stored record keys on keep their Stoat spelling**, so a store an earlier Stoat wrote still
-loads: every event type and its namespace, the store's schema and `stoat_fi_` table prefix, `StoreName`,
-`EventModelName` and Wolverine's `ServiceName` (`"Stoat"`, also the Event Model's name, which the spec halves and
-`[assembly: EventModelName("Stoat")]` must match), the `stoat-live` subscription, the database file `stoat.db`, the
-base-fix marker `stoat-base-red:` in briefs, NuGet sources an earlier setup added (`stoat-…`), the SPA's
-localStorage keys (`stoat.by`, `stoat.planLens.stalledDefault`) and its `--stoat-*` CSS tokens. The anonymous actor is
-`critterstack-ui`; the SPA still treats a recorded `stoat-ui` as no name (`isAnonymous`). Never rename one of these
-without first proving, with a test that loads a store written by the current code, that existing data still loads.
-`EarlierStoreTests` is that test for the stack move: it opens a copy of `src/Stoat.Tests/Fixtures/earlier-store/stoat.db`,
-written by the stack critterstack started from (JasperFx 2.96, Fisher 1.24.1, WolverineFx 6.55.1) with `manifest.json`
-naming its 64 events, and checks every event reads back as its type, every snapshot is still its stream's fold, and the
-plan, recall and repository reads come out as written. ⚠️ Never regenerate the fixture to make it pass: its writer is an
-explicit test, run only on the stack the fixture stands for; to cover a newer release, add a second fixture.
+⚠️ **The names the store keys on**: every event type's namespace and assembly (Fisher resolves a row's type from its
+`dotnet_type`, `{namespace}.{Type}, {assembly}`, and SKIPS a row whose name no longer loads, silently), `Compacted<T>`'s type
+argument inside its own name, documents' and Wolverine envelopes' type names, the schema and `critterstack_fi_` /
+`critterstack_wolverine_` table prefix (`CritterStackStorage.SchemaName`), `StoreName`, `EventModelName` and Wolverine's
+`ServiceName` (`"critterstack"`, also the Event Model's name, which `[assembly: EventModelName("critterstack")]` must match), the
+`critterstack-live` subscription (`CritterStackStorage.LiveSubscription`, whose progress is stored under its name), the database
+file `critterstack.db` (`DatabaseFileName`), the base-fix marker `critterstack-base-red:` in briefs (`BaseBreaks.MarkerPrefix`),
+the anonymous actor `critterstack-ui` in `by` fields, and the SPA's localStorage keys (`critterstack.by`,
+`critterstack.planLens.stalledDefault`). Moving a namespace or renaming one of these breaks every existing store unless a
+migration moves it, proven by a test that loads a store written by the code before the change.
+
+**`Persistence/EarlierStoreMigration.cs` is that migration for #72**, the one file (with its tests, the fixtures and the SPA's
+`lib/earlierStorage.ts`) that still spells the earlier name, because a migration names what it migrates from. Before the host
+starts, after the 5525 check, a start that uses the data finds the earlier tool's database file beside `critterstack.db` (or a
+file named outright by `CritterStack:ConnectionString` still under the earlier names) and builds a NEW file: the old schema's
+own DDL with the prefix replaced, every row copied (the AUTOINCREMENT high-water mark too: compaction deletes events), indexes
+and triggers recreated, the FTS5 index rebuilt, then `dotnet_type` / `message_type` (`RenameType`), the subscription's
+progression and the two JSON strings rewritten, all in one transaction, checked (no earlier name left, every row copied, every
+type of ours resolves) and only then put in place. The earlier file is never written to and stays as the backup; a named file
+is kept beside itself as `{name}.before-rename`. Any failure deletes the half-built file, says why, and the server exits 1.
+`EarlierStoreMigrationTests` names each refused answer. ⚠️ Nothing may ever run the migration against a real home folder.
+The SPA moves its two earlier localStorage keys once (`lib/earlierStorage.ts`), and `OwnEventModelPublisher` takes the
+Event Model halves stored under the earlier model name out of Bobcat.Ui's store at start-up (`ForgetEarlierModel`; Kestrel starts only).
+
+`EarlierStoreTests` opens a COPY of each fixture under `src/CritterStack.Tests/Fixtures/` with today's code, after migrating it
+as a start-up would: `earlier-store/` was written by the stack critterstack started from (JasperFx 2.96, Fisher 1.24.1,
+WolverineFx 6.55.1), `before-rename/` by the code just before #72 (JasperFx 3.20.1, Fisher 2.0.0-rc.4, WolverineFx 7.0.0-rc.5),
+each with `manifest.json` naming its 64 events. It checks every event reads back as its type, every snapshot is still its
+stream's fold, and the plan, recall and repository reads come out as written. ⚠️ Never regenerate a fixture to make it pass:
+its writer (`writes_a_store_fixture`) is an explicit test that writes to a temp folder it prints, run on the stack a new
+fixture stands for; a person copies it in and adds it to `EarlierStoreTests.Fixtures`.
 
 **One port, 5525, since phase 2b (#5)**: critterstack's pages, API, MCP and the composed run console. 5526 and 5527 are
 retired; see "One port, 5525, and the run console is Bobcat's" below.
@@ -80,25 +86,25 @@ retired; see "One port, 5525, and the run console is Bobcat's" below.
 ## Build & Test Commands
 
 ```bash
-dotnet build stoat.slnx
+dotnet build critterstack.slnx
 ```
 
 ```bash
-dotnet test --project src/Stoat.Tests/
+dotnet test --project src/CritterStack.Tests/
 ```
 
 The host-backed tests (`ClaimHandlerTests`, `ObservationRecordingTests`, `ClaimToolsTests`) stand
-up a real Wolverine + Fisher host on a throwaway SQLite file each via `StoatHost` — no docker, no
-services, a host per test. ⚠️ `StoatHost` turns off `hostBuilder:reloadConfigOnChange`: the config file watchers rooted
+up a real Wolverine + Fisher host on a throwaway SQLite file each via `CritterStackHost` — no docker, no
+services, a host per test. ⚠️ `CritterStackHost` turns off `hostBuilder:reloadConfigOnChange`: the config file watchers rooted
 every disposed host and used up inotify instances. The other root was JasperFx.Events: a stopped daemon's subscription
-agents kept their heartbeat timer queued, so Stoat.Tests held every host it ever booted (13 GB, OOM-killed in a 13 GB
+agents kept their heartbeat timer queued, so CritterStack.Tests held every host it ever booted (13 GB, OOM-killed in a 13 GB
 sandbox). JasperFx 2.90.2 fixed that upstream (jasperfx#1022; every pin since, 2.91.0 now, carries it), which is why
-`StoatHost` no longer disposes the agents by reflection. With both and Static codegen below, the suite peaks under 1 GB of
-physical footprint. The app itself keeps its store at `~/.critterstack/coordination/stoat.db`
+`CritterStackHost` no longer disposes the agents by reflection. With both and Static codegen below, the suite peaks under 1 GB of
+physical footprint. The app itself keeps its store at `~/.critterstack/coordination/critterstack.db`
 (`CritterStack:DataPath` / `CritterStack:ConnectionString` override).
 
-**critterstack runs on Static codegen** (decided 2026-11-01), in `Program.cs` and `StoatHost`. Handler and endpoint code
-is committed in `src/Stoat/Internal/Generated` and nothing compiles at run time. After changing a handler, an endpoint or
+**critterstack runs on Static codegen** (decided 2026-11-01), in `Program.cs` and `CritterStackHost`. Handler and endpoint code
+is committed in `src/CritterStack/Internal/Generated` and nothing compiles at run time. After changing a handler, an endpoint or
 anything that shapes a chain, run:
 
 ```bash
@@ -125,23 +131,23 @@ path took the same run to a 1.8 GB peak.
 RSS FALLS as it grows: one run read 18 GB of RSS at 100 GB of footprint, with swap going from 15 GB to 46 GB in 20 seconds.
 
 **The server's memory and CPU are measured with `build/measure/measure.sh`** (#15; `build/measure/README.md`): a seeded
-synthetic store at a busy box's scale (`src/Stoat.Tests/Measurement/`, explicit tests), a Release server on an ephemeral port
+synthetic store at a busy box's scale (`src/CritterStack.Tests/Measurement/`, explicit tests), a Release server on an ephemeral port
 with every data path in a temp folder, and start-up, steady-state and burst-of-runs phases sampled by physical footprint,
 `dotnet-counters`, `dotnet-gcdump` and `dotnet-trace`. The profile and the fixes it found are on #15 (#18-#22,
 JasperFx/bobcat#885-#887). Re-measure after any of them.
 
 **Every spec is an xUnit test now** (Bobcat 0.41.0, bobcat#471). Bobcat 0.50.0 deletes the Gherkin
-lane, so Stoat went first: the nine `.feature` files are projected specs, `Stoat.Specs` (the Bobcat
+lane, so this repository went first: the nine `.feature` files are projected specs, `CritterStack.Specs` (the Bobcat
 Gherkin runner with its own `Main`, which `dotnet test` silently skipped and CI had to run as its
-own step) is gone, and `dotnet test --solution stoat.slnx` runs everything. One spec project, `Stoat.ProjectedSpecs`:
+own step) is gone, and `dotnet test --solution critterstack.slnx` runs everything. One spec project, `CritterStack.ProjectedSpecs`:
 the host, Node Claims and the composed Event Model assertions (both Gherkin until 0.41.0), the specs that were always
 C# (nested payloads, HTTP wire shapes, pure merges), and `RunConsoleHttpSpecs` (the composed run console's routes and
-pages). The console fork's own spec project (`Stoat.Console.Specs`) went with the fork in #5: the console's behaviour is
+pages). The console fork's own spec project (`CritterStack.Console.Specs`) went with the fork in #5: the console's behaviour is
 Bobcat's, specified in Bobcat. It states the MTP properties itself (the name does not end in `.Tests`), so `dotnet test`
 runs it:
 
 ```bash
-dotnet test --project src/Stoat.ProjectedSpecs/
+dotnet test --project src/CritterStack.ProjectedSpecs/
 ```
 
 How a projected spec reads: a method name IS the scenario title, `[BobcatFeature]` names the
@@ -152,27 +158,27 @@ verbatim. The three Node Claims titles with an apostrophe or a dash in them do t
 identities are the ones the Gherkin feature had, and `EventModelSpecs` asserts the original. BOBCAT036
 fails the build when two specs end up with one identity.
 
-- **`StoatSpec`** is Bobcat core's `CritterStackSpec` (the store-only Given/When/Then vocabulary)
+- **`CoordinationSpec`** is Bobcat core's `CritterStackSpec` (the store-only Given/When/Then vocabulary)
   over the shared host, plus `WhenReceived(command)`: the Wolverine act Bobcat core cannot have.
   It restates `[EventModelRole(SliceRole.Command, ...)]` because the generator reads the roles off
   the method a test calls, never what that method calls. That is what puts the command, aggregate,
   emitted events and read model on the Event Model, where the Gherkin type captures used to, and
   `CritterStackScenario` records the touched types for each run's evidence. `NodeClaimSpecs` rides
   it. Since Bobcat 1.0.0-rc.2 `CritterStackSpec` / `CritterStackScenario` ship in **WolverineFx.Bobcat** (bobcat#744,
-  wolverine#5082, same namespaces), so `Stoat.ProjectedSpecs` references it; no other project does. The critterstack app
+  wolverine#5082, same namespaces), so `CritterStack.ProjectedSpecs` references it; no other project does. The critterstack app
   references Bobcat.Ui (the composed console) and Bobcat.EventModel (the board import, #6). Its WolverineFx floor moves every WolverineFx pin with it (7.0.0-rc.1
   with Bobcat 1.2.6, JasperFx 3.20.0, Fisher 2.0.0-rc.3). `BoardImport.CommandName` names critterstack in the import's headers
   (bobcat#894).
 - **`StoreSpec`** is the older home-grown vocabulary (`GivenEvents` / `WhenReceived` /
   `ThenEventIsEmitted` / `ThenNoEvents` / `ThenCommandRefused`) as `[BobcatStep]` helpers, from
-  before Bobcat shipped a projected store vocabulary. It diffs one named stream where `StoatSpec`
-  reads the store's high-water mark, and its helpers stamp no roles. Prefer `StoatSpec` for new
+  before Bobcat shipped a projected store vocabulary. It diffs one named stream where `CoordinationSpec`
+  reads the store's high-water mark, and its helpers stamp no roles. Prefer `CoordinationSpec` for new
   specs. Keep `StoreSpec`'s helpers non-generic: an interceptor cannot be generated for a generic
   helper, so the aggregate is a `Type` argument.
 - One booted host for the assembly (`SpecHost`), an xUnit assembly fixture booted with Alba directly (Bobcat.Alba is
   deleted in 0.50.0), its event store reset before every test, so the assembly runs **serially**. The run registry and
   the Event Model store are NOT reset: a spec that ingests a run or pushes a half uses a fresh run id or source.
-- `EventModelSpecs` assembles the "Stoat" model (the Event Model keeps that name: see "The name" above) from the host's sources plus this assembly's own
+- `EventModelSpecs` assembles the "critterstack" model from the host's sources plus this assembly's own
   generated `BobcatEventModelSource`. A projected run attached to a console PUTs its spec half to
   `/api/event-model/{source}` once per run bracket (Bobcat 0.50.0, bobcat#488/#491; the producer
   was the Gherkin runner's before that). That publishing is Bobcat's behaviour now, tested there (the console fork's
@@ -182,17 +188,17 @@ fails the build when two specs end up with one identity.
   more, critterstack#43, so nothing seeds the box's real plans into the throwaway store.)
 
 ```bash
-dotnet run --project src/Stoat
+dotnet run --project src/CritterStack
 ```
 
 ```bash
-cd src/Stoat.FrontEnd && npm install && npm run dev
+cd src/CritterStack.FrontEnd && npm install && npm run dev
 ```
 
 The frontend's checks, exactly as CI runs them:
 
 ```bash
-cd src/Stoat.FrontEnd && npx vue-tsc -b && npx vitest run
+cd src/CritterStack.FrontEnd && npx vue-tsc -b && npx vitest run
 ```
 
 ⚠️ **`vue-tsc -b`, never `vue-tsc --noEmit`.** The root `tsconfig.json` is `"files": []` with
@@ -205,7 +211,7 @@ the DOM through `@vue/test-utils` (stub `teleport` for a dialog), never through 
 train. `global.json` is the train's: `10.0.100` rolling forward to the latest major, so a box with the 11 SDK builds both, and
 CI installs `10.0.x` and `11.0.x`. `dotnet test --solution` runs every test project once per framework. ⚠️ Under the 11 SDK
 a Debug build of a Web SDK project registers a Blazor hot-reload module and dies in StaticWebAssets ("scoped css bundles do
-not have matching endpoints: _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload…"); `src/Stoat` sets
+not have matching endpoints: _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload…"); `src/CritterStack` sets
 `EnableHotReloadInRuntimeConfigDevFile=false`, as Wolverine's TracingTests do. There is no Blazor here.
 
 **The front end's TypeScript is the TypeScript 6 alias**: `"typescript": "npm:@typescript/typescript6@~6.0.2"`. TypeScript 7
@@ -222,8 +228,8 @@ directly, with no `--` separator. The old positional form fails with "Specifying
 'dotnet test' should be via '--solution'", and `--filter "FullyQualifiedName~X"` is long gone:
 
 ```bash
-dotnet test --solution stoat.slnx
-dotnet test --project src/Stoat.Tests/ --filter-class "*PlanStatusTests"
+dotnet test --solution critterstack.slnx
+dotnet test --project src/CritterStack.Tests/ --filter-class "*PlanStatusTests"
 ```
 
 **Versions that move together:** `xunit.v3` 4.0.2 on `Microsoft.Testing.Platform` 2.5.1, the pair
@@ -239,7 +245,7 @@ helper project that references the platform or xunit core without being a test h
 
 critterstack is MIT and free: there is no licence gate, and nothing checks a key. What it does have is a server with
 **no authentication** on its port, and any web page open in a browser on the box can send requests to
-`localhost`. Four controls, all in `src/Stoat/Security/`, are what stand in for a sign-in:
+`localhost`. Four controls, all in `src/CritterStack/Security/`, are what stand in for a sign-in:
 
 - **Loopback by default** (`ListenAddresses`). With nothing configured the host binds `http://localhost:5525`, so no
   other machine can reach it. `ListenAddressesTests` pins that no default
@@ -254,14 +260,12 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
   DNS rebinding). No `Origin` (MCP clients, curl, the CLI, `gate exec`) passes. The Vite dev proxy rewrites its own page's `Origin`,
   the websocket upgrade's too. `LocalRequestGuardHttpSpecs` and `LocalRequestGuardTests` name each refusal.
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
-  process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (or
-  the `X-Stoat-Person` an earlier page sent; a cross-origin
-  page cannot send either without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
+  process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (a cross-origin
+  page cannot send it without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
   the server's own. No route asks it today, since nothing in the server starts a process; `LocalPersonRequestTests` pins the check.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
-a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`; the `Stoat:` name
-still works). A wider address
+a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`). A wider address
 alone serves nobody new, and startup says so (`ListenAddresses.Notice`); with both, startup warns that the server
 is open with no authentication. ⚠️ Opting in never reaches `LocalPersonRequest`: a request from another machine is
 never a person here (`a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here`).
@@ -318,7 +322,7 @@ did. The old `BobcatRunsObserved` / `SpecEvidenceObserved` still fold, for strea
 fold (`SpecEvidenceObservation.MergedWith`) drops any identity not shaped `{Feature}/{Scenario}` (`SpecVerdict.IsSpecIdentity`), which
 is how a store written before sheds them: at its next recorded change and in the daily `Compacted<SpecEvidenceState>`. The compactor's
 rebuild check compares `SpecEvidenceState.Pruned()`, so that difference is not a mismatch (`SpecEvidenceCompactionTests`).
-⚠️ **A status read never loads the spec evidence document** (#18): `StoatObservationReader` takes it from `SpecEvidenceMemory`
+⚠️ **A status read never loads the spec evidence document** (#18): `CritterStackObservationReader` takes it from `SpecEvidenceMemory`
 (singleton), which reads the document ONCE (the stream's version first, so a change landing between is folded twice, never missed)
 and on every read after folds only the events `bobcat/specs` gained past that version (`FetchStreamAsync(fromVersion:)`, usually
 none), through `SpecEvidenceState`'s own `Apply`; a `Compacted<SpecEvidenceState>` that overtook it replaces it. A read sees what
@@ -374,11 +378,11 @@ pass starts there rather than walking up from version 1. The check after compact
 observed stream and is not decoration: on this box's first run (30.5 GB → 16 MB) it caught
 `bobcat/specs`, whose document had dropped 89 verdicts before #33 made its `Apply` merge.
 Compacting cannot cause that, only reveal it; `--adopt-rebuilt` stores the rebuilt snapshot.
-⚠️ Fisher 2 refuses to compact events an async shard has not processed, the `stoat-live` subscription included
+⚠️ Fisher 2 refuses to compact events an async shard has not processed, the `critterstack-live` subscription included
 (`InvalidOperationException`, nothing compacted; Fisher's guide, "Stream compaction waits for async projections and
 subscriptions"). The retention pass compacts events far older than the newest 100, long since processed, and a refusal is
 logged and tried again at the next interval; a test that compacts what it has just recorded calls
-`StoatHost.WaitForProjectionsAsync()` first.
+`CritterStackHost.WaitForProjectionsAsync()` first.
 
 ⚠️ **The run sweep is coalesced and incremental** (#21; `RunObservationService`, `RunSweepCadence`, `RunBoardFold`): Bobcat.Ui
 raises `RunsChanged` after every ingested batch (bobcat#887), so while batches arrive it sweeps at most once per
@@ -407,19 +411,18 @@ and only the first means the gate is genuinely outstanding.
 
 ### One port, 5525, and the run console is Bobcat's (critterstack#5)
 
-critterstack binds **`http://localhost:5525`** alone (`StoatHostUrls.Coordination`, `ListenAddresses.Defaults`): its
+critterstack binds **`http://localhost:5525`** alone (`CritterStackHostUrls.Coordination`, `ListenAddresses.Defaults`): its
 pages, API and MCP and the **composed run console**, `Bobcat.Ui` (bobcat#871), on the address every Bobcat publisher
 sends to by default. Runs arrive with no configuration; `gate exec` leaves `BOBCAT_MONITOR_URL` as the command inherited
 it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `CRITTERSTACK_RUN_RECEIVER_URL`),
 `MonitorTargets` (the list `gate exec` composed) and its single-URL fallback for Bobcat 0.60.4 and earlier are gone.
-`CritterStackHome.EarlierServerUrl` stays 5526 on purpose: it is where an earlier STOAT server answers.
 
 - **Composition** (`Program.cs`): `opts.IncludeBobcatUi()` inside `UseWolverine` (discovery of Bobcat.Ui's endpoints and
   handlers, SignalR, and the ONE `WebSocketMessage` publish rule critterstack's own pushes ride: never repeat it),
   `AddBobcatUi(configuration, idleShutdown: false)` (the idle ceiling would stop the coordinator),
-  `UseBobcatUiActivity()`, and the hub at `BobcatUiHost.HubRoute`. critterstack's own `Stoat.SignalRBatchAccumulator`
+  `UseBobcatUiActivity()`, and the hub at `BobcatUiHost.HubRoute`. critterstack's own `CritterStack.SignalRBatchAccumulator`
   stays beside Bobcat.Ui's (same simple name, so Program.cs qualifies it): Bobcat.Ui's keeps only the latest notice per
-  type, critterstack's keeps its `StoatEvent`s in order. Never call `UseBobcatUiSpa()` at the root (below).
+  type, critterstack's keeps its `CritterStackEvent`s in order. Never call `UseBobcatUiSpa()` at the root (below).
 - **Its stores are public, and critterstack layers on them**: `MonitorRunRegistry` (gates, `LocalRunsClient`, the run MCP
   tools, live progress, failing tests), `EventModelStore` (`EventModelHalves`: `GET /api/event-model/halves`, judged
   over `Models()`; `GET /api/event-model/models`, the page's model picker, #58), `IRepositoryIdentity`. critterstack's own beside it: `SpecOutcomes`, the Event Model tools' warnings
@@ -447,8 +450,8 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   unknown event kind is a 400 for the batch), and on `/api/runs/{id}` the fork's `parents` (`run_status` still lists
   them). Removing a half is Bobcat.Ui's own `DELETE /api/event-model/{source}?name=` now.
 - **The SPA's wire types** (`src/messages/monitor-events.ts`) are generated from Bobcat.Ui's records by
-  `Stoat.Tests/Contracts/TypeScriptContracts.cs`; `TypeScriptContractTests` fails on drift and
-  `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/Stoat.Tests/ -f net10.0 --filter-class "*TypeScriptContractTests"`
+  `CritterStack.Tests/Contracts/TypeScriptContracts.cs`; `TypeScriptContractTests` fails on drift and
+  `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/CritterStack.Tests/ -f net10.0 --filter-class "*TypeScriptContractTests"`
   writes them. Run it after moving the Bobcat.Ui pin. There is no C# mirror of Bobcat's wire any more.
 - **Two pages, one origin** (`Hosting/ConsoleShell.cs`). critterstack's SPA owns the root, the Event Model page included
   (it draws the canvas). The console's pages (`/runs`, a run, a spec, `/runners/:id`) are Bobcat.Ui's embedded page,
@@ -467,7 +470,7 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   critterstack by `/api/about`, `bobcat ui` by `/api/ping`, else "neither") and exits 1, stopping nothing
   (`DefaultAddress`). It asks only when Kestrel will bind the default (`DefaultAddress.BindsSockets`): an Alba test host
   binds nothing and must never probe this box's 5525; nor do `codegen`, `describe` or `db-compact`.
-- **Tests never bind 5525, 5526 or 5527**, and never probe them: a live Stoat, critterstack or `bobcat ui` may own them.
+- **Tests never bind 5525, 5526 or 5527**, and never probe them: a live critterstack or `bobcat ui` may own them.
   Use in-process hosts or a throwaway port; assert the default as a value (`ListenAddressesTests`).
 
 ### The fourth source is a filesystem
@@ -492,12 +495,11 @@ beside it, each spot decided:
   printed a repository's ready work into a starting session, which steers it. Setup takes that hook out by its record, and
   `SetupTests.a_hook_never_tells_a_session_anything` pins that every hook only reports.
 - ⚠️ **The session events' payloads are the pre-cut shapes again** (`AgentSessionObserved` carries an
-  `AgentSessionObservation`, not plain JSON), so a store written by Stoat 0.6.x folds as it did. A snapshot document written
-  while they folded to nothing holds no observation: `StoatObservationReader` skips one (no `SessionId`), and the next
+  `AgentSessionObservation`, not plain JSON), so a store written before the cuts folds as it did. A snapshot document written
+  while they folded to nothing holds no observation: `CritterStackObservationReader` skips one (no `SessionId`), and the next
   observation fills it. `EarlierStoreTests` stays green on the fixture, whose `AgentSessionObserved` holds only an id and a state.
-- **Hook sidecars** live in `{claude config}/critterstack/hooks` (`HookSidecarDirectory.DirectoryName`), never Stoat's
-  `stoat/hooks`: an installed Stoat on the same box keeps its own. Settings: `CritterStack:ClaudeConfigPath`,
-  `CritterStack:SessionPollSeconds`, `CritterStack:SessionActivitySeconds` (the `Stoat:` names still work).
+- **Hook sidecars** live in `{claude config}/critterstack/hooks` (`HookSidecarDirectory.DirectoryName`). Settings: `CritterStack:ClaudeConfigPath`,
+  `CritterStack:SessionPollSeconds`, `CritterStack:SessionActivitySeconds`.
 
 **Built 2026-08-28.** `Coordination/Sessions` observes the Claude Code sessions on the box by
 reading `~/.claude` — the only source that is a directory rather than a wire, and the only one
@@ -548,7 +550,7 @@ With no hooks installed the directory is absent, the decorator is a pass-through
 exactly what it was.
 
 ⚠️ **Every merge rule refuses a specific wrong answer, and each has a test named for the answer it
-refuses** — `HookSidecarTests` for `Notification`, `Stoat.ProjectedSpecs/SessionEndSpecs.cs` for `SessionEnd`.
+refuses** — `HookSidecarTests` for `Notification`, `CritterStack.ProjectedSpecs/SessionEndSpecs.cs` for `SessionEnd`.
 
 On `Notification`:
 
@@ -661,7 +663,7 @@ non-Claude agent, can only be seen if it pushes. `declare_agent` / `report_activ
 events to `declaration/{sessionId}`, folded into an inline `AgentDeclaration`: leased (default 10
 minutes, liveness `ExpiresAt > now` at read time), with a heartbeat inside the lease's first half
 appending nothing. `AgentDeclarations.Merge` joins them into the session cache once, in
-`StoatObservationReader`, so the roster, claim health and correlation all see one list:
+`CritterStackObservationReader`, so the roster, claim health and correlation all see one list:
 
 - ⚠️ **A declaration never overrules the probe — either way.** Where both exist the observation is
   kept whole; the declaration contributes intent and activity only (`AgentSessionView.Declaration`).
@@ -756,7 +758,7 @@ twin append an ASSERTED `GateResultAsserted`, which decides the gate only where 
 (`GateAssertionsAllowed` on the plan stream, `POST /api/plans/{slug}/nodes/{id}/allow-asserted`, the
 card's button). That grant is a person's, over MCP only as the lead's relay (an agent could otherwise
 allow itself), cleared when the node changes, never exported. A started run with no finish whose exec process is gone on THIS machine (`GateRunLiveness`, probed once per
-load by `StoatObservationReader` and folded on as the unstored `GateRun.Gone`) is abandoned at once, not after
+load by `CritterStackObservationReader` and folded on as the unstored `GateRun.Gone`) is abandoned at once, not after
 `RunStaleAfter` (6h): a killed agent used to leave its gate "running", and a running gate is never ready. A run
 on another host, or recorded before pids were, is never called gone. Precedence in `PlanStatus.gateNode`, for a
 gate with no steps: a Bobcat run under the tag, then exec, then an allowed assertion; `NodeStatusView.Evidence` says
@@ -771,7 +773,7 @@ run and its exec run decides (`GateEvidence.resolve`, by start time; a tie is th
 INSIDE an exec run's window is that attempt's, never newer (`./build.sh LocalGate` exited 255 after the sample
 suites it ran published green under the step's tag, and only the newest is kept): the exec run's exit code decides, red fails
 the step and an unfinished one keeps it running (`a_red_exec_run_never_passes_its_step_on_a_green_bobcat_run_it_launched`).
-It says what it recorded: `stoat: step http for {plan}/{node} is running (run 7f3a…) — it has no result until this
+It says what it recorded: `critterstack: step http for {plan}/{node} is running (run 7f3a…) — it has no result until this
 prints its exit code` on stderr at the start and `… finished: failed (exit 1) after 7s, exit code 1 — recorded` at the end, or `NOT
 recorded` after the reason. ⚠️ Never a start line that reads like a pass (a worker read "recorded step CommitGate" as one,
 reported and exited 534 tests into 3054): a `report_node` or `release_node` while a gate run of the node is still going answers
@@ -952,7 +954,7 @@ has needs, shown or not, so the page never resizes as it comes and goes. `.bm-da
 **The lens** (pure in `lib/planLens.ts`): All · ✋ You · Stuck (broken and held, together for now) · Moving, in the sticky views row, read from the server's
 `Stance` (#233), never re-derived. A lens mutes every other card and edge; a click on a muted WAITING card traces its path to its `BlockedBy` (`traceOf`) instead of
 zooming; the ‹ › counter steps the highlighted cards. `?lens=` in the URL (All left out). A stalled plan opens in ✋ once per visit (`openingLens`), unless this browser
-turned that off (`stoat.planLens.stalledDefault`) or no card is `you`, since a lens that mutes everything hides the plan; a person who picks All is never put back.
+turned that off (`critterstack.planLens.stalledDefault`) or no card is `you`, since a lens that mutes everything hides the plan; a person who picks All is never put back.
 
 **Bands per repository** (pure in `lib/planBands.ts`, `components/PlanBandHeader.vue`): the dependency columns and edges stay `layoutDag`'s, and each repository's cards
 stack in a band (`PlanStatusView.RepositoryOrder`, then other repositories, the plan-level band last). ⚠️ That order is upstream first (`Plans/RepositoryOrder.cs`, pure): edges are cards depending across repositories, weighted by count, plus repository facts (declared
@@ -1111,7 +1113,7 @@ a person accepts it by editing the step to what ran, or the declared command is 
 the csproj and the `Directory.Build.props` above it in the checkout the author names (`checkout` on the MCP tools,
 `Checkout` on the REST body, `?checkout=` on import), when it is on this machine.
 Warnings only, returned as `warnings`; no checkout, no check (`no_checkout_never_blocks_authoring`). ⚠️ Live progress
-is MEMORY ONLY: `StoatObservationReader` takes the run console's `MonitorRunRegistry` (optional; absent
+is MEMORY ONLY: `CritterStackObservationReader` takes the run console's `MonitorRunRegistry` (optional; absent
 in the test host) and builds a `LiveRunCache` per load, so a running gate's detail says "37 of 120
 finished, 2 stalled" again without the store recording a tick. The plan card prefers the
 SPA's `runs-store` (fed over SignalR, so newer than the fetched status) and falls back to
@@ -1165,7 +1167,7 @@ is kept for a MERGED PR only (an open one's is GitHub's test merge, which moves)
 (`KeepingKnownFacts`). `BaseBreaks.Of` / `For`: the node whose merged PR's merge commit is EXACTLY `BaseRedView.Since` (squash or
 merge commit) gets `NodeStatusView.BrokeBase` (the card's amber lead `merged #819 · main red since 7c438f1 (NETSDK1045, build)`,
 `lib/brokeBase.ts`) and the need `fix-base` (stance `you`) until the branch is green or any plan node's brief carries
-`BaseBreaks.Marker` (`stoat-base-red:{repo}@{sha}`; never change it). ⚠️ Only a red the sweep saw
+`BaseBreaks.Marker` (`critterstack-base-red:{repo}@{sha}`; never change it). ⚠️ Only a red the sweep saw
 TURN (`BaseRedView.Turned`, green on its previous read): after a restart `Since` is only the latest commit
 (`a_red_main_the_sweep_never_saw_turn_is_never_attributed_to_its_latest_merge`). Not covered: two merges between two sweeps
 blame the later one.
@@ -1191,7 +1193,7 @@ derive as `unrealized`: an unprovable slice never quietly counts as done. Nothin
 verdicts another slice's agent produced. Edges are depends-on.
 Status derivation is a pure function (`PlanStatus.For` / `ForAll`) over `ObservationStores` — a SNAPSHOT
 loaded per request from the store's inline projections by `IObservationReader`
-(`StoatObservationReader`, written to `IDocumentSessionFactory`). One async step in front of a
+(`CritterStackObservationReader`, written to `IDocumentSessionFactory`). One async step in front of a
 synchronous, testable derivation; endpoints and MCP tools call `await observations.LoadAsync(ct)`
 then `PlanStatus.For`.
 
@@ -1226,7 +1228,7 @@ slices and gates are plan-level.
 counted through `RepositoryAttribution` (the same rule as the lanes), with one plan-level pill
 (null repository) for slices, gates and unclaimed publishes. It needs the registered
 repositories for publish attribution, so `ObservationStores.Repositories` carries them, loaded by
-`StoatObservationReader` like the declarations. A pill is `Live` only while one of its nodes is
+`CritterStackObservationReader` like the declarations. A pill is `Live` only while one of its nodes is
 `held`, and the spinner lives on the pill rather than the plan.
 
 **Runs.** The run board is Bobcat.Ui's (the composed console). Its wire records are Bobcat.Ui's own types, so a field
@@ -1288,17 +1290,17 @@ agent page's Journal section. Deviates from the design doc's "posting to /api/in
 ### `critterstack setup`: one command wires a machine and a repository
 
 `Hosting/Setup/`. `ClaudeSetup` is the pure file half: the `critterstack` entry merged into the repository's `.mcp.json`
-(the git root above the cwd, a worktree's own root included), replacing by record the `stoat` entry an earlier Stoat
-setup wrote, and five hooks merged into `{claude config}/settings.json`: the two sidecars (`HookEvents`) and the three journal
+(the git root above the cwd, a worktree's own root included), replacing by record an entry an earlier
+setup wrote under another name, and five hooks merged into `{claude config}/settings.json`: the two sidecars (`HookEvents`) and the three journal
 hooks above, in the exact text `docs/guide/first-agent.md` shows. None prints into a session. A hook an earlier setup recorded
-that is no longer wanted (Stoat's `stoat/hooks` sidecars, its session-context hook) is taken out by the record on the next run.
+that is no longer wanted (sidecars under another folder, the session-context hook) is taken out by the record on the next run.
 `SetupCommand` adds the server check (`GET /api/about`, and when that does not answer, `/api/ping` to name a
 `bobcat ui` holding the address), and the folder feeds (`NuGetSetup`). Answered in `Program.cs`
 BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines; it is still a JasperFx command,
 so `critterstack help` lists it. ⚠️ `SetupTests` run against temporary home folders only; nothing here may install hooks into
 a real `~/.claude`.
 
-⚠️ **Ownership is by RECORD, never by resemblance.** `{claude config}/critterstack/setup.json` (moved once from `{claude config}/stoat`) lists every hook and server
+⚠️ **Ownership is by RECORD, never by resemblance.** `{claude config}/critterstack/setup.json` lists every hook and server
 setup wrote. A hand-written entry identical to setup's was never recorded, so setup cannot take it; an entry setup wrote
 and a person then edited no longer matches the record, so neither an upgrade nor an uninstall touches it. Refused answers, each with a test in
 `SetupTests`: a file with comments (System.Text.Json would drop them), a file that does not parse, and a `critterstack` server
@@ -1348,7 +1350,7 @@ refuses revision. `MemoryHandler` decides under `[WriteModel]` and appends only 
 
 **Recall is `IMemorySearch`**, the one memory read that needs a store feature. Its Fisher half,
 `Persistence/FisherMemorySearch`, runs `PlainTextSearch` and `PrefixSearch` over the
-FTS5 index `StoatStorage.ConfigureProjections` declares on title, body and the space-joined tags,
+FTS5 index `CritterStackStorage.ConfigureProjections` declares on title, body and the space-joined tags,
 ranked by `bm25()` with the title weighted 3, tags 2, body 1 — those weights are in the index's
 declaration order, so keep the two in step. ⚠️ **The prefix search always runs and is fused**: as a fallback for an EMPTY plain search, one whole-word hit anywhere hid
 every longer form ("wolverine" missed "WolverineFx"). Whole words still rank first because a word is
@@ -1434,7 +1436,7 @@ the page as HTML, so raw HTML shows as the text it is and only http(s)/mailto/re
 become anchors. The screen refetches on the `memory_changed` push, so an agent's MCP write shows
 up live.
 
-**Memory is reactive**. The six memory events ride the `stoat-live` relay on their own
+**Memory is reactive**. The six memory events ride the `critterstack-live` relay on their own
 list, `MemoryEventTypes.Relayed`, and stay OFF `CoordinationEvents.All`: they change no plan's
 status, so they must not wake the broadcaster or an `await_dependencies`. `MemoryChangeHandler`
 turns each into a pulse on `MemoryChangeSignal` (carrying the memory's scope path, read from the
@@ -1521,7 +1523,7 @@ result); the MCP tools only `bus.InvokeAsync<ClaimResult>(new ClaimNode(...))` a
 ### The store, and the discipline around it
 
 Built 2026-08-21 (issue #2). **Fisher on SQLite, as the host's MAIN store**, registered in
-`src/Stoat/Persistence/StoatStorage.cs` — the one file allowed to say `using Fisher`.
+`src/CritterStack/Persistence/CritterStackStorage.cs` — the one file allowed to say `using Fisher`.
 `StoreDisciplineTests` scans the source tree to enforce that; everything else is written to the
 `JasperFx.Events` seam (`GlobalUsings.cs` pulls in `JasperFx.Events.Documents`) and Wolverine's
 store-agnostic handler surface: `[WriteModel]` / `[Entity]` / `Storage.AppendEvents`, projections
@@ -1529,16 +1531,16 @@ as self-aggregating `Projections.Snapshot<T>` documents with `Apply` methods (no
 no store type). A second store is a twin of `Persistence/`, not a rewrite.
 
 **Main store, not ancillary** (decided 2026-08-21, superseding the 08-17 ancillary plan): the
-coordination context lives in the host's main store, registered by `AddStoatStore`. No
-`IStoatStore` marker, no `[Storage(typeof(...))]` on handlers.
+coordination context lives in the host's main store, registered by `AddCritterStackStore`. No
+`ICritterStackStore` marker, no `[Storage(typeof(...))]` on handlers.
 
-⚠️ **The add-on half of that decision is retired (2026-09-18).** It read "Stoat is either a
+⚠️ **The add-on half of that decision is retired (2026-09-18).** It read "critterstack is either a
 standalone application or an add-on to CritterWatch", the add-on shape contributing
-`StoatStorage.ConfigureProjections` to CritterWatch's store. **critterstack is a standalone tool.**
+`CritterStackStorage.ConfigureProjections` to CritterWatch's store. **critterstack is a standalone tool.**
 Bundling it with CritterWatch is a commercial arrangement, not a technical one — and the
 technical path was never as close as that sentence implied:
 
-- `src/Stoat` is `PackAsTool`. There is no library package for another host to reference.
+- `src/CritterStack` is `PackAsTool`. There is no library package for another host to reference.
 - `ConfigureProjections` takes **Fisher's** `StoreOptions`, so it could only ever have joined
   CritterWatch's SQLite flavour — not the Marten/Postgres one that is its primary.
 - Since the console folded in, this host binds two ports, serves a SPA, runs the async daemon
@@ -1555,8 +1557,8 @@ chain's generated code really ends in `SaveChangesAsync`.
 
 ### The store is the coordination bus (live updates, issue #3)
 
-`StoatStorage` runs the async daemon (`DaemonMode.Solo`) and a Fisher → Wolverine subscription
-(`PublishEventsToWolverine("stoat-live", ...)`) that relays every coordination event
+`CritterStackStorage` runs the async daemon (`DaemonMode.Solo`) and a Fisher → Wolverine subscription
+(`PublishEventsToWolverine("critterstack-live", ...)`) that relays every coordination event
 (`CoordinationEvents.All`) as an `IEvent<T>` message. `Coordination/Live/CoordinationChangeHandler`
 turns each into a pulse on `CoordinationChangeSignal`; the `await_*` MCP tools park on that
 signal (5s backstop tick) instead of a timer, and `PlanStatusDerivations` waits on it, debounces
@@ -1601,7 +1603,7 @@ never renamed. It reports; nothing here starts, claims or merges.
   (`CritterStack:EventRetentionDays` / `EventRetentionCount`), trimmed hourly.
 - **Asserted observations** (`assert_observation`, `POST /api/observations/asserted`): `pr-merged`, `issue-closed`,
   `package-published`, ASSERTED on `assertion/{id}` (`ObservationAsserted`, folded into the inline `AssertedObservation`). A pending one
-  is laid over the observations in `StoatObservationReader` (`AssertedObservations.Overlay`: a merge also closes the issues the PR
+  is laid over the observations in `CritterStackObservationReader` (`AssertedObservations.Overlay`: a merge also closes the issues the PR
   closes when its base is the default branch), so the waiting node advances; `NodeStatusView.Asserted` says so (and a contradiction,
   for a day; the card's chip). `AssertedObservationJudge` (signal or 15s) judges against what the sweeps OBSERVED:
   confirmed when observed, contradicted when a sweep READ the subject after `at` + grace (30s GitHub, 15 min feeds,
@@ -1655,12 +1657,12 @@ of the same one (`repository` resolved from `root` through `IRepositoryIdentity`
 the same `Stale` reason. ⚠️ Judged only on what BOTH pushes said: a half naming no provenance, or a newest half naming
 none, is never flagged by it. Every model's halves are judged within their own model (the page picks any model, #58), and a
 half whose rooted `root` is gone from this machine is flagged (`EventModelHalves.RootIsHere`); `Merged` still means the model the
-bare read serves. The page shows `Stoat` as critterstack (`lib/modelChoices.ts`), counts `shownHalves` only, and **Forget** removes
+bare read serves. The page counts `shownHalves` only, and **Forget** removes
 every half of a model through the same DELETE. Each half carries its own slice count (`EventModelSourceSummary.Slices`), and a person removes
 one through Bobcat.Ui's `DELETE /api/event-model/{source}?name={model}` (the drawer sends the model: one source may push
 halves of several models); its next push brings it back.
 
-**critterstack's own half** (critterstack#71, `Coordination/EventModel/OwnEventModel.cs`): `OwnEventModelPublisher` assembles the "Stoat"
+**critterstack's own half** (critterstack#71, `Coordination/EventModel/OwnEventModel.cs`): `OwnEventModelPublisher` assembles the "critterstack"
 model from the host's own sources (`EventModelDiscovery`, what `EventModelSpecs` assembles minus the spec assembly's half) once the host
 has started and stores it as source `default`, repository `JasperFx/critterstack` (root only when running from a critterstack checkout),
 unless the stored half is the same descriptor. Registered only for a start that serves, and it stands down unless the server binds with
@@ -1700,7 +1702,7 @@ writer are `Bobcat.EventModel` (pinned with the other Bobcat packages), whose st
   (source, model) half, and the import's one chapter used to replace the host's whole half (#27, 115 slices read 84). Fixed, not
   file-named, so a board exported again under a new name replaces its old half. `model import` passes `--source` to the import
   step only. `EventModelImportHttpSpecs` runs the import against the booted host: the halves list both and the canvas is the union. `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
-  `ShortFlagTests` did) on copies of Bobcat's boards (`Stoat.Tests/Fixtures/boards`).
+  `ShortFlagTests` did) on copies of Bobcat's boards (`CritterStack.Tests/Fixtures/boards`).
 - **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`; `model plan` is the other verb,
   below): the import, then
   `dotnet run --project <app> -- write-specs <board> …` with the import flags AS GIVEN plus `--store` / `--acts`, then

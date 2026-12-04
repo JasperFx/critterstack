@@ -1,11 +1,11 @@
 # Brand assets
 
-⚠️ **critterstack has no mark of its own yet.** For now the web UI shows the JasperFx company avatar
-(`src/Stoat.FrontEnd/public/jasperfx-avatar.png`, the website's `icon-min-300x300.png`) and uses CritterWatch's colours,
-and the docs live inside the JasperFx website, which has its own. The files below are still the earlier Stoat mark (the
-stoat silhouette and its "S"), shown by the NuGet icon, the README banner and the local docs preview. A critterstack mark
-replaces them all at once, and `src/Stoat/critterstack-icon-128.png` is re-exported from the new `avatar-circle.svg`
-(see `publishing.md`).
+⚠️ **critterstack has no mark of its own yet.** Until it does, it uses the JasperFx company avatar
+(`src/CritterStack.FrontEnd/public/jasperfx-avatar.png`, the website's `icon-min-300x300.png`) everywhere a mark goes: the web
+UI's top bar and favicon, the run console's bar, the local docs preview (`docs/public/jasperfx-avatar.png`), the README and the
+NuGet icon (`src/CritterStack/critterstack-icon-128.png`, see `publishing.md`). The web UI uses CritterWatch's colours, and
+the published docs live inside the JasperFx website, which has its own. A critterstack mark replaces the avatar in all of
+those at once.
 
 ## Screenshots wanted
 
@@ -19,38 +19,15 @@ Retake them from a server with real plans, once the mark is settled:
 - **The Event Model page** with its halves and warnings drawers, for [The Event Model](/guide/event-model).
 - **The Repositories page** for the repository sections of [Plans and nodes](/guide/plans).
 
-## The Stoat mark
-
-The mark is the stoat silhouette set on an accent "S" — a family resemblance with
-the rest of the Critter Stack, and its own letter.
-
-| File | Use |
-| --- | --- |
-| `public/logo.svg` | 512 avatar on the surface ground — GitHub org, NuGet, README |
-| `public/logo-light.svg` | Same badge for light backgrounds |
-| `public/avatar-circle.svg` | Circle crop — Discord, avatars that get clipped |
-| `public/mark.svg` | Silhouette only — nav logo, favicons, anywhere under 24px |
-| `public/favicon.svg` | 32px favicon (rounded ground + silhouette) |
-| `public/banner.svg` | 1280×320 repo header |
-| `public/social-card.svg` | 1280×640 Open Graph card, source |
-| `public/social-card.png` | Rendered card that `og:image` points at (crawlers reject SVG) |
-
-## Rules
-
-- Clearspace equals the width of the stoat's head on all four sides.
-- Minimum badge size 24px. Below that, silhouette only — the S drops out.
-- The accent S stays a line behind the coat. It never fills.
-- Don't stretch, rotate, outline, or recolor the coat outside the ramps.
-
 ## Palette
 
 | Role | Token | Value |
 | --- | --- | --- |
 | Ground | `--vp-c-bg` | `#161826` |
 | Surface | `--vp-c-bg-elv` | `#232532` |
-| Coat / text | `--vp-c-text-1` | `#e9e9ed` |
-| Accent (the S) | `--stoat-accent` | `#9184d9` |
-| Section band | `--stoat-section` | `#262a60` |
+| Text | `--vp-c-text-1` | `#e9e9ed` |
+| Accent | `--cs-accent` | `#9184d9` |
+| Section band | `--cs-section` | `#262a60` |
 
 Full 100–900 neutral and accent ramps are declared in
 `.vitepress/theme/custom.css`. Take every color, font and radius from those

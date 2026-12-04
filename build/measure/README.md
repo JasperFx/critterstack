@@ -16,9 +16,9 @@ writes into `$MEASURE_OUT/${MEASURE_RESULTS:-results}`; the store and the server
 - **No real data.** The server runs with `HOME` and every data path (`CritterStack__Home`, `DataPath`,
   `PurgedPath`, `IconsPath`, `ClaudeConfigPath`, the feed folder, `Monitor__DataPath`) inside `$MEASURE_OUT/run`, a copy of
   the store made fresh for each start and deleted at the end (`MEASURE_KEEP=1` keeps it). The script refuses an
-  `$MEASURE_OUT` under `~/.critterstack`, `~/.stoat`, `~/.claude` or `~/.bobcat`.
+  `$MEASURE_OUT` under `~/.critterstack`, `~/.claude` or `~/.bobcat`.
 - **No real ports.** It binds an ephemeral port on 127.0.0.1 and refuses 5525, 5526 and 5527; the burst publisher refuses
-  them too. A live critterstack, Stoat or `bobcat ui` on the box is never asked anything.
+  them too. A live critterstack or `bobcat ui` on the box is never asked anything.
 - **No outbound traffic.** No GitHub token is configured (`GitHubTokenFromGh=false`), so the GitHub sweep stands down; the
   one feed the plans publish to is a local folder feed. Everything else (runs, sessions, the supervisor feed, the
   broadcaster) runs as it ships.
@@ -27,7 +27,7 @@ writes into `$MEASURE_OUT/${MEASURE_RESULTS:-results}`; the store and the server
 
 ## The store
 
-`src/Stoat.Tests/Measurement/` writes it through the server's own commands and recorder (explicit tests, so they build
+`src/CritterStack.Tests/Measurement/` writes it through the server's own commands and recorder (explicit tests, so they build
 with the suite and never run in it):
 
 - 8 plans, 353 nodes: a release train of 200 across 8 repositories (issues, PRs, a gate with two steps, a publish, a
@@ -62,7 +62,7 @@ Each phase leaves:
 - `*-gcdump.txt` and `*-heap.txt`: the live managed heap by type after a full GC, totalled by `gcdump_top.py` (the report
   prints per-object sizes) and split by owner.
 - `*.speedscope.json` and `*-top.txt`: a `dotnet-trace` thread-time sample, summarised by `top_frames.py`: busy time charged
-  to critterstack (`Stoat.*`), Bobcat, Wolverine, JasperFx / Fisher, ASP.NET, SQLite or the runtime, and the top frames.
+  to critterstack (`CritterStack.*`), Bobcat, Wolverine, JasperFx / Fisher, ASP.NET, SQLite or the runtime, and the top frames.
 - `steady-reads.csv`: how long each page read took; `burst-published.json`: what the burst posted and how long each post took.
 
 `MEASURE_GC_SERVER=0` runs the server on workstation GC instead of Server GC (the Web SDK's default), to compare.

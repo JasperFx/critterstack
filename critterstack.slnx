@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CritterStack/CritterStack.csproj" />
+    <Project Path="src/CritterStack.Tests/CritterStack.Tests.csproj" />
+    <Project Path="src/CritterStack.ProjectedSpecs/CritterStack.ProjectedSpecs.csproj" />
+  </Folder>
+</Solution>

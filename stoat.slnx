@@ -1,7 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Stoat/Stoat.csproj" />
-    <Project Path="src/Stoat.Tests/Stoat.Tests.csproj" />
-    <Project Path="src/Stoat.ProjectedSpecs/Stoat.ProjectedSpecs.csproj" />
-  </Folder>
-</Solution>

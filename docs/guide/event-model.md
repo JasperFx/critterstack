@@ -14,8 +14,7 @@ adds what only critterstack has: the tools' [warnings](#what-the-tools-could-not
 
 The console keeps every model pushed to it, and the page shows one. The **model** picker beside the title lists them by the
 repository their halves came from, each with its slice count, its halves and when it was last pushed; the page opens on
-the model pushed last, and `?model=` names one in a link. critterstack's own model is stored under its earlier name,
-`Stoat`, and shown as critterstack. The **run** picker beside it colours the canvas from one run's evidence, and lists
+the model pushed last, and `?model=` names one in a link. critterstack's own model is `critterstack`. The **run** picker beside it colours the canvas from one run's evidence, and lists
 only runs of the model on screen: runs that ran a specification the model binds.
 
 ## Where the model comes from

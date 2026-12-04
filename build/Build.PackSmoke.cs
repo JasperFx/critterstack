@@ -44,7 +44,7 @@ partial class Build
             // Not --no-build: the target that builds and embeds the SPA runs before the build, and so does its guard
             // against a hollow package (publish.yml says the same).
             SmokeFeed.CreateOrCleanDirectory();
-            run("dotnet", $"pack src/Stoat/Stoat.csproj -c Release -p:EmbedFrontend=true -o \"{SmokeFeed}\"", RootDirectory);
+            run("dotnet", $"pack src/CritterStack/CritterStack.csproj -c Release -p:EmbedFrontend=true -o \"{SmokeFeed}\"", RootDirectory);
             var package = SmokeFeed / $"critterstack.{version}.nupkg";
             Assert.FileExists(package, "the pack did not produce the version Directory.Build.props names");
             assertPackageEmbedsTheSpa(package);
@@ -200,15 +200,15 @@ partial class Build
     static void assertPackageEmbedsTheSpa(AbsolutePath package)
     {
         using var zip = System.IO.Compression.ZipFile.OpenRead(package);
-        var stoatDll = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith("/Stoat.dll", StringComparison.OrdinalIgnoreCase));
-        Assert.True(stoatDll is not null, "the package carries no Stoat.dll");
+        var critterStackDll = zip.Entries.FirstOrDefault(e => e.FullName.EndsWith("/CritterStack.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.True(critterStackDll is not null, "the package carries no CritterStack.dll");
 
-        using var stream = stoatDll!.Open();
+        using var stream = critterStackDll!.Open();
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         // An embedded resource's manifest name is in the assembly as plain UTF-8 text.
         var text = Encoding.UTF8.GetString(memory.ToArray());
-        Assert.True(text.Contains("wwwroot") && text.Contains("index.html"), "Stoat.dll in the package embeds no SPA (wwwroot/index.html)");
+        Assert.True(text.Contains("wwwroot") && text.Contains("index.html"), "CritterStack.dll in the package embeds no SPA (wwwroot/index.html)");
     }
 
     static string mcp(HttpClient http, string coordination, string body)

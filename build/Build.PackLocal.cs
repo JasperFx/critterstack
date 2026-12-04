@@ -18,7 +18,7 @@ partial class Build
             Assert.NotNullOrEmpty(version, "no <Version> in Directory.Build.props");
 
             LocalFeed.CreateOrCleanDirectory();
-            run("dotnet", $"pack src/Stoat/Stoat.csproj -c Release -p:EmbedFrontend=true -o \"{LocalFeed}\"", RootDirectory);
+            run("dotnet", $"pack src/CritterStack/CritterStack.csproj -c Release -p:EmbedFrontend=true -o \"{LocalFeed}\"", RootDirectory);
             var package = LocalFeed / $"critterstack.{version}.nupkg";
             Assert.FileExists(package, "the pack did not produce the version Directory.Build.props names");
             assertPackageEmbedsTheSpa(package);

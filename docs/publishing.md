@@ -2,15 +2,13 @@
 
 critterstack ships as **one package**: `critterstack`, a .NET global tool (`dotnet tool install -g critterstack`,
 invoked as `critterstack`). Nothing else in the tree is packable — `Directory.Build.props` sets
-`IsPackable=false` and only `src/Stoat/Stoat.csproj` opts back in.
+`IsPackable=false` and only `src/CritterStack/CritterStack.csproj` opts back in.
 
 ## Not published yet
 
 The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). Its first version is
 **0.5.0**, already in `Directory.Build.props`. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
 notes should say.
-
-Stoat's own package (`Stoat`, 0.6.0 and earlier) is a separate package id and is not published from here.
 
 critterstack ships against the .NET 11 release train's Critter Stack set (WolverineFx, JasperFx, Fisher, Bobcat), so
 the pins in `Directory.Packages.props` move to that set before the tag.
@@ -33,7 +31,7 @@ Bobcat.Console 0.11.0 sat invisible in validation until a consumer hit "not foun
 ## Packing (what the workflow does, and what to run locally to inspect a package)
 
 ```bash
-dotnet pack src/Stoat -c Release -p:EmbedFrontend=true -o artifacts/nupkg
+dotnet pack src/CritterStack -c Release -p:EmbedFrontend=true -o artifacts/nupkg
 ```
 
 `EmbedFrontend=true` is **not optional for a published package**. It runs `npm ci && npm run
@@ -55,7 +53,7 @@ unzip -l artifacts/nupkg/critterstack.0.5.0.nupkg | grep -iE "LICENSE|\.png"
 ```
 
 Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`, and both
-files present at the package root. The assembly inside is still `Stoat.dll`: the package and the command are named
+files present at the package root. The assembly inside is still `CritterStack.dll`: the package and the command are named
 critterstack, the project and its assembly are not (yet).
 
 ⚠️ Note the absence of `--no-build`, in the workflow and here. The target that builds the SPA
@@ -70,7 +68,7 @@ would say so.
 ```
 
 The tool as a stranger gets it. It packs with the SPA embedded into
-`artifacts/smoke-feed`, checks `Stoat.dll` in the package carries `wwwroot/index.html`, evicts
+`artifacts/smoke-feed`, checks `CritterStack.dll` in the package carries `wwwroot/index.html`, evicts
 that version from `~/.nuget/packages`, installs the package from the folder feed alone into a
 clean `DOTNET_CLI_HOME` and a throwaway `NUGET_PACKAGES`, runs `critterstack setup --dry-run` (which
 must write nothing), boots the server on a free port with every data path in a temp folder,
@@ -103,23 +101,19 @@ repository root is packed at the package root as well.
 
 `publish.yml` uses NuGet trusted publishing: the `NuGet/login` step trades the run's GitHub OIDC token for a
 short-lived key, under a trusted publishing policy on nuget.org that names this repository and `publish.yml`. ⚠️ The
-`critterstack` package id needs that policy before the first publish; one made for Stoat's package does not cover it.
+`critterstack` package id needs that policy before the first publish; one made for another package does not cover it.
 
 ## Icon
 
-`src/Stoat/critterstack-icon-128.png` — a 128px PNG export of `docs/public/avatar-circle.svg`, because
-**NuGet does not accept SVG icons**. Regenerate it from the SVG (the brand's source of truth,
-see `docs/BRAND.md`) by rendering with `qlmanage` at 512 and downsizing with `sips` to 128; the
-csproj comment carries the exact invocation. 128px keeps the accent S legible — below the
-brand's 24px floor the badge becomes `mark.svg`, silhouette only.
-
-⚠️ The artwork is still the earlier stoat mark (the S is Stoat's). A critterstack mark replaces `avatar-circle.svg`,
-`mark.svg`, `logo.svg`, `banner.svg`, `social-card.svg` and `favicon.svg` together, and this export after them.
+`src/CritterStack/critterstack-icon-128.png` is the JasperFx company avatar at 128px, because NuGet does not accept SVG
+icons and critterstack has no mark of its own yet (see `docs/BRAND.md`). Make it from `src/CritterStack.FrontEnd/public/jasperfx-avatar.png` with
+`sips -z 128 128 src/CritterStack.FrontEnd/public/jasperfx-avatar.png --out src/CritterStack/critterstack-icon-128.png`. A critterstack mark replaces the avatar in the web UI,
+the docs preview and this export together.
 
 ## Known gap: no package README
 
 `dotnet pack` warns that the package has no readme, and it currently ships without one. The
-repository `README.md` opens with `![critterstack](docs/public/banner.svg)` — a relative path that
+repository `README.md` opens with the avatar at `docs/public/jasperfx-avatar.png` — a relative path that
 nuget.org cannot resolve. Shipping it as-is would render a broken image on the package page. Fix by adding a
 package-specific readme with no images (or with images at an absolute public URL, which this public repository can
 now serve) before the first release.

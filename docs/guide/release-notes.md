@@ -5,12 +5,19 @@ What changed in each release that a person or an agent using critterstack would 
 
 ## critterstack 0.5.0 (unreleased)
 
-**Stoat is now critterstack**: the package and the command are `critterstack` (`dotnet tool install -g critterstack`),
-and this package provides no `stoat` command. The data folder is `~/.critterstack`, and the first start moves an
-existing `~/.stoat` there, saying so. `CritterStack:*` settings and `CRITTERSTACK_*` variables join the `Stoat:*` and
-`STOAT_*` names, which keep working (the new name wins where both are set). `critterstack setup` writes its MCP server
-as `critterstack` and replaces the `stoat` entry an earlier setup wrote. The MCP tool names, the REST routes and the
-ports are unchanged from Stoat's until the next paragraph. See [Coming from Stoat](/guide/installation#coming-from-stoat).
+**critterstack, first release.** The package and the command are `critterstack` (`dotnet tool install -g critterstack`).
+Its data folder is `~/.critterstack`, its settings are the `CritterStack:*` keys (`CritterStack__X` in the environment) and the
+`CRITTERSTACK_*` variables, and `critterstack setup` writes its MCP server into `.mcp.json` as `critterstack`.
+
+**One name throughout, and a store written under the earlier one moves once** (critterstack#72). critterstack began as
+the snapshot of an earlier, private tool, and kept that tool's names inside the code and the store until now: the
+namespaces and assemblies (`CritterStack.*`, `CritterStack.dll`), the solution (`critterstack.slnx`), the store's tables
+(`critterstack_…`), its file (`~/.critterstack/coordination/critterstack.db`), the live subscription, the anonymous actor
+(`critterstack-ui`) and the base-fix marker (`critterstack-base-red:`) all carry critterstack's name. The first server start (or
+`critterstack db-compact`) that finds a store the earlier tool wrote beside `critterstack.db` copies it under the new names,
+says so, and leaves the earlier file exactly as it was as a backup; a copy that cannot finish starts nothing and changes
+nothing. The Event Model halves stored under the earlier model name are taken out of the console once; the server
+publishes its own half again at start-up, and a spec run brings its half back under `critterstack`. The earlier tool's setting names, variables, page header and folder move are no longer read.
 
 **One port, 5525, and Bobcat's run console in it.** critterstack composes Bobcat's run console (the `Bobcat.Ui`
 package) instead of carrying its own copy, and binds `http://localhost:5525`, the address every Bobcat publisher sends
@@ -39,7 +46,7 @@ is, with the merge order beneath it only when there is one; the plan's Table nam
 tip. A card whose GitHub title is its own title says it once, and the Ready page's plan chips read `14 ready · 16/33 done`.
 
 **The Agents page reads at a glance** (critterstack#65). Each group of live sessions has a heading with its count, each row says its time
-once (the exact moment in its tip), a suite that passed again and again is one line (`Stoat.ProjectedSpecs ×3 · last passed 3m ago`,
+once (the exact moment in its tip), a suite that passed again and again is one line (`CritterStack.ProjectedSpecs ×3 · last passed 3m ago`,
 also on the Repositories page), and a contested worktree names its sessions, linked to their pages.
 
 **An agent's last line** (critterstack#66). The Agents page and a session's page say what the agent last said, read from its
@@ -187,7 +194,7 @@ flag. Importing a board again replaces the `import` half and nothing else.
 
 **Wolverine 7.0.0-rc.4**, with Fisher 2.0.0-rc.4 and JasperFx 3.20.1. A REST route that takes a body now answers 400 to a
 body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
-added beside what is there, and a store an earlier Stoat wrote still loads.
+added beside what is there, and a store an earlier version wrote still loads.
 
 **The go-ahead is gone** (critterstack#41). It was a person's permission for an agent to take an issue node, which is
 launch control, and critterstack neither launches nor steers agents; in a plan used as a supervisor's queue it was also
@@ -346,154 +353,3 @@ package feeds, test runs and the sessions on the machine to say what is done.
   exclusive nodes are enforced as before. An unbound issue node owes a person its bind before any agent is offered it.
 - **A ready node nobody holds** reads "ready for an agent to claim", and a plan with ready work and nothing
   running says "Nothing is running. Ready work waits for an agent to claim it."
-
-## Stoat 0.6.0
-
-Released as **Stoat** (the `Stoat` package and the `stoat` command), as was 0.5.0: their notes name it so.
-
-The second public preview. Upgrade with `dotnet tool update -g Stoat`, then run `stoat setup` again in each
-repository you wired: it adds the new session-context hook and changes nothing else of yours.
-
-### The plan page
-
-- **Five classes on every card**: ✋ you, ⨯ broken, ⏸ held, ⟳ moving and waiting, from the server, so a card,
-  the needs panel and `plan_status` agree. A waiting card names what it is ultimately waiting on, across
-  plans: `waits on p0-sdk (✋ your go-ahead)`. See [Reading the plan page](/guide/plans#reading-the-plan-page).
-- **A lens**: All · ✋ You · ⨯ Stuck · ⟳ Moving mutes everything else, and a muted waiting card traces its
-  path to its blocker. A stalled plan opens in ✋ You.
-- **Bands per repository**, upstream repositories first, each headed by that repository's runner, CI
-  toggle, hold, ready count and **approve all N**. Bands lay out only the columns they use, and fold.
-- **What the plan needs from you** at the top of the page, grouped by action, with a "stalled" banner when
-  work waits and nothing runs, kept reachable as a one-line bar while you scroll.
-- **Views**: Graph, **Table**, Activity and YAML. The table lists what needs you first and gives or
-  withdraws go-aheads in bulk.
-- **Keyboard shortcuts** for the whole loop: move by reading order or by what needs
-  you, jump to a card's root blocker, search by id, title or PR number, act on a card, and `?` for the list.
-- **Merge order**: merges are listed in the order they should land, and a dependent's says what it waits on
-  (`after #790 (weasel-tfm): this depends on it`).
-- Cards read at a glance: two-line titles, 🔎 / 🤖 for the merge policy, ⛰ heavy and 🔒 exclusive toggles,
-  👤 for a person's step, and each need names its repository.
-- **Repository icons**: a repository with a favicon of its own (in its tree, its docs site's preferred) shows
-  it beside its name everywhere: band headers, cards, needs chips, plan pills, the Table, the Repositories and
-  Agents pages and the ready board. Found through the GitHub token once a day per repository. See
-  [Repository icons](/guide/plans#repository-icons).
-- **Rename a plan** from its title's ✎ (the title only).
-- The machine's controls (agents working now, the machine's hold, its session limit) moved to the top bar,
-  and the top bar fits a 1,024-pixel window.
-- **Work through what waits on you** one item at a time, from the ⚑ menu.
-- The zoom's merge-policy button uses the card's 🔎 manual review / 🤖 merge on green, and the `/` card picker
-  takes typing as soon as it opens.
-
-### The Agents page
-
-- Rebuilt around the plan's own cards: every live agent once, as a **runner's worker** (its kind, attempt,
-  model, how long, how recently its session did anything, a running gate step), a plan's **lead** (alive or
-  not, its questions, how many it escalated), a **session holding claims** (an ended one still holding reads
-  "gone, still holding"), a live session holding nothing, or an ended one.
-- `quiet 47m` marks an agent at work with no tool call for ten minutes; a resume command is offered only for
-  a session that is gone. See [Watching the agents work](/guide/people#watching-the-agents-work).
-
-### The runner
-
-- **Start a runner from the plan page**: a band with no runner has **Start…**, which shows the exact
-  `stoat run-plan … --watch` command and runs it, detached, on the server's machine. Only Stoat's own page on
-  this machine can start one.
-- **Every worktree starts fresh**, from a fetched base, never the checkout's `HEAD`; a retried worktree with
-  nothing of its own is fast-forwarded first. The launch line names the base and its commit.
-- **Fix budgets by cause**: a rebase another PR's merge forced spends `--max-rebases` (default 5); the
-  agent's own trouble spends `--max-fix-attempts`. Both are kept on the node, shown on the card's PR line
-  (`rebase 1/5`, `fix 2/2`), and survive a runner restart.
-- **A reply on a `fix` callout** resumes the agent with your words and one more attempt, recorded as yours.
-- **A resolve worker** rebases a PR on the runner's own branch when its agent cannot be resumed.
-- **Questions are kept on the plan**: what an agent's attempt ended on survives a runner restart, holds the
-  node until answered or dismissed, and an attempt that ends on a question spends no attempt.
-- The runner keeps a running agent's claim renewed, so a long task never loses its node.
-- One runner per plan, host and checkout; a plan across repositories has a runner per band.
-- **The local package train**: a publish on a local folder feed is packed by the runner (with the
-  repository's recorded `declare_repository_pack` recipe, or an agent that works one out), pins are promoted
-  on the branch without touching a working copy, and `rehearses:` replays them to the real release. A real
-  release due on a default branch gets **one pin-bump PR per repository**; `bumped_by` names a node that
-  moves a pin itself. See [Local packs](/guide/plans#local-packs-and-the-replay).
-- **Partial work is held**: a worker reports what it left out (`report_node` `leftOut`), the node reads
-  `partial` and its dependents wait until a person accepts it, and an acceptance can be sent back.
-- **Nodes a person does**: `kind: person` or `assignee: person`. No agent claims one, and only a person's node
-  can be marked done.
-- **Runners create issues** (a plan toggle, off by default) for an approved unbound node.
-- **Which skills a node uses** (`skills:` on the node or the plan), named in every worker's prompt.
-- Cost and tokens per model, per node and per plan (`plan_usage`).
-
-### The machine
-
-- **Session limits and holds** per repository and for the machine, kept by the server across every plan and
-  runner, from the page or `stoat limit`.
-- **Heavy work** (`uses: [heavy]`, or a resource with `scope: machine`) runs one at a time across every plan,
-  enforced on every claim and `stoat gate exec`.
-- **Exclusive nodes** (`exclusive: machine`) keep the machine to themselves once it drains.
-- **A plan's agent cap** across every runner and every agent working by hand.
-
-### Gates
-
-- **A red step says what kind of red**: `build ✕`, `tests ✕ 12`, `timeout ✕`, `gone ✕`, with the failing tests
-  named on the chip's tooltip and listed in the zoom.
-- **A red gate becomes findings**: its worker diagnoses the failures by cause with `submit_review`, and a person
-  accepts each as an issue or a person step the gate then waits on.
-- **A gate says what it proved**: `proven at 96b9202 · dirty · 22 behind main`. A dirty pass, or one behind its
-  release branch while something waits on it, reads **stale**, not done; a person may accept it as it stands.
-- **⟲ re-verify** resets every step to pending until it runs again.
-- A green `stoat gate exec` run is never outvoted by the Bobcat runs it launched, and a running gate is never
-  read as finished.
-- A gate with no steps reads the units of a Bobcat `Gate` under its tag.
-- **Local gates stand in for CI**: a repository gate declared with `role: commit` or `push`, run with
-  `stoat gate run`, and, where a person allows it, read by merge-on-green in place of CI.
-
-### Merging and CI
-
-- **CI off on purpose**, per repository: workers prove their change locally and stop at the open PR, and your
-  review stays yours. A conflict resolved while CI is off waits for the commit gate on its head.
-- **Landing**: an issue done with its PR still open (`done · landing #790`) is not done for its dependents.
-- **Merge-on-green waits for every dependency** of its node.
-- **A PR attaches to its node however it is worded**: `report_node`'s `pr` links a `Part of #n` PR.
-- **The node whose merge turned main red** says so, and the runner proposes a fix node for it (or a person adds
-  it) that waits for a go-ahead; the PRs red only because of main wait on it.
-- **A consume is measured against the newest release**, and a version diamond is said on the pin.
-- An open PR is the card's next action, and says whose move it is.
-
-### MCP and the lead
-
-- **91 tools** (71 in 0.5.0). A plan's live lead may **relay a person's decisions** with 18 new tools
-  (`approve_for_agents`, `set_merge_policy`, `accept_partial`, `accept_stale_gate_pass`, `decide_review`,
-  `set_session_limit` and the rest), each naming the person in `relayFor` and recorded as theirs with the lead
-  beside it. See [Relaying a person's decision](/reference/mcp-tools#relay).
-- New: `plan_usage`, `declare_repository_pack`, `propose_base_fix`. `add_plan_node` documents the `person` kind.
-- **The `await_*` tools default to 240 seconds** (`await_dependencies`, `await_package_version`, `await_memories`,
-  `await_run_completion`, `await_questions`), under a client's usual tool-call timeout, so a client never cuts
-  a wait off. On a timeout, call again.
-- `ask_person` parks at most about four minutes per call (`Stoat:AskPersonParkSeconds`) and then answers
-  `pending` with the question's id, so a client's tool timeout never cuts it off.
-- The worker profile adds `failing_tests`, `failing_spec`, `flaky_ledger` and `declare_repository_pack` (16 tools).
-- A new guide page: [Stoat as a work queue for a lead agent](/guide/lead-work-queue).
-
-### Notifications
-
-- **Discord** (`Stoat:Notifications:Discord:Webhook`), one embed per notification, which pings nobody.
-- On macOS, notifications come from Stoat through `terminal-notifier` when it is installed, and a click opens
-  the node.
-- On by default now: `question`, `give-up`, `review`, `person`, `stalled`, `limit`, `main-red` and `drift`
-  (`person`, a node of yours came ready, and `stalled`, a plan with work waiting and nothing running, are new),
-  read from the same status as the cards. A burst (a restart with forty PRs open) is capped at five, with the
-  rest summed up.
-
-### Setup and sessions
-
-- `stoat setup` adds a sixth hook: a session opening in a repository Stoat knows hears its ready work, claims
-  and memories.
-- It registers the server's local folder feeds with NuGet on this machine, says which skills your plans use
-  that are not installed, and says when `terminal-notifier` is missing.
-- Session states read what Claude Code writes now: `awaiting-input` comes from the session file, and a session
-  that ended while Stoat was down is closed on the first sweep.
-
-## Stoat 0.5.0
-
-The first public preview, released beside CritterWatch 1.1: plans, GitHub, NuGet and npm observation, claims
-and the agent roster, memories, session journals, the chapter runner, the run receiver, a plan's lead agent and
-71 MCP tools, installed with `dotnet tool install -g Stoat` and wired with `stoat setup`.

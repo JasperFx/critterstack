@@ -3,7 +3,7 @@
 dotnet-trace's dotnet-sampled-thread-time profile samples every managed thread about 100 times a second, blocked or not, and
 marks a sample taken while the thread ran managed code with a CPU_TIME pseudo-frame. Busy time is those samples plus the
 UNMANAGED_CODE_TIME samples taken inside SQLite (native work on a managed thread); the rest is waiting. Each remaining stack is then charged to an OWNER, the frame nearest the leaf that belongs to
-critterstack (Stoat.*) or Bobcat (Bobcat.*), else the nearest Wolverine / JasperFx / Fisher / ASP.NET frame, else the
+critterstack (CritterStack.*) or Bobcat (Bobcat.*), else the nearest Wolverine / JasperFx / Fisher / ASP.NET frame, else the
 runtime. Printed: the owner split, the top frames by inclusive and by self time, and the top critterstack and Bobcat
 frames by inclusive time.
 
@@ -15,7 +15,7 @@ import sys
 
 
 OWNERS = [
-    ("critterstack", ("Stoat",)),
+    ("critterstack", ("CritterStack.",)),
     ("Bobcat", ("Bobcat",)),
     ("Wolverine", ("Wolverine",)),
     ("JasperFx / Fisher", ("JasperFx", "Fisher", "Weasel")),
@@ -112,7 +112,7 @@ def main():
 
     show("top frames by inclusive time", inclusive)
     show("top frames by self time", self_time)
-    show("critterstack (Stoat.*) frames by inclusive time", inclusive, lambda n: n.startswith("Stoat"))
+    show("critterstack (CritterStack.*) frames by inclusive time", inclusive, lambda n: n.startswith("CritterStack."))
     show("Bobcat frames by inclusive time", inclusive, lambda n: n.startswith("Bobcat"))
 
 

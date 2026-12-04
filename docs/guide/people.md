@@ -21,7 +21,7 @@ are listed in the [MCP reference](/reference/mcp-tools#relay).
 ## Who you are
 
 critterstack has no sign-in. Every control on this page records a name: the one in the topbar's **You**
-field, kept in this browser. Set it once; until you do, what you do is recorded as `critterstack-ui` (an earlier Stoat recorded `stoat-ui`, which the page never shows as a name either).
+field, kept in this browser. Set it once; until you do, what you do is recorded as `critterstack-ui`, which the page never shows as a name.
 
 On its own machine that is all there is to it. On a server told to
 [serve other machines](/guide/configuration#who-can-reach-the-server), **anyone who can open the page can use every control here**: there

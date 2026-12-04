@@ -1,0 +1,928 @@
+using JasperFx.Events;
+using Wolverine.Persistence;
+using Wolverine.Persistence.EventSourcing;
+
+namespace CritterStack.Coordination.Plans;
+
+// Commands — every planning step, one each. PlanRecordId is the stream key, named so that
+// [WriteModel] finds the identity on the command by convention ({modelTypeName}Id). `By` is who
+// is asking: an agent's name over MCP, a user string over REST, "file:<name>" from the feeder.
+
+/// <summary>Color null = the server assigns one (see <see cref="PlanColors"/>).</summary>
+/// <summary>RepoBranches: the branch a repository's pins are read from, keyed by alias or "org/name".</summary>
+public record CreatePlan(string Slug, string Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
+    IReadOnlyDictionary<string, string>? RepoBranches = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>Null members keep their current value.</summary>
+/// <summary>Branch null = unchanged, "" = cleared. RepoBranches null = unchanged, {} = cleared.</summary>
+public record ChangePlanHeader(string Slug, string? Title, string? Anchor, IReadOnlyDictionary<string, string>? Repos, string By, string? Color = null, string? Branch = null,
+    IReadOnlyDictionary<string, string>? RepoBranches = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <param name="FromAgent">Sent by an MCP tool. An agent may author a plan, but never move a node to
+/// merge-on-green: that would let it skip the review its own PR waits on (see <see cref="PlanHandler.AgentAutoMerge"/>).</param>
+public record AddPlanNode(string Slug, NodeSpec Node, string By, bool FromAgent = false)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>Replaces the node with the given id wholesale.</summary>
+public record ChangePlanNode(string Slug, NodeSpec Node, string By, bool FromAgent = false)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record RemovePlanNode(string Slug, string NodeId, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>DependsOn is a bare node id in the same plan or a qualified <c>plan/node</c> in another.</summary>
+public record LinkPlanNodes(string Slug, string NodeId, string DependsOn, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record UnlinkPlanNodes(string Slug, string NodeId, string DependsOn, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record BindPlanNode(string Slug, string NodeId, string? Repo, int? Issue, int? PullRequest, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record ArchivePlan(string Slug, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>
+/// A whole YAML document in. Creates the plan, or DIFFS against the current one and emits only
+/// the fine-grained events that make up the difference — importing the same document twice is
+/// a no-op, and the stream reads the same whether a plan was built by tools or imported.
+/// <para>
+/// Importing a document IS the act: it changes a stored plan, and reopens an archived one as a new plan. There is no
+/// seed-only shape any more: the plans folder that seeded at every start went with critterstack#43, and its last option with it.
+/// </para>
+/// </summary>
+public record ImportPlan(string Slug, string Yaml, string By, bool FromAgent = false)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+
+    /// <summary>The purge tombstone a seed-only import must respect.</summary>
+    public string PurgedPlanId => Slug;
+}
+
+/// <summary>A person sets how an issue or pr node's PR lands: <c>manual-review</c> or <c>merge-on-green</c>.</summary>
+public record SetNodeMergePolicy(string Slug, string NodeId, string Merge, string By, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person allows a gate to be decided by an agent's asserted result.
+/// A person's (the plan's live lead relays it), or the agent the gate is waiting on could allow itself.</summary>
+public record AllowGateAssertions(string Slug, string NodeId, string By, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>Declare the plan's shared resources and their capacities, replacing what it had. <paramref name="Machine"/> names the ones
+/// every plan on the machine shares.</summary>
+public record DeclarePlanResources(string Slug, IReadOnlyDictionary<string, int> Resources, string By, IReadOnlyList<string>? Machine = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person's note on the plan (<see cref="NodeId"/> null) or a node. A person's, or the lead relaying one.</summary>
+public record AddPlanNote(string Slug, string? NodeId, string Text, IReadOnlyList<string>? Links, string By, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person asks for a gate to be verified again. A person's, or the lead relaying one: an agent that could
+/// re-arm gates could also keep one from ever settling.</summary>
+public record RequestGateReverify(string Slug, string NodeId, string By, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person accepts a gate's stale pass as it stands, or takes that back. A person's, or the lead relaying one
+///: an agent able to accept a pass on a dirty or outdated tree would unblock its dependents on code nobody verified.</summary>
+public record AcceptStaleGatePass(string Slug, string NodeId, string By, bool Accept = true, string? Commit = null, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record WithdrawGateAssertions(string Slug, string NodeId, string By, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person accepts a node's partial work as enough, or sends it back. A person's, or the lead relaying one.</summary>
+public record AcceptPartialNode(string Slug, string NodeId, string By, bool Accept = true, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>Record the pin-bump PR a consume node's pin rides. REST only, no MCP tool.</summary>
+public record RecordBumpPr(string Slug, string NodeId, string Repo, int Number, string Url, string By)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>
+/// A PR attached to an issue node however its body is worded: <c>report_node</c>'s <c>pr</c>, by the worker holding the node, or
+/// anyone else over REST. <paramref name="Repo"/> left out is the node's; <paramref name="Url"/> left out is GitHub's.
+/// </summary>
+public record LinkNodePr(string Slug, string NodeId, int Number, string By, string? Repo = null, string? Url = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>A person marks a node of theirs done, or takes that back. A person's, or the lead relaying one.</summary>
+public record MarkNodeDone(string Slug, string NodeId, string By, bool Done = true, string? RelayedBy = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>
+/// An agent session takes the lead of the plan's run, over <c>lead_plan</c>. Refused while another lead's
+/// session is alive; a person clears that one from the plan page (<see cref="ClearPlanLead"/>).
+/// </summary>
+public record TakePlanLead(string Slug, string Session, string Agent)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+/// <summary>The plan has no lead again. With <paramref name="Session"/>, the lead stepping down, refused for any
+/// other session; without, a person clearing it from the plan page.</summary>
+public record ClearPlanLead(string Slug, string By, string? Session = null, string? Reason = null)
+{
+    public string PlanRecordId => PlanRecord.KeyFor(Slug);
+}
+
+public record PlanCommandResult(PlanRecord? Plan, IReadOnlyList<string> Errors, int EventsAppended, bool NotFound = false)
+{
+    public bool Succeeded => Errors.Count == 0;
+
+    /// <summary>What a person should know about a command that succeeded: an import that kept a node's
+    /// merge policy the document left out, or a brief the document cut short. Never a refusal.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    public static PlanCommandResult Refused(params string[] errors) => new(null, errors, 0);
+
+    public static PlanCommandResult NoSuchPlan(string slug)
+        => new(null, [$"no plan '{slug}' — list_plans shows what exists"], 0, NotFound: true);
+}
+
+/// <summary>
+/// The planning decisions, as store-agnostic Wolverine handlers: <c>[WriteModel]</c> hands over
+/// the plan's stream under optimistic concurrency, the handler applies the candidate events to
+/// a working copy, validates the would-be document with the parser's own rules — and, because
+/// dependencies cross plans, validates every qualified reference against the OTHER active plans
+/// (it exists; it does not close a cycle) through <see cref="IPlanReader"/> — and appends only
+/// if it is valid. So the stream never holds a plan the status derivation cannot read, and an
+/// edit is refused with the same messages a bad YAML document would get. The commit is
+/// Wolverine's.
+/// </summary>
+public static class PlanHandler
+{
+    public static async Task<PlanCommandResult> Handle(
+        CreatePlan command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is { Archived: false } existing)
+        {
+            return PlanCommandResult.Refused($"plan '{existing.Slug}' already exists — change_plan, or import_plan to diff a document into it");
+        }
+
+        var errors = new List<string>();
+        var repos = command.Repos ?? new Dictionary<string, string>();
+        PlanParser.ValidateHeader(command.Slug, command.Anchor, repos, errors);
+        var repoBranches = PlanParser.ResolveRepoBranches(command.RepoBranches, repos, errors);
+        if (string.IsNullOrWhiteSpace(command.By)) errors.Add("'by' (who is creating the plan) is required");
+        if (command.Color is not null && !PlanColors.IsValid(command.Color)) errors.Add($"color '{command.Color}' must look like #rrggbb");
+        PlanParser.ValidateBranch(command.Branch, errors);
+        if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+
+        var title = string.IsNullOrWhiteSpace(command.Title) ? command.Slug : command.Title;
+        var color = command.Color ?? await assignColor(command.Slug, plans, ct);
+        List<object> events = [new PlanCreated(command.Slug, title, command.Anchor, repos, command.By, now, color,
+            string.IsNullOrWhiteSpace(command.Branch) ? null : command.Branch, repoBranches)];
+        return commit(stream, events);
+    }
+
+    public static PlanCommandResult Handle(
+        ChangePlanHeader command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var title = command.Title ?? plan.Title;
+        var anchor = command.Anchor ?? plan.Anchor;
+        var repos = command.Repos is null ? plan.Repos : new Dictionary<string, string>(command.Repos);
+
+        var errors = new List<string>();
+        PlanParser.ValidateHeader(plan.Slug, anchor, repos, errors);
+        var repoBranches = command.RepoBranches is null ? plan.RepoBranches : PlanParser.ResolveRepoBranches(command.RepoBranches, repos, errors);
+        if (command.Color is not null && !PlanColors.IsValid(command.Color)) errors.Add($"color '{command.Color}' must look like #rrggbb");
+        PlanParser.ValidateBranch(command.Branch, errors);
+        if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+
+        var colorChanges = command.Color is not null && !string.Equals(command.Color, plan.Color, StringComparison.OrdinalIgnoreCase);
+        var branchChanges = command.Branch is not null && (command.Branch.Length == 0 ? null : command.Branch) != plan.Branch;
+        var headerChanges = title != plan.Title || anchor != plan.Anchor || !sameRepos(repos, plan.Repos) || !sameRepos(repoBranches, plan.RepoBranches)
+                            || colorChanges || branchChanges;
+
+        if (!headerChanges) return new PlanCommandResult(plan, [], 0);
+
+        return commit(stream, [new PlanHeaderChanged(title, anchor, repos, command.By, now, command.Color, branchChanges ? command.Branch : null, repoBranches)],
+            plan);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        AddPlanNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var errors = new List<string>();
+        var node = PlanParser.BuildNode(command.Node, plan.Repos, errors);
+        if (node is null || errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+
+        if (plan.Nodes.Any(x => x.Id == node.Id))
+        {
+            return PlanCommandResult.Refused($"node '{node.Id}' already exists in plan '{plan.Slug}' — change_plan_node to edit it");
+        }
+
+        if (command.FromAgent && AgentAutoMerge([node], plan.Nodes) is { } refusal) return PlanCommandResult.Refused(refusal);
+
+        if (command.FromAgent && AgentTakesPersonNode([node], plan.Nodes) is { } refusalPerson) return PlanCommandResult.Refused(refusalPerson);
+
+        return await decide(stream, plan, [new NodeAdded(node, command.By, now)], plans, ct);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        ChangePlanNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var errors = new List<string>();
+        var node = PlanParser.BuildNode(command.Node, plan.Repos, errors);
+        if (node is null || errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+
+        var current = plan.Nodes.FirstOrDefault(x => x.Id == node.Id);
+        if (current is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{node.Id}' — add_plan_node to create it");
+        if (command.FromAgent && AgentAutoMerge([node], plan.Nodes) is { } refusal) return PlanCommandResult.Refused(refusal);
+        if (command.FromAgent && AgentTakesPersonNode([node], plan.Nodes) is { } refusalPerson) return PlanCommandResult.Refused(refusalPerson);
+        if (PlanParser.SameNode(current, node)) return new PlanCommandResult(plan, [], 0);
+
+        return await decide(stream, plan, [new NodeChanged(node, command.By, now)], plans, ct);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        RemovePlanNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (plan.Nodes.All(x => x.Id != command.NodeId)) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+
+        // Explicit over cascading: the dependents are the reason the node mattered, and silently
+        // dropping their edges is how a dependency disappears without anyone deciding it should.
+        // Dependents in OTHER plans count just the same — a borrowed junction is still a junction.
+        var dependents = plan.Nodes.Where(x => x.DependsOn.Contains(command.NodeId)).Select(x => x.Id).ToList();
+        var qualified = PlanRefs.Qualify(plan.Slug, command.NodeId);
+        foreach (var other in (await plans.LoadAsync(ct)).All().Where(x => x.IsValid && x.Slug != plan.Slug))
+        {
+            dependents.AddRange(other.Document!.Nodes
+                .Where(x => x.DependsOn.Contains(qualified))
+                .Select(x => PlanRefs.Qualify(other.Slug, x.Id)));
+        }
+
+        if (dependents.Count > 0)
+        {
+            return PlanCommandResult.Refused(
+                $"node '{command.NodeId}' is depended on by {string.Join(", ", dependents)} — unlink_plan_nodes first");
+        }
+
+        return await decide(stream, plan, [new NodeRemoved(command.NodeId, command.By, now)], plans, ct);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        LinkPlanNodes command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (!PlanRefs.IsQualified(command.DependsOn) && plan.Nodes.All(x => x.Id != command.DependsOn))
+            return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.DependsOn}' — for a node in another plan, say plan/node");
+        if (node.DependsOn.Contains(command.DependsOn)) return new PlanCommandResult(plan, [], 0);
+
+        return await decide(stream, plan, [new DependencyAdded(command.NodeId, command.DependsOn, command.By, now)], plans, ct);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        UnlinkPlanNodes command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (!node.DependsOn.Contains(command.DependsOn)) return new PlanCommandResult(plan, [], 0);
+
+        return await decide(stream, plan, [new DependencyRemoved(command.NodeId, command.DependsOn, command.By, now)], plans, ct);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        BindPlanNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind is not (PlanNodeKind.Issue or PlanNodeKind.PullRequest))
+        {
+            return PlanCommandResult.Refused($"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only issue and pr nodes bind to GitHub");
+        }
+
+        // Re-run the node through the parser's rules with the binding applied, so a pr number on
+        // an issue node (or the reverse) is refused with the same message the YAML path gives.
+        var spec = PlanParser.ToSpec(node);
+        spec.Repo = command.Repo ?? spec.Repo;
+        if (node.Kind == PlanNodeKind.Issue) spec.Issue = command.Issue ?? spec.Issue;
+        else spec.Pr = command.PullRequest ?? spec.Pr;
+        if (node.Kind == PlanNodeKind.Issue && command.PullRequest is not null) spec.Pr = command.PullRequest;
+        if (node.Kind == PlanNodeKind.PullRequest && command.Issue is not null) spec.Issue = command.Issue;
+
+        var errors = new List<string>();
+        var bound = PlanParser.BuildNode(spec, plan.Repos, errors);
+        if (bound is null || errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+        if (bound.Repo is null) return PlanCommandResult.Refused($"node '{node.Id}' needs a repo to bind to");
+        if (bound.Issue is null && bound.PullRequest is null) return PlanCommandResult.Refused($"binding node '{node.Id}' needs an issue or pr number");
+        if (PlanParser.SameNode(node, bound)) return new PlanCommandResult(plan, [], 0);
+
+        return await decide(stream, plan, [new NodeBound(node.Id, bound.Repo, bound.Issue, bound.PullRequest, command.By, now)], plans, ct);
+    }
+
+    /// <summary>
+    /// The one thing plan authoring over MCP may not do: move a node TO merge-on-green. That policy lets
+    /// a PR be merged with no person looking, so an agent that could set it could skip the review
+    /// its own work waits on. A node a person already set stays
+    /// settable as it is (an agent editing its title keeps it), and back to manual review is always
+    /// allowed, being the safe direction. Null when nothing is refused.
+    /// </summary>
+    public static string? AgentTakesPersonNode(IEnumerable<PlanNode> incoming, IReadOnlyList<PlanNode> current)
+    {
+        var freed = incoming
+            .Where(node => !PersonNode.Is(node) && current.FirstOrDefault(x => x.Id == node.Id) is { } was && PersonNode.Is(was))
+            .Select(node => node.Id)
+            .ToList();
+        return freed.Count == 0 ? null : $"{string.Join(", ", freed)} {(freed.Count == 1 ? "is" : "are")} a person's: an agent cannot take that off";
+    }
+
+    public static string? AgentAutoMerge(IEnumerable<PlanNode> incoming, IReadOnlyList<PlanNode> current)
+    {
+        var raised = incoming
+            .Where(node => node.Merge == MergePolicy.MergeOnGreen
+                           && current.FirstOrDefault(x => x.Id == node.Id)?.Merge != MergePolicy.MergeOnGreen)
+            .Select(node => node.Id)
+            .ToList();
+
+        return raised.Count == 0
+            ? null
+            : $"only a person can set merge-on-green ({string.Join(", ", raised.Select(x => $"'{x}'"))}): it lets a PR be merged with no review, " +
+              "so an agent cannot turn it on — leave merge as manual-review and a person can switch it from the node's pill on the plan page";
+    }
+
+    /// <summary>
+    /// How a node's PR lands. Issue and pr nodes open PRs, and a consume rides its pin-bump PR. Setting the policy a node already has
+    /// appends nothing; an unset policy is manual review, so setting that on an unset node is no news.
+    /// </summary>
+    public static PlanCommandResult Handle(
+        SetNodeMergePolicy command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        // A consume's policy is its pin-bump PR's.
+        if (node.Kind is not (PlanNodeKind.Issue or PlanNodeKind.PullRequest or PlanNodeKind.Consume))
+        {
+            return PlanCommandResult.Refused(
+                $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only issue, pr and consume nodes have a merge policy");
+        }
+
+        if (!PlanWire.TryMerge(command.Merge, out var merge))
+        {
+            return PlanCommandResult.Refused($"merge '{command.Merge}' is not one of {PlanWire.MergeNames}");
+        }
+
+        if ((node.Merge ?? MergePolicy.ManualReview) == merge) return new PlanCommandResult(plan, [], 0);
+        return commit(stream, [new NodeMergePolicyChanged(node.Id, merge, command.By, now, command.RelayedBy)], plan);
+    }
+
+    public static PlanCommandResult Handle(
+        AcceptPartialNode command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (plan.Nodes.All(x => x.Id != command.NodeId)) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+
+        if (!command.Accept)
+        {
+            return plan.PartialAccepted.ContainsKey(command.NodeId)
+                ? commit(stream, [new NodePartialAcceptWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan)
+                : new PlanCommandResult(plan, [], 0);
+        }
+
+        return commit(stream, [new NodePartialAccepted(command.NodeId, command.By, now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>
+    /// The pin-bump PR a consume node rides. The same PR again appends nothing, so it can be recorded on every look; a newer one
+    /// (a new title after a person closed the last) replaces it.
+    /// </summary>
+    public static PlanCommandResult Handle(
+        RecordBumpPr command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind != PlanNodeKind.Consume) return PlanCommandResult.Refused($"node '{node.Id}' is not a consume node: only a pin rides a pin-bump PR");
+        if (command.Number <= 0) return PlanCommandResult.Refused($"'{command.Number}' is not a pull request number");
+
+        if (plan.BumpPrs.GetValueOrDefault(node.Id) is { } known
+            && known.Number == command.Number && string.Equals(known.Repo, command.Repo, StringComparison.OrdinalIgnoreCase))
+            return new PlanCommandResult(plan, [], 0);
+
+        return commit(stream, [new NodeBumpPrRecorded(node.Id, command.Repo, command.Number, command.Url, command.By, now)], plan);
+    }
+
+    /// <summary>
+    /// A PR linked to an issue node. Only in the node's own repository, since that is where the sweep looks and where its merge
+    /// policy acts; the same PR again appends nothing, so it can be said twice.
+    /// </summary>
+    public static PlanCommandResult Handle(
+        LinkNodePr command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind != PlanNodeKind.Issue)
+            return PlanCommandResult.Refused($"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node: only an issue node takes a linked PR");
+        if (node.Repo is not { } repo || node.Issue is null)
+            return PlanCommandResult.Refused($"node '{node.Id}' is bound to no issue yet: bind it before linking a PR");
+        if (command.Number <= 0) return PlanCommandResult.Refused($"'{command.Number}' is not a pull request number");
+        if (command.Repo is { Length: > 0 } named && !string.Equals(named, repo, StringComparison.OrdinalIgnoreCase))
+            return PlanCommandResult.Refused($"#{command.Number} is in {named}, and '{node.Id}' is {repo}'s: a linked PR is in the node's repository");
+        if (command.Number == node.Issue)
+            return PlanCommandResult.Refused($"#{command.Number} is the node's own issue, not a pull request");
+
+        if (plan.LinkedPrs.GetValueOrDefault(node.Id)?.Any(x => x.Number == command.Number) == true) return new PlanCommandResult(plan, [], 0);
+
+        var url = command.Url is { Length: > 0 } given ? given : $"https://github.com/{repo}/pull/{command.Number}";
+        return commit(stream, [new NodePrLinked(node.Id, repo, command.Number, url, command.By, now)], plan);
+    }
+
+    public static PlanCommandResult Handle(
+        MarkNodeDone command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (!PersonNode.Is(node)) return PlanCommandResult.Refused(PersonNode.MarkRefusal);
+
+        if (plan.MarkedDone.ContainsKey(node.Id) == command.Done) return new PlanCommandResult(plan, [], 0);
+        return commit(stream, command.Done
+            ? [new NodeMarkedDone(node.Id, command.By, now, command.RelayedBy)]
+            : [new NodeMarkedDoneWithdrawn(node.Id, command.By, now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>Only a test-run gate takes it: it is the one kind whose done can come from a run critterstack
+    /// cannot see, so it is the one kind where an agent's word is ever worth hearing.</summary>
+    public static PlanCommandResult Handle(
+        AllowGateAssertions command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind != PlanNodeKind.TestRunGate)
+        {
+            return PlanCommandResult.Refused(
+                $"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only a test-run gate can be decided by an asserted result");
+        }
+
+        if (plan.AssertionsAllowed.ContainsKey(node.Id)) return new PlanCommandResult(plan, [], 0);
+        return commit(stream, [new GateAssertionsAllowed(node.Id, command.By, now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>The map replaced whole. A resource some node still uses cannot go: the shared validation
+    /// refuses a plan whose nodes use what it does not declare.</summary>
+    public static async Task<PlanCommandResult> Handle(
+        DeclarePlanResources command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var errors = new List<string>();
+        var resources = PlanParser.ResourcesFrom(command.Resources.ToDictionary(x => x.Key, x => (ResourceSpec?)new ResourceSpec { Capacity = x.Value }), errors);
+        foreach (var name in (command.Machine ?? []).Where(x => !resources.ContainsKey(x)))
+            errors.Add($"'{name}' is named as a machine resource but not declared with a capacity");
+        var machine = machineScoped(command.Machine ?? []);
+        if (string.IsNullOrWhiteSpace(command.By)) errors.Add("'by' (who is declaring) is required");
+        if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+        if (sameResources(resources, plan.Resources) && machine.SequenceEqual(machineScoped(plan.MachineResources))) return new PlanCommandResult(plan, [], 0);
+
+        return await decide(stream, plan, [new PlanResourcesDeclared(resources, command.By, now, machine.Count > 0 ? machine : null)], plans, ct);
+    }
+
+    /// <summary>A note is appended as said, every time: two people saying the same thing is two facts.</summary>
+    public static PlanCommandResult Handle(
+        AddPlanNote command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (command.NodeId is { } id && plan.Nodes.All(x => x.Id != id))
+            return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{id}'");
+        if (string.IsNullOrWhiteSpace(command.Text)) return PlanCommandResult.Refused("a note needs some text");
+        if (string.IsNullOrWhiteSpace(command.By)) return PlanCommandResult.Refused("'by' (who is saying it) is required");
+
+        var links = (command.Links ?? []).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        if (links.FirstOrDefault(x => !Uri.TryCreate(x, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) is { } bad)
+            return PlanCommandResult.Refused($"'{bad}' is not an http(s) link");
+
+        return commit(stream, [new PlanNoteAdded(command.NodeId, command.Text.Trim(), links.Count > 0 ? links : null, command.By.Trim(), now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>Every request is its own: it moves the line a pass must come after, so a second press after a
+    /// re-run asks again rather than being a no-op.</summary>
+    public static PlanCommandResult Handle(
+        RequestGateReverify command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind != PlanNodeKind.TestRunGate)
+            return PlanCommandResult.Refused($"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only a test-run gate is verified again");
+
+        return commit(stream, [new GateReverifyRequested(node.Id, command.By, now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>Every acceptance is its own: it moves the line a stale pass must be from before to count, like a re-verify request.</summary>
+    public static PlanCommandResult Handle(
+        AcceptStaleGatePass command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+
+        var node = plan.Nodes.FirstOrDefault(x => x.Id == command.NodeId);
+        if (node is null) return PlanCommandResult.Refused($"plan '{plan.Slug}' has no node '{command.NodeId}'");
+        if (node.Kind != PlanNodeKind.TestRunGate)
+            return PlanCommandResult.Refused($"node '{node.Id}' is a {PlanWire.ToWire(node.Kind)} node — only a test-run gate's pass is accepted as it stands");
+        if (string.IsNullOrWhiteSpace(command.By)) return PlanCommandResult.Refused("'by' (who is accepting it) is required");
+
+        if (!command.Accept)
+        {
+            return plan.StalePassAccepted.ContainsKey(node.Id)
+                ? commit(stream, [new GateStalePassAcceptWithdrawn(node.Id, command.By, now, command.RelayedBy)], plan)
+                : new PlanCommandResult(plan, [], 0);
+        }
+
+        return commit(stream, [new GateStalePassAccepted(node.Id, command.By, now, command.Commit, command.RelayedBy)], plan);
+    }
+
+    public static PlanCommandResult Handle(
+        WithdrawGateAssertions command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (!plan.AssertionsAllowed.ContainsKey(command.NodeId)) return new PlanCommandResult(plan, [], 0);
+
+        return commit(stream, [new GateAssertionsWithdrawn(command.NodeId, command.By, now, command.RelayedBy)], plan);
+    }
+
+    /// <summary>Taking it again from the same session records nothing. A lead that is not alive (the probe sees its session gone,
+    /// or it is neither seen nor heard from lately) is replaced without asking anyone: nobody is there to ask.</summary>
+    public static async Task<PlanCommandResult> Handle(
+        TakePlanLead command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        Observations.IObservationReader observations, DateTimeOffset now, CancellationToken ct)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (string.IsNullOrWhiteSpace(command.Session))
+            return PlanCommandResult.Refused("a lead needs its session id ($CLAUDE_CODE_SESSION_ID): its calls under it, and the session probe, say it is alive");
+        if (string.IsNullOrWhiteSpace(command.Agent)) return PlanCommandResult.Refused("'agent' (who is leading) is required");
+
+        if (plan.Lead is { } lead)
+        {
+            if (lead.Session == command.Session.Trim()) return new PlanCommandResult(plan, [], 0);
+            if (Leads.QuestionRouting.IsLive(lead, await observations.LoadAsync(ct)))
+            {
+                return PlanCommandResult.Refused(
+                    $"plan '{plan.Slug}' is led by {lead.Agent} (session {lead.Session}), which is alive — a person can clear it from the plan page");
+            }
+        }
+
+        return commit(stream, [new PlanLeadTaken(command.Session.Trim(), command.Agent.Trim(), now)], plan);
+    }
+
+    public static PlanCommandResult Handle(
+        ClearPlanLead command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        if (plan.Lead is null) return new PlanCommandResult(plan, [], 0);
+        if (command.Session is { } session && session != plan.Lead.Session)
+            return PlanCommandResult.Refused($"plan '{plan.Slug}' is led by {plan.Lead.Agent} (session {plan.Lead.Session}) — only the lead steps down");
+        if (string.IsNullOrWhiteSpace(command.By)) return PlanCommandResult.Refused("'by' (who is clearing it) is required");
+
+        return commit(stream, [new PlanLeadCleared(string.IsNullOrWhiteSpace(command.Reason) ? null : command.Reason.Trim(), command.By.Trim(), now)], plan);
+    }
+
+    public static PlanCommandResult Handle(
+        ArchivePlan command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream, DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } plan) return PlanCommandResult.NoSuchPlan(command.Slug);
+        return commit(stream, [new PlanArchived(command.By, now)], plan);
+    }
+
+    public static async Task<PlanCommandResult> Handle(
+        ImportPlan command, [WriteModel(Required = false)] IEventStream<PlanRecord> stream,
+        IPlanReader plans, DateTimeOffset now, CancellationToken ct)
+    {
+        var parsed = PlanParser.Parse(command.Yaml);
+        if (!parsed.Succeeded) return new PlanCommandResult(null, parsed.Errors, 0);
+
+        var document = parsed.Document!;
+        if (document.Plan != command.Slug)
+        {
+            return PlanCommandResult.Refused($"the document declares plan '{document.Plan}' but was imported as '{command.Slug}'");
+        }
+
+        var plan = stream.Aggregate;
+        var events = new List<object>();
+
+        // An archived plan comes back as a new one, so its old nodes vouch for nothing.
+        if (command.FromAgent && AgentAutoMerge(document.Nodes, plan is { Archived: false } ? plan.Nodes : []) is { } refusal)
+        {
+            return PlanCommandResult.Refused(refusal);
+        }
+
+        if (command.FromAgent && AgentTakesPersonNode(document.Nodes, plan is { Archived: false } ? plan.Nodes : []) is { } taken)
+        {
+            return PlanCommandResult.Refused(taken);
+        }
+
+        if (plan is null || plan.Archived)
+        {
+            // The author's declared colour wins outright, exactly as create_plan honours its
+            // color argument; the server only assigns when the document says nothing (the
+            // old path assigned unconditionally and silently rewrote a declared colour).
+            var color = document.DeclaredColor ?? await assignColor(document.Plan, plans, ct);
+            events.Add(new PlanCreated(document.Plan, document.Title, document.Anchor, document.Repos, command.By, now, color, document.Branch,
+                document.RepoBranches));
+            if (document.Resources.Count > 0)
+                events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineScoped(document.MachineResources) is { Count: > 0 } machine ? machine : null));
+            events.AddRange(document.Nodes.Select(node => new NodeAdded(node, command.By, now)));
+            var created = await decide(stream, new PlanRecord(), events, plans, ct);
+            return created.Succeeded ? created with { Warnings = parsed.Warnings } : created;
+        }
+
+        // The diff: header, then nodes removed / changed / added. A DECLARED colour is the
+        // author's word and diffs like the title; an undeclared one is only the parser's
+        // fallback pick and never overrides the stored colour.
+        var colorChanges = document.DeclaredColor is not null
+                           && !string.Equals(document.DeclaredColor, plan.Color, StringComparison.OrdinalIgnoreCase);
+        // A document IS the plan's word on its branch: absent means none, so importing one without a
+        // branch clears it, where an absent colour is only the parser's fallback pick.
+        var branchChanges = document.Branch != plan.Branch;
+        // The repos' pin branches diff like the aliases: the document's word, absent means none.
+        if (document.Title != plan.Title || document.Anchor != plan.Anchor || !sameRepos(document.Repos, plan.Repos)
+            || !sameRepos(document.RepoBranches, plan.RepoBranches) || colorChanges || branchChanges)
+        {
+            events.Add(new PlanHeaderChanged(
+                document.Title, document.Anchor, document.Repos, command.By, now,
+                colorChanges ? document.DeclaredColor : null,
+                branchChanges ? document.Branch ?? "" : null,
+                document.RepoBranches));
+        }
+
+        // A document is the plan's word on its resources, like its branch: absent means none.
+        var machineInDocument = machineScoped(document.MachineResources);
+        if (!sameResources(document.Resources, plan.Resources) || !machineInDocument.SequenceEqual(machineScoped(plan.MachineResources)))
+            events.Add(new PlanResourcesDeclared(document.Resources, command.By, now, machineInDocument.Count > 0 ? machineInDocument : null));
+
+        var incoming = document.Nodes.ToDictionary(x => x.Id);
+        foreach (var current in plan.Nodes)
+        {
+            if (!incoming.ContainsKey(current.Id)) events.Add(new NodeRemoved(current.Id, command.By, now));
+        }
+
+        var warnings = parsed.Warnings.ToList();
+        foreach (var stated in document.Nodes)
+        {
+            var current = plan.Nodes.FirstOrDefault(x => x.Id == stated.Id);
+            var node = keepingMergePolicy(stated, current, document, warnings);
+            if (current is null) events.Add(new NodeAdded(node, command.By, now));
+            else if (!PlanParser.SameNode(current, node)) events.Add(new NodeChanged(node, command.By, now));
+        }
+
+        var result = events.Count == 0
+            ? new PlanCommandResult(plan, [], 0)
+            : await decide(stream, plan, events, plans, ct);
+        return result.Succeeded ? result with { Warnings = warnings } : result;
+    }
+
+    /// <summary>
+    /// A document that says nothing about a node's <c>merge:</c> leaves the stored policy as it is
+    /// (critterstack#35). The parser fills in manual review, and a re-import of the document a plan
+    /// started from used to undo the merge-on-green a person turned on since, without a word. Only a
+    /// policy the document STATES changes it, so an agent's document still cannot move a node to
+    /// merge-on-green (<see cref="AgentAutoMerge"/> reads what it states), and an export, which writes
+    /// every policy but the default, still imports as nothing.
+    /// </summary>
+    private static PlanNode keepingMergePolicy(PlanNode stated, PlanNode? current, PlanDocument document, List<string> warnings)
+    {
+        if (current?.Merge is not { } kept || stated.Merge is null || stated.Merge == kept
+            || !document.MergeUnstated.Contains(stated.Id))
+        {
+            return stated;
+        }
+
+        warnings.Add($"node '{stated.Id}': kept merge: {PlanWire.ToWire(kept)}, which the document does not state " +
+                     $"(write merge: {PlanWire.ToWire(stated.Merge.Value)} to change it)");
+        return stated with { Merge = kept };
+    }
+
+    /// <summary>
+    /// Apply the candidate events to a working copy; append only if the result is a plan the
+    /// derivation can read — in-plan rules from the parser, cross-plan references checked
+    /// against the other active plans. The refusal messages are the parser's own.
+    /// </summary>
+    /// <summary>Validate the plan with <paramref name="events"/> applied and append them, or refuse: what every structural edit goes through.</summary>
+    internal static Task<PlanCommandResult> Decide(
+        IEventStream<PlanRecord> stream, PlanRecord plan, List<object> events, IPlanReader plans, CancellationToken ct)
+        => decide(stream, plan, events, plans, ct);
+
+    private static async Task<PlanCommandResult> decide(
+        IEventStream<PlanRecord> stream, PlanRecord plan, List<object> events, IPlanReader plans, CancellationToken ct)
+    {
+        var candidate = plan.Clone();
+        foreach (var e in events) apply(candidate, e);
+
+        var errors = new List<string>();
+        PlanParser.ValidateEdges(candidate.Nodes, errors);
+        foreach (var node in candidate.Nodes) PlanParser.ValidateUses(node, candidate.Resources, errors);
+        if (errors.Count == 0) PlanParser.SortByDependencies(candidate.Nodes, errors);
+        if (errors.Count == 0 && candidate.Nodes.Any(n => n.DependsOn.Any(PlanRefs.IsQualified)))
+        {
+            validateCrossPlan(candidate, (await plans.LoadAsync(ct)).All(), errors);
+        }
+        if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
+
+        stream.AppendMany(events);
+        return new PlanCommandResult(candidate, [], events.Count);
+    }
+
+    /// <summary>Every qualified reference names a node in another ACTIVE plan, and the global
+    /// graph with this candidate in place has no cycle.</summary>
+    private static void validateCrossPlan(PlanRecord candidate, IReadOnlyList<RegisteredPlan> others, List<string> errors)
+    {
+        var graph = new Dictionary<string, string[]>();
+        foreach (var other in others.Where(x => x.IsValid && x.Slug != candidate.Slug))
+        {
+            foreach (var n in other.Document!.Nodes)
+            {
+                graph[PlanRefs.Qualify(other.Slug, n.Id)] = n.DependsOn.Select(d => PlanRefs.Resolve(other.Slug, d)).ToArray();
+            }
+        }
+
+        foreach (var n in candidate.Nodes)
+        {
+            graph[PlanRefs.Qualify(candidate.Slug, n.Id)] = n.DependsOn.Select(d => PlanRefs.Resolve(candidate.Slug, d)).ToArray();
+        }
+
+        foreach (var n in candidate.Nodes)
+        {
+            foreach (var dep in n.DependsOn.Where(PlanRefs.IsQualified))
+            {
+                var (plan, node) = PlanRefs.Split(dep);
+                if (plan == candidate.Slug)
+                    errors.Add($"node '{n.Id}': '{dep}' is in this plan — say '{node}'");
+                else if (!graph.ContainsKey(dep))
+                    errors.Add($"node '{n.Id}' depends on '{dep}', which is not a node in an active plan");
+            }
+        }
+
+        if (errors.Count > 0) return;
+
+        // Cycle check over the global graph, reported with its path.
+        var done = new HashSet<string>();
+        var inProgress = new List<string>();
+        foreach (var key in graph.Keys)
+        {
+            if (!visit(key)) return;
+        }
+
+        bool visit(string key)
+        {
+            if (done.Contains(key)) return true;
+            if (!graph.TryGetValue(key, out var deps)) return true;
+
+            var cycleStart = inProgress.IndexOf(key);
+            if (cycleStart >= 0)
+            {
+                errors.Add($"dependency cycle across plans: {string.Join(" -> ", inProgress.Skip(cycleStart).Append(key))}");
+                return false;
+            }
+
+            inProgress.Add(key);
+            foreach (var dep in deps)
+            {
+                if (!visit(dep)) return false;
+            }
+            inProgress.RemoveAt(inProgress.Count - 1);
+            done.Add(key);
+            return true;
+        }
+    }
+
+    private static async Task<string> assignColor(string slug, IPlanReader plans, CancellationToken ct)
+        => PlanColors.Assign(slug, (await plans.LoadAsync(ct)).All().Select(x => x.Document?.Color));
+
+    private static PlanCommandResult commit(IEventStream<PlanRecord> stream, List<object> events, PlanRecord? from = null)
+    {
+        var candidate = from?.Clone() ?? new PlanRecord();
+        foreach (var e in events) apply(candidate, e);
+
+        stream.AppendMany(events);
+        return new PlanCommandResult(candidate, [], events.Count);
+    }
+
+    private static void apply(PlanRecord record, object e)
+    {
+        switch (e)
+        {
+            case PlanCreated x: record.Apply(x); break;
+            case PlanHeaderChanged x: record.Apply(x); break;
+            case NodeAdded x: record.Apply(x); break;
+            case NodeChanged x: record.Apply(x); break;
+            case NodeRemoved x: record.Apply(x); break;
+            case DependencyAdded x: record.Apply(x); break;
+            case DependencyRemoved x: record.Apply(x); break;
+            case NodeBound x: record.Apply(x); break;
+            case PlanArchived x: record.Apply(x); break;
+            case PlanLeadTaken x: record.Apply(x); break;
+            case PlanLeadCleared x: record.Apply(x); break;
+            case NodeExpedited x: record.Apply(x); break;
+            case PlanAgentCapSet x: record.Apply(x); break;
+            case NodeMarkedDone x: record.Apply(x); break;
+            case NodePartialAccepted x: record.Apply(x); break;
+            case NodePartialAcceptWithdrawn x: record.Apply(x); break;
+            case NodeBumpPrRecorded x: record.Apply(x); break;
+            case NodePrLinked x: record.Apply(x); break;
+            case BaseFixProposed x: record.Apply(x); break;
+            case PlanRealizeIssuesSet x: record.Apply(x); break;
+            case NodeMarkedDoneWithdrawn x: record.Apply(x); break;
+            case NodeExpediteWithdrawn x: record.Apply(x); break;
+            case NodeMarkedForCloud x: record.Apply(x); break;
+            case AgentAnswerRelayed x: record.Apply(x); break;
+            case NodeQuestionRaised x: record.Apply(x); break;
+            case NodeQuestionAnswered x: record.Apply(x); break;
+            case NodeQuestionEscalated x: record.Apply(x); break;
+            case NodeQuestionDismissed x: record.Apply(x); break;
+            case NodeAnswerDelivered x: record.Apply(x); break;
+            case NodeCloudMarkWithdrawn x: record.Apply(x); break;
+            case GateAssertionsAllowed x: record.Apply(x); break;
+            case GateAssertionsWithdrawn x: record.Apply(x); break;
+            case GateReverifyRequested x: record.Apply(x); break;
+            case GateStalePassAccepted x: record.Apply(x); break;
+            case GateStalePassAcceptWithdrawn x: record.Apply(x); break;
+            case PlanNoteAdded x: record.Apply(x); break;
+            case PlanResourcesDeclared x: record.Apply(x); break;
+            case NodeMergePolicyChanged x: record.Apply(x); break;
+            case NodeMachineUseChanged x: record.Apply(x); break;
+            default: throw new ArgumentOutOfRangeException(nameof(e), e.GetType().Name);
+        }
+    }
+
+    private static bool sameResources(IReadOnlyDictionary<string, int> a, IReadOnlyDictionary<string, int> b)
+        => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var v) && v == x.Value);
+
+    /// <summary>The machine-scoped names a plan says, sorted, leaving out heavy, which is the machine's whatever is said.</summary>
+    private static List<string> machineScoped(IEnumerable<string> names)
+        => names.Where(x => x != Claims.MachineResources.Heavy).Distinct().Order(StringComparer.Ordinal).ToList();
+
+    private static bool sameRepos(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b)
+        => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var v) && v == x.Value);
+}

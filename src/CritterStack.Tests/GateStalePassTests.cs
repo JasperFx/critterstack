@@ -1,0 +1,217 @@
+using Shouldly;
+using CritterStack.Coordination;
+using CritterStack.Coordination.Bobcat;
+using CritterStack.Coordination.Gates;
+using CritterStack.Coordination.Plans;
+
+namespace CritterStack.Tests;
+
+/// <summary>
+/// A gate's pass on a dirty tree, or behind the branch it releases from, reads stale rather than
+/// done unless a person accepts it as it stands; a run-backed pass still says the commit it ran on. After a
+/// re-verify every step reads pending until it is run again, and the worker the runner relaunches is told which. Each refusal has a test
+/// named for it.
+/// </summary>
+public class GateStalePassTests
+{
+    private static readonly DateTimeOffset Noon = new(2026, 11, 12, 12, 0, 0, TimeSpan.Zero);
+    private const string Commit = "abc1234def5678";
+
+    private const string Plan =
+        """
+        schema: 1
+        plan: train
+        nodes:
+          - id: jfx-gate
+            kind: test-run-gate
+            steps:
+              - id: core
+                run: dotnet test core
+              - id: http
+                run: dotnet test http
+          - id: jfx-publish
+            kind: person
+            title: Publish JasperFx
+            depends_on: [jfx-gate]
+          - id: whole-gate
+            kind: test-run-gate
+        """;
+
+    /// <summary>A step's exec run: started <paramref name="startedAt"/>, passed two minutes later.</summary>
+    private static GateRun exec(string? step, DateTimeOffset startedAt, bool dirty = false, string commit = Commit, int exitCode = 0)
+        => new(Guid.NewGuid(), step, step is null ? "dotnet test" : $"dotnet test {step}", commit, dirty, "box", startedAt, startedAt.AddMinutes(2), exitCode);
+
+    private static GateEvidence evidence(string node, params GateRun[] runs)
+        => new() { Id = GateEvidence.KeyFor("train", node), Runs = runs.ToDictionary(x => x.Step ?? "") };
+
+    /// <summary>Both steps passed at <see cref="Commit"/>, ten minutes before noon.</summary>
+    private static GateEvidence passed(bool dirty = false)
+        => evidence("jfx-gate", exec("core", Noon.AddMinutes(-10), dirty), exec("http", Noon.AddMinutes(-10)));
+
+    private static BobcatRun bobcat(string tag, DateTimeOffset startedAt)
+        => new(Guid.NewGuid(), "Suite", true, false, 0, startedAt, tag, 10, 10, 10, 0, null, null);
+
+    private static IReadOnlyList<NodeStatusView> derive(GateEvidence[]? gates = null,
+        Func<PlanDocument, PlanDocument>? document = null, BobcatRun[]? runs = null)
+    {
+        var parsed = PlanParser.Parse(Plan).Document!;
+        var observed = new BobcatStatusCache();
+        observed.Upsert(new BobcatObservation(runs ?? [], null, Noon));
+
+        var stores = ObservationStores.Empty() with
+        {
+            Runs = observed,
+            Gates = new GateEvidenceCache(gates ?? [passed()], Noon.AddHours(1))
+        };
+        return PlanStatus.For(new RegisteredPlan("train", PlanSource.Store, (document ?? (x => x))(parsed), null, Noon, []), stores).Nodes;
+    }
+
+    private static NodeStatusView node(IReadOnlyList<NodeStatusView> nodes, string id) => nodes.Single(x => x.Id == id);
+
+    // ------------------------------------------------------------------- a dirty pass is stale
+
+    [Fact]
+    public void a_gate_pass_on_a_dirty_tree_never_reads_done()
+    {
+        var nodes = derive([passed(dirty: true)]);
+        var gate = node(nodes, "jfx-gate");
+
+        gate.Status.ShouldBe("stale");
+        gate.StalePass.ShouldBe("dirty");
+        gate.Ready.ShouldBeTrue();
+        gate.Detail.ShouldBe("stale — proven at abc1234 · dirty: it passed with uncommitted changes in the tree, which no commit carries; a person may accept it as it stands");
+        // A relaunched worker must not read either step as done.
+        gate.Steps!.Select(x => x.State).ShouldBe(["stale", "stale"]);
+        node(nodes, "jfx-publish").Ready.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void a_person_accepted_stale_pass_reads_done_until_a_newer_run()
+    {
+        var accepted = new AgentApproval("Jeremy D. Miller", Noon);
+        PlanDocument accept(PlanDocument x) => x with { StalePassAccepted = new Dictionary<string, AgentApproval> { ["jfx-gate"] = accepted } };
+
+        var nodes = derive([passed(dirty: true)], accept);
+        var gate = node(nodes, "jfx-gate");
+        gate.Status.ShouldBe("done");
+        gate.StalePass.ShouldBeNull();
+        gate.StalePassAccepted.ShouldBe(accepted);
+        gate.Detail!.ShouldEndWith("proven at abc1234 · dirty, accepted as it stands by Jeremy D. Miller");
+        gate.Steps!.Select(x => x.State).ShouldBe(["passed", "passed"]);
+        node(nodes, "jfx-publish").Ready.ShouldBeTrue();
+
+        // A newer run, after the acceptance, is a pass nobody accepted.
+        var rerun = evidence("jfx-gate", exec("core", Noon.AddMinutes(5), dirty: true), exec("http", Noon.AddMinutes(5)));
+        var after = derive([rerun], accept);
+        node(after, "jfx-gate").Status.ShouldBe("stale");
+        node(after, "jfx-gate").StalePassAccepted.ShouldBeNull();
+        node(after, "jfx-publish").Ready.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void a_dirty_pass_is_stale_even_when_nothing_waits_on_it()
+    {
+        // A clean re-run settles it for good, so there is no loop to stop.
+        var gate = node(derive([evidence("whole-gate", exec(null, Noon.AddMinutes(-10), dirty: true))]), "whole-gate");
+
+        gate.Status.ShouldBe("stale");
+        gate.StalePass.ShouldBe("dirty");
+    }
+
+    // ------------------------------------------------------------------- gotcha 26: a run-backed pass says its commit
+
+    [Fact]
+    public void a_run_backed_pass_still_carries_the_commit_its_exec_run_recorded()
+    {
+        // weasel-gate: decided by Bobcat runs, which stamp no commit, so nothing said the tree was 33 commits behind master.
+        var core = exec("core", Noon.AddMinutes(-10));
+        var http = exec("http", Noon.AddMinutes(-10));
+        var runs = new[]
+        {
+            bobcat(RunTag.ForStep("train", "jfx-gate", "core"), Noon.AddMinutes(-9)),
+            bobcat(RunTag.ForStep("train", "jfx-gate", "http"), Noon.AddMinutes(-9))
+        };
+
+        var done = node(derive([evidence("jfx-gate", core, http)], runs: runs), "jfx-gate");
+        done.Status.ShouldBe("done");
+        done.Evidence.ShouldBe("run");
+        done.Proof.ShouldBe(new GateProofView(Commit, false));
+
+        // The same for a gate with no steps decided by a run under its own tag.
+        var whole = node(derive([evidence("whole-gate", exec(null, Noon.AddMinutes(-10)))],
+            runs: [bobcat(RunTag.For("train", "whole-gate"), Noon.AddMinutes(-9))]), "whole-gate");
+        whole.Evidence.ShouldBe("run");
+        whole.Proof.ShouldBe(new GateProofView(Commit, false));
+        whole.ProvenAt.ShouldBe(Commit);
+    }
+
+    [Fact]
+    public void a_bobcat_run_no_exec_run_launched_never_claims_a_commit()
+    {
+        // Nothing names the tree, so the gate claims no commit.
+        var gate = node(derive([new GateEvidence { Id = GateEvidence.KeyFor("train", "whole-gate") }],
+            runs: [bobcat(RunTag.For("train", "whole-gate"), Noon.AddMinutes(-9))]), "whole-gate");
+
+        gate.Status.ShouldBe("done");
+        gate.Proof.ShouldBeNull();
+    }
+
+    // ------------------------------------------------------------------- re-verify resets each step
+
+    private static Func<PlanDocument, PlanDocument> asked(DateTimeOffset at)
+        => x => x with { ReverifyRequested = new Dictionary<string, AgentApproval> { ["jfx-gate"] = new("Jeremy D. Miller", at) } };
+
+    [Fact]
+    public void a_reverified_gates_steps_never_read_passed_from_before_the_request()
+    {
+        var gate = node(derive(document: asked(Noon)), "jfx-gate");
+
+        gate.Status.ShouldBe("stale");
+        gate.Ready.ShouldBeTrue();
+        gate.Steps!.Select(x => x.State).ShouldBe(["pending", "pending"]);
+        gate.Detail.ShouldBe("stale — Jeremy D. Miller asked for it to be verified again; not run since: core, http");
+        // What it proved before stays, which is what the runner re-arms it from.
+        gate.ProvenAt.ShouldBe(Commit);
+
+        // One step run again: it alone passes, and the gate is still stale.
+        var partly = node(derive([evidence("jfx-gate", exec("core", Noon.AddMinutes(5)), exec("http", Noon.AddMinutes(-10)))], document: asked(Noon)), "jfx-gate");
+        partly.Status.ShouldBe("stale");
+        partly.Steps!.Select(x => x.State).ShouldBe(["passed", "pending"]);
+        partly.Detail!.ShouldEndWith("not run since: http");
+
+        // Both: done again.
+        node(derive([evidence("jfx-gate", exec("core", Noon.AddMinutes(5)), exec("http", Noon.AddMinutes(6)))], document: asked(Noon)), "jfx-gate")
+            .Status.ShouldBe("done");
+    }
+
+    [Fact]
+    public void a_run_that_started_before_the_request_never_counts_for_it_even_if_it_finished_after()
+    {
+        var straddling = evidence("jfx-gate", exec("core", Noon.AddMinutes(-1)), exec("http", Noon.AddMinutes(5)));
+
+        node(derive([straddling], document: asked(Noon)), "jfx-gate").Steps!.Select(x => x.State).ShouldBe(["pending", "passed"]);
+    }
+
+    [Fact]
+    public void a_reverified_steps_bobcat_run_from_before_the_request_is_history_too()
+    {
+        var gate = node(derive([new GateEvidence { Id = GateEvidence.KeyFor("train", "jfx-gate") }], document: asked(Noon),
+            runs:
+            [
+                bobcat(RunTag.ForStep("train", "jfx-gate", "core"), Noon.AddMinutes(-9)),
+                bobcat(RunTag.ForStep("train", "jfx-gate", "http"), Noon.AddMinutes(-9))
+            ]), "jfx-gate");
+
+        gate.Status.ShouldBe("stale");
+        gate.Steps!.Select(x => x.State).ShouldBe(["pending", "pending"]);
+    }
+
+    [Fact]
+    public void a_red_step_after_the_request_fails_the_gate_rather_than_reading_stale()
+    {
+        var red = evidence("jfx-gate", exec("core", Noon.AddMinutes(5), exitCode: 1), exec("http", Noon.AddMinutes(-10)));
+
+        node(derive([red], document: asked(Noon)), "jfx-gate").Status.ShouldBe("failed");
+    }
+
+}

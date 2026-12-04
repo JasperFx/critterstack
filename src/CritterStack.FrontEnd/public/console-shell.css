@@ -1,0 +1,296 @@
+/* critterstack's look on the run console's pages (critterstack#5).
+
+   Those pages are Bobcat.Ui's own SPA, served by this host for /runs and /runners (src/CritterStack/Hosting/ConsoleShell.cs),
+   which links this sheet last in their head and removes Bobcat's dark class. It maps Bobcat's colour tokens (--bc-*,
+   and the --bm-* roles both SPAs share) onto CritterWatch's light palette, the same values src/styles/variables.css
+   gives critterstack's own --cs-* tokens: keep the two in step. Bobcat's ramps run from most contrast with the ground
+   to least, like critterstack's, so each step maps across. It also hides Bobcat's own top bar, whose place critterstack's
+   bar (.cs-shell) takes. If Bobcat renames a token or a class, its pages fall back to its own look, never to a broken page. */
+:root {
+  color-scheme: light;
+
+  --bc-accent: #da6109;
+  --bc-section: #fdf0e6;
+
+  --bc-ground: #f5f7fa;
+  --bc-surface: #ffffff;
+  --bc-surface-soft: #fafbfc;
+  --bc-coat: #303133;
+
+  --bc-neutral-100: #17191c;
+  --bc-neutral-200: #303133;
+  --bc-neutral-300: #4a4a4a;
+  --bc-neutral-400: #606266;
+  --bc-neutral-500: #909399;
+  --bc-neutral-600: #a8abb2;
+  --bc-neutral-700: #c0c4cc;
+  --bc-neutral-800: #dcdfe6;
+  --bc-neutral-900: #e4e7ed;
+
+  --bc-accent-100: #5a2803;
+  --bc-accent-200: #7a3604;
+  --bc-accent-300: #9c4506;
+  --bc-accent-400: #b55007;
+  --bc-accent-500: #da6109;
+  --bc-accent-600: #e8933e;
+  --bc-accent-700: #edb06a;
+  --bc-accent-800: #f3cd97;
+  --bc-accent-900: #f9e9c5;
+
+  --bm-primary: var(--bc-accent);
+  --bm-link: var(--bc-accent-300);
+  --bm-divider: #ebeef5;
+  --bm-menu-bg: #f5f7fa;
+  --bm-menu-hover: #e8e9eb;
+  --bm-menu-text: #4a4a4a;
+  --bm-menu-active-text: #da6109;
+
+  --bm-state-running: #2f6fed;
+  --bm-state-running-bg: #e8f0fe;
+  --bm-state-passed: #2e9e5b;
+  --bm-state-passed-bg: #e7f6ed;
+  --bm-state-failed: #d64541;
+  --bm-state-failed-bg: #fdeaea;
+  --bm-state-retrying: #e8930c;
+  --bm-state-retrying-bg: #fdf3e3;
+  --bm-state-errored: #9a7400;
+  --bm-state-errored-bg: #fdf6dc;
+  --bm-state-unreached: var(--bc-neutral-600);
+
+  --el-color-primary: var(--bc-accent);
+  --el-color-primary-light-3: #e8933e;
+  --el-color-primary-light-5: #edb06a;
+  --el-color-primary-light-7: #f3cd97;
+  --el-color-primary-light-8: #f6dbae;
+  --el-color-primary-light-9: #f9e9c5;
+  --el-color-primary-dark-2: #b55007;
+  --el-bg-color-page: var(--bc-ground);
+}
+
+body {
+  background: var(--bc-ground);
+  color: var(--bc-coat);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+a {
+  color: var(--bm-link);
+}
+
+::selection {
+  background: rgba(218, 97, 9, 0.2);
+}
+
+/* Bobcat's own top bar: critterstack's bar stands in for it. */
+.bm-topbar {
+  display: none !important;
+}
+
+/* critterstack's bar, as App.vue draws it. */
+.cs-shell {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  height: 52px;
+  padding: 0 20px;
+  /* The bar never widens the page (critterstack#70): at a narrow window it scrolls inside itself. */
+  min-width: 0;
+  max-width: 100vw;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--bm-divider);
+  background: var(--bc-ground);
+  font-size: 13px;
+}
+
+.cs-shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.cs-shell-mark {
+  width: 22px;
+  height: 22px;
+}
+
+.cs-shell-word {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--bc-coat);
+}
+
+.cs-shell-tabs {
+  display: flex;
+  align-items: stretch;
+}
+
+.cs-shell-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  white-space: nowrap;
+  color: var(--bm-menu-text);
+  text-decoration: none;
+}
+
+.cs-shell-tab[hidden] {
+  /* A tab drawn hidden stays hidden (critterstack#70): the display above overrode the attribute, so Memories showed with no memories. */
+  display: none;
+}
+
+.cs-shell-tab:hover {
+  color: var(--bc-coat);
+  background: var(--bm-menu-hover);
+}
+
+.cs-shell-tab.is-active {
+  color: var(--bm-menu-active-text);
+  box-shadow: inset 0 -2px 0 var(--bc-accent);
+}
+
+/* The rest of App.vue's bar (critterstack#56): the ⚑ count, "You" and About, filled in by /console-bar.js. */
+.cs-shell-alert {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--bm-divider);
+  border-radius: 12px;
+  color: var(--bm-menu-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cs-shell-alert[data-tone='waiting'] {
+  color: var(--bm-state-running);
+  border-color: currentColor;
+}
+
+.cs-shell-alert[data-tone='urgent'] {
+  color: #fff;
+  background: var(--bm-state-failed);
+  border-color: var(--bm-state-failed);
+}
+
+.cs-shell-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--bm-menu-text);
+}
+
+.cs-shell-actor input {
+  width: 120px;
+  padding: 3px 8px;
+  border: 1px solid var(--bm-divider);
+  border-radius: 4px;
+  background: var(--bc-ground);
+  color: var(--bc-coat);
+  font: inherit;
+}
+
+.cs-shell-about {
+  align-self: center;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 15px;
+  color: var(--bm-menu-text);
+}
+
+.cs-shell-about:hover {
+  color: var(--bc-coat);
+}
+
+.cs-shell-about-dialog {
+  min-width: 360px;
+  border: 1px solid var(--bm-divider);
+  border-radius: 8px;
+  background: var(--bc-ground);
+  color: var(--bc-coat);
+  font-size: 13px;
+}
+
+.cs-shell-about-dialog a {
+  margin-right: 18px;
+}
+
+.cs-shell-docs {
+  align-self: center;
+  white-space: nowrap;
+  color: var(--bm-menu-text);
+  text-decoration: none;
+}
+
+.cs-shell-docs:hover {
+  color: var(--bc-coat);
+}
+
+/* A run's page started by an agent session links back to it (critterstack#17), just before Docs. */
+.cs-shell-session {
+  margin-left: auto;
+  align-self: center;
+  white-space: nowrap;
+  color: var(--bm-menu-text);
+  text-decoration: none;
+  font-family: var(--bc-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.cs-shell-session:hover {
+  color: var(--bc-coat);
+}
+
+.cs-shell-session + .cs-shell-alert {
+  margin-left: 0;
+}
+
+@media (max-width: 1279px) {
+  .cs-shell {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .cs-shell-tab {
+    padding: 0 7px;
+  }
+}
+
+/* A spec's full name (McpTests.mcp_tool_json_options_parity.the_…) wraps rather than widening the run page (critterstack#70). */
+a.bm-spec-link {
+  overflow-wrap: anywhere;
+}
+
+/* An indicator's tip on the console bar (critterstack#68), the SPA's IndicatorTip in CSS: on hover and on keyboard focus, never late. */
+.cs-shell [data-tip] {
+  position: relative;
+}
+
+.cs-shell [data-tip]:hover::after,
+.cs-shell [data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: 320px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bc-coat);
+  color: var(--bc-ground);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}

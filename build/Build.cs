@@ -22,7 +22,7 @@ partial class Build : NukeBuild
 
     [Solution] readonly Solution Solution;
 
-    AbsolutePath FrontEndDirectory => RootDirectory / "src" / "Stoat.FrontEnd";
+    AbsolutePath FrontEndDirectory => RootDirectory / "src" / "CritterStack.FrontEnd";
 
     Target Restore => _ => _
         .Executes(() => DotNetRestore(s => s.SetProjectFile(Solution)));
@@ -59,9 +59,9 @@ partial class Build : NukeBuild
             npm("exec -- vitest run");
         });
 
-    AbsolutePath GeneratedCode => RootDirectory / "src" / "Stoat" / "Internal" / "Generated";
+    AbsolutePath GeneratedCode => RootDirectory / "src" / "CritterStack" / "Internal" / "Generated";
 
-    // Stoat runs on Static codegen, so a changed handler or endpoint means rewriting Internal/Generated. This
+    // critterstack runs on Static codegen, so a changed handler or endpoint means rewriting Internal/Generated. This
     // is that command, and the check below is what refuses an invalid chain: `codegen write` assembles every chain.
     Target Codegen => _ => _
         .Executes(() =>
@@ -83,7 +83,7 @@ partial class Build : NukeBuild
             var committed = fingerprint(GeneratedCode);
             writeGeneratedCode(Frameworks[0]);
             Assert.True(fingerprint(GeneratedCode) == committed,
-                "src/Stoat/Internal/Generated was stale, and has been rewritten: commit it");
+                "src/CritterStack/Internal/Generated was stale, and has been rewritten: commit it");
             assertEveryFrameworkWritesTheSame();
         });
 
@@ -109,10 +109,10 @@ partial class Build : NukeBuild
 
         var data = TemporaryDirectory / "codegen";
         data.CreateOrCleanDirectory();
-        run("dotnet", $"run --project src/Stoat --framework {framework} --no-launch-profile --configuration {Configuration} -- codegen write",
+        run("dotnet", $"run --project src/CritterStack --framework {framework} --no-launch-profile --configuration {Configuration} -- codegen write",
             RootDirectory, new Dictionary<string, string>
             {
-                ["Stoat__DataPath"] = data,
+                ["CritterStack__DataPath"] = data,
                 ["CritterStack__Home"] = data / "home",
             });
     }

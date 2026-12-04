@@ -5,17 +5,13 @@ critterstack is an ASP.NET Core application, so everything below is ordinary .NE
 double underscore for each `:`), or command-line configuration. Every key has a working default, so
 nothing needs to be set to get started.
 
-**Earlier names still work.** Every `CritterStack:` key is also read as the `Stoat:` key an earlier Stoat read
-(`Stoat__DataPath` in the environment), and each `CRITTERSTACK_` variable as its `STOAT_` name. Where both are set,
-the critterstack name wins.
-
 ## The store
 
 | Key | Default | What it does |
 |---|---|---|
-| `CritterStack:Home` | `~/.critterstack` | The folder every path below defaults into: the store, plans, repository icons and purged plans. Set, it is used as it is, and nothing is ever moved into it. |
+| `CritterStack:Home` | `~/.critterstack` | The folder every path below defaults into: the store, plans, repository icons and purged plans. Set, it is used as it is. |
 | `CritterStack:ConnectionString` | — | A SQLite connection string. Wins over `CritterStack:DataPath` when set. |
-| `CritterStack:DataPath` | `~/.critterstack/coordination` | Directory for `stoat.db` when no connection string is given. |
+| `CritterStack:DataPath` | `~/.critterstack/coordination` | Directory for `critterstack.db` when no connection string is given. |
 | `CritterStack:LiveUpdates` | `true` | Lets the `await_*` tools wake the moment a fact changes, and pushes changes to the web UI. Leave it on: with it off, waiting agents and open pages no longer hear about changes as they happen. Plan status stays correct either way. |
 
 The store is one SQLite file, created on first run. There is no database server to install.

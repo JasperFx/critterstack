@@ -11,7 +11,7 @@ export default defineConfig({
   srcExclude: ['BRAND.md', 'publishing.md'],
   appearance: 'dark', // Nocturne is a dark system — light mode is not themed
   head: [
-    ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
+    ['link', { rel: 'icon', href: '/jasperfx-avatar.png', type: 'image/png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap' }],
     ['meta', { name: 'theme-color', content: '#161826' }],
@@ -35,7 +35,7 @@ export default defineConfig({
   // bobcat's site uses.
   ignoreDeadLinks: [/^https?:\/\/localhost/],
   themeConfig: {
-    logo: '/mark.svg',
+    logo: '/jasperfx-avatar.png',
     siteTitle: 'critterstack',
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },

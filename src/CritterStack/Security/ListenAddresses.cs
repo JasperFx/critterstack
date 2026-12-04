@@ -1,0 +1,67 @@
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using CritterStack.Hosting;
+
+namespace CritterStack.Security;
+
+/// <summary>
+/// Where the host listens. With nothing configured that is loopback only, so no other machine can reach a server
+/// that has no authentication. A wider address is always something a person configured.
+/// </summary>
+public static class ListenAddresses
+{
+    /// <summary>
+    /// What the host binds when <c>ASPNETCORE_URLS</c> is not set: one address, <c>http://localhost:5525</c>, for the
+    /// pages, the API, MCP and the run console alike.
+    /// </summary>
+    public static string[] Defaults => [CritterStackHostUrls.Coordination];
+
+    /// <summary>Does this address accept connections from this machine only? <c>localhost</c>, a <c>*.localhost</c> name or a
+    /// loopback address does; a wildcard (<c>*</c>, <c>+</c>, <c>0.0.0.0</c>, <c>[::]</c>), another address or a host name does not.</summary>
+    public static bool IsLoopback(string address)
+    {
+        try
+        {
+            var parsed = BindingAddress.Parse(address);
+            return !parsed.IsUnixPipe && !parsed.IsNamedPipe && LocalPersonRequest.IsLoopbackName(parsed.Host);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// What to say at startup about who can reach this server, or null for the default: loopback only, serving this
+    /// machine only.
+    /// </summary>
+    public static string? Notice(IReadOnlyCollection<string> addresses, bool allowRemote)
+    {
+        var reachable = addresses.Where(x => !IsLoopback(x)).ToList();
+
+        if (reachable.Count > 0 && !allowRemote)
+            return $"Listening on {string.Join(", ", reachable)}, which other machines can reach, but their requests are refused: this server has no authentication and serves its own machine only. Set {LocalRequestGuard.AllowRemoteSetting} to true to serve them.";
+
+        if (reachable.Count > 0)
+            return $"Serving other machines on {string.Join(", ", reachable)} with NO authentication ({LocalRequestGuard.AllowRemoteSetting} is on): anyone who can reach that address can read and change every plan, claim and memory.";
+
+        return allowRemote
+            ? $"{LocalRequestGuard.AllowRemoteSetting} is on: requests a proxy on this machine forwards for other machines are served, with NO authentication."
+            : null;
+    }
+
+    /// <summary>Say <see cref="Notice"/> once the server knows what it bound.</summary>
+    public static WebApplication SayWhoCanReachIt(this WebApplication app)
+    {
+        var allowRemote = LocalRequestGuard.AllowsRemote(app.Configuration);
+
+        app.Lifetime.ApplicationStarted.Register(() =>
+        {
+            var bound = app.Services.GetService<IServer>()?.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
+            if (Notice([.. bound], allowRemote) is { } notice) app.Logger.LogWarning("{Notice}", notice);
+        });
+
+        return app;
+    }
+}

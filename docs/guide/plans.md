@@ -40,7 +40,7 @@ nodes:
     repo: critterstack
     steps:
       - id: tests
-        run: dotnet test --solution stoat.slnx
+        run: dotnet test --solution critterstack.slnx
     depends_on: [critterstack-takes-fisher]
 ```
 

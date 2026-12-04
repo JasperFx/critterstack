@@ -1,7 +1,7 @@
 name: publish
 
 # Publishes the critterstack NuGet package. There is exactly ONE: `critterstack`, the dotnet global tool
-# (its project is still src/Stoat) — Directory.Build.props sets IsPackable=false and only src/Stoat opts back in.
+# (its project is still src/CritterStack) — Directory.Build.props sets IsPackable=false and only src/CritterStack opts back in.
 #
 # The version lives in Directory.Build.props (<Version>); bump it there to cut a release, then
 # either push a matching `v*` tag or run this workflow from the Actions tab.
@@ -71,13 +71,13 @@ jobs:
           fi
 
       - name: Restore
-        run: dotnet restore stoat.slnx
+        run: dotnet restore critterstack.slnx
 
       - name: Build
-        run: dotnet build stoat.slnx -c Release --no-restore
+        run: dotnet build critterstack.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test --solution stoat.slnx -c Release --no-build
+        run: dotnet test --solution critterstack.slnx -c Release --no-build
 
       - name: Failing test detail
         if: failure()
@@ -89,7 +89,7 @@ jobs:
           done
 
       - name: Frontend tests
-        working-directory: src/Stoat.FrontEnd
+        working-directory: src/CritterStack.FrontEnd
         run: |
           npm ci
           npx vue-tsc -b
@@ -101,7 +101,7 @@ jobs:
       # missing. The result would be a tool package that serves no UI, and nothing would say so.
       #
       # PackSmoke packs, then installs that package from a folder feed into a clean tool home on a cold
-      # NuGet cache, runs `stoat setup --dry-run`, boots the server on free ports and asks the SPA, the API, the run
+      # NuGet cache, runs `critterstack setup --dry-run`, boots the server on free ports and asks the SPA, the API, the run
       # receiver and the MCP endpoint whether they answer. The push below takes the package it tested, from
       # artifacts/smoke-feed, so what ships is what booted.
       - name: Pack and smoke

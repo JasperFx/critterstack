@@ -17,12 +17,12 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
-      # Stoat runs on Static codegen, so handler code that changed without `./build.sh Codegen` would run stale here with
+      # critterstack runs on Static codegen, so handler code that changed without `./build.sh Codegen` would run stale here with
       # every test green. This is the step that notices.
       - run: ./build.sh CodegenCheck
       # `--solution`, not a positional path: global.json opts `dotnet test` into Microsoft.Testing.Platform's
       # own mode (xunit.v3 4.x on platform 2.x, Bobcat 0.60.0), which refuses the positional form.
-      - run: dotnet test --solution stoat.slnx --configuration Release
+      - run: dotnet test --solution critterstack.slnx --configuration Release
 
       # `dotnet test` prints only a tally ("Failed: 1, Passed: 183"). The failing test's NAME and
       # its assertion go to a log under TestResults that nothing echoes, which made the flake on
@@ -42,7 +42,7 @@ jobs:
             echo "::endgroup::"
           done
 
-      # No separate Specs step any more. Stoat.Specs was a Bobcat Gherkin runner with its own Main,
+      # No separate Specs step any more. CritterStack.Specs was a Bobcat Gherkin runner with its own Main,
       # which `dotnet test` skipped, so it ran here on its own (and once ran nowhere for days). Bobcat
       # 0.50.0 removed the Gherkin lane; every spec is an xUnit test now and the step above runs them.
 
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: src/Stoat.FrontEnd
+        working-directory: src/CritterStack.FrontEnd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

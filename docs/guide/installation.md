@@ -110,9 +110,9 @@ Server    http://localhost:5525  answering
 | **A backup** | Each file it changes is copied to `~/.claude/critterstack/backups/` first. |
 | **A record** | `~/.claude/critterstack/setup.json` lists what setup wrote, so it can change it later and take it back. |
 
-An earlier setup's hooks are replaced by its record: the sidecars an earlier Stoat wrote under `~/.claude/stoat/hooks`
-move to `critterstack/hooks`, and the session-context hook it installed (which printed a repository's ready work into a
-starting session) is taken out. Every hook you wrote, and one it wrote that you have since edited, is left alone.
+An earlier setup's hooks are replaced by its record: sidecars it wrote under another folder move to `critterstack/hooks`,
+and the session-context hook an earlier version installed (which printed a repository's ready work into a starting
+session) is taken out. Every hook you wrote, and one it wrote that you have since edited, is left alone.
 
 It is built to be re-run:
 
@@ -143,66 +143,24 @@ Prefer to write the configuration yourself? It is all on
 ## Where its state lives
 
 ```
-~/.critterstack/coordination/stoat.db   the coordination store (plans, claims, sessions, memories, observations)
-~/.critterstack/icons/                  repositories' icons
-~/.critterstack/purged/                 the YAML of plans a person purged
-~/.bobcat/monitor/runs/                 the run archive and the Event Model store
-~/.claude/critterstack/                 setup's record and backups, and the hooks' session sidecars
+~/.critterstack/coordination/critterstack.db   the coordination store (plans, claims, sessions, memories, observations)
+~/.critterstack/icons/                         repositories' icons
+~/.critterstack/purged/                        the YAML of plans a person purged
+~/.bobcat/monitor/runs/                        the run archive and the Event Model store
+~/.claude/critterstack/                        setup's record and backups, and the hooks' session sidecars
 ```
 
 `CritterStack:Home` moves the whole `~/.critterstack` folder, and each path in it has its own setting:
 `CritterStack:ConnectionString` or `CritterStack:DataPath` for the store, `CritterStack:IconsPath` and
 `CritterStack:PurgedPath`. `Monitor:DataPath` moves the run archive. See
-[Configuration](/guide/configuration). The store's file keeps the name `stoat.db`, so a store moved over from Stoat is
-found where it was.
+[Configuration](/guide/configuration).
 
-## Coming from Stoat
-
-critterstack is what Stoat became. Its package is `critterstack`, and the command is `critterstack`: this package does
-not provide a `stoat` command. An installed Stoat (`dotnet tool install -g Stoat`) is its own tool and keeps working
-until you uninstall it; nothing here changes it. To switch:
-
-1. **Stop the Stoat server.** critterstack never moves a folder a running server is using: while a Stoat server answers
-   on `http://localhost:5526`, critterstack's first start says so and starts nothing.
-2. Install critterstack and start it: `dotnet tool install -g critterstack`, then `critterstack`.
-3. Run `critterstack setup` in each repository Stoat's setup wired, and restart Claude Code there.
-4. Uninstall Stoat when you no longer want it: `dotnet tool uninstall -g Stoat`.
-
-**The data folder moves once.** The first start that finds `~/.stoat` and no `~/.critterstack` moves `~/.stoat` to
-`~/.critterstack`, whole (store, plans, icons, purged plans), and says so:
-
-```
-Moved /Users/you/.stoat to /Users/you/.critterstack: critterstack keeps its store, plans, repository icons and purged
-plans there now. This is said once; the earlier folder no longer exists.
-```
-
-- **Both folders there:** critterstack uses `~/.critterstack`, says that `~/.stoat` was left alone, and never reads it.
-- **The move fails** (another volume, permissions): `~/.stoat` is left exactly as it was, critterstack does not start,
-  and it says how to move the folder by hand (`mv ~/.stoat ~/.critterstack`), or to set `CritterStack:Home` to
-  `~/.stoat` to keep the data where it is.
-- **Nothing to move** when every path is set (`CritterStack:Home`, or the store, plans, icons and purged paths each set):
-  critterstack then never looks in your home folder.
-
-**Setup replaces its own entry.** `critterstack setup` moves Stoat setup's records from `~/.claude/stoat` to
-`~/.claude/critterstack` and, by that record, replaces the `stoat` server it wrote in `.mcp.json` with a `critterstack`
-one. A `stoat` entry you wrote, or edited since, is left alone and said.
-
-**Settings keep working.** Every `Stoat:*` setting (`Stoat__X` in the environment) and the `STOAT_URL` variable are
-still read. Their new names are `CritterStack:*` (`CritterStack__X`) and `CRITTERSTACK_URL`; where both are set, the
-new name wins. The run receiver's settings (`RunReceiverUrl`, `*_RUN_RECEIVER_URL`) are retired with the receiver.
-
-**There is no plans folder.** Stoat imported every plan file in `~/.stoat/plans` (`Stoat:PlansPath`, `STOAT_PLANS`) at
-start-up; critterstack reads no folder, and those settings say nothing. Your plans are already in the store you moved
-over. Import a file with `critterstack plan import <file>` (or `import_plan`), as
-[Plans and nodes](/guide/plans#authoring) shows.
-
-**The ports change.** Stoat bound 5526 and a run receiver on 5527; critterstack binds 5525 alone, `bobcat ui`'s
-address, and serves the run console itself. Point `.mcp.json` at 5525 (`critterstack setup` does), and stop any
-`bobcat ui` before starting critterstack.
-
-**What stays the same:** the MCP tool names, the REST routes, and every plan, claim, memory
-and observation in the store. A page an earlier Stoat served sent `X-Stoat-Person`; it is still accepted beside
-`X-CritterStack-Person`.
+**A store written by the earlier tool moves once.** critterstack began as the snapshot of an earlier, private tool, whose
+store used that tool's names for its file, tables and type names. The first server start (or `critterstack db-compact`)
+that finds such a store beside `critterstack.db` copies it to `critterstack.db` under critterstack's names and says so;
+the earlier file is never written to and stays as a backup until you delete it. A copy that cannot finish leaves the
+earlier file as it was, writes no `critterstack.db`, and the server does not start. A store named outright by
+`CritterStack:ConnectionString` is moved in place, with the file as it was kept beside it as `<name>.before-rename`.
 
 ## Compacting the store
 

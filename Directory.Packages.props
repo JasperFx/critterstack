@@ -7,7 +7,7 @@
   <ItemGroup>
     <!--
       One coherent JasperFx/Wolverine set. Started from CritterWatch's proven versions rather
-      than Bobcat's older ones — Stoat shares CritterWatch's stack (Wolverine + SignalR + MCP),
+      than Bobcat's older ones — critterstack shares CritterWatch's stack (Wolverine + SignalR + MCP),
       so drifting behind it buys nothing.
 
       The substrate landed 2026-08-21 (issue #2): Fisher is the coordination store. Bumped
@@ -30,7 +30,7 @@
       2.63.2, so 2.68.0 is now the one JasperFx across the graph. Wolverine does NOT move:
       6.34.0 / JasperFx 2.68.0 is exactly the set CritterWatch rides, and 6.35.0+ has not been
       taken there yet. Fisher 1.4.0 also gave the explorer reads a database dimension
-      (fisher#240); Stoat calls none of them, so that half of the release is inert here.
+      (fisher#240); critterstack calls none of them, so that half of the release is inert here.
 
       Bumped again 2026-09-13: to Fisher 1.10.0 and JasperFx 2.69.3, the latest of each. Fisher
       1.10.0 is built against JasperFx 2.69.3 and floors it there; Wolverine 6.34.0 still floors it
@@ -44,25 +44,25 @@
       ⚠️ This bump needs a line of CONFIGURATION as well as a version, and the build is perfectly
       happy without it — the specs are what fail. Fisher 1.7.0 began registering a store-derived
       ProjectionEventModelSource (fisher#251) which named its model "EventModel", and
-      EventModelDiscovery.Assemble groups descriptors BY MODEL NAME, so Stoat's own "Stoat" model and
+      EventModelDiscovery.Assemble groups descriptors BY MODEL NAME, so critterstack's own model and
       Fisher's floated apart into two that never merged (fisher#271). The answer moved twice in one
       day — an AddFisher parameter in 1.8.0, then StoreOptions.EventModelName in 1.9.0 (fisher#276),
       which is where it stays and which Marten and Polecat now spell the same way.
 
       Fisher 1.10.0 then defaulted that name to the service name (fisher#280), so most hosts need no
-      line at all. StoatStorage sets it anyway, because the default does NOT read the name Program.cs
+      line at all. CritterStackStorage sets it anyway, because the default does NOT read the name Program.cs
       sets: it reads JasperFxOptions.ServiceName, and nothing writes WolverineOptions.ServiceName back
-      into it. The default is really the ENTRY ASSEMBLY name, and it agrees here only because this
-      assembly is also called Stoat. Verified by renaming the Wolverine service with the line removed:
-      the canvas splits into [Zebra, Stoat] and three specs fail. Raised as fisher#284; fixed in
-      Wolverine 6.38.0 (wolverine#4448), and Stoat keeps naming its model outright anyway.
+      into it. The default is really the ENTRY ASSEMBLY name, and it agreed here only because the
+      assembly had the same name. Verified by renaming the Wolverine service with the line removed:
+      the canvas split into two models and three specs failed. Raised as fisher#284; fixed in
+      Wolverine 6.38.0 (wolverine#4448), and critterstack keeps naming its model outright anyway.
 
       Bumped again 2026-09-21: to JasperFx 2.73.2, Fisher 1.11.0 and Marten 9.38.0 — the
       set carrying the SHARED vector and hybrid search surface (jasperfx#846, JasperFx.Events.Vectors)
       and both stores' adoption of it. This is the bump the shared search surface was blocked on, and all three moved
       together because the adoption is only real when every tier speaks the shared contract: Fisher
       1.11.0 and Marten.PgVector 9.38.0 each implement IDocumentSearchOperations and delete their own
-      copies of the fusion arithmetic, which is what lets Stoat delete its fourth copy.
+      copies of the fusion arithmetic, which is what lets critterstack delete its fourth copy.
 
       2.73.2 is the one JasperFx across the graph, and MARTEN is what sets it: Fisher 1.11.0 floors
       JasperFx at 2.72.0 and Wolverine 6.38.0 still floors it at 2.69.3, but Marten 9.38.0 floors it at
@@ -85,8 +85,8 @@
 
       JasperFx and JasperFx.Events 2.90.2 (2026-10-16), ahead of Fisher's and Wolverine's 2.90.1
       floors: jasperfx#1022 — a stopped daemon's subscription agents kept their heartbeat timer, and
-      the timer rooted every host a process ever stopped (Stoat.Tests reached 13 GB and was
-      OOM-killed). StoatHost disposed the agents by reflection until this; it no longer has to.
+      the timer rooted every host a process ever stopped (CritterStack.Tests reached 13 GB and was
+      OOM-killed). CritterStackHost disposed the agents by reflection until this; it no longer has to.
 
       Bumped again 2026-10-22: JasperFx / JasperFx.Events 2.91.0, Fisher 1.21.2 and WolverineFx 6.51.2, the set
       WolverineFx.Bobcat 6.51.2-alpha.1 floors (it took CritterStackSpec from Bobcat core; see the Bobcat block below).
@@ -107,7 +107,7 @@
       says the GA it waits for.
 
       JasperFx / JasperFx.Events 3.20.0 the same day: it carries jasperfx#1315 (a stored event type name tolerates the
-      version of an assembly that is not strong-named, so a Compacted<T> written under another Stoat assembly version still
+      version of an assembly that is not strong-named, so a Compacted<T> written under another critterstack assembly version still
       loads). Wolverine, Fisher, Marten and Polecat main all pin 3.20.0. The <AssemblyVersion> 0.6.0.0 pin stays regardless.
 
       Bumped again 2026-12-01: every WolverineFx package (WolverineFx.Bobcat with them) 7.0.0-rc.4, Fisher 2.0.0-rc.4 and
@@ -174,7 +174,7 @@
         TypeLoadException: Method 'TryClaimAssignmentAsync' in type
         'Wolverine.Sqlite.SqliteNodePersistence' does not have an implementation
 
-      It presents as the HOST FAILING TO START, not as a version warning — Stoat.Specs went from
+      It presents as the HOST FAILING TO START, not as a version warning — CritterStack.Specs went from
       18/18 to a catastrophic resource failure with no build error anywhere. Never bump one
       WolverineFx package alone.
     -->
@@ -214,14 +214,14 @@
          released) were exactly the cache-shadowing hazard the CritterWatch notes warn about,
          and the fix was to delete the local source and evict the cached copies rather than
          trust which one a restore found. 0.9.0 carries string stream identity (bobcat#177)
-         plus defaulted-parameter table binding, both found by pointing the grammar at Stoat.
+         plus defaulted-parameter table binding, both found by pointing the grammar at this repository.
 
-         0.28.0 (2026-10-01) is the first Stoat rides past 0.27.0's structural wave, and the bump is
+         0.28.0 (2026-10-01) is the first this repository rides past 0.27.0's structural wave, and the bump is
          a MIGRATION, not a version: Bobcat.CritterStack is folded into core (same namespace), the
          CritterStack grammar's act moved to Bobcat.Wolverine (WolverineCritterStackFixture),
          ITestResource became an IHostedService (StartAsync/StopAsync), runner.Suite became
-         runner.Resources, and the code-first Specification model is DELETED — Stoat's code-first
-         specs moved to the projected lane in Stoat.ProjectedSpecs. 0.28.0 also carries the
+         runner.Resources, and the code-first Specification model is DELETED — this repository's code-first
+         specs moved to the projected lane in CritterStack.ProjectedSpecs. 0.28.0 also carries the
          step-report wire fields (bobcat#388) and StepProgress.Cells (bobcat#387).
          Bobcat.Wolverine floors WolverineFx at exactly 6.38.0, the set already pinned below.
 
@@ -234,11 +234,11 @@
 
          0.41.0 (2026-10-11) carries the projected lane's store vocabulary (CritterStackScenario /
          CritterStackSpec, bobcat#474) and its Event Model roles ([EventModelRole], bobcat#473), the
-         two things Stoat needs to leave the Gherkin lane before 0.50.0 deletes it (bobcat#471). It
+         two things this repository needs to leave the Gherkin lane before 0.50.0 deletes it (bobcat#471). It
          floors JasperFx at 2.84.1, which is the one JasperFx across the graph now. The Gherkin
-         packages are still here in this release, and Stoat's Gherkin suites still pass on it.
+         packages are still here in this release, and this repository's Gherkin suites still pass on it.
 
-         WolverineFx.Bobcat is GONE: its one user was Stoat.Specs' NodeClaims fixture, which is a
+         WolverineFx.Bobcat is GONE: its one user was CritterStack.Specs' NodeClaims fixture, which is a
          projected spec on Bobcat core's CritterStackSpec now, with its own Wolverine act. The
          released WolverineFx.Bobcat (6.48.3-alpha.2) still works on 0.41.0, but it is built on the
          Gherkin fixture 0.50.0 deletes, so depending on it would only move the break.
@@ -247,7 +247,7 @@
          app references Bobcat.Ui (the composed run console) and the spec project Bobcat, Bobcat.Generators,
          Bobcat.Xunit and WolverineFx.Bobcat.
 
-         0.50.0 (2026-10-11) deletes the Gherkin lane (bobcat#471), which Stoat had already left. It
+         0.50.0 (2026-10-11) deletes the Gherkin lane (bobcat#471), which this repository had already left. It
          adds ScenarioFinished.StepsMs (bobcat#477) to the wire Contracts/MonitorEvents.cs mirrors,
          [BobcatSpec(Name = ...)] for a scenario name a method name cannot spell, and a projected
          suite's Event Model half PUT to the console again (bobcat#488/#491).
@@ -255,7 +255,7 @@
          0.60.0 (2026-10-12) moves Bobcat.Xunit to xunit.v3 4.x on Microsoft.Testing.Platform 2.x
          (bobcat#470; see the test stack above and global.json) and floors JasperFx at 2.85.0.
 
-         1.0.0-rc.1 (2026-10-18) floors JasperFx at 2.90.2, already the pin. No Stoat source changed:
+         1.0.0-rc.1 (2026-10-18) floors JasperFx at 2.90.2, already the pin. No critterstack source changed:
          no spec uses a Cucumber type word ({int}, {string}; placeholders bind by parameter name only
          now, bobcat#602) or CritterStackScenario.Store (renamed EventStore, bobcat#709). The wire gained
          trailing optionals Contracts/MonitorEvents.cs now mirrors: run_finished.skipped (bobcat#655),
@@ -263,7 +263,7 @@
          test_started / test_finished specId (bobcat#515).
 
          1.0.0-rc.3 (2026-10-22). rc.2 moved CritterStackSpec / CritterStackScenario out of Bobcat core into
-         WolverineFx.Bobcat (bobcat#744, wolverine#5082), so Stoat.ProjectedSpecs references WolverineFx.Bobcat
+         WolverineFx.Bobcat (bobcat#744, wolverine#5082), so CritterStack.ProjectedSpecs references WolverineFx.Bobcat
          6.51.2-alpha.1. That floors WolverineFx at 6.51.2, which floors JasperFx at 2.91.0 and (WolverineFx.Fisher)
          Fisher at 1.21.2, so the set moved together: JasperFx / JasperFx.Events 2.91.0, Fisher 1.21.2, every WolverineFx
          package 6.51.2; Marten stays at 9.50.3. JasperFx 2.91.0 also ships jasperfx#1021, which flipped
@@ -281,18 +281,18 @@
          WolverineFx.Bobcat.EventModel (write-specs) reads the stubs it writes. Moves with Bobcat. -->
     <PackageVersion Include="Bobcat.EventModel" Version="1.3.1" />
     <!-- CritterStackSpec / CritterStackScenario left Bobcat core in 1.0.0-rc.2 (bobcat#744) for WolverineFx.Bobcat, under the
-         same namespaces (wolverine#5082). Stoat.ProjectedSpecs alone references it; the Stoat app still references no Bobcat. -->
+         same namespaces (wolverine#5082). CritterStack.ProjectedSpecs alone references it; the critterstack app still references no Bobcat. -->
     <!-- PRERELEASE: waits for Wolverine 7.0.0 GA, with the rest of the WolverineFx set. -->
     <PackageVersion Include="WolverineFx.Bobcat" Version="7.0.0-rc.5" />
     <!-- Alba directly, for the spec host that booted through Bobcat.Alba's AlbaResource before
-         (SpecHost). No package Stoat references depends on Alba, so this pin is ours
+         (SpecHost). No package critterstack references depends on Alba, so this pin is ours
          alone. 9.0.0 (the .NET 11 train) targets net10.0/net11.0, drops sync bootstrapping
          and returns an awaitable AlbaHostBuilder from AlbaHost.For, so a host is booted with await. -->
     <PackageVersion Include="Alba" Version="9.0.0" />
 
     <!--
       TypeScript contract codegen for the SPA's run store (CritterWatch's GenerateCommand pattern), in
-      Stoat.Tests only: NJsonSchema reflects Bobcat.Ui's MonitorEvent records through the same STJ settings
+      CritterStack.Tests only: NJsonSchema reflects Bobcat.Ui's MonitorEvent records through the same STJ settings
       the wire uses, so the .ts types can only ever say what the serializer does.
     -->
     <PackageVersion Include="NJsonSchema" Version="11.5.2" />

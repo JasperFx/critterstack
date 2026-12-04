@@ -7,7 +7,7 @@ finished. The Event Model the work comes from sits beside it.
 ::: tip Preview
 critterstack is a preview, built as part of the .NET 11 release train. [Install it](/guide/installation) with
 `dotnet tool install -g critterstack` and `critterstack setup`, and see the [release notes](/guide/release-notes) for
-what changed. Coming from Stoat? See [Coming from Stoat](/guide/installation#coming-from-stoat).
+what changed.
 :::
 
 It is a server, not a library. You run `critterstack`, it binds two ports, and everything else — your
@@ -56,7 +56,7 @@ over one already there. See [Ports and wire contracts](/reference/ports).
 ## Why critterstack?
 
 It is the Critter Stack's own command line for AI-assisted work: free, MIT, and a superset of what each critter's tools
-do alone. It started life as Stoat, and its one rule of thumb carried over: critterstack never drives or initiates work.
+do alone. Its one rule of thumb: critterstack never drives or initiates work.
 It gets in among work already in flight, keeps track of it, and helps without rearranging the furniture.
 
 ## Where to next

@@ -7,7 +7,7 @@ hero:
   text: Where the model, the work and the evidence live.
   tagline: Turn the work into a plan your agents can claim, close it on the test runs that prove it, and keep what they learn. One server, one MCP endpoint, free on your machine.
   image:
-    src: /logo.svg
+    src: /jasperfx-avatar.png
     alt: critterstack
   actions:
     - theme: brand
@@ -43,12 +43,12 @@ features:
     linkText: Installation
 ---
 
-<div class="stoat-band">
+<div class="critterstack-band">
   <div>
-    <span class="stoat-band-kicker">The stack</span>
-    <div class="stoat-band-title">Seven critters, one way of working.</div>
+    <span class="critterstack-band-kicker">The stack</span>
+    <div class="critterstack-band-title">Seven critters, one way of working.</div>
   </div>
-  <div class="stoat-critters">
+  <div class="critterstack-critters">
     <span>Marten</span>
     <span>Wolverine</span>
     <span>Polecat</span>

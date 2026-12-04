@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    Shared MSBuild properties for the critterstack source tree (its projects are still named Stoat.*).
+    Shared MSBuild properties for the critterstack source tree.
 
     critterstack is MIT, like Bobcat. Bobcat is the test framework (projected specs + supervisor);
     critterstack is the AI-agent coordination tool. critterstack may depend on Bobcat; Bobcat must
@@ -9,13 +9,13 @@
     observes Bobcat over HTTP the same way it observes GitHub and NuGet.
   -->
   <PropertyGroup>
-    <!-- critterstack's first version (decided 2026-11-30). The package id is new, so this does not
-         collide with Stoat's own 0.5.0; see docs/publishing.md before shipping. -->
+    <!-- critterstack's first version (decided 2026-11-30). See docs/publishing.md before shipping. -->
     <Version>0.5.0</Version>
     <!--
       The assembly version is pinned, and never below 0.6.0.0. The store records a generic event's type
-      argument by its assembly-qualified name, so a Compacted<T> written by Stoat 0.6.0 names
-      "Stoat, Version=0.6.0.0", and .NET will not bind that to a LOWER loaded version: with the assembly at
+      argument by its assembly-qualified name, so a Compacted<T> written by an earlier version names
+      its type argument's assembly at "Version=0.6.0.0" (EarlierStoreMigration keeps the version when it renames the assembly),
+      and .NET will not bind that to a LOWER loaded version: with the assembly at
       0.5.0.0 every compacted stream in an earlier store lost its first event on read (EarlierStoreTests).
       Pinned rather than following <Version>, so no future release can fall below what a store recorded.
       0.6.0.0 exactly (Jeremy, 2026-11-30): the version the earliest store critterstack must read recorded. FileVersion
@@ -29,7 +29,7 @@
     <PackageProjectUrl>https://github.com/JasperFx/critterstack</PackageProjectUrl>
     <RepositoryUrl>https://github.com/JasperFx/critterstack</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- MIT since the move to JasperFx/critterstack (2026-11-30); Stoat 0.6.0 and earlier were BSL 1.1. -->
+    <!-- MIT. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>ai;agents;coordination;critterstack;planning</PackageTags>
 
@@ -52,9 +52,9 @@
     self-executing test application. Set here so a new test project cannot silently fall back.
 
     The rule is keyed on the NAME, and that has a consequence worth knowing: a test project whose
-    name does not end in .Tests gets none of this, and `dotnet test stoat.slnx` silently skips it.
-    That is how the old Stoat.Specs (a Bobcat Gherkin runner with its own Main) spent several days
-    green by hand while CI never executed it. The spec project, Stoat.ProjectedSpecs, is an xUnit
+    name does not end in .Tests gets none of this, and `dotnet test critterstack.slnx` silently skips it.
+    That is how the old CritterStack.Specs (a Bobcat Gherkin runner with its own Main) spent several days
+    green by hand while CI never executed it. The spec project, CritterStack.ProjectedSpecs, is an xUnit
     host and states these three properties itself, so `dotnet test` runs it.
   -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">

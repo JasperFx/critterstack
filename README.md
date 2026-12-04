@@ -1,4 +1,4 @@
-![critterstack](docs/public/banner.svg)
+<img src="docs/public/jasperfx-avatar.png" alt="critterstack" width="96" />
 
 # critterstack
 
@@ -35,10 +35,6 @@ critterstack            # the server: UI, API, MCP and the run console on http:/
 `critterstack setup --dry-run` prints what it would change; `critterstack setup --uninstall` takes back exactly what it
 added. See [Installation](docs/guide/installation.md) and [An agent's first session](docs/guide/first-agent.md).
 
-Coming from Stoat? critterstack keeps its data in `~/.critterstack` and moves an existing `~/.stoat` there on its first
-start, saying so. The `Stoat:*` settings and `STOAT_*` variables keep working beside the new `CritterStack:*` and
-`CRITTERSTACK_*` names. See [Installation](docs/guide/installation.md#coming-from-stoat).
-
 The server has no sign-in, so it listens on `localhost` and serves the machine it runs on. Serving other machines is an
 explicit opt-in: see [Who can reach the server](docs/guide/configuration.md#who-can-reach-the-server).
 
@@ -55,24 +51,20 @@ its [`BOBCAT_RUN_TAG`](https://github.com/JasperFx/bobcat), an opaque string Bob
 
 ## Running it from source
 
-The code still carries its earlier name: the solution is `stoat.slnx` and the projects are `src/Stoat*`.
+The solution is `critterstack.slnx`; the projects are `src/CritterStack*`.
 
 ```bash
-dotnet run --project src/Stoat
+dotnet run --project src/CritterStack
 ```
 
 ```bash
-cd src/Stoat.FrontEnd && npm install && npm run dev
+cd src/CritterStack.FrontEnd && npm install && npm run dev
 ```
 
 The host listens on 5525 and the Vite dev server proxies `/api` (websockets included), and the run console's pages
 (`/runs`, `/runners`, `/assets`), to it. Stop any `bobcat ui` first: it holds the same port. See
 [Ports and wire contracts](docs/reference/ports.md).
 
-A directory of plan YAML (`CritterStack:PlansPath` or `CRITTERSTACK_PLANS`, default `~/.critterstack/plans`) seeds any
-plan the store has never had. After that the store is the master copy.
-
 ## Licensing
 
-MIT. See [LICENSE.txt](LICENSE.txt). critterstack started from the code of Stoat, whose releases up to 0.6.0 were
-published under the Business Source License 1.1.
+MIT. See [LICENSE.txt](LICENSE.txt).

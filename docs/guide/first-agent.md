@@ -270,7 +270,7 @@ nothing into the session:
 }
 ```
 
-No hook tells a session anything: critterstack watches what sessions do and never steers one. An earlier Stoat's setup also
+No hook tells a session anything: critterstack watches what sessions do and never steers one. An earlier version's setup also
 installed a `SessionStart` hook that printed a repository's ready work into a starting session; `critterstack setup` takes it
 out, by its record.
 

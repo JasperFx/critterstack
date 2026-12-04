@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # critterstack#15: measure the server's memory and CPU on a synthetic store, in three phases (startup, steady state, a
 # burst of runs). See build/measure/README.md. Everything it starts runs on an ephemeral port with every data path in
-# $MEASURE_OUT, and is stopped before it exits; it never reads or writes ~/.critterstack, ~/.stoat or ~/.claude.
+# $MEASURE_OUT, and is stopped before it exits; it never reads or writes ~/.critterstack or ~/.claude.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -15,7 +15,7 @@ max_load="${MEASURE_MAX_LOAD:-12}"
 phases="${*:-build store startup steady burst}"
 
 case "$(cd "$(dirname "$out")" && pwd)/$(basename "$out")" in
-  "$HOME/.critterstack"*|"$HOME/.stoat"*|"$HOME/.claude"*|"$HOME/.bobcat"*) echo "MEASURE_OUT must be a throwaway folder" >&2; exit 2 ;;
+  "$HOME/.critterstack"*|"$HOME/.claude"*|"$HOME/.bobcat"*) echo "MEASURE_OUT must be a throwaway folder" >&2; exit 2 ;;
 esac
 results="$out/${MEASURE_RESULTS:-results}"
 mkdir -p "$results"
@@ -38,16 +38,16 @@ trap cleanup EXIT
 # --- phases ---
 
 build() {
-  [[ -f "$repo/src/Stoat.FrontEnd/dist/index.html" ]] || (cd "$repo/src/Stoat.FrontEnd" && npm run build)
-  dotnet build "$repo/src/Stoat.Tests/" -c Release -f "$framework" -v q -nologo
+  [[ -f "$repo/src/CritterStack.FrontEnd/dist/index.html" ]] || (cd "$repo/src/CritterStack.FrontEnd" && npm run build)
+  dotnet build "$repo/src/CritterStack.Tests/" -c Release -f "$framework" -v q -nologo
   # The server as it ships: Release, the SPA embedded.
-  dotnet build "$repo/src/Stoat/" -c Release -f "$framework" -p:EmbedFrontend=true -p:SkipFrontendBuild=true -o "$out/server" -v q -nologo
+  dotnet build "$repo/src/CritterStack/" -c Release -f "$framework" -p:EmbedFrontend=true -p:SkipFrontendBuild=true -o "$out/server" -v q -nologo
 }
 
 store() {
-  if [[ -f "$out/store/coordination/stoat.db" ]]; then echo "store exists: $out/store"; return; fi
+  if [[ -f "$out/store/coordination/critterstack.db" ]]; then echo "store exists: $out/store"; return; fi
   mkdir -p "$out/store"
-  CRITTERSTACK_MEASURE_DIR="$out/store" dotnet test --project "$repo/src/Stoat.Tests/" -f "$framework" -c Release --no-build \
+  CRITTERSTACK_MEASURE_DIR="$out/store" dotnet test --project "$repo/src/CritterStack.Tests/" -f "$framework" -c Release --no-build \
     --filter-method "*writes_the_synthetic_store" --explicit only > "$results/store.log" 2>&1
   cp "$out/store/store-summary.json" "$results/"
 }
@@ -69,7 +69,7 @@ start_server() {
     BOBCAT_MONITOR_DATA="$run/monitor" \
     Logging__LogLevel__Default=Warning \
     ${MEASURE_GC_SERVER:+DOTNET_gcServer=$MEASURE_GC_SERVER} \
-    dotnet "$out/server/Stoat.dll" > "$results/server-$1.log" 2>&1 &
+    dotnet "$out/server/CritterStack.dll" > "$results/server-$1.log" 2>&1 &
   server_pid=$!
   echo "server $server_pid on $url"
   local started
@@ -152,7 +152,7 @@ burst() {
   python3 "$repo/build/measure/sample.py" "$server_pid" $((burst_seconds + cool_seconds)) > "$results/burst-samples.csv" &
   local sample_pid=$!
   CRITTERSTACK_MEASURE_URL="$url" CRITTERSTACK_MEASURE_BURST_SECONDS="$burst_seconds" CRITTERSTACK_MEASURE_BURST_OUT="$results/burst-published.json" \
-    dotnet test --project "$repo/src/Stoat.Tests/" -f "$framework" -c Release --no-build \
+    dotnet test --project "$repo/src/CritterStack.Tests/" -f "$framework" -c Release --no-build \
     --filter-method "*publishes_a_burst_of_runs" --explicit only > "$results/burst-publisher.log" 2>&1 || echo "the publisher reported failures (see burst-publisher.log)"
   footprint -p "$server_pid" > "$results/burst-end-footprint.txt" 2>&1 || true
   wait "$trace_pid" || true

@@ -33,7 +33,7 @@ def main():
     owners = collections.Counter()
     for (name, assembly), size in totals.items():
         text = name + " " + assembly
-        owner = ("critterstack" if "Stoat" in text else "Bobcat" if "Bobcat" in text
+        owner = ("critterstack" if "CritterStack." in text else "Bobcat" if "Bobcat" in text
                  else "Fisher / JasperFx" if ("Fisher" in text or "JasperFx" in text) else "Wolverine" if "Wolverine" in text
                  else "runtime / framework")
         owners[owner] += size
