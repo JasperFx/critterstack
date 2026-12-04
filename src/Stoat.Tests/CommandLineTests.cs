@@ -53,31 +53,91 @@ public class CommandLineTests
     {
         var errors = new List<string>();
         var options = EventsCommand.Parse(
-            ["events", "--plan", "net11", "--until", "checks-passed, checks-failed", "--pr", "JasperFx/wolverine#6150", "--timeout", "20m"], none, errors)!;
+            ["events", "--plan", "net11", "--kinds", "checks-passed,checks-failed", "--until", "checks-passed|checks-failed pr=JasperFx/wolverine#6150",
+             "--timeout", "20m"], none, errors)!;
 
         errors.ShouldBeEmpty();
-        options.Until.ShouldBe(["checks-passed", "checks-failed"]);
+        options.Kinds.ShouldBe(["checks-passed", "checks-failed"]);
+        options.Until!.Kinds.ShouldBe(["checks-passed", "checks-failed"]);
+        options.Until.Fields["pr"].ShouldBe("JasperFx/wolverine#6150");
         options.Timeout.ShouldBe(TimeSpan.FromMinutes(20));
-        EventsCommand.Query(options, "12.3.ab", 240).ShouldBe("api/events?wait=240&since=12.3.ab&plan=net11");
+        EventsCommand.StreamQuery(options).ShouldBe("api/events/stream?plan=net11");
 
-        EventsCommand.Parse(["events", "--pr", "6150"], none, errors).ShouldBeNull();
+        // The flags still narrow --until, and say what is wrong.
+        EventsCommand.Parse(["events", "--until", "checks-passed", "--pr", "JasperFx/wolverine#6150"], none, errors)!.Until!.Fields["pr"]
+            .ShouldBe("JasperFx/wolverine#6150");
+        EventsCommand.Parse(["events", "--until", "checks-passed", "--pr", "6150"], none, errors).ShouldBeNull();
         errors.ShouldContain("--pr '6150' is not owner/name#n");
+        EventsCommand.Parse(["events", "--until", "pr=JasperFx/x#1"], none, errors).ShouldBeNull();
     }
 
     [Fact]
     public void a_wait_stops_only_at_its_kind_on_its_pr_and_never_at_a_snapshot()
     {
-        var options = new EventsCommand.Options("net11", null, null, ["checks-passed"], "JasperFx/wolverine#6150", null, null, false, "http://localhost");
+        var errors = new List<string>();
+        var until = EventsCommand.ParsePredicate("checks-passed pr=JasperFx/wolverine#6150", errors)!;
 
-        EventsCommand.Stops(options, JsonNode.Parse("""{"type":"activity","kind":"checks-passed","repository":"JasperFx/wolverine","pr":6150}""")!).ShouldBeTrue();
-        EventsCommand.Stops(options, JsonNode.Parse("""{"type":"activity","kind":"checks-passed","repository":"JasperFx/wolverine","pr":6151}""")!).ShouldBeFalse();
-        EventsCommand.Stops(options, JsonNode.Parse("""{"type":"activity","kind":"checks-failed","repository":"JasperFx/wolverine","pr":6150}""")!).ShouldBeFalse();
-        EventsCommand.Stops(options, JsonNode.Parse("""{"type":"snapshot","kind":"checks-passed"}""")!).ShouldBeFalse();
+        EventsCommand.Stops(until, JsonNode.Parse("""{"type":"activity","kind":"checks-passed","repository":"JasperFx/wolverine","pr":6150}""")!).ShouldBeTrue();
+        EventsCommand.Stops(until, JsonNode.Parse("""{"type":"activity","kind":"checks-passed","repository":"JasperFx/wolverine","pr":6151}""")!).ShouldBeFalse();
+        EventsCommand.Stops(until, JsonNode.Parse("""{"type":"activity","kind":"checks-failed","repository":"JasperFx/wolverine","pr":6150}""")!).ShouldBeFalse();
+        EventsCommand.Stops(until, JsonNode.Parse("""{"type":"snapshot","kind":"checks-passed"}""")!).ShouldBeFalse();
 
-        var byNode = options with { Pr = null, Node = "net11/wv-tfm" };
+        var byNode = EventsCommand.ParsePredicate("checks-passed node=net11/wv-tfm", errors)!;
         EventsCommand.Stops(byNode, JsonNode.Parse("""{"type":"activity","kind":"checks-passed","nodes":[{"plan":"net11","node":"wv-tfm"}]}""")!).ShouldBeTrue();
-        EventsCommand.Stops(byNode with { Node = "wv-tfm" },
+        EventsCommand.Stops(EventsCommand.ParsePredicate("checks-passed node=wv-tfm", errors)!,
             JsonNode.Parse("""{"type":"activity","kind":"checks-passed","nodes":[{"plan":"net11","node":"wv-tfm"}]}""")!).ShouldBeTrue();
+
+        // Any other field compares as text, without case.
+        EventsCommand.Stops(EventsCommand.ParsePredicate("progress-step state=FAILED", errors)!,
+            JsonNode.Parse("""{"type":"activity","kind":"progress-step","state":"failed"}""")!).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task a_watcher_connects_again_from_its_last_cursor_when_the_server_goes_away_and_says_so_once()
+    {
+        var handler = new RestartingServer();
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+        var output = new StringWriter();
+        var log = new StringWriter();
+        var options = new EventsCommand.Options(null, null, null, EventsCommand.ParsePredicate("checks-passed", []), [], TimeSpan.FromSeconds(10), false,
+            "http://localhost");
+
+        (await EventsCommand.RunAsync(options, http, output, log, TestContext.Current.CancellationToken, TimeSpan.FromMilliseconds(10))).ShouldBe(0);
+
+        output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).ShouldBe([
+            "node-status - first  @7.0.a",
+            "checks-passed - second  @8.0.a"]);
+        handler.Resumed.ShouldBe([null, "7.0.a", "7.0.a"]);
+        log.ToString().Split('\n').Count(x => x.Contains("connecting again")).ShouldBe(1);
+    }
+
+    /// <summary>Answers one event and closes the stream, then refuses once (a restart), then answers the next event.</summary>
+    private sealed class RestartingServer : HttpMessageHandler
+    {
+        public List<string?> Resumed { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Resumed.Add(request.Headers.TryGetValues("Last-Event-ID", out var ids) ? ids.First() : null);
+            return Resumed.Count switch
+            {
+                1 => Task.FromResult(sse("id: 7.0.a\nevent: activity\ndata: {\"type\":\"activity\",\"kind\":\"node-status\",\"summary\":\"first\"}\n\n")),
+                2 => throw new HttpRequestException("connection refused"),
+                _ => Task.FromResult(sse("id: 8.0.a\nevent: activity\ndata: {\"type\":\"activity\",\"kind\":\"checks-passed\",\"summary\":\"second\"}\n\n"))
+            };
+        }
+
+        private static HttpResponseMessage sse(string body)
+            => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "text/event-stream") };
+    }
+
+    [Fact]
+    public void an_event_is_one_terse_line_ending_with_its_cursor()
+    {
+        var e = JsonNode.Parse("""{"kind":"checks-failed","summary":"JasperFx/wolverine#5475 CI failed at 9c2e41b","nodes":[{"plan":"net11","node":"wolverine-tfm"}]}""")!;
+
+        EventsCommand.LineOf(e, "1843.27.3fa9c2d1").ShouldBe("checks-failed net11/wolverine-tfm JasperFx/wolverine#5475 CI failed at 9c2e41b  @1843.27.3fa9c2d1");
+        EventsCommand.LineOf(JsonNode.Parse("""{"kind":"sweep-resumed","summary":"the sweep is back"}""")!, null).ShouldBe("sweep-resumed - the sweep is back");
     }
 }
 

@@ -74,16 +74,24 @@ public class CommandLineHttpSpecs(SpecHost spec) : HostedSpec(spec)
         // When a script waits from before them for that PR's checks to finish
         var output = new StringWriter();
         var log = new StringWriter();
-        var options = new EventsCommand.Options(null, null, start, ["checks-passed", "checks-failed"], "JasperFx/bobcat#5", null,
-            TimeSpan.FromSeconds(10), false, "http://localhost");
-        var exit = await EventsCommand.RunAsync(options, Host.Server.CreateClient(), output, log, 1, ct);
+        var errors = new List<string>();
+        var options = new EventsCommand.Options(null, null, start, EventsCommand.ParsePredicate("checks-passed|checks-failed pr=JasperFx/bobcat#5", errors),
+            [], TimeSpan.FromSeconds(10), false, "http://localhost");
+        var exit = await EventsCommand.RunAsync(options, Host.Server.CreateClient(), output, log, ct);
 
-        // Then it prints both events as JSON lines and stops at the second, saying where to resume
+        // Then it prints both events off the stream, one terse line each ending with its cursor, and stops at the second
         exit.ShouldBe(0);
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         lines.Length.ShouldBe(2);
-        JsonNode.Parse(lines[1])!["kind"]!.GetValue<string>().ShouldBe("checks-passed");
+        lines[0].ShouldStartWith("node-status - fix is pr-open  @");
+        lines[1].ShouldStartWith("checks-passed - JasperFx/bobcat#5 checks passed  @");
         log.ToString().ShouldContain("resume with --since");
+
+        // And --json prints the events whole, --kinds only those it names
+        var json = new StringWriter();
+        (await EventsCommand.RunAsync(options with { Json = true, Kinds = ["checks-passed"] }, Host.Server.CreateClient(), json, new StringWriter(), ct))
+            .ShouldBe(0);
+        JsonNode.Parse(json.ToString().Trim())!["kind"]!.GetValue<string>().ShouldBe("checks-passed");
     }
 
     [Fact]
@@ -91,9 +99,10 @@ public class CommandLineHttpSpecs(SpecHost spec) : HostedSpec(spec)
     {
         var start = (await Host.Services.GetRequiredService<SupervisorLog>().ReadAsync(null, 1, ct)).Cursor;
         var log = new StringWriter();
-        var options = new EventsCommand.Options(null, null, start, ["pr-merged"], null, null, TimeSpan.FromSeconds(1), false, "http://localhost");
+        var options = new EventsCommand.Options(null, null, start, EventsCommand.ParsePredicate("pr-merged", []), [], TimeSpan.FromSeconds(1), false,
+            "http://localhost");
 
-        (await EventsCommand.RunAsync(options, Host.Server.CreateClient(), new StringWriter(), log, 1, ct)).ShouldBe(1);
+        (await EventsCommand.RunAsync(options, Host.Server.CreateClient(), new StringWriter(), log, ct)).ShouldBe(1);
         log.ToString().ShouldContain("no pr-merged within 1s");
     }
 }

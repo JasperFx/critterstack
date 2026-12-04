@@ -251,24 +251,37 @@ has moved past what was skipped.
 
 ## From a script {#cli}
 
-`critterstack events` runs the long poll in a loop with the cursor it hands back, and prints each event as one JSON line
-(`--text` for a line a person reads). With `--until` it stops at the first event of one of the kinds named, narrowed by
-`--pr` and `--node`: the "wake me when this PR's CI finishes" watcher.
+`critterstack events` reads the Server-Sent Events stream and prints one line per event, flushed as it arrives: the kind, the
+plan nodes (`-` for none), the summary and the event's cursor, or with `--json` the event whole. It keeps running, and when the
+server restarts it connects again from the last cursor it printed, saying so once on standard error. `--kinds` prints only the
+kinds named, and `--until` stops at the first event that matches, exit 0: the "wake me when this PR's CI finishes" watcher.
+
+```text
+checks-failed net11-train/wolverine-tfm JasperFx/wolverine#5475 CI failed at 9c2e41b  @1843.27.3fa9c2d1
+```
 
 ```bash
-critterstack events --plan net11-train --pr JasperFx/wolverine#6150 --until checks-passed,checks-failed --timeout 2h
+critterstack events --plan net11-train --until 'checks-passed|checks-failed pr=JasperFx/wolverine#6150' --timeout 2h
 ```
 
 | Option | |
 |---|---|
-| `--plan`, `--type`, `--since` | As the long poll's `plan`, `type` and `since`. |
-| `--until <kind>[,<kind>…]` | Stop at the first event of one of these [kinds](#kinds) (never at a snapshot); exit 0. |
-| `--pr <owner/name#n>` | With `--until`: only that pull request's event counts. |
-| `--node <id>` or `<plan>/<id>` | With `--until`: only an event about that node counts. |
+| `--plan`, `--type` | As the stream's `plan` and `type`. |
+| `--since <cursor>` | Resume after this event: the `@` cursor at the end of a line, or the one printed on stopping. |
+| `--kinds <kind>[,<kind>…]` | Print only events of these [kinds](#kinds). |
+| `--until '<kind>[\|<kind>…] [field=value…]'` | Stop at the first event of one of these kinds (never at a snapshot) whose fields match, without case: `pr=owner/name#n`, `node=<id>` or `node=<plan>/<id>`, `plan=<slug>`, or any field of the event (`state=failed`, `progress=pushgate-1`); exit 0. |
+| `--pr`, `--node` | The same conditions, as options, added to `--until`. |
+| `--json` | Print each event as one JSON line. |
 | `--timeout <20m>` | Stop after this long: exit 1 when `--until` was still waiting, else 0. Without it, it runs until Ctrl+C. |
 | `--url` | The server, else `CRITTERSTACK_URL`, else `http://localhost:5525`. |
 
 As it stops it says on standard error the cursor to resume from with `--since`. It only reads.
+
+**Watched by a supervising agent.** Claude Code can run `critterstack events` as a background process and watch its output with
+its Monitor tool, which wakes the agent on each new line: start it with the plan's filter and the kinds the agent acts on
+(`critterstack events --plan net11-train --kinds checks-failed,pr-conflicting,need-appeared,progress-step`), and the agent sees one
+line per event, as it happens, without polling. After the agent's own restart it starts the command again with `--since` and the
+cursor at the end of the last line it read, and misses nothing.
 
 ## Asserted observations {#asserted}
 
