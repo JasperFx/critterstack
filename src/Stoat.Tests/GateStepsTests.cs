@@ -809,6 +809,42 @@ public class GateStepsTests
     // ------------------------------------------------------------------- a step that runs a Bobcat Gate
 
     // A Bobcat Gate under BOBCAT_RUN_TAG={plan}/{node}/{step} publishes each unit as {plan}/{node}/{step}/{project}.{framework}.
+    /// <summary>A finished run whose counts say nothing passed, failed, passed on retry or came out indeterminate.</summary>
+    private static BobcatRun ranNothing(BobcatRun run)
+        => run with { Passed = 0, Failed = 0, PassedOnRetry = 0, Indeterminate = 0, TotalScenarios = 0, ScenariosFinished = 0 };
+
+    [Fact]
+    public void a_run_that_ran_no_tests_never_passes_a_gate()
+    {
+        // critterstack#59: a suite whose filter matched nothing, or whose host ran nothing, exits 0 and proves nothing.
+        // An exact-tag run on a gate with no steps.
+        var exact = gate(bobcatRun: ranNothing(bareRun(0)), planYaml: PlanWithoutSteps);
+        exact.Status.ShouldBe("waiting");
+        exact.Detail.ShouldContain("no tests ran");
+        exact.ProvenAt.ShouldBeNull();
+
+        // A step's own run.
+        var step = gateWithRuns(evidence(run("core", 0), run("docs", 0)), ranNothing(stepRun("postgres", 0)));
+        step.Status.ShouldBe("waiting");
+        step.Detail.ShouldContain("step postgres: no tests ran");
+        step.Steps!.Single(x => x.Id == "postgres").State.ShouldBe(GateEvidence.Empty);
+
+        // A unit under a step: the others passing does not carry it.
+        var unit = gateWithRuns(evidence(run("core", 0), run("docs", 0)),
+            unitRun("postgres", "CoreTests.net10.0", 0), ranNothing(unitRun("postgres", "CoreTests.net9.0", 0)));
+        unit.Status.ShouldBe("waiting");
+        var postgres = unit.Steps!.Single(x => x.Id == "postgres");
+        postgres.State.ShouldBe(GateEvidence.Empty);
+        postgres.Reason.ShouldBe("1 of 2 units ran no tests: CoreTests.net9.0");
+
+        // A unit of a gate with no steps.
+        gateWithoutSteps(null, gateUnit("CoreTests.net10.0", 0), ranNothing(gateUnit("CoreTests.net9.0", 0))).Status.ShouldBe("waiting");
+
+        // A red exit code still fails it.
+        gate(bobcatRun: ranNothing(bareRun(1)), planYaml: PlanWithoutSteps).Status.ShouldBe("failed");
+        gateWithRuns(evidence(run("core", 0), run("docs", 0)), ranNothing(stepRun("postgres", 1))).Status.ShouldBe("failed");
+    }
+
     private static BobcatRun unitRun(string step, string unit, int exitCode, bool finished = true, int minutesAgo = 3, bool orphaned = false)
         => new(Guid.NewGuid(), unit.Split('.')[0], finished, orphaned, finished ? exitCode : null, Noon.AddMinutes(-minutesAgo),
             $"{RunTag.ForStep("epic", "suite-green", step)}/{unit}", 10, finished ? 10 : 0, null, null, null, null);

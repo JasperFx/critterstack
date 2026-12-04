@@ -263,7 +263,7 @@ public class GateEvidence
         if (attempt.Count == 0) return null;
 
         var result = unitsResult(WholeGate, attempt, exec, now) with { Window = unitWindow(exec, attempt) };
-        var status = result.State switch { "passed" => "done", var state => state };
+        var status = result.State switch { "passed" => "done", Empty => "waiting", var state => state };
         var green = status == "done" && exec is { Finished: true, ExitCode: 0 };
         var proven = green ? provenAt([(exec!.Commit, exec.Dirty)]) : null;
         return new GateVerdict(status, $"{result.Reason} in Bobcat runs", result.At, proven, attempt.Select(unitView).ToList(),
@@ -370,13 +370,21 @@ public class GateEvidence
         return new StepResult(step, unitState(run), run.ExitCode, at, "run", run.RunId, launcher?.Commit, launcher?.Dirty ?? false);
     }
 
+    /// <summary>A Bobcat run's word for a step or unit. <c>empty</c>: it finished green and ran no tests, so it decides nothing
+    /// (critterstack#59): the step or gate stays not done and says "no tests ran". A red exit still fails it.</summary>
     private static string unitState(Bobcat.BobcatRun run) => run switch
     {
         { Orphaned: true } => "failed",
         { Finished: false } => "running",
+        { ExitCode: 0 } when Bobcat.RunVerdicts.RanNothing(run) => Empty,
         { ExitCode: 0 } => "passed",
         _ => "failed"
     };
+
+    /// <summary>A step or unit whose run ran no tests (critterstack#59).</summary>
+    public const string Empty = "empty";
+
+    private const string NothingProven = "a run that ran no tests never passes a gate";
 
     /// <summary>
     /// A step that ran a Bobcat <c>Gate</c>: one run per unit, and the step is the worst of them. It is
@@ -389,6 +397,7 @@ public class GateEvidence
     {
         var states = attempt.Select(x => (x.Unit, State: unitState(x.Run))).ToList();
         var failed = states.Where(x => x.State == "failed").Select(x => x.Unit ?? step.Id).ToList();
+        var empty = states.Where(x => x.State == Empty).Select(x => x.Unit ?? step.Id).ToList();
         var finished = states.Count(x => x.State != "running");
         var execRunning = exec is { Finished: false } && !exec.AbandonedAsOf(now);
         var execRed = exec is { Finished: true, ExitCode: not 0 } && failed.Count == 0;
@@ -400,7 +409,9 @@ public class GateEvidence
                 ? ("failed", $"{failed.Count} of {units} failed: {string.Join(", ", failed)}")
                 : execRed
                     ? ("failed", $"the gate exited {exec!.ExitCode}, though all {units} it published passed — a unit whose host never started publishes no run")
-                    : ("passed", $"all {units} passed");
+                    : empty.Count > 0
+                        ? (Empty, $"{empty.Count} of {units} ran no tests: {string.Join(", ", empty)}")
+                        : ("passed", $"all {units} passed");
 
         var exitCode = state == "running" ? null
             : execRed ? exec!.ExitCode
@@ -449,6 +460,13 @@ public class GateEvidence
         if (running.Count > 0)
             return new GateVerdict("running", $"step {string.Join(", ", running.Select(x => x.Step.Id))} running {by}"
                 + $" — {results.Count(x => x.State == "passed")} of {declared.Count} steps passed", latest);
+
+        var empty = results.Where(x => x.State == Empty).ToList();
+        if (empty.Count > 0)
+            return new GateVerdict("waiting", string.Join("; ", empty.Select(x => x.Units is not null
+                    ? $"step {x.Step.Id}: {x.Reason}"
+                    : $"step {x.Step.Id}: {Bobcat.RunVerdicts.NothingRan} in its Bobcat run"))
+                + $" — {NothingProven}; {results.Count(x => x.State == "passed")} of {declared.Count} steps passed", latest);
 
         if (missing.Count > 0)
             return new GateVerdict("waiting", $"{results.Count} of {declared.Count} steps passed {by}; not run yet: {string.Join(", ", missing)}", latest);

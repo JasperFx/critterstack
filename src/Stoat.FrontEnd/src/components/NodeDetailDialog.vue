@@ -777,6 +777,7 @@ async function answer(): Promise<void> {
 .bm-nd-gate-step.is-failed,
 .bm-nd-gate-step.is-mismatch { border-left-color: var(--bm-state-failed); }
 .bm-nd-gate-step.is-running { border-left-color: var(--bm-state-running); }
+.bm-nd-gate-step.is-empty { border-left-color: var(--bm-state-retrying); }
 
 .bm-nd-gate-step-head {
   display: flex;
@@ -797,6 +798,7 @@ async function answer(): Promise<void> {
 .is-failed > .bm-nd-gate-step-head > .bm-nd-gate-step-state,
 .is-mismatch > .bm-nd-gate-step-head > .bm-nd-gate-step-state { color: var(--bm-state-failed); }
 .is-running > .bm-nd-gate-step-head > .bm-nd-gate-step-state { color: var(--bm-state-running); }
+.is-empty > .bm-nd-gate-step-head > .bm-nd-gate-step-state { color: var(--bm-state-retrying); }
 
 .bm-nd-gate-step-reason {
   font-size: 12px;

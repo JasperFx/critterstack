@@ -428,7 +428,10 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
 - **Who ran a run** (Bobcat.Ui 1.2.9, bobcat#906): `AddBobcatUi`'s options overload sets `DescribeSession` to
   `Coordination/Sessions/RunSessionLinks.DescribeAsync` (the Agents page's name for the session, linked to `/agents/{id}`; a session
   never seen is left to Bobcat). A run that ran no tests is `RunVerdicts.Empty` ("no tests ran", amber) wherever critterstack gives
-  a run a verdict, by the console's own rule; it decides no gate. Run settling (bobcat#886, `Monitor:SettleSeconds`) is left off,
+  a run a verdict, by the console's own rule. ⚠️ It never passes a gate (critterstack#59, decided 2026-12-03): an exact-tag run,
+  a step's run or a unit run that ran no tests is `GateEvidence.Empty`, and the gate stays `waiting` with "no tests ran"
+  (`a_run_that_ran_no_tests_never_passes_a_gate`); a red exit still fails it, and a green exec run with no Bobcat run in its
+  window is unchanged. Run settling (bobcat#886, `Monitor:SettleSeconds`) is left off,
   its default for a composing host: critterstack still reads `RunProjection.Scenarios` on finished runs (bobcat#911, for 1.3).
 - **Theory rows and acceptance counts are the projection's** since Bobcat.Ui 1.2.4 (bobcat#878):
   `ScenarioProjection.ParentSpecId` / `Lifecycle`, `RunProjection.AcceptanceFailing` / `DroppedEvents`. `SpecOutcomes.Group`

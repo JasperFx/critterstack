@@ -114,6 +114,7 @@ export function unitCard(unit: GateUnitView, run: RunState | undefined): RunCard
 export function stepStateWord(step: Pick<GateStepView, 'state' | 'timedOut'>): string {
   if (step.state === 'failed' && step.timedOut) return 'timed out'
   if (step.state === 'stale') return 'stale: passed on a tree with uncommitted changes, which does not count'
+  if (step.state === EMPTY_VERDICT) return `${NOTHING_RAN}: it does not pass the step`
   return step.state === 'mismatch' ? 'ran another command' : step.state
 }
 

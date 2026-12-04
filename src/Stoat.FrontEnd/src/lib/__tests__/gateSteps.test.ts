@@ -72,6 +72,7 @@ describe('stepTally', () => {
   it('names a state in the zoom view and measures an exec step', () => {
     expect(stepStateWord(step('x', 'mismatch'))).toBe('ran another command')
     expect(stepStateWord(step('x', 'passed'))).toBe('passed')
+    expect(stepStateWord(step('x', 'empty'))).toBe('no tests ran: it does not pass the step')
     // A pass on a dirty tree says why it does not count.
     expect(stepStateWord(step('x', 'stale'))).toContain('stale')
     expect(stepTally([step('x', 'stale')])!.pending).toBe(1)

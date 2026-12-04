@@ -24,6 +24,10 @@ critterstack say so and not start. See [Ports and wire contracts](/reference/por
 started a run as the Agents page does and links to its page. A finished run that ran no tests reads amber, "no tests ran",
 never green, on the run board and wherever critterstack lists a run.
 
+**A run that ran no tests never passes a gate** (critterstack#59). A Bobcat run that finished green with nothing passed,
+failed, passed on retry or indeterminate proves nothing: under the gate's own tag, a step's tag or a unit's, the gate or the step
+stays not done and says "no tests ran", ready to run again. A red exit code still fails it.
+
 **A node's runs beside its agent's activity** (critterstack#16). The node view lists every Bobcat run tagged for the node, one
 of its gate steps or a step its holder declared, with a live bar and a link to the run, beside the claim's lease, steps and
 reports; the plan's Activity carries the claim's steps and each run's start and finish, with the live count while it runs

@@ -1443,7 +1443,8 @@ public static class PlanStatus
         {
             var live = run is { Finished: false, Orphaned: false } ? stores.LiveRuns.For(run.RunId) : null;
             // A run-backed pass still says the commit it ran on where the exec run that launched it recorded one (net11 gotcha 26).
-            var (wrappedAt, wrappedProof) = run is { Finished: true, ExitCode: 0 } && evidence is not null ? evidence.WrappingProof(run) : (null, null);
+            var (wrappedAt, wrappedProof) = run is { Finished: true, ExitCode: 0 } && !Bobcat.RunVerdicts.RanNothing(run) && evidence is not null
+                ? evidence.WrappingProof(run) : (null, null);
             var gate = bobcatGate(node, correlation, run, live) with
             {
                 RunId = run.RunId, Evidence = "run", Steps = steps, Progress = live, ProvenAt = wrappedAt, Proof = wrappedProof
@@ -1556,6 +1557,7 @@ public static class PlanStatus
         {
             { Orphaned: true } => "orphaned",
             { Finished: false } => "running",
+            { ExitCode: 0 } when Bobcat.RunVerdicts.RanNothing(run) => Bobcat.RunVerdicts.NothingRan,
             { ExitCode: 0 } => "passed",
             _ => "failed"
         };
@@ -1580,6 +1582,10 @@ public static class PlanStatus
                 $"{run.Suite} running"
                 + (run.TotalScenarios is { } total ? $" — {total} scenarios" : ""),
                 run.StartedAt),
+
+            // A run that ran no tests proves nothing (critterstack#59): the gate waits, ready to run again, and says so.
+            { ExitCode: 0 } when Bobcat.RunVerdicts.RanNothing(run) => bare(node, "waiting", correlation,
+                $"{run.Suite}: {Bobcat.RunVerdicts.NothingRan} — a run that ran no tests never passes a gate", run.StartedAt),
 
             // Exit 0 is green, and that includes a run whose only non-passing scenarios are Acceptance specs
             // not yet passing (bobcat#545): that is the whole point of Acceptance. They are named,

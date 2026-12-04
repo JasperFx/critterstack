@@ -19,7 +19,8 @@ before, it holds the port and critterstack says so and does not start. See
 
 ## What critterstack builds on the runs
 
-- a [`test-run-gate`](/guide/plans) goes done on a green run carrying its `BOBCAT_RUN_TAG`;
+- a [`test-run-gate`](/guide/plans) goes done on a green run carrying its `BOBCAT_RUN_TAG`. A run that ran no tests never
+  passes it: the gate, or the step, stays not done and says "no tests ran";
 - a slice node's evidence is the latest verdict of each spec it binds, a theory's rows folded under their method. Only Bobcat
   specs count: a plain test a run forwards (a scenario with no `{Feature}/{Scenario}` identity) is not recorded as evidence. The server keeps the
   verdicts in memory and folds in only what changed, so a status read does not load them again;

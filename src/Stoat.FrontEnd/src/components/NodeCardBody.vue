@@ -554,6 +554,13 @@ a.bm-node-agent:hover {
   border-style: dashed;
 }
 
+/* Its run ran no tests (critterstack#59): amber, and it does not pass the step. */
+.bm-node-step.is-empty {
+  color: var(--bm-state-retrying);
+  border-color: var(--bm-state-retrying);
+  border-style: dashed;
+}
+
 /* It passed on a dirty tree, so it proves nothing until it runs again or a person accepts it. */
 .bm-node-step.is-stale {
   color: var(--bm-state-running);
