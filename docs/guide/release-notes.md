@@ -51,6 +51,10 @@ colours its outcome word: red failed, blue running, amber no tests ran, green pa
 one line (`CritterWatch Work ran 14 suites: 13 passed, McpTests failed`) that opens to the suites, and a session critterstack never saw
 reads "unknown session", its id in the tip.
 
+**The run console's bar** (critterstack#70). The Memories tab stays hidden there while there are no memories, a run's page names
+the session that started it as the Agents page does (its id in the tip), the bar scrolls inside itself rather than widening the page,
+and a long spec name wraps.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

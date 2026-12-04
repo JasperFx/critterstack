@@ -74,7 +74,11 @@ public class ConsoleShellTests
         // critterstack#17: Bobcat stamps the session on the run; the console's own page says nothing of critterstack's agents.
         var html = ConsoleShell.Reshape(Page, "/runs/7f3a", "sess-1234567890");
 
-        html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" title="the agent session that started this run">↩ session sess-123</a>""");
+        html.ShouldContain("""<a class="cs-shell-session" href="/agents/sess-1234567890" title="the agent session that started this run: sess-1234567890">↩ session sess-123</a>""");
+
+        // Named as the Agents page names it, the id in the tip (critterstack#70).
+        ConsoleShell.Reshape(Page, "/runs/7f3a", "sess-1234567890", "CritterWatch Work")
+            .ShouldContain("""title="the agent session that started this run: sess-1234567890">↩ CritterWatch Work</a>""");
         ConsoleShell.Reshape(Page, "/runs").ShouldNotContain("cs-shell-session");
         html.ShouldContain("""<a class="cs-shell-tab" href="/agents">Agents</a>""");
     }
@@ -115,5 +119,15 @@ public class ConsoleShellTests
         ConsoleShell.RunIdOf("/runs").ShouldBeNull();
         ConsoleShell.RunIdOf("/runners/abc").ShouldBeNull();
         ConsoleShell.RunIdOf("/runs/not-a-run").ShouldBeNull();
+    }
+
+    [Fact]
+    public void the_memories_tab_drawn_hidden_is_not_displayed_while_the_store_holds_no_memory()
+    {
+        // critterstack#70: `.cs-shell-tab { display: flex }` overrode the `hidden` attribute, so the tab showed with no memories.
+        ConsoleShell.Bar("/runs").ShouldContain("""<a data-cs-memories hidden class="cs-shell-tab" href="/memories">Memories</a>""");
+
+        var css = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "Stoat.FrontEnd", "public", "console-shell.css"));
+        System.Text.RegularExpressions.Regex.IsMatch(css, @"\.cs-shell-tab\[hidden\]\s*\{[^}]*display:\s*none").ShouldBeTrue();
     }
 }

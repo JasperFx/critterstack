@@ -70,7 +70,11 @@ public static partial class ConsoleShell
                     var session = RunIdOf(context.Request.Path) is { } runId
                         ? context.RequestServices.GetService<global::Bobcat.Ui.Runs.MonitorRunRegistry>()?.Read(runId, run => run.Session)
                         : null;
-                    var html = Encoding.UTF8.GetBytes(Reshape(Encoding.UTF8.GetString(buffer.ToArray()), context.Request.Path, session));
+                    // Named as the Agents page names it (critterstack#70), the id in the tip: the page beneath says "ran by" the same name.
+                    var label = session is { Length: > 0 }
+                        ? (await Stoat.Coordination.Sessions.RunSessionLinks.DescribeAsync(session, context.RequestServices, context.RequestAborted))?.Label
+                        : null;
+                    var html = Encoding.UTF8.GetBytes(Reshape(Encoding.UTF8.GetString(buffer.ToArray()), context.Request.Path, session, label));
                     context.Response.ContentLength = html.Length;
                     await original.WriteAsync(html, context.RequestAborted);
                 }
@@ -98,13 +102,13 @@ public static partial class ConsoleShell
     /// The console's <c>index.html</c> as critterstack serves it: light, critterstack's stylesheet last in the head, its icon
     /// and title, and critterstack's bar as the first thing in the body.
     /// </summary>
-    public static string Reshape(string html, PathString path, string? session = null)
+    public static string Reshape(string html, PathString path, string? session = null, string? sessionLabel = null)
     {
         html = DarkClass().Replace(html, "$1");
         html = BobcatIcon().Replace(html, """<link rel="icon" href="/jasperfx-avatar.png" type="image/png" />""");
         html = Title().Replace(html, "<title>critterstack · runs</title>");
         html = HeadEnd().Replace(html, $"""<link rel="stylesheet" href="{ThemeStylesheet}" /></head>""", 1);
-        return BodyStart().Replace(html, match => match.Value + Bar(path, session), 1);
+        return BodyStart().Replace(html, match => match.Value + Bar(path, session, sessionLabel), 1);
     }
 
     /// <summary>The run a console page is about: <c>/runs/{id}</c> and every page under it (a spec), else null.</summary>
@@ -115,7 +119,8 @@ public static partial class ConsoleShell
 
     /// <summary>critterstack's top bar, as plain links: a move to critterstack's own pages loads critterstack's SPA. On a run's page
     /// started by an agent session, a link back to that session's page (critterstack#17).</summary>
-    public static string Bar(PathString path, string? session = null)
+    /// <param name="sessionLabel">The session as the Agents page names it (<see cref="Stoat.Coordination.Sessions.RunSessionLinks"/>); null shows its short id.</param>
+    public static string Bar(PathString path, string? session = null, string? sessionLabel = null)
     {
         var tabs = new (string Href, string Label)[]
         {
@@ -132,7 +137,7 @@ public static partial class ConsoleShell
         }));
 
         var back = session is { Length: > 0 }
-            ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" title="the agent session that started this run">↩ session {WebUtility.HtmlEncode(session.Length > 8 ? session[..8] : session)}</a>"""
+            ? $"""<a class="cs-shell-session" href="/agents/{Uri.EscapeDataString(session)}" title="the agent session that started this run: {WebUtility.HtmlEncode(session)}">↩ {WebUtility.HtmlEncode(sessionLabel is { Length: > 0 } ? sessionLabel : $"session {(session.Length > 8 ? session[..8] : session)}")}</a>"""
             : "";
 
         // The rest of App.vue's bar (critterstack#56): the ⚑ count, "You" and About. They are filled in by ConsoleBarScript, built from the
