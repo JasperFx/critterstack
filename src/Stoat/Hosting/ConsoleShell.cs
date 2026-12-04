@@ -119,7 +119,7 @@ public static partial class ConsoleShell
     {
         var tabs = new (string Href, string Label)[]
         {
-            ("/", "Ready"), ("/plans", "Plans"), ("/agents", "Agents"), ("/repositories", "Repositories"), ("/runs", "Runs"),
+            ("/", "Ready"), ("/plans", "Plans"), ("/agents", "Agents"), ("/timeline", "Timeline"), ("/repositories", "Repositories"), ("/runs", "Runs"),
             ("/memories", "Memories"), ("/event-model", "Event Model"),
         };
 

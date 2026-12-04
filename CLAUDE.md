@@ -1605,6 +1605,16 @@ script: exit 0 and a stderr line, and `start` still prints an id). The superviso
 node's zoom draw it (`components/ProgressStrip.vue`, `lib/progress.ts`). ⚠️ It describes: nothing in a plan's derivation reads it
 (`a_progress_never_moves_a_nodes_status`). Claim steps (`declare_node_steps`) are unchanged beside it. Not built: a node CARD's progress (the zoom has it), grouping a push gate's runs under its progress on `/runs` (Bobcat's, bobcat#905), and the Timeline page (#52).
 
+### The Timeline page (critterstack#52)
+
+`Coordination/Timeline/`. `AgentTimeline.Build`, pure: every agent's lines, newest first, from each active plan's own Activity
+(`PlanTimeline.LoadAsync`, its `claim` and `gate` lines only, so the two never disagree), the claims' questions, the Bobcat runs (one
+line at a run's start saying where it stands now; `BobcatRun` keeps no finish time), each `ProgressRecord` (start, steps starting and
+finishing, messages, finish) and the session journals' commits and PRs. Each line names its agent (the session's name, else its short
+id), repository, plan and node, and its provenance. `GET /api/timeline`; `views/TimelineView.vue` (`lib/timeline.ts`) filters on the
+client from `?agent=&repository=&plan=&kind=`, refetches on the plan and run pushes, and polls 15s. The tab is in App.vue and
+`ConsoleShell.Bar` (the parity test keeps them equal).
+
 ### The Event Model's halves
 
 The store is Bobcat.Ui's `EventModelStore` (bobcat#799): one contribution per model and source, each push stamped with

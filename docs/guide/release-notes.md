@@ -202,6 +202,11 @@ and a Bobcat run tag it follows on its own. The Agents page shows each session's
 nothing; one finished or silent for 7 days is removed. See [Reporting progress](/guide/progress) and the
 [wire contract](/reference/progress), version 1.
 
+**A Timeline of every agent** (critterstack#52). The **Timeline** tab lists what every agent on the machine did, newest first:
+progress, Bobcat runs, claims and reports, gate runs, commits and pull requests, and questions, each naming its agent, repository
+and plan node and saying whether it is an agent's word or observed. Filters by agent, repository, plan and kind; a progress line
+opens its steps and a run line its page (`GET /api/timeline`). The run console's bar has the tab too.
+
 critterstack coordinates and observes; it starts no agent session. A plan is a work queue: a person or a
 supervising agent reads it, claims a node, does the work and reports, and the server observes GitHub, the
 package feeds, test runs and the sessions on the machine to say what is done.

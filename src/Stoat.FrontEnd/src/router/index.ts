@@ -85,6 +85,12 @@ const router = createRouter({
       beforeEnter: (to) => leaveForConsole(to),
     },
     {
+      // Every agent's progress, runs, claims and reports, newest first (critterstack#52).
+      path: '/timeline',
+      name: 'timeline',
+      component: () => import('@/views/TimelineView.vue'),
+    },
+    {
       path: '/repositories',
       name: 'repositories',
       component: () => import('@/views/RepositoriesView.vue'),

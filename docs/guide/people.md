@@ -160,6 +160,16 @@ ran. A lane shows only the sections it has something in: **Being worked**, **Rea
 header alone, and **registered** marks only a repository that is. A session idle for more than a day and holding
 nothing is left out, as the Agents page folds it, and a lane only it made goes with it.
 
+## The Timeline
+
+The **Timeline** page is what every agent on this machine did, newest first, across every plan: its [progress](/guide/progress)
+(steps starting, finishing or failing, and its messages), its Bobcat runs, its claims, releases and reports, its gate runs, the
+commits and pull requests its session's hooks saw, and the questions it asked and the answers. Each line names the agent, the
+repository and, when it has one, the plan node, and marks whether it is an agent's word (✎) or observed (◉), as a plan's Activity
+does. Filter by agent, repository, plan or kind; the filters ride the URL. A progress line opens its steps, and a run line opens the
+run. The page follows the plan and run pushes, and asks again every 15 seconds for what nothing pushes. A plan's own Activity
+stays on its page.
+
 ## The controls on a card
 
 | Control | What it does | More |

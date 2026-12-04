@@ -37,9 +37,10 @@ const onAgents = computed(() => route.path.startsWith('/agents'))
 const onEventModel = computed(() => route.path.startsWith('/event-model'))
 const onMemories = computed(() => route.path.startsWith('/memories'))
 const onRepositories = computed(() => route.path.startsWith('/repositories'))
+const onTimeline = computed(() => route.path.startsWith('/timeline'))
 const onBoard = computed(
   () =>
-    !onPlans.value && !onAgents.value && !onEventModel.value && !onMemories.value && !onRepositories.value,
+    !onPlans.value && !onAgents.value && !onEventModel.value && !onMemories.value && !onRepositories.value && !onTimeline.value,
 )
 </script>
 
@@ -54,6 +55,7 @@ const onBoard = computed(
         <router-link to="/" class="bm-tab" :class="{ 'is-active': onBoard }">Ready</router-link>
         <router-link to="/plans" class="bm-tab" :class="{ 'is-active': onPlans }">Plans</router-link>
         <router-link to="/agents" class="bm-tab" :class="{ 'is-active': onAgents }">Agents</router-link>
+        <router-link to="/timeline" class="bm-tab" :class="{ 'is-active': onTimeline }">Timeline</router-link>
         <router-link to="/repositories" class="bm-tab" :class="{ 'is-active': onRepositories }">Repositories</router-link>
         <!-- The run console's pages are Bobcat.Ui's own SPA on this origin: a page load, not a route. -->
         <a href="/runs" class="bm-tab" data-testid="runs-tab">Runs</a>
