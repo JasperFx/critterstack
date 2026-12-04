@@ -124,7 +124,7 @@ public class EarlierStoreTests
     [Fact(Explicit = true)]
     public async Task writes_the_earlier_store_fixture()
     {
-        var output = fixtureDirectory();
+        var output = Path.Combine(Path.GetDirectoryName(fixtureDirectory())!, "before-rename");
         Directory.CreateDirectory(output);
 
         var host = await StoatHost.StartAsync("earlier-store-writer");
@@ -146,7 +146,7 @@ public class EarlierStoreTests
 
             var manifest = new
             {
-                WrittenBy = "critterstack 245e82d: JasperFx 2.96.0, Fisher 1.24.1, WolverineFx 6.55.1, net10.0",
+                WrittenBy = "critterstack 1ecea25 (before #72): JasperFx 3.20.1, Fisher 2.0.0-rc.4, WolverineFx 7.0.0-rc.5, net10.0",
                 Events = eventsIn(target)
             };
             await File.WriteAllTextAsync(Path.Combine(output, "manifest.json"),
@@ -244,6 +244,8 @@ public class EarlierStoreTests
         await recorder.CaptureBaselineAsync(Plan, "ship", "2.96.0", ct);
 
         // An observed stream compacted, as db-compact and the retention service leave one: a Compacted<T> event in it.
+        // Fisher 2 refuses to compact what the stoat-live subscription has not processed yet.
+        await host.WaitForProjectionsAsync();
         var compactor = new ObservationCompactor(host.Store);
         (await compactor.CompactAsync(keep: 1, ct: ct)).ShouldNotBeEmpty();
 

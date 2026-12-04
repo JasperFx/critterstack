@@ -1,0 +1,325 @@
+{
+  "WrittenBy": "critterstack 1ecea25 (before #72): JasperFx 3.20.1, Fisher 2.0.0-rc.4, WolverineFx 7.0.0-rc.5, net10.0",
+  "Events": [
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 1,
+      "Type": "plan_created"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 2,
+      "Type": "plan_resources_declared"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 3,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 4,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 5,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 6,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 7,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 8,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 9,
+      "Type": "node_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 10,
+      "Type": "node_approved_for_agents"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 11,
+      "Type": "node_merge_policy_changed"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 12,
+      "Type": "plan_note_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 13,
+      "Type": "plan_note_added"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 14,
+      "Type": "node_pr_linked"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 15,
+      "Type": "plan_lead_taken"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 16,
+      "Type": "node_marked_done"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 1,
+      "Type": "node_claimed"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 2,
+      "Type": "claim_steps_declared"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 3,
+      "Type": "claim_step_reported"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 4,
+      "Type": "question_asked"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 5,
+      "Type": "question_answered"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 6,
+      "Type": "claim_renewed"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 7,
+      "Type": "claim_scope_reported"
+    },
+    {
+      "Stream": "earlier-train/fix",
+      "Version": 8,
+      "Type": "claim_released"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 17,
+      "Type": "node_partial_accepted"
+    },
+    {
+      "Stream": "earlier-train/gate",
+      "Version": 1,
+      "Type": "node_claimed"
+    },
+    {
+      "Stream": "earlier-train/gate",
+      "Version": 2,
+      "Type": "claim_steps_declared"
+    },
+    {
+      "Stream": "gate/earlier-train/gate",
+      "Version": 1,
+      "Type": "gate_run_started"
+    },
+    {
+      "Stream": "gate/earlier-train/gate",
+      "Version": 2,
+      "Type": "gate_run_finished"
+    },
+    {
+      "Stream": "gate/earlier-train/gate",
+      "Version": 3,
+      "Type": "gate_run_started"
+    },
+    {
+      "Stream": "gate/earlier-train/gate",
+      "Version": 4,
+      "Type": "gate_run_finished"
+    },
+    {
+      "Stream": "earlier-train/gate",
+      "Version": 3,
+      "Type": "claim_released"
+    },
+    {
+      "Stream": "earlier-train/review",
+      "Version": 1,
+      "Type": "node_claimed"
+    },
+    {
+      "Stream": "review/earlier-train/review",
+      "Version": 1,
+      "Type": "review_submitted"
+    },
+    {
+      "Stream": "review/earlier-train/review",
+      "Version": 2,
+      "Type": "review_finding_rejected"
+    },
+    {
+      "Stream": "repo/JasperFx/jasperfx",
+      "Version": 1,
+      "Type": "repository_registered"
+    },
+    {
+      "Stream": "repo/JasperFx/jasperfx",
+      "Version": 2,
+      "Type": "repository_gate_declared"
+    },
+    {
+      "Stream": "repo/JasperFx/jasperfx",
+      "Version": 3,
+      "Type": "repository_note_added"
+    },
+    {
+      "Stream": "memory/note-jasperfx--jasperfx-1",
+      "Version": 1,
+      "Type": "memory_recorded"
+    },
+    {
+      "Stream": "memory/sqlite-busy",
+      "Version": 1,
+      "Type": "memory_recorded"
+    },
+    {
+      "Stream": "memory/train-order",
+      "Version": 1,
+      "Type": "memory_recorded"
+    },
+    {
+      "Stream": "memory/sqlite-busy",
+      "Version": 2,
+      "Type": "memory_revised"
+    },
+    {
+      "Stream": "memory/sqlite-busy",
+      "Version": 3,
+      "Type": "memory_linked"
+    },
+    {
+      "Stream": "memory/old",
+      "Version": 1,
+      "Type": "memory_recorded"
+    },
+    {
+      "Stream": "memory/old",
+      "Version": 2,
+      "Type": "memory_archived"
+    },
+    {
+      "Stream": "github/JasperFx/jasperfx#1100",
+      "Version": 2,
+      "Type": "compacted\u00601"
+    },
+    {
+      "Stream": "github/JasperFx/jasperfx#1100",
+      "Version": 3,
+      "Type": "git_hub_issue_observed"
+    },
+    {
+      "Stream": "nuget/nuget.org/jasperfx.events",
+      "Version": 1,
+      "Type": "package_feed_observed"
+    },
+    {
+      "Stream": "pin/JasperFx/bobcat|jasperfx.events",
+      "Version": 1,
+      "Type": "package_pin_observed"
+    },
+    {
+      "Stream": "bobcat/runs",
+      "Version": 1,
+      "Type": "bobcat_runs_changed"
+    },
+    {
+      "Stream": "bobcat/specs",
+      "Version": 1,
+      "Type": "spec_evidence_changed"
+    },
+    {
+      "Stream": "baseline/earlier-train/ship",
+      "Version": 1,
+      "Type": "publish_baseline_captured"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 18,
+      "Type": "node_expedited"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 19,
+      "Type": "node_marked_for_cloud"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 20,
+      "Type": "node_cloud_mark_withdrawn"
+    },
+    {
+      "Stream": "plan/earlier-train",
+      "Version": 21,
+      "Type": "plan_realize_issues_set"
+    },
+    {
+      "Stream": "declaration/old-session",
+      "Version": 1,
+      "Type": "agent_declared"
+    },
+    {
+      "Stream": "declaration/old-session",
+      "Version": 2,
+      "Type": "agent_activity_reported"
+    },
+    {
+      "Stream": "declaration/old-session",
+      "Version": 3,
+      "Type": "agent_departed"
+    },
+    {
+      "Stream": "journal/old-session",
+      "Version": 1,
+      "Type": "session_began"
+    },
+    {
+      "Stream": "journal/old-session",
+      "Version": 2,
+      "Type": "session_committed"
+    },
+    {
+      "Stream": "journal/old-session",
+      "Version": 3,
+      "Type": "session_opened_pull_request"
+    },
+    {
+      "Stream": "journal/old-session",
+      "Version": 4,
+      "Type": "session_ended"
+    },
+    {
+      "Stream": "session/old-session",
+      "Version": 1,
+      "Type": "agent_session_observed"
+    }
+  ]
+}
