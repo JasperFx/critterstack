@@ -512,7 +512,10 @@ slices, gates and publishes no one repository claims; a spinner while an agent i
 nodes with their health, and what the plan needs from you: each group of the plan's needs as a count (`✋ merge 4 · your step 1`)
 and how many cards are broken (`⨯ broken 2`), each opening the plan in the lens that shows them, with the plan's stalled
 headline in amber when work is ready and nothing is running. The table has the same as its Needs column. Every one of those
-indicators says what it means when you hover or tab to it.
+indicators says what it means when you hover or tab to it. A repository pill opens the plan at that repository's band
+(`?repository=owner/name`; `(plan)` for the plan-level band). **Archive**, on each card and table row, asks first in a dialog that
+names the plan, says what archiving does and lists the active plans that depend on it and the agents still holding its nodes; an
+archived plan is restored or purged from the page's archived list.
 
 ## Reading the plan page
 

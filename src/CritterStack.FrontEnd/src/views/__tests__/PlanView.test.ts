@@ -1306,6 +1306,18 @@ describe('PlanView', () => {
       expect(page.findAll('.bm-band')[1]!.find('[data-test="band-fold"]').exists()).toBe(true)
     })
 
+    it('opens at the band a repository pill asked for, expanded and ringed, leaving the others as they are (critterstack#76)', async () => {
+      status = lensed()
+      const page = await render({ lens: 'you', repository: 'jasperfx/polecat' })
+      await flushPromises()
+
+      const polecat = page.get('.bm-band[data-repository="JasperFx/polecat"]')
+      expect(polecat.attributes('data-folded')).toBeUndefined()
+      expect(polecat.classes()).toContain('is-ringed')
+      expect(page.find('[data-node-id="polecat-take"]').exists()).toBe(true)
+      expect(page.get('.bm-band[data-repository="JasperFx/marten"]').classes()).not.toContain('is-ringed')
+    })
+
     it('never folds a band under All', async () => {
       status = lensed()
       const allPage = await render()

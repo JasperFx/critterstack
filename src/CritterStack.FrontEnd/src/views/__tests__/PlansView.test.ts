@@ -175,13 +175,20 @@ describe('PlansView', () => {
       const pills = page.findAll('.bm-plan-card')[0].findAll('.bm-plan-pill')
       expect(pills.map((p) => p.text())).toEqual(['1/2 marten', '0/1 plan'])
       expect(pills[0].find('.bm-plan-live').exists()).toBe(true)
-      expect(tipOf(pills[0])).toBe('JasperFx/marten: 1 of 2 done; the spinner: an agent is working one of them now')
+      expect(tipOf(pills[0])).toBe("JasperFx/marten: 1 of 2 done; the spinner: an agent is working one of them now. Opens the plan at JasperFx/marten's band")
       expect(pills[1].find('.bm-plan-live').exists()).toBe(false)
       expect(pills[1].classes()).toContain('is-plan-level')
       expect(tipOf(pills[1])).toContain('plan-level')
 
       const done = page.findAll('.bm-plan-card')[1].find('.bm-plan-pill')
       expect(done.classes()).toContain('is-done')
+    })
+
+    it('opens the plan at a pill’s repository band, the plan-level pill at the plan-level band (critterstack#76)', async () => {
+      const page = await render()
+      const pills = page.findAll('.bm-plan-card')[0]!.findAll('.bm-plan-pill')
+      expect(decodeURIComponent(pills[0]!.attributes('href')!)).toBe('/plans/train?repository=JasperFx/marten')
+      expect(decodeURIComponent(pills[1]!.attributes('href')!)).toBe('/plans/train?repository=(plan)')
     })
 
     it('groups a plan’s claims into agents, worst health first, linking those with a session', async () => {
@@ -235,29 +242,30 @@ describe('PlansView', () => {
       expect(page.findAll('.bm-plan-card')[1]!.find('[data-testid="plan-needs"]').exists()).toBe(false)
     })
 
-    it('archives a plan once the popconfirm is confirmed, and drops it from the page', async () => {
+    it('archives one plan behind a modal that names it and says what archiving does (critterstack#76)', async () => {
       const page = await render()
-      const train = page.findAll('.bm-plan-card')[0]
+      const train = page.findAll('.bm-plan-card')[0]!
 
-      await train.find('.bm-plan-archive').trigger('click')
-      // The popper opens on a timer, so wait for it rather than for the microtasks alone.
-      const confirmButton = await vi.waitFor(() => {
-        const found = page.findAll('.el-popconfirm button').find((b) => b.text() === 'Archive')
-        if (!found) throw new Error('the popconfirm has not opened')
-        return found
-      })
-      expect(page.find('.el-popconfirm').text()).toContain('Archive this plan? Its history stays; it leaves every board.')
-      await confirmButton.trigger('click')
+      await train.get('[data-testid="plan-archive"]').trigger('click')
+      await flushPromises()
+      expect(page.get('[data-testid="archive-title"]').text()).toBe('Release train')
+      expect(page.get('[data-testid="archive-slug"]').text()).toBe('train')
+      expect(page.get('[data-testid="archive-what"]').text()).toContain('restore it from "Archived plans"')
+      expect(deletes()).toEqual([])
+
+      await page.get('[data-testid="archive-confirm"]').trigger('click')
       await flushPromises()
 
       expect(deletes()).toEqual(['/api/plans/train?by=critterstack-ui'])
       expect(page.findAll('.bm-plan-card .bm-plan-title').map((t) => t.text())).toEqual(['Docs refresh', 'Broken plan'])
     })
 
-    it('archives nothing when the popconfirm is kept', async () => {
+    it('archives nothing when the modal is kept', async () => {
       const page = await render()
 
-      page.findAllComponents(ElPopconfirm)[0].vm.$emit('cancel')
+      await page.findAll('[data-testid="plan-archive"]')[0]!.trigger('click')
+      await flushPromises()
+      await page.get('[data-testid="archive-keep"]').trigger('click')
       await flushPromises()
 
       expect(deletes()).toEqual([])
@@ -317,6 +325,19 @@ describe('PlansView', () => {
       await flushPromises()
 
       expect(rowTitles(page)).toEqual(['Docs refresh'])
+    })
+
+    it('archives one plan from its row, behind the same modal (critterstack#76)', async () => {
+      const page = await render({ view: 'table' })
+      await flushPromises()
+      const buttons = page.findAll('[data-testid="plan-archive"]')
+      expect(buttons.length).toBeGreaterThan(0)
+      await buttons[0]!.trigger('click')
+      await flushPromises()
+      expect(page.find('[data-testid="archive-title"]').exists()).toBe(true)
+      await page.get('[data-testid="archive-confirm"]').trigger('click')
+      await flushPromises()
+      expect(deletes()).toHaveLength(1)
     })
 
     it('archives every active plan only after the count is typed back', async () => {

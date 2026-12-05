@@ -1642,7 +1642,9 @@ line at a run's start saying where it stands now; `BobcatRun` keeps no finish ti
 finishing, messages, finish) and the session journals' commits and PRs. Each line names its agent (the session's name, else its short
 id), repository, plan and node, and its provenance. `GET /api/timeline`; `views/TimelineView.vue` (`lib/timeline.ts`) filters on the
 client from `?agent=&repository=&plan=&kind=`, refetches on the plan and run pushes, and polls 15s. The tab is in App.vue and
-`ConsoleShell.Bar` (the parity test keeps them equal).
+`ConsoleShell.Bar` (the parity test keeps them equal). Each line carries `Plans` (critterstack#76): its own plan, a run's tagged active
+plan, else the plans its session holds a claim in or leads (the supervisor stream's #25 rule); the page's plan filter (every valid plan
+in the plans store) and its colour stripe read it (`lib/timeline.ts` `plansOf`, the line's own `plan` on an older server).
 
 ### The Event Model's halves
 

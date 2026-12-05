@@ -18,6 +18,34 @@ export interface TimelineLine {
   run: string | null
   /** A run line's suite; absent from an older server. */
   suite?: string | null
+  /** The plans the line is tied to (critterstack#76): its own; a run's tagged plan; else the plans its session holds a claim in
+   * or leads. Absent from an older server, where the line's own `plan` stands in. */
+  plans?: string[] | null
+}
+
+/** The plans a line is tied to: what the plan filter and the colour stripe read. */
+export function plansOf(line: Pick<TimelineLine, 'plan' | 'plans'>): string[] {
+  return line.plans ?? (line.plan ? [line.plan] : [])
+}
+
+/** A plan the filter offers and the legend shows: every valid plan in the plans store, by title, with its colour. */
+export interface TimelinePlan {
+  slug: string
+  title: string
+  color: string
+}
+
+export function timelinePlans(summaries: { slug: string; title: string; color: string; valid: boolean }[]): TimelinePlan[] {
+  return summaries.filter((x) => x.valid).map(({ slug, title, color }) => ({ slug, title, color }))
+    .sort((a, b) => a.title.localeCompare(b.title))
+}
+
+/** The stripe's tip: the plan by title, and the node when the line has one. */
+export function stripeTip(line: Pick<TimelineLine, 'plan' | 'node' | 'plans'>, plans: TimelinePlan[]): string {
+  const titleOf = (slug: string) => plans.find((x) => x.slug === slug)?.title ?? slug
+  if (line.plan && line.node) return `${titleOf(line.plan)}: node ${line.node}`
+  const tied = plansOf(line)
+  return tied.length === 1 ? `${titleOf(tied[0]!)}: its agent works this plan` : `Plans its agent works: ${tied.map(titleOf).join(', ')}`
 }
 
 /** A line as the page shows it: one line, or a session's runs that followed one another, folded (critterstack#67). */
@@ -105,16 +133,16 @@ export function filterTimeline(lines: TimelineLine[], filter: TimelineFilter): T
   return lines.filter((line) =>
     (!filter.agent || line.agent === filter.agent)
     && (!filter.repository || (line.repository ?? '').toLowerCase() === filter.repository.toLowerCase())
-    && (!filter.plan || line.plan === filter.plan)
+    && (!filter.plan || plansOf(line).includes(filter.plan))
     && (!filter.kind || line.kind === filter.kind))
 }
 
-/** What each filter can choose: the agents, repositories and plans the lines name, sorted. */
-export function timelineChoices(lines: TimelineLine[]): { agents: string[]; repositories: string[]; plans: string[] } {
+/** What the agent and repository filters can choose: what the lines name, sorted. The plan filter reads the plans store
+ * (`timelinePlans`, critterstack#76), so a plan with nothing on the page yet is still offered. */
+export function timelineChoices(lines: TimelineLine[]): { agents: string[]; repositories: string[] } {
   const distinct = (values: (string | null)[]) => [...new Set(values.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b))
   return {
     agents: distinct(lines.map((x) => x.agent)),
     repositories: distinct(lines.map((x) => x.repository)),
-    plans: distinct(lines.map((x) => x.plan)),
   }
 }

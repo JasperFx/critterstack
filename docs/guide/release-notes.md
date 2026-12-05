@@ -77,6 +77,14 @@ Repositories page leads each item with its title, puts a dot only between two th
 outcome but a failure. The plan's Table heads its first group by what is in it, and the lens counter says how many cards before one
 is chosen. critterstack's own Event Model half leaves out Bobcat.Ui's slices, which are Bobcat's.
 
+**Archive from the Plans page, a pill opens its band, and the Timeline in plan colours** (critterstack#76). Each plan on the Plans
+page, card or table row, has **Archive**, which asks first in a dialog naming the plan, what archiving does, and the active plans
+that depend on it or the agents holding its nodes. A repository pill opens the plan at that repository's band
+(`/plans/{slug}?repository=owner/name`), briefly ringed. The Timeline marks each line with its plan's colour, a stripe whose tip
+names the plan and the node and which opens the node, with a legend of the plans' colours above the list; the plan/node column is
+gone. Its plan filter lists every active plan, and keeps the lines tied to it: those on its nodes, runs tagged for them, its
+progress, and a session's lines while it holds a claim in the plan or leads it. `GET /api/timeline` lines carry `plans`.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

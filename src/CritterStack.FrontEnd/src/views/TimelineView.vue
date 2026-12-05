@@ -7,7 +7,7 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import ProgressStrip from '@/components/ProgressStrip.vue'
 import { formatRelative, useNow } from '@/composables/time'
 import { consoleHref } from '@/lib/runConsole'
-import { agentWords, filterTimeline, foldTimeline, loadTimeline, timelineChoices, TIMELINE_KINDS, type TimelineFilter, type TimelineLine } from '@/lib/timeline'
+import { agentWords, filterTimeline, foldTimeline, loadTimeline, plansOf, stripeTip, timelineChoices, timelinePlans, TIMELINE_KINDS, type TimelineFilter, type TimelineLine } from '@/lib/timeline'
 import { loadProgress, type Progress } from '@/lib/progress'
 import { usePlansStore } from '@/stores/plans-store'
 import { verdictTip } from '@/lib/indicatorTips'
@@ -53,6 +53,26 @@ function toggleFold(line: TimelineLine): void {
 /** The outcome as a word, coloured; the provenance mark beside it stays neutral (critterstack#67: a green ◉ read as a pass). */
 const OUTCOME: Record<string, string> = { passed: 'passed', failed: 'failed', running: 'running', empty: 'no tests ran' }
 const choices = computed(() => timelineChoices(lines.value))
+/** Every active plan, by title with its colour (critterstack#76): the plan filter's options and the legend. */
+const planChoices = computed(() => timelinePlans(plans.summaries))
+const colorOf = computed(() => new Map(planChoices.value.map((x) => [x.slug, x.color])))
+/** The plans of a line that the page knows a colour for: none, and the line has no stripe. */
+function stripePlans(line: TimelineLine): string[] {
+  return plansOf(line).filter((x) => colorOf.value.has(x))
+}
+/** One plan is its colour; a session's line tied to several splits the stripe between them. */
+function stripeBackground(line: TimelineLine): string {
+  const colors = stripePlans(line).map((x) => colorOf.value.get(x)!)
+  if (colors.length === 1) return colors[0]!
+  const step = 100 / colors.length
+  return `linear-gradient(to bottom, ${colors.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(', ')})`
+}
+/** The stripe opens the node, as the plan/node link did; a line tied to a plan and no node opens the plan. */
+function stripeTarget(line: TimelineLine) {
+  return line.plan && line.node
+    ? { name: 'plan-node', params: { slug: line.plan, nodeId: line.node } }
+    : { name: 'plan', params: { slug: stripePlans(line)[0]! } }
+}
 
 function setFilter(name: keyof TimelineFilter, value: string | null): void {
   void router.replace({ query: { ...route.query, [name]: value ?? undefined } })
@@ -91,6 +111,7 @@ watch(() => plans.runActivity, soon)
 let timer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   void refresh()
+  void plans.fetchPlans()
   timer = setInterval(() => void refresh(), 15_000)
 })
 onUnmounted(() => {
@@ -110,12 +131,20 @@ onUnmounted(() => {
         <el-option v-for="repository in choices.repositories" :key="repository" :value="repository" :label="repository" />
       </el-select>
       <el-select :model-value="filter.plan" placeholder="every plan" clearable size="small" data-testid="filter-plan" @update:model-value="(v: string) => setFilter('plan', v || null)">
-        <el-option v-for="plan in choices.plans" :key="plan" :value="plan" :label="plan" />
+        <el-option v-for="plan in planChoices" :key="plan.slug" :value="plan.slug" :label="plan.title">
+          <span class="bm-timeline-swatch" :style="{ background: plan.color }" />{{ plan.title }}
+        </el-option>
       </el-select>
       <el-select :model-value="filter.kind" placeholder="every kind" clearable size="small" data-testid="filter-kind" @update:model-value="(v: string) => setFilter('kind', v || null)">
         <el-option v-for="kind in TIMELINE_KINDS" :key="kind.value" :value="kind.value" :label="kind.label" />
       </el-select>
     </div>
+
+    <ul v-if="planChoices.length" class="bm-timeline-legend" data-testid="timeline-legend">
+      <li v-for="plan in planChoices" :key="plan.slug" :data-plan="plan.slug">
+        <span class="bm-timeline-swatch" :style="{ background: plan.color }" />{{ plan.title }}
+      </li>
+    </ul>
 
     <PageLoading v-if="!loaded" />
     <el-empty v-else-if="shown.length === 0" :description="lines.length === 0 ? 'Nothing yet: no agent has claimed, reported, run or committed anything here' : 'Nothing matches these filters'" />
@@ -123,6 +152,11 @@ onUnmounted(() => {
     <ol class="bm-timeline-lines">
       <template v-for="(row, index) in rows" :key="row.folded ? `fold|${foldKey(row.first)}` : `${row.line.at}|${row.line.kind}|${index}`">
       <li v-if="row.folded" class="bm-timeline-line" data-kind="run" :data-tone="row.tone" data-testid="timeline-fold">
+        <span class="bm-timeline-stripe-cell">
+          <IndicatorTip v-if="stripePlans(row.first).length" :tip="stripeTip(row.first, planChoices)" placement="right">
+            <router-link :to="stripeTarget(row.first)" class="bm-timeline-stripe" data-testid="timeline-stripe" :style="{ background: stripeBackground(row.first) }" />
+          </IndicatorTip>
+        </span>
         <span class="bm-timeline-when">{{ when(row.first.at) }}</span>
         <IndicatorTip tip="Observed: critterstack saw it">
           <span class="bm-timeline-provenance" data-provenance="observed">◉</span>
@@ -155,6 +189,11 @@ onUnmounted(() => {
       </li>
       <template v-else>
       <li v-for="line in [row.line]" :key="`${line.at}|${line.kind}`" class="bm-timeline-line" :data-kind="line.kind" :data-tone="line.tone ?? undefined" data-testid="timeline-line">
+        <span class="bm-timeline-stripe-cell">
+          <IndicatorTip v-if="stripePlans(line).length" :tip="stripeTip(line, planChoices)" placement="right">
+            <router-link :to="stripeTarget(line)" class="bm-timeline-stripe" data-testid="timeline-stripe" :style="{ background: stripeBackground(line) }" />
+          </IndicatorTip>
+        </span>
         <span class="bm-timeline-when">{{ when(line.at) }}</span>
         <IndicatorTip :tip="line.provenance === 'observed' ? 'Observed: critterstack saw it' : 'Asserted: an agent or a person said so'">
           <span class="bm-timeline-provenance" :data-provenance="line.provenance">{{ line.provenance === 'observed' ? '◉' : '✎' }}</span>
@@ -173,7 +212,6 @@ onUnmounted(() => {
           </IndicatorTip>
           <span v-else-if="line.agent" class="bm-timeline-agent">{{ line.agent }}</span>
           <span v-if="line.repository" class="bm-timeline-repo"><RepoIcon :repository="line.repository" :size="12" />{{ line.repository }}</span>
-          <router-link v-if="line.plan && line.node" :to="{ name: 'plan-node', params: { slug: line.plan, nodeId: line.node } }" class="bm-timeline-node">{{ line.plan }}/{{ line.node }}</router-link>
         </span>
         <div v-if="line.progress && opened === `${line.progress}|${line.at}` && progress[line.progress]" class="bm-timeline-tree" data-testid="progress-tree">
           <ProgressStrip :progress="[progress[line.progress]!]" />
@@ -215,7 +253,7 @@ onUnmounted(() => {
 
 .bm-timeline-line {
   display: grid;
-  grid-template-columns: 90px 18px 70px minmax(0, 1fr) auto;
+  grid-template-columns: 4px 90px 18px 70px minmax(0, 1fr) auto;
   gap: 4px 10px;
   align-items: baseline;
   padding: 6px 8px;
@@ -268,6 +306,45 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
+.bm-timeline-stripe-cell {
+  /* The plan's colour down the line's left edge (critterstack#76); a line tied to no plan leaves it empty. */
+  align-self: stretch;
+  display: flex;
+  margin: -6px 0;
+}
+
+.bm-timeline-stripe-cell :deep(.bm-tip) {
+  align-items: stretch;
+  height: 100%;
+}
+
+.bm-timeline-stripe {
+  display: block;
+  width: 4px;
+  min-height: 100%;
+  border-radius: 2px;
+}
+
+.bm-timeline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--cs-neutral-500);
+}
+
+.bm-timeline-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
 .bm-timeline-repo {
   display: inline-flex;
   align-items: center;
@@ -275,7 +352,7 @@ onUnmounted(() => {
 }
 
 .bm-timeline-tree {
-  grid-column: 4 / -1;
+  grid-column: 5 / -1;
   font-size: 12px;
 }
 

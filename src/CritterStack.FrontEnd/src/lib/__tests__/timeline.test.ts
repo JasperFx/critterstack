@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentWords, filterTimeline, foldTimeline, loadTimeline, timelineChoices, type TimelineLine } from '@/lib/timeline'
+import { agentWords, filterTimeline, foldTimeline, loadTimeline, stripeTip, timelineChoices, timelinePlans, type TimelineLine } from '@/lib/timeline'
 
 /** The Timeline page's filters and reads (critterstack#52). */
 function line(overrides: Partial<TimelineLine> = {}): TimelineLine {
@@ -21,7 +21,25 @@ describe('timeline', () => {
 
   it('offers only what the lines name', () => {
     const choices = timelineChoices([line(), line({ agent: null, repository: null, plan: null })])
-    expect(choices).toEqual({ agents: ['net11-lead'], repositories: ['JasperFx/wolverine'], plans: ['net11'] })
+    expect(choices).toEqual({ agents: ['net11-lead'], repositories: ['JasperFx/wolverine'] })
+  })
+
+  it('filters a plan by the plans a line is tied to, its own plan standing in on an older server (critterstack#76)', () => {
+    const lines = [line(), line({ plan: null, node: null, plans: ['net11', 'docs'] }), line({ plan: null, node: null, plans: null }), line({ plan: 'docs', plans: ['docs'] })]
+    expect(filterTimeline(lines, { agent: null, repository: null, plan: 'net11', kind: null })).toEqual([lines[0], lines[1]])
+    expect(filterTimeline(lines, { agent: null, repository: null, plan: 'docs', kind: null })).toEqual([lines[1], lines[3]])
+  })
+
+  it('offers every valid plan by title with its colour, and names the plan and the node on the stripe (critterstack#76)', () => {
+    const plans = timelinePlans([
+      { slug: 'net11', title: 'Train', color: '#da6109', valid: true },
+      { slug: 'bad', title: 'Bad', color: '#000000', valid: false },
+      { slug: 'docs', title: 'Docs', color: '#3b82f6', valid: true },
+    ])
+    expect(plans).toEqual([{ slug: 'docs', title: 'Docs', color: '#3b82f6' }, { slug: 'net11', title: 'Train', color: '#da6109' }])
+    expect(stripeTip(line(), plans)).toBe('Train: node tfm')
+    expect(stripeTip(line({ plan: null, node: null, plans: ['docs'] }), plans)).toBe('Docs: its agent works this plan')
+    expect(stripeTip(line({ plan: null, node: null, plans: ['docs', 'net11'] }), plans)).toBe('Plans its agent works: Docs, Train')
   })
 
   it('reads nothing but a list', async () => {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { bandLink, bandLinkTip } from '@/lib/planBandLink'
+import ArchivePlanDialog from '@/components/ArchivePlanDialog.vue'
 import PageLoading from '@/components/PageLoading.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, ref } from 'vue'
@@ -11,7 +13,6 @@ import PlanNeedCounts from '@/components/PlanNeedCounts.vue'
 import PlansTable from '@/components/PlansTable.vue'
 import ArchivedPlans from '@/components/ArchivedPlans.vue'
 import { byRecentActivity } from '@/lib/planActivity'
-import { ANONYMOUS } from '@/lib/actor'
 import { formatAbsolute, formatRelative, useNow } from '@/composables/time'
 
 const plans = usePlansStore()
@@ -57,13 +58,10 @@ function activeAgo(slug: string): string | null {
  * The first write affordance in the viewer, guarded by a confirm: archiving removes the plan
  * from the active set (its stream stays), and every board stops showing it immediately.
  */
-async function archive(slug: string): Promise<void> {
-  try {
-    const response = await fetch(`/api/plans/${encodeURIComponent(slug)}?by=${ANONYMOUS}`, { method: 'DELETE' })
-    if (response.ok) plans.dropPlan(slug)
-  } catch {
-    // The refetch below reconciles either way.
-  }
+/** The plan the archive confirmation is open on (critterstack#76); null when it is closed. */
+const archiving = ref<{ slug: string; title: string } | null>(null)
+
+async function archived(): Promise<void> {
   archives.value++
   await plans.fetchPlans()
 }
@@ -113,32 +111,24 @@ const archives = ref(0)
 
       <div class="bm-plan-meta">
         {{ plan.slug }}<span v-if="plan.valid"> · {{ plan.nodes }} nodes</span>
-        <el-popconfirm
-          title="Archive this plan? Its history stays; it leaves every board."
-          confirm-button-text="Archive"
-          cancel-button-text="Keep"
-          width="260"
-          @confirm="archive(plan.slug)"
-        >
-          <template #reference>
-            <button class="bm-plan-archive" type="button">archive</button>
-          </template>
-        </el-popconfirm>
+        <button type="button" class="bm-press bm-plan-archive" data-testid="plan-archive" @click="archiving = { slug: plan.slug, title: plan.title }">Archive</button>
       </div>
 
       <!-- Which repositories the plan touches, done/total each. A pill spins while an agent is
            working one of its nodes — never merely because a claim exists: a stalled or orphaned
            claim shows as its health dot below instead. -->
       <div v-if="plans.statusOf(plan.slug)?.repositories?.length" class="bm-plan-pills">
-        <IndicatorTip v-for="pill in plans.statusOf(plan.slug)!.repositories" :key="pill.repository ?? '(plan)'" :tip="pillTitle(pill)">
-          <span
+        <!-- A pill opens the plan at its repository's band (critterstack#76). -->
+        <IndicatorTip v-for="pill in plans.statusOf(plan.slug)!.repositories" :key="pill.repository ?? '(plan)'" :tip="`${pillTitle(pill)}. ${bandLinkTip(pill.repository)}`">
+          <router-link
+            :to="bandLink(plan.slug, pill.repository)"
             class="bm-plan-pill"
             data-testid="plan-pill"
             :class="{ 'is-done': pill.done === pill.total, 'is-plan-level': pill.repository === null }"
           >
             <span v-if="pill.live" class="bm-plan-live" data-testid="plan-live" />
             {{ pill.done }}/{{ pill.total }} <RepoIcon :repository="pill.repository" :size="12" /><span class="bm-plan-pill-name">{{ pillName(pill) }}</span>
-          </span>
+          </router-link>
         </IndicatorTip>
       </div>
 
@@ -160,6 +150,7 @@ const archives = ref(0)
     </el-card>
 
     <ArchivedPlans :version="archives" />
+    <ArchivePlanDialog :plan="archiving" @close="archiving = null" @archived="archived" />
   </div>
 </template>
 
@@ -211,6 +202,12 @@ const archives = ref(0)
   color: var(--cs-neutral-200);
   background: var(--cs-surface-soft);
   border: 1px solid var(--cs-neutral-800);
+  /* A link now (critterstack#76): it opens the plan at its band. */
+  text-decoration: none;
+}
+
+.bm-plan-pill:hover {
+  border-color: var(--el-color-primary);
 }
 
 .bm-plan-pill.is-done {
@@ -257,19 +254,9 @@ const archives = ref(0)
 }
 
 .bm-plan-archive {
+  /* A visible control (critterstack#76): the global .bm-press, a little apart from the slug. */
   margin-left: 10px;
-  padding: 0;
-  border: none;
-  background: none;
   font-size: 12px;
-  color: var(--cs-neutral-600);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.bm-plan-archive:hover {
-  color: var(--bm-state-failed);
 }
 
 .bm-plan-errors {

@@ -106,6 +106,22 @@ public class AgentTimelineTests
     }
 
     [Fact]
+    public void a_line_carries_the_plans_it_is_tied_to_for_the_plan_filter()
+    {
+        // critterstack#76: the Timeline's plan filter had no options, and lines carried a plan only from the plan's own Activity.
+        var tagged = new BobcatRun(Guid.NewGuid(), "CoreTests", true, false, 0, Now, "net11/gate", 10, 10, 10, 0, 0, 0, Session: "s-2");
+        var untagged = new BobcatRun(Guid.NewGuid(), "Docs", true, false, 0, Now.AddMinutes(-1), null, 10, 10, 10, 0, 0, 0, Session: "s-1");
+        var stranger = new BobcatRun(Guid.NewGuid(), "Other", true, false, 0, Now.AddMinutes(-2), null, 10, 10, 10, 0, 0, 0, Session: "s-9");
+
+        var lines = AgentTimeline.Build([], [], [tagged, untagged, stranger], [], [], [session("s-1", "net11-lead", "JasperFx/wolverine")],
+            activePlans: new HashSet<string> { "net11" }, sessionPlans: new Dictionary<string, IReadOnlyList<string>> { ["s-1"] = ["net11"] });
+
+        lines.Single(x => x.Run == tagged.RunId).Plans.ShouldBe(["net11"]);
+        lines.Single(x => x.Run == untagged.RunId).Plans.ShouldBe(["net11"]);
+        lines.Single(x => x.Run == stranger.RunId).Plans.ShouldBeNull();
+    }
+
+    [Fact]
     public void a_question_is_a_line_when_asked_and_another_when_answered()
     {
         var claim = new NodeClaim

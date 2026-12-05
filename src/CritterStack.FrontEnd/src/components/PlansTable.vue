@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArchivePlanDialog from '@/components/ArchivePlanDialog.vue'
 import IndicatorTip from '@/components/IndicatorTip.vue'
 import PlanNeedCounts from '@/components/PlanNeedCounts.vue'
 import { computed, nextTick, ref } from 'vue'
@@ -131,6 +132,9 @@ async function archiveAll(): Promise<void> {
   }
   await apply(archive, targets)
 }
+
+/** The plan the archive confirmation is open on (critterstack#76); null when it is closed. */
+const archiving = ref<{ slug: string; title: string } | null>(null)
 </script>
 
 <template>
@@ -229,7 +233,13 @@ async function archiveAll(): Promise<void> {
         </template>
       </el-table-column>
 
+      <el-table-column label="" width="100" align="right">
+        <template #default="{ row }">
+          <button type="button" class="bm-press" data-testid="plan-archive" @click="archiving = { slug: row.slug, title: row.title }">Archive</button>
+        </template>
+      </el-table-column>
     </el-table>
+    <ArchivePlanDialog :plan="archiving" @close="archiving = null" @archived="() => void plans.fetchPlans()" />
   </div>
 </template>
 

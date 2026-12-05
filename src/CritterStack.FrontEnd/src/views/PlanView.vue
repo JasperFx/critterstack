@@ -22,6 +22,7 @@ import { opensZoom } from '@/lib/nodeDetail'
 import { renamePlan, titleChanged, titleProblem } from '@/lib/planRename'
 import PlanBandHeader from '@/components/PlanBandHeader.vue'
 import { bandLayout, bandOrder, bandName, boardCols, collapsedBands, edgeCurve } from '@/lib/planBands'
+import { bandOf } from '@/lib/planBandLink'
 import PlanNeedsBar from '@/components/PlanNeedsBar.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { mergePolicyIcon } from '@/lib/cardIcons'
@@ -1053,6 +1054,31 @@ const tableRef = ref<HTMLElement | null>(null)
 const tableGroups = computed(() => tableRows(boardOrder.value, nodeById.value, (id) => !folded.value.has(id) && (lens.value === 'all' || highlighted.value.has(id))))
 const tableOrder = computed(() => tableGroups.value.flatMap((g) => g.ids))
 
+/**
+ * `?repository={owner}/{name}` (or `(plan)`): a repository pill's link (critterstack#76). The page opens with that band expanded and
+ * scrolled into the board's view (vertically, never the page sideways), its header briefly ringed. Other bands stay as they are.
+ */
+const ringedBand = ref<string | null | undefined>(undefined)
+watch(status, async (current) => {
+  const wanted = bandOf(route.query.repository)
+  if (!current || wanted === undefined) return
+  const band = bands.value.find((x) => (x.repository ?? null) === null ? wanted === null : wanted !== null && x.repository!.toLowerCase() === wanted.toLowerCase())
+  if (!band) return
+  if (view.value !== 'graph') await showView('graph')
+  if (band.cards.length === 0) await showDoneHere()
+  if (collapsed.value.has(band.repository)) openBand(band.repository)
+  await nextTick()
+  const key = band.repository ?? ''
+  const element = dagScroll.value?.querySelector<HTMLElement>(`.bm-band[data-repository="${typeof CSS === 'undefined' ? key : CSS.escape(key)}"]`)
+  element?.scrollIntoView?.({ block: 'start', inline: 'nearest' })
+  if (typeof window !== 'undefined' && window.scrollX !== 0) window.scrollTo({ left: 0, top: window.scrollY })
+  ringedBand.value = band.repository
+  later(1600, () => {
+    if (ringedBand.value === band.repository) ringedBand.value = undefined
+  })
+  void router.replace({ query: { ...route.query, repository: undefined } })
+}, { immediate: true })
+
 /** `?focus={id}`: a link that focuses a card without opening it. Opening is the `/nodes/{id}` route's. */
 watch(status, async (current) => {
   const wanted = focusOf(route.query.focus)
@@ -1272,7 +1298,8 @@ watch([view, status, showDone], async () => {
             v-for="g in bandGeometry"
             :key="g.band.repository ?? ''"
             class="bm-band"
-            :class="{ 'is-folded': g.folded }"
+            :class="{ 'is-folded': g.folded, 'is-ringed': ringedBand !== undefined && ringedBand === g.band.repository }"
+            :data-repository="g.band.repository ?? ''"
             :data-folded="g.folded || undefined"
             :style="{ top: `${g.top}px`, height: `${g.height}px`, width: `${boardWidth}px` }"
           >
@@ -1633,6 +1660,12 @@ watch([view, status, showDone], async () => {
 </template>
 
 <style scoped>
+/* The band a repository pill opened (critterstack#76): its header ringed a moment. */
+.bm-band.is-ringed .bm-band-sticky {
+  box-shadow: inset 0 0 0 2px var(--el-color-primary);
+  border-radius: 4px;
+}
+
 /* What stands at the top of the window once the page scrolls, for whatever has to clear it. It keeps
    the bar's room whenever the plan has needs, shown or not, so nothing resizes as the bar comes and goes. */
 .bm-plan-page {

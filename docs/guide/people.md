@@ -172,11 +172,14 @@ you come first, then the rest by activity.
 
 The **Timeline** page is what every agent on this machine did, newest first, across every plan: its [progress](/guide/progress)
 (steps starting, finishing or failing, and its messages), its Bobcat runs, its claims, releases and reports, its gate runs, the
-commits and pull requests its session's hooks saw, and the questions it asked and the answers. Each line names the agent, the
-repository and, when it has one, the plan node, and marks whether it is an agent's word (✎) or observed (◉), as a plan's Activity
-does; the mark is grey, and a line's outcome word is coloured (red failed, blue running, amber no tests ran, green passed). A
+commits and pull requests its session's hooks saw, and the questions it asked and the answers. Each line names the agent and the
+repository, carries its plan's colour as a stripe down its left edge (its tip names the plan and the node, and a click opens the
+node; a legend of the plans' colours sits above the list, and a line tied to no plan has none), and marks whether it is an agent's
+word (✎) or observed (◉), as a plan's Activity does; the mark is grey, and a line's outcome word is coloured (red failed, blue running, amber no tests ran, green passed). A
 session's runs that follow one another are one line, `ran 14 suites: 13 passed, McpTests failed`, which opens to the suites, and a
-session critterstack never saw reads "unknown session". Filter by agent, repository, plan or kind; the filters ride the URL. A
+session critterstack never saw reads "unknown session". Filter by agent, repository, plan or kind; the filters ride the URL. The
+plan filter lists every active plan and keeps the lines tied to it: those on its nodes, runs tagged for them, its progress, and a
+session's lines while that session holds a claim in the plan or leads it. A
 progress line opens its steps, and a run line opens the run. The page follows the plan and run pushes, and asks again every 15 seconds for what nothing pushes. A plan's own Activity
 stays on its page.
 

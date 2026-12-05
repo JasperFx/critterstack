@@ -21,7 +21,10 @@ public record AgentTimelineLine(
     string? Repository = null, string? Plan = null, string? Node = null, string? Link = null, string? Tone = null,
     string? Progress = null, Guid? Run = null,
     // A run line's suite, so the page can fold a session's runs that follow one another into one line (critterstack#67).
-    string? Suite = null);
+    string? Suite = null,
+    // The plans the line is tied to (critterstack#76), what the page's plan filter and colour stripe read: its own plan; a run's tagged
+    // plan; else, for a session's line, the plans it holds a claim in or leads, as the supervisor stream's plan filter does (#25).
+    IReadOnlyList<string>? Plans = null);
 
 /// <summary>One plan's Activity lines with what the Timeline needs beside them: the plan, and each node's repository.</summary>
 public record PlanActivity(string Plan, IReadOnlyList<TimelineEntry> Entries, IReadOnlyDictionary<string, string?> Repositories);
@@ -46,7 +49,10 @@ public static class AgentTimeline
         int limit = DefaultLimit,
         // A pull request's title as the GitHub sweep last read it, by "owner/repo#n" (critterstack#74): what an "opened" line says when the
         // hook did not see the title typed.
-        Func<string, string?>? prTitleOf = null)
+        Func<string, string?>? prTitleOf = null,
+        // The active plans' slugs, to read a run's tag; and each session's plans (it holds a claim in them or leads them).
+        IReadOnlySet<string>? activePlans = null,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? sessionPlans = null)
     {
         var known = sessions.GroupBy(x => x.SessionId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         // A session the roster knows is its name, else its short id; one it never saw is no name at all (critterstack#67): the page says
@@ -152,7 +158,16 @@ public static class AgentTimeline
             }
         }
 
-        return lines.OrderByDescending(x => x.At).Take(limit).ToList();
+        var tags = runs.ToDictionary(x => x.RunId, x => x.Tag);
+        IReadOnlyList<string>? plansOf(AgentTimelineLine line)
+        {
+            if (line.Plan is { } own) return [own];
+            if (line.Run is { } run && tags.GetValueOrDefault(run) is { } tag && tag.Split('/')[0] is var slug && activePlans?.Contains(slug) == true)
+                return [slug];
+            return line.Session is { } session && sessionPlans?.GetValueOrDefault(session) is { Count: > 0 } held ? held : null;
+        }
+
+        return lines.OrderByDescending(x => x.At).Take(limit).Select(x => x with { Plans = plansOf(x) }).ToList();
     }
 
     private static string shortId(string session) => session.Length > 8 ? session[..8] : session;
