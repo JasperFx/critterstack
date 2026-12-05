@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import { verdictWords } from '@/lib/runVerdict'
 import { foldRuns } from '@/lib/runFold'
 import IndicatorTip from '@/components/IndicatorTip.vue'
@@ -21,12 +22,16 @@ const plans = usePlansStore()
 const now = useNow()
 
 const lanes = ref<RepositoryLanes | null>(null)
+/** The first answer has come (critterstack#74): until then the page says it is loading, never that there are no repositories. */
+const loaded = ref(false)
 
 async function refresh(): Promise<void> {
   try {
     lanes.value = (await loadLanes()) ?? lanes.value
   } catch {
     // A dead backend keeps the last lanes rather than blanking the page.
+  } finally {
+    loaded.value = true
   }
 }
 
@@ -94,8 +99,9 @@ function githubUrl(slug: string): string {
 <template>
   <div>
     <h2>Repositories</h2>
+    <PageLoading v-if="!loaded" />
     <el-empty
-      v-if="lanes && lanes.lanes.length === 0"
+      v-else-if="lanes && lanes.lanes.length === 0"
       description="No repositories yet: none registered, none named by a plan, no agent in one, no run from one"
     />
 
@@ -153,14 +159,16 @@ function githubUrl(slug: string): string {
                 <NodeKindIcon :kind="item.kind" />
               </a>
               <NodeKindIcon v-else :kind="item.kind" class="bm-lane-kind" />
-              <router-link :to="{ name: 'plan', params: { slug: item.plan } }" class="bm-lane-item-title" :title="`${item.plan} / ${item.node}`">
+              <!-- The title first (critterstack#74), the GitHub title once observed; the id beneath, for finding the node. -->
+              <router-link :to="{ name: 'plan', params: { slug: item.plan } }" class="bm-lane-item-title" data-testid="lane-item-title" :title="`${item.plan} / ${item.node}`">
                 {{ item.title }}
               </router-link>
             </span>
             <span class="bm-lane-muted">
-              <span class="bm-lane-plan">{{ item.plan }}</span> ·
-              <a v-if="item.openPr" :href="item.openPr.url" target="_blank" rel="noopener" data-testid="lane-item-pr">{{ statusWords(item) }}</a>
-              <IndicatorTip v-else :tip="statusTip(item.status)"><span data-testid="lane-item-status">{{ statusWords(item) }}</span></IndicatorTip>
+              <span class="bm-lane-plan">{{ item.plan }}</span>
+              <span v-if="item.title !== item.node" class="bm-lane-node" data-testid="lane-item-id"> · {{ item.node }}</span>
+              <template v-if="item.openPr"> · <a :href="item.openPr.url" target="_blank" rel="noopener" data-testid="lane-item-pr">{{ statusWords(item) }}</a></template>
+              <template v-else-if="statusWords(item)"> · <IndicatorTip :tip="statusTip(item.status)"><span data-testid="lane-item-status">{{ statusWords(item) }}</span></IndicatorTip></template>
             </span>
             <span v-if="column.key !== 'working' && item.why" class="bm-lane-why" data-testid="lane-item-why">{{ item.why }}</span>
             <span v-if="item.claimedBy" class="bm-lane-claim" :data-health="item.claimHealth ?? 'unlinked'">

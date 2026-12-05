@@ -175,8 +175,22 @@ public sealed record TranscriptTail(
             }
         }
 
-        var line = last?.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0);
+        var line = last?.Split('\n').Select(x => PlainText(x).Trim()).FirstOrDefault(x => x.Length > 0);
         return line is null ? null : line.Length <= SaidLength ? line : line[..(SaidLength - 1)] + "…";
+    }
+
+    /// <summary>
+    /// A line of the agent's markdown as plain text (critterstack#74): a link keeps its text, code loses its backticks, emphasis its
+    /// marks, a heading or a list item its leading marker. An identifier's underscores are left alone.
+    /// </summary>
+    public static string PlainText(string line)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(line, @"!?\[([^\]]*)\]\([^)]*\)", "$1");
+        text = text.Replace("`", "");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(\*\*|__)(.+?)\1", "$2");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", "$1");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"^\s{0,3}(#{1,6}\s+|[-*+]\s+|>\s?)", "");
+        return text;
     }
 
     private static bool carriesInterrupt(JsonElement? content)

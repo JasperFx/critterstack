@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import PrActionLink from '@/components/PrActionLink.vue'
 import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
@@ -126,7 +127,8 @@ function who(row: BoardRow): string | null {
       </div>
     </div>
 
-    <el-empty v-if="board.plans.length === 0" :description="noPlansYet">
+    <PageLoading v-if="!plans.listed" />
+    <el-empty v-else-if="board.plans.length === 0" :description="noPlansYet">
       <a :href="startAPlanGuide" target="_blank" rel="noopener">Start a plan</a>
     </el-empty>
 

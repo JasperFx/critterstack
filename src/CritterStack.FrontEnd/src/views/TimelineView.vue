@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import IndicatorTip from '@/components/IndicatorTip.vue'
@@ -116,7 +117,8 @@ onUnmounted(() => {
       </el-select>
     </div>
 
-    <el-empty v-if="loaded && shown.length === 0" :description="lines.length === 0 ? 'Nothing yet: no agent has claimed, reported, run or committed anything here' : 'Nothing matches these filters'" />
+    <PageLoading v-if="!loaded" />
+    <el-empty v-else-if="shown.length === 0" :description="lines.length === 0 ? 'Nothing yet: no agent has claimed, reported, run or committed anything here' : 'Nothing matches these filters'" />
 
     <ol class="bm-timeline-lines">
       <template v-for="(row, index) in rows" :key="row.folded ? `fold|${foldKey(row.first)}` : `${row.line.at}|${row.line.kind}|${index}`">
@@ -128,7 +130,14 @@ onUnmounted(() => {
         <span class="bm-timeline-kind">runs</span>
         <span class="bm-timeline-summary">
           <IndicatorTip :tip="verdictTip(row.tone)"><span class="bm-timeline-outcome" :data-tone="row.tone">{{ OUTCOME[row.tone] }}</span></IndicatorTip>
-          <button type="button" class="bm-link-button" data-testid="open-fold" @click="toggleFold(row.first)">{{ row.summary }}</button>
+          <!-- A disclosure line like the others (critterstack#74), never a big centred button. -->
+          <button
+            type="button"
+            class="bm-timeline-disclosure"
+            data-testid="open-fold"
+            :aria-expanded="openedFolds.has(foldKey(row.first))"
+            @click="toggleFold(row.first)"
+          >{{ openedFolds.has(foldKey(row.first)) ? '▾' : '▸' }} {{ row.summary }}</button>
         </span>
         <span class="bm-timeline-where">
           <IndicatorTip :tip="row.first.agent ? row.first.session! : `A session critterstack never saw: ${row.first.session}`">
@@ -212,6 +221,21 @@ onUnmounted(() => {
   padding: 6px 8px;
   border-bottom: 1px solid var(--bm-divider);
   font-size: 13px;
+}
+
+.bm-timeline-disclosure {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bm-timeline-disclosure:hover {
+  color: var(--bm-link);
 }
 
 .bm-timeline-outcome {

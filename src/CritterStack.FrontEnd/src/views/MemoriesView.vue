@@ -72,7 +72,8 @@ onUnmounted(() => {
 const hits = ref<MemoryHit[]>([])
 const facets = ref<MemoryFacets | null>(null)
 const detail = ref<MemoryDetail | null>(null)
-const loading = ref(false)
+// Loading from the start (critterstack#74): the list's empty state waits for an answer that really is empty.
+const loading = ref(true)
 
 async function refreshList(): Promise<void> {
   loading.value = true

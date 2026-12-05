@@ -327,6 +327,22 @@ describe('AgentsView', () => {
     expect(said.attributes('title')).toBe('<b>Batch 8</b> is pushed (8a33dcc..27c3e56).')
   })
 
+  it('says it is loading until the roster answers, never that no session was observed (critterstack#74)', async () => {
+    let answer: (value: Response) => void = () => {}
+    vi.stubGlobal('fetch', (url: string) => url === '/api/agents'
+      ? new Promise<Response>((resolve) => (answer = resolve))
+      : Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response))
+    const page = mount(AgentsView, { global: { stubs: { RouterLink: routerLinkStub, NodeDetailDialog: zoomStub } } })
+    await flushPromises()
+    expect(page.find('[data-testid="page-loading"]').exists()).toBe(true)
+    expect(page.text()).not.toContain('No agent sessions observed')
+
+    answer({ ok: true, json: () => Promise.resolve({ sessions: [], trees: [], unlinkedClaims: [] }) } as Response)
+    await flushPromises()
+    expect(page.find('[data-testid="page-loading"]').exists()).toBe(false)
+    expect(page.text()).toContain('No agent sessions observed')
+  })
+
   it('gives every status indicator a tip (critterstack#68)', async () => {
     const page = await render()
     const indicators = ['.bm-agent-state', '.bm-claim-health', '.bm-agent-quiet', '.bm-agent-gone-holding', '.bm-agent-provenance',

@@ -30,6 +30,17 @@ export function tableGroupOf(node: Grouped): TableGroup {
 }
 
 /** A card a person owes something: the ✋ class, a need, or a question waiting on a person rather than the plan's lead. */
+/**
+ * The first group's heading by what is in it (critterstack#74): "Needs you 2 · Stuck 1", or "Stuck 1" when nothing waits on a person,
+ * where it read "Needs you, then stuck" whatever it held. Null for any other group, which keeps its label and count.
+ */
+export function attentionHeading(ids: string[], nodeById: Map<string, NodeStatus>): string | null {
+  const you = ids.filter((id) => needsPerson(nodeById.get(id)!)).length
+  const stuck = ids.length - you
+  const parts = [you > 0 ? `Needs you ${you}` : null, stuck > 0 ? `Stuck ${stuck}` : null].filter((x) => x !== null)
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
 export function needsPerson(node: Pick<Grouped, 'stance' | 'needs' | 'question'> & { questionRoute?: string | null }): boolean {
   if (node.stance === 'you' || (node.needs?.length ?? 0) > 0) return true
   return !!node.question && node.questionRoute !== 'lead'

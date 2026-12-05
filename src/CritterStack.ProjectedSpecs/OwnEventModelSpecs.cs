@@ -22,6 +22,9 @@ public class OwnEventModelSpecs(SpecHost spec) : HostedSpec(spec)
         json.ShouldNotBeNull();
         var descriptor = JsonSerializer.Deserialize<EventModelDescriptor>(json, EventModelStore.Wire)!;
         descriptor.Name.ShouldBe("critterstack");
+        // Bobcat.Ui's own slices are Bobcat's (critterstack#74): no runner handler, no console endpoint.
+        descriptor.Slices.Where(x => x.HandlerType?.FullName?.StartsWith("Bobcat.Ui.", StringComparison.Ordinal) == true).Select(x => x.Name).ShouldBeEmpty();
+        descriptor.Slices.ShouldNotContain(x => x.Name == "RunnerRegistered");
         // What the spec half alone left blank: every slice the specs bind now has its command, its events or its views from this half.
         IEventModelDefinitionSource specSource = Bobcat.Generated.EventModel.BobcatEventModelSource.Instance;
         var specs = (await specSource.TryCreateAsync(Host.Services, CancellationToken.None))!;

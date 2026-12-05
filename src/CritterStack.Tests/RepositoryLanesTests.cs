@@ -227,6 +227,14 @@ public class RepositoryLanesTests
     }
 
     [Fact]
+    public void an_item_with_no_title_of_its_own_leads_with_the_title_github_observed()
+    {
+        // critterstack#74: the Repositories page showed `wv-6153` where the card showed the issue's title.
+        var view = prLanes(new GitHubObservation("JasperFx/wolverine#6153", "issue", "open", "Inbox partitioning regression", [], [], [], false, Now));
+        lane(view, "JasperFx/wolverine").Ready.Single(i => i.Node == "wv-6153").Title.ShouldBe("Inbox partitioning regression");
+    }
+
+    [Fact]
     public void a_lane_with_something_waiting_on_a_person_comes_before_a_busier_one()
     {
         // marten's one PR is ready for review, so it is Jeremy's merge: marten leads, ahead of a lane with a run in flight.

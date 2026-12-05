@@ -70,6 +70,13 @@ views, not only what its spec run pushed. A half that has not changed is not wri
 state, on every page and on the run console's bar, has a tooltip on hover and on keyboard focus saying what the state is and, where it
 isn't obvious, why.
 
+**The third UI review** (critterstack#74). Every page says it is loading until its first answer, so an empty state means an answer that
+really was empty, and the connection dot stays neutral until the hub has had its chance. An agent's last line reads as plain text.
+The Timeline's folded run line is a left-aligned disclosure without the session's name, and an "opened" PR line names the PR. The
+Repositories page leads each item with its title, puts a dot only between two things and folds a suite's repeated runs of any
+outcome but a failure. The plan's Table heads its first group by what is in it, and the lens counter says how many cards before one
+is chosen. critterstack's own Event Model half leaves out Bobcat.Ui's slices, which are Bobcat's.
+
 **Finished runs settle** (critterstack#60, bobcat#886). A finished run quiet for `Monitor:SettleSeconds` (30 by default) keeps
 only its counts and each spec's verdict in memory, and its detail is read back from its archive when a page, an export or an MCP
 tool asks for it, so a busy box no longer holds every finished run's steps. Nothing a page or a tool says changes.

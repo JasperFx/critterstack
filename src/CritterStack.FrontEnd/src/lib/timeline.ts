@@ -62,12 +62,12 @@ function fold(runs: TimelineLine[]): TimelineRow {
   const parts = [`${passed} passed`]
   if (failed.length) parts.push(`${failed.length > 2 ? `${failed.slice(0, 2).join(', ')} and ${failed.length - 2} more` : failed.join(' and ')} failed`)
   if (empty) parts.push(`${empty} ran no tests`)
-  const who = agentWords(first) ?? 'a session'
+  // No session name: the agent column beside it already says whose runs these are (critterstack#74).
   return {
     folded: true,
     first,
     runs,
-    summary: `${who} ran ${runs.length} suites: ${parts.join(', ')}`,
+    summary: `ran ${runs.length} suites: ${parts.join(', ')}`,
     tone: failed.length ? 'failed' : empty ? 'empty' : 'passed',
   }
 }

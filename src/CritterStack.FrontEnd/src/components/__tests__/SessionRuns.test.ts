@@ -12,7 +12,7 @@ describe('SessionRuns (critterstack#65)', () => {
   it('folds a suite that passed again and again into one line, led by its newest run, and keeps a red run apart', () => {
     setActivePinia(createPinia())
     const page = mount(SessionRuns, {
-      props: { runs: [run('r3', 'CritterStack.ProjectedSpecs', 'passed'), run('r2', 'CritterStack.Tests', 'failed'), run('r1', 'CritterStack.ProjectedSpecs', 'passed'), run('r0', 'CritterStack.ProjectedSpecs', 'passed', 'inferred')] },
+      props: { runs: [run('r3', 'CritterStack.ProjectedSpecs', 'passed'), run('r1', 'CritterStack.ProjectedSpecs', 'passed'), run('r0', 'CritterStack.ProjectedSpecs', 'passed', 'inferred'), run('r2', 'CritterStack.Tests', 'failed')] },
     })
     const lines = page.findAll('[data-testid="session-run"]')
     expect(lines).toHaveLength(2)

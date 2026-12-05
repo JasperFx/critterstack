@@ -28,7 +28,18 @@ public static class OwnEventModel
     {
         var discovered = await EventModelDiscovery.DiscoverAsync(services, ct);
         var model = EventModelDiscovery.Assemble(discovered).FirstOrDefault(x => x.Name == ModelName);
-        return model is null ? null : JsonSerializer.Serialize(model, EventModelStore.Wire);
+        if (model is null) return null;
+
+        // Bobcat.Ui's slices are Bobcat's (critterstack#74): its runner handlers and console endpoints are composed into this host, and
+        // its own model is Bobcat's to publish. Every slice whose handler or endpoint is a type of the composed console's assembly is
+        // left out of critterstack's half.
+        var console = typeof(global::Bobcat.Ui.ConsoleComposition).Assembly;
+        var consoleName = console.GetName().Name;
+        var consoleTypes = console.GetTypes().Select(x => x.FullName).Where(x => x is not null).ToHashSet(StringComparer.Ordinal);
+        bool isConsoles(JasperFx.Descriptors.TypeDescriptor? handler)
+            => handler is not null && (handler.AssemblyName == consoleName || (handler.FullName is { } full && consoleTypes.Contains(full)));
+        var own = model with { Slices = model.Slices.Where(x => !isConsoles(x.HandlerType)).ToList() };
+        return JsonSerializer.Serialize(own, EventModelStore.Wire);
     }
 
     /// <summary>

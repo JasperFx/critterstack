@@ -40,7 +40,7 @@ describe('the Timeline folds a session’s runs (critterstack#67)', () => {
     expect(rows.map((x) => x.folded)).toEqual([true, false, false])
     const folded = rows[0]!
     if (!folded.folded) throw new Error('expected a fold')
-    expect(folded.summary).toBe('CritterWatch Work ran 3 suites: 2 passed, McpTests failed')
+    expect(folded.summary).toBe('ran 3 suites: 2 passed, McpTests failed')
     expect(folded.tone).toBe('failed')
     expect(folded.runs).toHaveLength(3)
   })

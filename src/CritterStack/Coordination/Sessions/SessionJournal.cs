@@ -27,7 +27,8 @@ public record SessionEnded(string SessionId, string? Reason, DateTimeOffset At);
 
 public record SessionCommitted(string SessionId, string Sha, string? Branch, string Subject, string? Cwd, DateTimeOffset At);
 
-public record SessionOpenedPullRequest(string SessionId, string Url, DateTimeOffset At);
+/// <param name="Title">The title the session gave it on <c>gh pr create --title</c>, when it said one (critterstack#74).</param>
+public record SessionOpenedPullRequest(string SessionId, string Url, DateTimeOffset At, string? Title = null);
 
 /// <summary>One thing a session did, as the journal keeps it.</summary>
 public record JournalEntry(string Kind, DateTimeOffset At, string Title, string? Detail, string? Link);
@@ -71,7 +72,8 @@ public class SessionJournal
     {
         SessionId = e.SessionId;
         PullRequests.Add(e.Url);
-        Entries.Add(new JournalEntry(JournalKinds.PullRequest, e.At, $"opened {SessionHooks.PullRequestName(e.Url)}", null, e.Url));
+        Entries.Add(new JournalEntry(JournalKinds.PullRequest, e.At,
+            $"opened {SessionHooks.PullRequestName(e.Url)}{(e.Title is { Length: > 0 } title ? $": {title}" : "")}", null, e.Url));
     }
 }
 
@@ -112,6 +114,10 @@ public static partial class SessionHooks
     [GeneratedRegex(@"(^|[\s;&|(])gh\s+pr\s+create\b")]
     private static partial Regex ghPrCreate();
 
+    // The title typed on `gh pr create`: --title "…", --title '…', -t "…" or --title=… (critterstack#74).
+    [GeneratedRegex(@"(?:--title|-t)(?:\s+|=)(?:""(?<t>[^""]*)""|'(?<t>[^']*)'|(?<t>[^\s""'-][^\s]*))")]
+    private static partial Regex prTitle();
+
     /// <summary>The session the payload is about, or null when it names none.</summary>
     public static string? SessionOf(JsonNode? payload) => text(payload, "session_id");
 
@@ -143,8 +149,9 @@ public static partial class SessionHooks
 
                 if (ghPrCreate().IsMatch(command))
                 {
+                    var title = prTitle().Match(command) is { Success: true } said ? said.Groups["t"].Value.Trim() : null;
                     events.AddRange(pullRequestUrl().Matches(output).Select(m => m.Value).Distinct()
-                        .Select(url => (object)new SessionOpenedPullRequest(session, url, now)));
+                        .Select(url => (object)new SessionOpenedPullRequest(session, url, now, title is { Length: > 0 } ? title : null)));
                 }
 
                 return events;

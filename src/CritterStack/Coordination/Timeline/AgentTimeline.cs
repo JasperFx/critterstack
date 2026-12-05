@@ -43,7 +43,10 @@ public static class AgentTimeline
         IEnumerable<SessionJournal> journals,
         IEnumerable<AgentSessionObservation> sessions,
         Func<string, string?>? repositoryOfRun = null,
-        int limit = DefaultLimit)
+        int limit = DefaultLimit,
+        // A pull request's title as the GitHub sweep last read it, by "owner/repo#n" (critterstack#74): what an "opened" line says when the
+        // hook did not see the title typed.
+        Func<string, string?>? prTitleOf = null)
     {
         var known = sessions.GroupBy(x => x.SessionId).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         // A session the roster knows is its name, else its short id; one it never saw is no name at all (critterstack#67): the page says
@@ -140,7 +143,10 @@ public static class AgentTimeline
         {
             foreach (var entry in journal.Entries.Where(x => x.Kind is JournalKinds.Commit or JournalKinds.PullRequest))
             {
-                var summary = entry.Kind == JournalKinds.Commit ? $"committed {entry.Detail ?? ""}: {entry.Title}".Replace("committed : ", "committed: ") : entry.Title;
+                var summary = entry.Kind == JournalKinds.Commit ? $"committed {entry.Detail ?? ""}: {entry.Title}".Replace("committed : ", "committed: ")
+                    : !entry.Title.Contains(": ") && entry.Link is { } url && prTitleOf?.Invoke(SessionHooks.PullRequestName(url)) is { Length: > 0 } title
+                        ? $"{entry.Title}: {title}"
+                        : entry.Title;
                 lines.Add(new AgentTimelineLine(entry.At, "journal", "observed", summary, journal.SessionId, agentOf(journal.SessionId),
                     repositoryOf(journal.SessionId), Link: entry.Link));
             }

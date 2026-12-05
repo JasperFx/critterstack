@@ -50,6 +50,13 @@ describe('TimelineView', () => {
     expect(shown[1]!.find('a').attributes('href')).toBe('/runs/r1')
   })
 
+  it('says it is loading until the lines answer, never that nothing happened (critterstack#74)', async () => {
+    vi.stubGlobal('fetch', () => new Promise<Response>(() => {}))
+    const page = await render()
+    expect(page.find('[data-testid="page-loading"]').exists()).toBe(true)
+    expect(page.text()).not.toContain('Nothing yet')
+  })
+
   it('keeps only what the URL filters for', async () => {
     const page = await render({ kind: 'run' })
     expect(page.findAll('[data-testid="timeline-line"]').map((x) => x.attributes('data-kind'))).toEqual(['run'])
@@ -64,7 +71,7 @@ describe('TimelineView', () => {
     const page = await render()
 
     const fold = page.get('[data-testid="timeline-fold"]')
-    expect(fold.get('[data-testid="open-fold"]').text()).toBe('unknown session ran 3 suites: 2 passed, McpTests failed')
+    expect(fold.get('[data-testid="open-fold"]').text()).toBe('▸ ran 3 suites: 2 passed, McpTests failed')
     expect(fold.get('.bm-timeline-outcome').attributes('data-tone')).toBe('failed')
     expect(fold.get('.bm-timeline-agent').text()).toBe('unknown session')
     expect(fold.find('[data-testid="fold-runs"]').exists()).toBe(false)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import { noPlansYet, startAPlanGuide } from '@/lib/emptyPlans'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -83,7 +84,8 @@ const archives = ref(0)
       </div>
     </div>
 
-    <el-empty v-if="plans.allPlans.length === 0" :description="noPlansYet">
+    <PageLoading v-if="!plans.listed" />
+    <el-empty v-else-if="plans.allPlans.length === 0" :description="noPlansYet">
       <a :href="startAPlanGuide" target="_blank" rel="noopener">Start a plan</a>
     </el-empty>
 

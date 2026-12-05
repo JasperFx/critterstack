@@ -92,6 +92,20 @@ public class AgentTimelineTests
     }
 
     [Fact]
+    public void an_opened_pull_request_line_names_its_title_from_the_hook_or_the_sweep()
+    {
+        // critterstack#74: the hook's typed title first, else the sweep's.
+        var journal = new SessionJournal();
+        journal.Apply(new SessionOpenedPullRequest("s-1", "https://github.com/JasperFx/wolverine/pull/6179", Now, "Inbox partitioning regression"));
+        journal.Apply(new SessionOpenedPullRequest("s-1", "https://github.com/JasperFx/wolverine/pull/6180", Now.AddMinutes(1)));
+
+        var lines = AgentTimeline.Build([], [], [], [], [journal], [session("s-1", "net11-lead", "JasperFx/wolverine")],
+            prTitleOf: pr => pr == "JasperFx/wolverine#6180" ? "7.0 fixes" : null);
+
+        lines.Select(x => x.Summary).ShouldBe(["opened JasperFx/wolverine#6180: 7.0 fixes", "opened JasperFx/wolverine#6179: Inbox partitioning regression"]);
+    }
+
+    [Fact]
     public void a_question_is_a_line_when_asked_and_another_when_answered()
     {
         var claim = new NodeClaim

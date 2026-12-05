@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-export type ConnectionStatus = 'disconnected' | 'connected' | 'reconnecting' | 'error'
+/** `connecting` until the hub has had its first chance to connect (critterstack#74): neutral, never the red of a lost connection. */
+export type ConnectionStatus = 'connecting' | 'disconnected' | 'connected' | 'reconnecting' | 'error'
 
 /**
  * SignalR connection state, lifted from CritterWatch's connection store. The
@@ -10,7 +11,7 @@ export type ConnectionStatus = 'disconnected' | 'connected' | 'reconnecting' | '
  * status + last-synced timestamp is the honest amount of state.
  */
 export const useConnectionStore = defineStore('connection', () => {
-  const status = ref<ConnectionStatus>('disconnected')
+  const status = ref<ConnectionStatus>('connecting')
   const errorMessage = ref<string | null>(null)
   // Timestamp of the last successful inbound message — the "how stale is what
   // I'm looking at" input for the disconnect banner.

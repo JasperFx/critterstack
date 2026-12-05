@@ -1204,7 +1204,8 @@ watch([view, status, showDone], async () => {
         >{{ option.label }} <span class="bm-plan-lens-count">{{ lensCount[option.key] }}</span></button>
         <span v-if="lens !== 'all'" class="bm-plan-lens-step" data-test="lens-step">
           <button type="button" class="bm-press is-icon" :disabled="lensOrder.length === 0" title="Previous highlighted card" @click="stepLens(-1)">‹</button>
-          {{ lensPosition ?? '–' }} of {{ lensOrder.length }}
+          <!-- Before a card is stepped to, how many there are (critterstack#74), never "– of 1". -->
+          <span data-test="lens-position">{{ lensPosition === null || lensPosition === undefined ? `${lensOrder.length} card${lensOrder.length === 1 ? '' : 's'}` : `${lensPosition} of ${lensOrder.length}` }}</span>
           <button type="button" class="bm-press is-icon" :disabled="lensOrder.length === 0" title="Next highlighted card" @click="stepLens(1)">›</button>
         </span>
         <span v-if="trace" class="bm-plan-lens-trace" data-test="lens-trace">

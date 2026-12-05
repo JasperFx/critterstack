@@ -1613,6 +1613,16 @@ describe('PlanView', () => {
       expect(page.get('[data-test="lens-trace"]').text()).toContain('tracing gate')
     })
 
+    it('counts the highlighted cards before one is stepped to, never "– of 1" (critterstack#74)', async () => {
+      status = stalledStatus()
+      const page = await render()
+      await page.get('[data-test="lens-stuck"]').trigger('click')
+      await flushPromises()
+      const position = page.get('[data-test="lens-position"]').text()
+      expect(position).not.toContain('–')
+      expect(['1 card', '1 of 1']).toContain(position)
+    })
+
     it('steps through the highlighted cards', async () => {
       status = stalledStatus()
       const page = await render({ lens: 'stuck' })

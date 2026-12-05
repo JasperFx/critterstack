@@ -62,9 +62,20 @@ public class SessionJournalTests
     public void a_pull_request_is_the_url_gh_printed()
     {
         read(bash("gh pr create --title x --body-file -", "https://github.com/JasperFx/critterstack/pull/86\n"))
-            .ShouldBe([new SessionOpenedPullRequest("s1", "https://github.com/JasperFx/critterstack/pull/86", now)]);
+            .ShouldBe([new SessionOpenedPullRequest("s1", "https://github.com/JasperFx/critterstack/pull/86", now, "x")]);
 
         read(bash("gh pr create --title x", "pull request create failed: GraphQL: No commits")).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void a_pull_request_carries_the_title_it_was_given_when_the_command_says_one()
+    {
+        // critterstack#74: the Timeline's "opened JasperFx/wolverine#6179" gave only the number.
+        const string url = "https://github.com/JasperFx/wolverine/pull/6179\n";
+        read(bash("gh pr create --title \"Inbox partitioning regression\" --body-file -", url)).Cast<SessionOpenedPullRequest>().Single().Title
+            .ShouldBe("Inbox partitioning regression");
+        read(bash("gh pr create -t 'Fix the inbox'", url)).Cast<SessionOpenedPullRequest>().Single().Title.ShouldBe("Fix the inbox");
+        read(bash("gh pr create --fill", url)).Cast<SessionOpenedPullRequest>().Single().Title.ShouldBeNull();
     }
 
     [Fact]

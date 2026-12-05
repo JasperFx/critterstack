@@ -1666,7 +1666,8 @@ halves of several models); its next push brings it back.
 model from the host's own sources (`EventModelDiscovery`, what `EventModelSpecs` assembles minus the spec assembly's half) once the host
 has started and stores it as source `default`, repository `JasperFx/critterstack` (root only when running from a critterstack checkout),
 unless the stored half is the same descriptor. Registered only for a start that serves, and it stands down unless the server binds with
-Kestrel, so a test host never writes to this machine's store. ⚠️ The host half carries a slice per HTTP endpoint too (query slices).
+Kestrel, so a test host never writes to this machine's store. ⚠️ The host half carries a slice per HTTP endpoint too (query slices),
+and leaves out every slice whose handler or endpoint is a type of the composed Bobcat.Ui assembly (critterstack#74): Bobcat's are Bobcat's.
 `OwnEventModelSpecs` pins it.
 
 ### The Event Model tools' warnings

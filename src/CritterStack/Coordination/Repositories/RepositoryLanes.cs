@@ -117,8 +117,10 @@ public static partial class RepositoryLanes
                 var openPr = view.Kind is "issue" or "pr" && view.Prs?.FirstOrDefault(p => p.IsOpen && (view.OpenPrs is not { Count: > 0 } open || open.Contains(p.Number))) is { } pr
                     ? new LanePrView(pr.Number, pr.Url)
                     : null;
+                // The title the card shows (critterstack#74, lib/nodeTitle.ts): the plan's own, else the one GitHub observed, else the id.
+                var title = view.Title == node.Id && view.ObservedTitle is { Length: > 0 } observed ? observed.Trim() : view.Title;
                 list(items, slug).Add(new LaneItemView(
-                    plan.Slug, plan.Document.Color, node.Id, view.Kind, view.Title, view.Status, view.Ready, view.Ref,
+                    plan.Slug, plan.Document.Color, node.Id, view.Kind, title, view.Status, view.Ready, view.Ref,
                     view.ClaimedBy, view.ClaimHealth, view.ClaimSession, view.Note, claim?.Steps)
                 {
                     Needs = view.Needs, Why = view.StanceWhy, OpenPr = openPr

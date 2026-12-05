@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import IndicatorTip from '@/components/IndicatorTip.vue'
 import AgentCard from '@/components/AgentCard.vue'
 import SessionRuns from '@/components/SessionRuns.vue'
@@ -97,12 +98,17 @@ const anyLive = computed(() => !!board.value && (board.value.leads.length > 0 ||
 
 const nothingObserved = computed(() => !roster.value || roster.value.sessions.length === 0)
 
+/** The first answer has come (critterstack#74): until then the page says it is loading, never that no session was observed. */
+const loaded = ref(false)
+
 async function fetchRoster(): Promise<void> {
   try {
     const response = await fetch('/api/agents')
     if (response.ok) roster.value = (await response.json()) as AgentRoster
   } catch {
     // Keep the last roster rather than blanking — same stance as the plans store.
+  } finally {
+    loaded.value = true
   }
 }
 
@@ -189,7 +195,8 @@ function location(session: RosterSession): string {
   <div>
     <h2>Agents</h2>
 
-    <el-empty v-if="nothingObserved" description="No agent sessions observed on this box" />
+    <PageLoading v-if="!loaded" />
+    <el-empty v-else-if="nothingObserved" description="No agent sessions observed on this box" />
 
     <template v-else-if="board">
       <div v-if="!anyLive" class="bm-muted bm-none-active">

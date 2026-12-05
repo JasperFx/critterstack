@@ -7,7 +7,7 @@ import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import PrLines from '@/components/PrLines.vue'
 import { landingText, landingTitle, shownDetail, shownStatus, showsReady } from '@/lib/cardMotion'
 import { describeTally, stepTally } from '@/lib/gateSteps'
-import { activityWords, ciCell, lastActivityAt, NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
+import { activityWords, attentionHeading, ciCell, lastActivityAt, NEED_LABELS, TABLE_GROUPS, type TableGroup } from '@/lib/planTable'
 import { historyWhen } from '@/lib/cardProgress'
 import { stanceIcons, withBlockers } from '@/lib/stances'
 import { mergeAfterLine } from '@/lib/mergeOrder'
@@ -95,7 +95,10 @@ function rowClick(event: MouseEvent, id: string): void {
         <tbody v-if="g.ids.length > 0" :data-group="g.group">
           <tr class="bm-table-group">
             <th colspan="10" :title="TABLE_GROUPS.find((x) => x.key === g.group)!.title">
-              {{ TABLE_GROUPS.find((x) => x.key === g.group)!.label }} <span class="bm-table-count">{{ g.ids.length }}</span>
+              <template v-if="g.group === 'attention' && attentionHeading(g.ids, nodeById)">
+                <span data-test="attention-heading">{{ attentionHeading(g.ids, nodeById) }}</span>
+              </template>
+              <template v-else>{{ TABLE_GROUPS.find((x) => x.key === g.group)!.label }} <span class="bm-table-count">{{ g.ids.length }}</span></template>
             </th>
           </tr>
           <tr

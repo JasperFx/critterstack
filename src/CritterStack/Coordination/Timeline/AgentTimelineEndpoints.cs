@@ -30,6 +30,6 @@ public static class AgentTimelineEndpoints
         var journals = await session.Query<SessionJournal>().ToListAsync(ct);
 
         return AgentTimeline.Build(activity, stores.Progress, stores.Runs.All(), stores.Claims.All(), journals, stores.Sessions.All(),
-            limit: Math.Clamp(limit ?? AgentTimeline.DefaultLimit, 1, 2000));
+            limit: Math.Clamp(limit ?? AgentTimeline.DefaultLimit, 1, 2000), prTitleOf: pr => stores.CheckCounts.LiveFor(pr)?.Title);
     }
 }

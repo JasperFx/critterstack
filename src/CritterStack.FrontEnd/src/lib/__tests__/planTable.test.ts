@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activityWords, ciCell, lastActivityAt, needsPerson, tableGroupOf, tableRows } from '@/lib/planTable'
+import { activityWords, attentionHeading, ciCell, lastActivityAt, needsPerson, tableGroupOf, tableRows } from '@/lib/planTable'
+import type { NodeStatus } from '@/stores/plans-store'
 
 type Row = Parameters<typeof tableGroupOf>[0]
 
@@ -89,5 +90,15 @@ describe('the plan as a table', () => {
     expect(ciCell({ checks: 'failure', checkCounts: null, prs: null })).toMatchObject({ text: '✕ CI', tone: 'failed' })
     expect(ciCell({ checks: 'success', checkCounts: null, prs: [{ state: 'open' }] as never })).toBeNull()
     expect(ciCell({ checks: null, checkCounts: null, prs: null })).toBeNull()
+  })
+
+  it('heads the first group by what is in it, never "needs you" when nothing does (critterstack#74)', () => {
+    const nodes = new Map<string, NodeStatus>([
+      ['stuck', row({ stance: 'broken' }) as unknown as NodeStatus],
+      ['yours', row({ stance: 'you', needs: ['merge'] }) as unknown as NodeStatus],
+    ])
+    expect(attentionHeading(['stuck'], nodes)).toBe('Stuck 1')
+    expect(attentionHeading(['yours', 'stuck'], nodes)).toBe('Needs you 1 · Stuck 1')
+    expect(attentionHeading([], nodes)).toBeNull()
   })
 })

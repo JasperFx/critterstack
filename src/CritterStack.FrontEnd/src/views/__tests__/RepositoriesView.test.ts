@@ -80,6 +80,19 @@ describe('RepositoriesView', () => {
     expect(weasel.find('.bm-lane-counts').text()).toBe('2 done')
   })
 
+  it('leads an item with its title, its id beneath, and puts a dot only between two things (critterstack#74)', async () => {
+    const lane = (lanes.lanes as Record<string, unknown>[])[0]!
+    lane.waiting = [item('wv-6176-inbox-partitioning-regression', { title: 'Inbox partitioning regression', status: 'waiting' }),
+      item('cs-70', { title: 'cs-70', status: '' })]
+    const page = await render()
+
+    const [titled, bare] = page.get('[data-column="waiting"]').findAll('.bm-lane-item')
+    expect(titled!.get('[data-testid="lane-item-title"]').text()).toBe('Inbox partitioning regression')
+    expect(titled!.get('[data-testid="lane-item-id"]').text()).toBe('· wv-6176-inbox-partitioning-regression')
+    expect(bare!.find('[data-testid="lane-item-id"]').exists()).toBe(false)
+    expect(bare!.get('.bm-lane-muted').text().trim()).toBe('train')
+  })
+
   it('puts an issue whose PR is open under waiting on merge, linked to the PR, and says why a waiting item waits (critterstack#55)', async () => {
     const lane = (lanes.lanes as Record<string, unknown>[])[0]!
     lane.merging = [item('fix', { status: 'pr-open', ready: true, needs: ['merge'], why: 'a PR to review', openPr: { number: 80, url: 'https://github.com/JasperFx/critterstack/pull/80' } })]

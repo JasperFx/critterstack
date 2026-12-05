@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '@/components/PageLoading.vue'
 import IndicatorTip from '@/components/IndicatorTip.vue'
 /**
  * The Event Model page (issue #108): renders the pushed descriptor through the shared
@@ -402,8 +403,9 @@ onBeforeUnmount(() => {
       <el-button size="small" text @click="showHalves = true">review the halves</el-button>
     </el-alert>
 
+    <PageLoading v-if="model.status === 'idle' || (model.status === 'loading' && !model.descriptor)" />
     <el-empty
-      v-if="model.status === 'absent'"
+      v-else-if="model.status === 'absent'"
       data-testid="event-model-absent"
       description="No Event Model has been published yet."
     >
