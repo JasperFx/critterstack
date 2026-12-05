@@ -33,14 +33,9 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
     private static readonly DateTimeOffset At = new(2026, 9, 29, 12, 0, 0, TimeSpan.Zero);
 
     /// <summary>Send a plan command through the real bus and keep its reply.</summary>
-    /// <remarks>
-    /// Typed <c>object?</c> on purpose: Bobcat's step interceptor writes a generic return type's argument unqualified inside
-    /// <c>namespace Bobcat.Generated</c>, where <c>CritterStack.…</c> binds to Bobcat's own <c>Bobcat.CritterStack</c>
-    /// namespace and fails to compile. Each call site casts the reply back, which keeps the call (and so the recorded step) in the spec.
-    /// </remarks>
     [BobcatStep("{command} is sent", Keyword = "When")]
-    public Task<object?> WhenSent(object command)
-        => Act<object?>(async () => (await Host.InvokeMessageAndWaitAsync<PlanCommandResult>(command)).Item2);
+    public Task<PlanCommandResult> WhenSent(object command)
+        => Act(async () => (await Host.InvokeMessageAndWaitAsync<PlanCommandResult>(command)).Item2);
 
     private static string stream(string slug) => PlanRecord.KeyFor(slug);
 
@@ -93,7 +88,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("coord"), created("coord"));
 
         // When someone creates 'coord' again
-        var result = (PlanCommandResult?)await WhenSent(new CreatePlan("coord", "Again", null, null, "spec"));
+        var result = await WhenSent(new CreatePlan("coord", "Again", null, null, "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
@@ -126,7 +121,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("coord"), created("coord"), added("design"));
 
         // When an agent adds a node depending on 'desing'
-        var result = (PlanCommandResult?)await WhenSent(new AddPlanNode("coord", issueSpec("build", "desing"), "spec"));
+        var result = await WhenSent(new AddPlanNode("coord", issueSpec("build", "desing"), "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
@@ -146,7 +141,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("coord"), created("coord"));
 
         // When an agent adds a publish node with a manifest
-        var result = (PlanCommandResult?)await WhenSent(new AddPlanNode("coord",
+        var result = await WhenSent(new AddPlanNode("coord",
             new NodeSpec { Id = "ship", Kind = "publish", Package = "Fisher", Version = "1.10.0", Manifest = "Directory.Packages.props" },
             "spec"));
 
@@ -180,7 +175,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
             added("build", PlanNodeKind.Issue, "design"));
 
         // When design is linked to depend on build
-        var result = (PlanCommandResult?)await WhenSent(new LinkPlanNodes("coord", "design", "build", "spec"));
+        var result = await WhenSent(new LinkPlanNodes("coord", "design", "build", "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
@@ -233,7 +228,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("downstream"), created("downstream"));
 
         // When a downstream node is added depending on upstream/shipp
-        var result = (PlanCommandResult?)await WhenSent(new AddPlanNode("downstream", issueSpec("take", "upstream/shipp"), "spec"));
+        var result = await WhenSent(new AddPlanNode("downstream", issueSpec("take", "upstream/shipp"), "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
@@ -254,7 +249,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("upstream"), created("upstream"), added("ship"));
 
         // When upstream's ship is linked to depend on downstream/take
-        var result = (PlanCommandResult?)await WhenSent(new LinkPlanNodes("upstream", "ship", "downstream/take", "spec"));
+        var result = await WhenSent(new LinkPlanNodes("upstream", "ship", "downstream/take", "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
@@ -278,7 +273,7 @@ public class PlanSpecs(SpecHost spec) : StoreSpec(spec)
         await GivenEvents(typeof(PlanRecord), stream("upstream"), created("upstream"), added("ship"));
 
         // When someone removes upstream's ship
-        var result = (PlanCommandResult?)await WhenSent(new RemovePlanNode("upstream", "ship", "spec"));
+        var result = await WhenSent(new RemovePlanNode("upstream", "ship", "spec"));
 
         // Then nothing is appended
         ThenCommandRefused();
