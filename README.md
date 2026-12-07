@@ -8,13 +8,16 @@ critterstack is a free, MIT-licensed CLI for coordinating AI agents across repos
 GitHub issues, pull requests, NuGet publishing and test runs, a web page that shows where it all stands, and MCP tools
 that agents block on instead of polling.
 
+<!-- Jeremy to review -->**Documentation: <https://jasperfx.net/critterstack/>**<!-- /Jeremy to review -->
+
 **It models the cross-repo release train.** Issue B in Wolverine cannot start until JasperFx merges, publishes 2.x.y,
 and Wolverine consumes it, and a test run is the evidence gate at each hop. Publish, consume and upgrade are
 first-class DAG nodes, with monitored test runs as drill-in evidence.
 
 **It never drives or initiates work.** It visualizes progress. A plan is a work queue: a person or a supervising agent
 reads what is ready, claims a node, does the work and reports, and critterstack observes GitHub CI, the package feeds
-and test runs to say what is done. It starts no agent session and merges nothing.
+and test runs to say what is done. It starts no agent session, <!-- Jeremy to review -->and merges a pull request only when an
+agent asks it to (merge when green, critterstack#39)<!-- /Jeremy to review -->.
 
 ## Status
 

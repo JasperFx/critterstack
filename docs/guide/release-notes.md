@@ -3,6 +3,10 @@
 What changed in each release that a person or an agent using critterstack would notice. The GitHub releases at
 <https://github.com/JasperFx/critterstack/releases> carry the same notes.
 
+<!-- Jeremy to review: for 1.0 these want rewriting as 1.0 notes (the docs audit's S5): lead with what critterstack 1.0 does
+(the "What it does" and "The surface" blocks below are most of it), keep one dependency line, the current set, and move the
+per-issue history of builds nobody outside received into the GitHub release body or drop it. -->
+
 ## critterstack 0.5.0 (unreleased)
 
 **critterstack, first release.** The package and the command are `critterstack` (`dotnet tool install -g critterstack`).

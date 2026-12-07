@@ -28,10 +28,12 @@ use, and it serves Bobcat's run console too, so it is everything `bobcat ui` is 
 
 | | |
 |---|---|
-| **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices and reviews. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
+| **Plans** | A cross-repository DAG whose nodes are GitHub issues and PRs, NuGet and npm publishes, package pins, test-run gates, Event Modeling slices, reviews<!-- Jeremy to review --> and steps a person does<!-- /Jeremy to review -->. Readiness is *derived* from observed facts, never asserted by hand. The plan is a work queue: a session reads what is ready, claims a node, does the work and reports. |
 | **Agents** | A roster, and claims on nodes. An agent claims work, reports on it, asks a person when it must, and releases it; expiry is derived at read time rather than written down. |
 | **People** | What only a person decides — the merge policy, accepting partial work, a review's findings, an answer to an agent — and one list of everything waiting on them. A plan's lead agent may relay those decisions, recorded as the person's. |
 | **Memory** | Scoped notes that survive a session: recall by full text, revise, refile, archive. |
+| <!-- Jeremy to review -->**Progress** | The named, nested steps a script or an agent reports while it works: "PushGate 6/19 · EventStoreExplorerTests 37/120" on the Agents page, and read aloud, one at a time, when a person turns the voice on. It describes; it never decides a node, a gate or a merge. |
+| **The Timeline** | What every agent on the machine did, newest first, across every plan: progress, runs, claims and reports, gate runs, commits and pull requests, questions and answers, each marked as an agent's word or observed.<!-- /Jeremy to review --> |
 | **Runs** | Every Bobcat run on the machine, live: the run board, a page per run and per specification, and CTRF/JUnit/Cucumber/NDJSON exports (Bobcat's own console, composed in). The evidence a gate or a slice closes on, and what the run MCP tools read. |
 | **The Event Model** | The halves each producer pushes (a running Wolverine application, a Bobcat spec assembly), merged by model name, with a flag on one that looks stale, and the warnings the scaffolding tools leave. A plan's slice card points at it. critterstack's Event Model page draws it. |
 
@@ -67,7 +69,11 @@ It gets in among work already in flight, keeps track of it, and helps without re
 - [Configuration](/guide/configuration) — every key the host reads
 - [A person's controls](/guide/people) — what waits on you, and answering an agent
 - [Runs and evidence](/guide/run-board) — what critterstack does with the runs a Bobcat suite publishes
+- <!-- Jeremy to review -->[Reporting progress](/guide/progress) — a script's or an agent's steps as they run, and spoken updates
+- [The Timeline](/guide/people#the-timeline) — what every agent on the machine did, newest first
+- [The Event Model](/guide/event-model) — a board into C#, specs and a plan<!-- /Jeremy to review -->
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — a lead session working the plan with you
 - [Gates](/guide/gates) — running a test-run gate, and what it records
 - [MCP tool reference](/reference/mcp-tools) — all 95
+- <!-- Jeremy to review -->[Command-line reference](/reference/cli) — every `critterstack` command<!-- /Jeremy to review -->
 - [Release notes](/guide/release-notes) — what changed in each release

@@ -52,7 +52,12 @@ critterstack  http://localhost:5525
 MCP           http://localhost:5525/api/mcp
 ```
 
-Open <http://localhost:5525> for the ready board, the plans, the agent roster, repositories, memories, runs and the Event Model canvas.
+Open <http://localhost:5525> for the ready board, the plans, the agent roster, <!-- Jeremy to review -->the Timeline, <!-- /Jeremy to review -->repositories, memories, runs and the Event Model canvas.
+
+<!-- Jeremy to review: a 1.0 reader looks here for a short tour of the web UI: one paragraph per top-bar tab (Ready, Plans,
+Agents, Timeline, Repositories, Runs, Memories, Event Model, and the voice and theme controls), each with a screenshot as
+docs/BRAND.md "Screenshots wanted" lists, linking to the detailed sections in people.md, plans.md and run-board.md.
+Jeremy to write and capture. -->
 
 ::: tip 5525, and `bobcat ui`
 5525 is the address every Bobcat publisher sends to by default, so runs arrive with no configuration. It is `bobcat ui`'s
