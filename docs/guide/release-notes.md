@@ -395,13 +395,14 @@ package feeds, test runs and the sessions on the machine to say what is done.
 
 ### The surface
 
-- **Commands**: `critterstack` (the server), `critterstack setup`, `critterstack gate exec`, `critterstack gate run`,
-  `critterstack warnings push`, `critterstack import-event-model`, `critterstack model import`, `critterstack model plan`
-  and `critterstack db-compact`.
+- **Commands**: `critterstack` (the server), `critterstack setup`, <!-- Jeremy to review -->`critterstack service`,
+  `critterstack plan`, `critterstack progress`, `critterstack events`, `critterstack mcp`, `critterstack voice`,<!-- /Jeremy to review -->
+  `critterstack gate exec`, `critterstack gate run`, `critterstack warnings push`, `critterstack import-event-model`,
+  `critterstack model import`, `critterstack model plan` and `critterstack db-compact`.
 - **95 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
-- **Merge-on-green** says a pull request may be merged with no review once its checks are green. critterstack
-  merges nothing: a person does, or a session they told to.
+- **Merge-on-green** says a pull request may be merged with no review once its checks are green. <!-- Jeremy to review -->critterstack
+  merges one only when an agent asks it to (`request_merge`); otherwise a person does, or a session they told to.<!-- /Jeremy to review -->
 - **A plan's own resources** (`resources:` without `scope: machine`) are declarations the sessions working
   the plan read and honour. Machine resources are held by the server.
 - **A gate's proof** is the commit it passed on and whether the tree was dirty: `proven at 96b9202 · dirty`.

@@ -10,7 +10,7 @@ critterstack is a preview, built as part of the .NET 11 release train. [Install 
 what changed.
 :::
 
-It is a server, not a library. You run `critterstack`, it binds two ports, and everything else — your
+It is a server, not a library. You run `critterstack`, it binds one port, and everything else — your
 IDE's agent, a CI job, a test run, a browser — talks to it.
 
 ## The one-line boundary

@@ -228,11 +228,12 @@ own run from anyone else's run of the same suite.
 `critterstack gate exec` and `critterstack gate run` stamp the tag themselves. A session that starts a Bobcat suite
 directly sets it: `BOBCAT_RUN_TAG=<plan>/<node>` (or `<plan>/<node>/<step>` for a step).
 
-> [!WARNING]
-> **Write the tag exactly.** Matching accepts the canonical form and the bare node id, and nothing looser:
-> not a truncated id, not an id with a timestamp appended. A tag matched to the **wrong** node would mark
-> it done off another node's run, and node ids often share long prefixes. An unrecognised tag is ignored;
-> losing evidence is the safer error.
+::: warning
+**Write the tag exactly.** Matching accepts the canonical form and the bare node id, and nothing looser:
+not a truncated id, not an id with a timestamp appended. A tag matched to the **wrong** node would mark
+it done off another node's run, and node ids often share long prefixes. An unrecognised tag is ignored;
+losing evidence is the safer error.
+:::
 
 ## See also
 

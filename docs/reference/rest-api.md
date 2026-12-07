@@ -457,7 +457,7 @@ critterstack adds nothing to them.
 
 `POST /api/ingest` takes a batch, `{ "events": [...] }`, and answers **202** once it is queued. It is strict: a batch carrying
 an event kind this console has no contract for is refused with **400** as a whole, and no record in it is taken. There is no
-receipt body and no skipped-event count: `GET /api/ingest/skipped` does not exist.
+receipt body and no skipped-event count.
 
 `GET /api/runs/{id}` carries `progress.passed` / `failed` / `retried` / `workersBusy` (the verdict split of a supervised
 run's live count; null from a Bobcat that does not send it) and the summary's `droppedEvents` (events the publisher dropped

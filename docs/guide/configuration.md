@@ -9,7 +9,7 @@ nothing needs to be set to get started.
 
 | Key | Default | What it does |
 |---|---|---|
-| `CritterStack:Home` | `~/.critterstack` | The folder every path below defaults into: the store, plans, repository icons and purged plans. Set, it is used as it is. |
+| `CritterStack:Home` | `~/.critterstack` | The folder every path below defaults into: the store, repository icons and purged plans. Set, it is used as it is. |
 | `CritterStack:ConnectionString` | — | A SQLite connection string. Wins over `CritterStack:DataPath` when set. |
 | `CritterStack:DataPath` | `~/.critterstack/coordination` | Directory for `critterstack.db` when no connection string is given. |
 | `CritterStack:LiveUpdates` | `true` | Lets the `await_*` tools wake the moment a fact changes, and pushes changes to the web UI. Leave it on: with it off, waiting agents and open pages no longer hear about changes as they happen. Plan status stays correct either way. |

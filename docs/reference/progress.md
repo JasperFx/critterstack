@@ -185,7 +185,7 @@ and those finished within the last hour).
 |---|---|
 | `state` | `running` until finished, then `done`, `failed` or `cancelled`. |
 | `reportedAt` | The latest report of any kind. |
-| `stalled` | `true` when it is running and nothing was reported for 30 minutes (`CritterStack:ProgressStalledMinutes`) while no step follows a run still in flight. A label: nothing acts on it. |
+| `stalled` | `true` when it is running and nothing was reported for 30 minutes (a fixed time, not a setting) while no step follows a run still in flight. A label: nothing acts on it. |
 | `counts` | Over the leaf steps (a step with children counts as its children). `total` is how many there are. |
 | `current` | The running leaf steps, in order. |
 | `lines` | The progress's messages, oldest first, at most 100: each `{ step, message, speak, at }`. |
@@ -203,7 +203,7 @@ A step's fields are left out when they have no value.
 | **409** | `{ v, error }`: a report to a finished progress, or a start that reuses a finished id or an open one under another name. |
 
 The routes take requests with no `Origin` (scripts, the CLI, MCP clients) and from critterstack's own page, like every
-route; see [Ports](/guide/configuration#ports).
+route; see [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
 ## On the event stream {#events}
 

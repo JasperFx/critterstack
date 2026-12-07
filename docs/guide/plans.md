@@ -137,13 +137,13 @@ Either tool by tool —
 ```
 create_plan(slug: "critter-parity", agent: "my-agent", title: "…")
 add_plan_node(slug: "critter-parity", id: "fisher-1-10", kind: "publish", agent: "my-agent", package: "Fisher", bump: "minor", …)
-link_plan_nodes(slug: "critter-parity", node: "critterstack-bump", dependsOn: "fisher-1-10", agent: "my-agent")
+link_plan_nodes(slug: "critter-parity", node: "critterstack-takes-fisher", dependsOn: "fisher-1-10", agent: "my-agent")
 ```
 
 ```bash
 critterstack plan create critter-parity --title "Fisher 1.10 across the stack" --repo fisher=JasperFx/fisher
 critterstack plan add-node critter-parity "{id: fisher-1-10, kind: publish, package: Fisher, bump: minor}"
-critterstack plan link critter-parity critterstack-bump fisher-1-10
+critterstack plan link critter-parity critterstack-takes-fisher fisher-1-10
 ```
 
 — or in bulk, as a YAML document (schema 1):
@@ -874,7 +874,7 @@ The cross-repo case that motivated all of this: a downstream agent needs an upst
 
 ```
 await_package_version(feed: "nuget.org", package: "Fisher", minVersion: "1.10.0")
-await_dependencies(plan: "critter-parity", node: "critterstack-bump")
+await_dependencies(plan: "critter-parity", node: "critterstack-takes-fisher")
 ```
 
 Each blocks until the fact changes, and costs one open request. `await_package_version` queries

@@ -22,7 +22,7 @@ everything critterstack adds, so the two never run side by side:
 - **`bobcat ui` started first**: critterstack says what holds 5525 and stops, leaving it running:
 
   ```text
-  http://localhost:5525 is taken: `bobcat ui` 1.2.8 (process 48213) is listening there. critterstack serves its
+  http://localhost:5525 is taken: `bobcat ui` 1.3.5 (process 48213) is listening there. critterstack serves its
   pages, its API and the run console on http://localhost:5525, the address every Bobcat publisher sends to, so it
   did not start. Nothing was stopped. critterstack serves everything `bobcat ui` does (the run board, the Event Model
   canvas and the ingest route runs post to), so stopping it loses nothing: `kill 48213`, or Ctrl+C in the terminal

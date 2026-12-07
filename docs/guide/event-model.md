@@ -141,8 +141,9 @@ file, a file of no known shape, a curated `.emodel.yaml` (no longer read), a mal
 `--starts-stream`, a `--chapter` the board does not have, or a push the console refused.
 
 The flags, their short forms and the `--json` body are the ones `bobcat import-event-model` had, so a script that ran
-the Bobcat command runs this one with the verb changed. `bobcat import-event-model` keeps working for now; the
-next Bobcat release names this command when it runs, and the one after removes it.
+the Bobcat command runs this one with the verb changed. <!-- Jeremy to review -->Since Bobcat 1.2.5,
+`bobcat import-event-model` still runs, then says it has moved to this command and prints the `critterstack` command
+line that does the same import; a later Bobcat release removes it.<!-- /Jeremy to review -->
 
 **Review what it wrote before editing it.** Every inferred aggregate and stream start is reported with a ⚠ line, and
 corrected with a one-line edit in the generated `{Chapter}Model.cs` or with the override flag the line names, never by
