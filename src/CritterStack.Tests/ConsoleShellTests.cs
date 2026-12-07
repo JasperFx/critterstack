@@ -30,7 +30,8 @@ public class ConsoleShellTests
         var html = ConsoleShell.Reshape(Page, "/runs");
 
         html.ShouldContain("""<html lang="en">""");
-        html.ShouldNotContain("dark");
+        // Bobcat's dark class goes; the theme script puts it back only for a person who chose dark (critterstack#73).
+        html.ShouldNotContain("class=\"dark\"");
         html.IndexOf(ConsoleShell.ThemeStylesheet, StringComparison.Ordinal)
             .ShouldBeGreaterThan(html.IndexOf("/assets/index-BNhhdsHy.css", StringComparison.Ordinal));
         html.ShouldContain("<title>critterstack · runs</title>");
@@ -140,5 +141,30 @@ public class ConsoleShellTests
         bar.ShouldContain("""class="cs-shell-session" href="/agents/sess-1234567890" data-tip=""");
         var css = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "CritterStack.FrontEnd", "public", "console-shell.css"));
         css.ShouldContain(".cs-shell [data-tip]:hover::after");
+    }
+
+    [Fact]
+    public void the_console_follows_the_persons_theme_before_first_paint()
+    {
+        // critterstack#73: the stored Light / Dark / System choice is applied first thing in the head, before Bobcat's stylesheet paints.
+        var html = ConsoleShell.Reshape(Page, "/runs");
+        var script = html.IndexOf($"<script data-cs-theme>{ConsoleShell.ThemeScript}</script>", StringComparison.Ordinal);
+
+        script.ShouldBeGreaterThan(html.IndexOf("<head>", StringComparison.Ordinal));
+        script.ShouldBeLessThan(html.IndexOf("/assets/index-BNhhdsHy.css", StringComparison.Ordinal));
+        ConsoleShell.ThemeScript.ShouldContain("critterstack.theme");
+
+        // The same script critterstack's own page runs, so the two halves of the site never disagree.
+        var index = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "CritterStack.FrontEnd", "index.html"));
+        index.ShouldContain($"<script data-cs-theme>{ConsoleShell.ThemeScript}</script>");
+    }
+
+    [Fact]
+    public void the_bar_carries_the_theme_control_beside_about()
+    {
+        var bar = ConsoleShell.Bar("/runs");
+        bar.IndexOf("data-cs-theme-toggle", StringComparison.Ordinal).ShouldBeLessThan(bar.IndexOf("data-cs-about", StringComparison.Ordinal));
+        var css = File.ReadAllText(Path.Combine(repositoryRoot(), "src", "CritterStack.FrontEnd", "public", "console-shell.css"));
+        css.ShouldContain("html.dark {");
     }
 }

@@ -133,7 +133,7 @@ function workThrough(): void {
 }
 
 .bm-alert[data-tone='urgent'] .bm-alert-badge {
-  color: #fff;
+  color: var(--cs-on-accent);
   background: var(--bm-state-failed);
   border-color: var(--bm-state-failed);
 }
@@ -146,10 +146,10 @@ function workThrough(): void {
   width: 420px;
   max-height: 60vh;
   overflow: auto;
-  background: var(--el-bg-color-overlay, #fff);
+  background: var(--el-bg-color-overlay);
   border: 1px solid var(--bm-divider);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--cs-shadow-overlay);
   padding: 4px;
 }
 

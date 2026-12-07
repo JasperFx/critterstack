@@ -99,7 +99,7 @@ function swatch(kind: ReturnType<typeof cardKindOf>): string | undefined {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  border: 1px solid rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--cs-outline-soft);
   align-self: center;
 }
 

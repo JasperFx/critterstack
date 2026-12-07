@@ -202,5 +202,5 @@ function shortId(id: string): string {
 .bm-claim-health.is-stalled { color: var(--bm-state-retrying); background: var(--bm-state-retrying-bg); }
 .bm-claim-health.is-orphaned { color: var(--bm-state-failed); background: var(--bm-state-failed-bg); }
 .bm-claim-health.is-unknown,
-.bm-claim-health.is-unlinked { color: var(--cs-neutral-500); background: rgba(147, 151, 171, 0.12); }
+.bm-claim-health.is-unlinked { color: var(--cs-neutral-500); background: var(--cs-fill-unlinked); }
 </style>

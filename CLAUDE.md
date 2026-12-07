@@ -43,7 +43,14 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   the source locally (`npm run docs`); there is no separate docs deploy.
 - **The web UI's look**: CritterWatch's light theme (Element Plus light, JasperFx orange `#da6109`), set in
   `src/CritterStack.FrontEnd/src/styles/variables.css` on the `--cs-*` tokens every component reads (each ramp runs from most
-  contrast with the ground to least). Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
+  contrast with the ground to least), and a dark theme (critterstack#73) on the same tokens under `html.dark`, with Element Plus's dark
+  variables (`main.ts`). Light / Dark / System is `lib/theme.ts` (`critterstack.theme` in localStorage, `components/ThemeToggle.vue` in the
+  top bar, `lib/consoleTheme.ts` on the console bar), applied before first paint by `THEME_PREPAINT`, which `index.html` and
+  `ConsoleShell.ThemeScript` carry verbatim (`theme.test.ts` and `ConsoleShellTests` pin all three together). The console's pages keep
+  Bobcat's `dark` class when the choice is dark, and `console-shell.css`'s `html.dark` maps Bobcat's tokens onto the dark palette. ⚠️ No
+  colour literal anywhere in `src/` but `variables.css` (`theme.test.ts` fails on one): add a token, in both blocks. `theme.test.ts` also
+  measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`) has no dark styling, so it sits on
+  `--cs-canvas-plate` (light) in dark mode; marks on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
   the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.
 - **Versions**: the package is 0.5.0; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
@@ -56,7 +63,7 @@ argument inside its own name, documents' and Wolverine envelopes' type names, th
 `critterstack-live` subscription (`CritterStackStorage.LiveSubscription`, whose progress is stored under its name), the database
 file `critterstack.db` (`DatabaseFileName`), the base-fix marker `critterstack-base-red:` in briefs (`BaseBreaks.MarkerPrefix`),
 the anonymous actor `critterstack-ui` in `by` fields, and the SPA's localStorage keys (`critterstack.by`,
-`critterstack.planLens.stalledDefault`). Moving a namespace or renaming one of these breaks every existing store unless a
+`critterstack.planLens.stalledDefault`, `critterstack.theme`). Moving a namespace or renaming one of these breaks every existing store unless a
 migration moves it, proven by a test that loads a store written by the code before the change.
 
 **`Persistence/EarlierStoreMigration.cs` is that migration for #72**, the one file (with its tests, the fixtures and the SPA's

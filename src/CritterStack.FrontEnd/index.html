@@ -6,7 +6,10 @@
     <title>critterstack</title>
     <!-- The JasperFx company avatar, for now: critterstack has no mark of its own yet. -->
     <link rel="icon" href="/jasperfx-avatar.png" type="image/png" />
-    <meta name="theme-color" content="#f5f7fa" />
+    <meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)" />
+    <!-- Light, Dark or System (critterstack#73), applied before anything paints: lib/theme.ts THEME_PREPAINT, verbatim. -->
+    <script data-cs-theme>(function(){try{var c=localStorage.getItem('critterstack.theme');var d=c==='dark'||(c!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d){r.classList.add('dark')}else{r.classList.remove('dark')}r.setAttribute('data-theme',c==='light'||c==='dark'?c:'system')}catch(e){}})()</script>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="critterstack" />
     <meta property="og:description" content="AI-assisted development, the Critter Stack way." />

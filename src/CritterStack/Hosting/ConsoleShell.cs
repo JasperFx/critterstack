@@ -39,6 +39,15 @@ public static partial class ConsoleShell
     /// </summary>
     public const string ConsoleBarScript = "/console-bar.js";
 
+    /// <summary>
+    /// Light, Dark or System before first paint (critterstack#73): the SPA's <c>lib/theme.ts</c> <c>THEME_PREPAINT</c>, verbatim
+    /// (<c>ConsoleShellTests</c> pins the two together). It puts Bobcat's <c>dark</c> class back when the person chose dark, so the
+    /// console's pages follow the same choice as critterstack's, and <see cref="ThemeStylesheet"/>'s <c>html.dark</c> block maps its tokens.
+    /// </summary>
+    public const string ThemeScript =
+        "(function(){try{var c=localStorage.getItem('critterstack.theme');var d=c==='dark'||(c!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);" +
+        "var r=document.documentElement;if(d){r.classList.add('dark')}else{r.classList.remove('dark')}r.setAttribute('data-theme',c==='light'||c==='dark'?c:'system')}catch(e){}})()";
+
     /// <summary>A console page: <c>/runs</c>, a run, a specification, a runner.</summary>
     public static bool IsPage(PathString path) => Pages.Any(x => path.StartsWithSegments(x, StringComparison.OrdinalIgnoreCase));
 
@@ -108,6 +117,7 @@ public static partial class ConsoleShell
         html = BobcatIcon().Replace(html, """<link rel="icon" href="/jasperfx-avatar.png" type="image/png" />""");
         html = Title().Replace(html, "<title>critterstack · runs</title>");
         html = HeadEnd().Replace(html, $"""<link rel="stylesheet" href="{ThemeStylesheet}" /></head>""", 1);
+        html = HeadStart().Replace(html, match => $"{match.Value}<script data-cs-theme>{ThemeScript}</script>", 1);
         return BodyStart().Replace(html, match => match.Value + Bar(path, session, sessionLabel), 1);
     }
 
@@ -144,9 +154,11 @@ public static partial class ConsoleShell
         // SPA's own code; without it they stay as drawn here: a link to what waits on you, an empty name, a closed dialog.
         var alert = """<a class="cs-shell-alert" href="/?waiting=open" data-cs-alert data-tone="clear" data-tip="What waits on you" aria-label="What waits on you"><span class="cs-shell-alert-icon">⚑</span><span class="cs-shell-alert-count" data-cs-alert-count>·</span></a>""";
         var actor = """<label class="cs-shell-actor" title="Who your decisions, answers, notes and edits are recorded as. critterstack has no sign-in: this is kept in this browser.">You <input type="text" placeholder="your name" data-cs-actor /></label>""";
+        // Light, Dark or System (critterstack#73): drawn as System, and /console-bar.js shows the stored choice and steps it.
+        var theme = """<button type="button" class="cs-shell-theme" data-cs-theme-toggle data-tip="Theme: System" aria-label="Theme">◐</button>""";
         var about = """<button type="button" class="cs-shell-about" title="About critterstack" aria-label="About critterstack" data-cs-about>ⓘ</button><dialog class="cs-shell-about-dialog" data-cs-about-dialog><h3>About critterstack</h3><div data-cs-about-body></div><button type="button" data-cs-about-close>Close</button></dialog>""";
 
-        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav>{back}{alert}{actor}<a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a>{about}<script type="module" src="{ConsoleBarScript}"></script></header>""";
+        return $"""<header class="cs-shell" data-critterstack-shell><a class="cs-shell-brand" href="/"><img src="/jasperfx-avatar.png" alt="" class="cs-shell-mark" /><span class="cs-shell-word">critterstack</span></a><nav class="cs-shell-tabs">{links}</nav>{back}{alert}{actor}<a class="cs-shell-docs" href="{AboutEndpoints.Docs}/guide/run-board" target="_blank" rel="noopener">Docs ↗</a>{theme}{about}<script type="module" src="{ConsoleBarScript}"></script></header>""";
     }
 
     [GeneratedRegex("""(<html\b[^>]*?)\s+class="dark"(?=[^>]*>)""", RegexOptions.IgnoreCase)]
@@ -160,6 +172,9 @@ public static partial class ConsoleShell
 
     [GeneratedRegex("""</head>""", RegexOptions.IgnoreCase)]
     private static partial Regex HeadEnd();
+
+    [GeneratedRegex("""<head\b[^>]*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex HeadStart();
 
     [GeneratedRegex("""<body\b[^>]*>""", RegexOptions.IgnoreCase)]
     private static partial Regex BodyStart();

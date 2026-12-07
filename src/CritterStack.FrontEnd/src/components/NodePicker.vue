@@ -144,7 +144,7 @@ const hint = '↑ ↓ to pick · ↵ open · ⇧↵ focus only · Esc close'
 }
 
 .bm-picker-result.is-current {
-  background: var(--cs-neutral-800, rgba(127, 127, 127, 0.18));
+  background: var(--cs-neutral-800);
   box-shadow: inset 2px 0 0 var(--cs-accent);
 }
 

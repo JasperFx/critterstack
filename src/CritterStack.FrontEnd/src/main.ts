@@ -6,7 +6,9 @@ import App from './App.vue'
 import router from './router'
 
 import 'element-plus/dist/index.css'
-// Light only, like CritterWatch: variables.css (loaded after Element Plus) sets CritterWatch's colours.
+// Element Plus's dark variables, keyed on html.dark (critterstack#73); variables.css, loaded after both, sets critterstack's own colours
+// for each theme and wins over Element's where they meet.
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/variables.css'
 
 const app = createApp(App)

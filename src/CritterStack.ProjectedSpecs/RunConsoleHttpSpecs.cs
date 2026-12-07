@@ -119,6 +119,21 @@ public class RunConsoleHttpSpecs(SpecHost spec) : HostedSpec(spec)
     }
 
     [Fact]
+    public async Task The_console_page_follows_the_persons_theme_before_it_paints()
+    {
+        // critterstack#73: when anyone opens the run board
+        var html = await client().GetStringAsync("/runs");
+
+        // Then the stored Light / Dark / System choice is applied in the head, before the console's own stylesheet
+        var script = html.IndexOf($"<script data-cs-theme>{CritterStack.Hosting.ConsoleShell.ThemeScript}</script>", StringComparison.Ordinal);
+        script.ShouldBeGreaterThan(0);
+        script.ShouldBeLessThan(html.IndexOf("rel=\"stylesheet\"", StringComparison.Ordinal));
+
+        // And the bar carries the control that changes it
+        html.ShouldContain("data-cs-theme-toggle");
+    }
+
+    [Fact]
     public async Task The_console_pages_own_scripts_and_styles_are_served_beside_it()
     {
         var html = await client().GetStringAsync("/runs");

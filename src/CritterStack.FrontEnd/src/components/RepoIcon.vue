@@ -35,5 +35,7 @@ watch(url, () => { failed.value = false })
   object-fit: contain;
   border-radius: 2px;
   margin-right: 4px;
+  /* A repository's favicon is drawn for a light ground: on the dark one it sits on a light plate (critterstack#73). */
+  background: var(--cs-mark-plate);
 }
 </style>

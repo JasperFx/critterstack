@@ -1705,7 +1705,7 @@ watch([view, status, showDone], async () => {
   border: 1px solid var(--cs-neutral-700);
   border-radius: 4px;
   background: var(--cs-surface);
-  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
+  box-shadow: var(--cs-shadow);
   font-size: 11px;
   line-height: 16px;
   color: var(--cs-neutral-400);
@@ -1721,7 +1721,7 @@ watch([view, status, showDone], async () => {
   border: 1px solid var(--cs-neutral-700);
   border-radius: 4px;
   background: var(--cs-surface);
-  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
+  box-shadow: var(--cs-shadow);
   font-size: 11px;
   line-height: 16px;
   color: var(--cs-neutral-400);
@@ -1730,7 +1730,7 @@ watch([view, status, showDone], async () => {
 
 .bm-node-approve:active,
 .bm-node-merge:active {
-  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.15);
+  box-shadow: var(--cs-shadow-pressed);
 }
 
 .bm-node-merge.is-merge-on-green {
@@ -1840,7 +1840,7 @@ watch([view, status, showDone], async () => {
 }
 
 .bm-plan-option:hover {
-  background: rgba(147, 151, 171, 0.08);
+  background: var(--cs-fill-quiet);
 }
 
 /* The plan being viewed: a soft fill of its own colour, so the list doubles as "you are here". */
@@ -2034,7 +2034,7 @@ watch([view, status, showDone], async () => {
   height: 9px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid rgba(218, 97, 9, 0.25);
+  border: 2px solid var(--cs-accent-ring);
   border-top-color: var(--cs-accent);
   animation: bm-spin 0.8s linear infinite;
   flex: none;
@@ -2055,8 +2055,8 @@ watch([view, status, showDone], async () => {
 }
 
 @keyframes bm-worked-glow {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(218, 97, 9, 0.55), 0 0 6px rgba(218, 97, 9, 0.15); }
-  50% { box-shadow: 0 0 0 1px rgba(218, 97, 9, 1), 0 0 16px rgba(218, 97, 9, 0.45); }
+  0%, 100% { box-shadow: var(--cs-accent-glow-low); }
+  50% { box-shadow: var(--cs-accent-glow-high); }
 }
 
 /* A status change flashes once in the new status's colour; "go to running" rings the card it shows.
@@ -2454,7 +2454,7 @@ a.bm-activity-by:hover {
   border-color: var(--cs-accent);
   background: color-mix(in srgb, var(--cs-accent) 18%, transparent);
   color: var(--cs-neutral-100);
-  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.1);
+  box-shadow: var(--cs-shadow-inset);
 }
 
 .bm-plan-lens-option.is-you.is-current { border-color: var(--bm-state-retrying); background: var(--bm-state-retrying-bg); }

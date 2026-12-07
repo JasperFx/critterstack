@@ -225,11 +225,11 @@ td {
 }
 
 .bm-table-row:hover {
-  background: rgba(127, 127, 127, 0.08);
+  background: var(--cs-fill-muted);
 }
 
 .bm-table-row[data-cursor] {
-  background: rgba(127, 127, 127, 0.14);
+  background: var(--cs-fill-muted-strong);
   outline: 2px solid var(--cs-accent);
   outline-offset: -2px;
 }
@@ -331,7 +331,7 @@ td {
   margin: 0 3px 2px 0;
   padding: 0 5px;
   border-radius: 4px;
-  background: var(--bm-state-retrying-bg, rgba(234, 179, 8, 0.15));
+  background: var(--cs-fill-retrying);
   color: var(--bm-state-retrying);
   white-space: nowrap;
 }

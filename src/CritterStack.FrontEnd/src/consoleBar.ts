@@ -2,6 +2,8 @@ import { loadAbout } from '@/lib/about'
 import { currentActor, isAnonymous, setActorName } from '@/lib/actor'
 import { loadConsoleAlert } from '@/lib/consoleAlert'
 import { holdsAny, loadFacets } from '@/lib/memoriesApi'
+import { wireTheme } from '@/lib/consoleTheme'
+import { pageRoot, systemMedia } from '@/lib/theme'
 
 /**
  * The live half of critterstack's bar on the run console's pages (critterstack#56). The console's pages are Bobcat.Ui's own
@@ -87,6 +89,8 @@ export function mountConsoleBar(root: ParentNode): void {
   wireActor(root)
   wireAbout(root)
   wireMemories(root)
+  const html = pageRoot()
+  if (html) wireTheme(root, html, systemMedia())
 }
 
 if (typeof document !== 'undefined') {

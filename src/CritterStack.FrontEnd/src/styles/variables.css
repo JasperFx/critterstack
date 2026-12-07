@@ -1,10 +1,12 @@
 /* critterstack's colours: CritterWatch's light theme (src/FrontEnd/src/styles/variables.css in CritterWatch), so the
-   two consoles look like siblings. Light only, as CritterWatch is today: Element Plus's light palette with JasperFx
-   orange (#da6109) as its primary, and CritterWatch's light-grey menu.
+   two consoles look like siblings, and a dark theme beside it (critterstack#73): Light, Dark or System, chosen in the top bar
+   (lib/theme.ts) and applied as `html.dark` before first paint (index.html's inline script). Element Plus's own dark
+   variables come in with it (main.ts), and the run console's pages follow the same choice (public/console-shell.css).
 
    The --cs-* names are the tokens every component reads, kept so a palette change is this file alone. Each ramp
-   runs from the MOST contrast with the ground (100) to the least (900), so a component that took -300 for readable
-   text on the earlier dark ground still gets readable text here. */
+   runs from the MOST contrast with the ground (100) to the least (900), in both themes, so a component that took -300
+   for readable text gets readable text on either ground. ⚠️ No colour literal belongs anywhere else in src/
+   (theme.test.ts fails on one): a component that needs a new colour adds a token here, in both blocks. */
 :root {
   color-scheme: light;
 
@@ -65,6 +67,27 @@
   /* A planned step the run never reached: present, and visibly not evidence. */
   --bm-state-unreached: var(--cs-neutral-600);
 
+  /* Shadows, fills and rings the components draw with: in both themes, so none hard-codes a colour. */
+  --cs-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
+  --cs-shadow-pressed: inset 0 1px 2px rgba(23, 25, 28, 0.15);
+  --cs-shadow-inset: inset 0 1px 2px rgba(23, 25, 28, 0.1);
+  --cs-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --cs-fill-muted: rgba(127, 127, 127, 0.08);
+  --cs-fill-muted-strong: rgba(127, 127, 127, 0.14);
+  --cs-fill-quiet: rgba(147, 151, 171, 0.08);
+  --cs-fill-unlinked: rgba(147, 151, 171, 0.12);
+  --cs-fill-retrying: rgba(234, 179, 8, 0.15);
+  --cs-outline-soft: rgba(0, 0, 0, 0.25);
+  --cs-accent-ring: rgba(218, 97, 9, 0.25);
+  --cs-accent-glow-low: 0 0 0 1px rgba(218, 97, 9, 0.55), 0 0 6px rgba(218, 97, 9, 0.15);
+  --cs-accent-glow-high: 0 0 0 1px rgba(218, 97, 9, 1), 0 0 16px rgba(218, 97, 9, 0.45);
+  --cs-selection: rgba(218, 97, 9, 0.2);
+  /* Text on a filled accent or state badge. */
+  --cs-on-accent: #ffffff;
+  /* What a mark (the JasperFx avatar, a repository's icon) and the Event Model canvas sit on: nothing on the light ground. */
+  --cs-mark-plate: transparent;
+  --cs-canvas-plate: transparent;
+
   /* Element Plus: CritterWatch's primary ramp, over Element's own light palette. */
   --el-color-primary: var(--cs-accent);
   --el-color-primary-light-3: #e8933e;
@@ -74,6 +97,91 @@
   --el-color-primary-light-9: #f9e9c5;
   --el-color-primary-dark-2: #b55007;
   --el-bg-color-page: var(--cs-ground);
+}
+
+/* Dark (critterstack#73): the same tokens on a dark ground, each ramp still running from most contrast with the ground to least.
+   JasperFx orange stays the accent, lifted to a shade that reads on the dark ground; the state colours stay told apart and pass
+   WCAG AA (4.5:1) as text on the ground and on their own tint (theme.test.ts measures them). `html.dark` is what Element Plus's
+   dark variables key on too, and this block comes after them, so its --el-* overrides win. */
+html.dark {
+  color-scheme: dark;
+
+  --cs-accent: #f08a3c;
+  --cs-section: #3a2414;
+
+  --cs-ground: #121417;
+  --cs-surface: #1b1d21;
+  --cs-surface-soft: #202329;
+  --cs-coat: #e5e7eb;
+
+  --cs-neutral-100: #f4f5f7;
+  --cs-neutral-200: #e5e7eb;
+  --cs-neutral-300: #d1d5db;
+  --cs-neutral-400: #b4b8c0;
+  --cs-neutral-500: #9298a2;
+  --cs-neutral-600: #6f7580;
+  --cs-neutral-700: #50555e;
+  --cs-neutral-800: #383c43;
+  --cs-neutral-900: #2a2d33;
+
+  --cs-accent-100: #fde6d2;
+  --cs-accent-200: #fbcda5;
+  --cs-accent-300: #f7ae70;
+  --cs-accent-400: #f39a50;
+  --cs-accent-500: #f08a3c;
+  --cs-accent-600: #b9631f;
+  --cs-accent-700: #8a4816;
+  --cs-accent-800: #5c300f;
+  --cs-accent-900: #3a1f0a;
+
+  --bm-divider: #2c3036;
+  --bm-menu-bg: #17191d;
+  --bm-menu-hover: #262a30;
+  --bm-menu-text: #d1d5db;
+  --bm-menu-active-text: var(--cs-accent);
+
+  --bm-state-running: #7aa7ff;
+  --bm-state-running-bg: #172440;
+  --bm-state-passed: #4fca8d;
+  --bm-state-passed-bg: #132a20;
+  --bm-state-failed: #ff7a75;
+  --bm-state-failed-bg: #3b1918;
+  --bm-state-retrying: #f5aa3a;
+  --bm-state-retrying-bg: #33260f;
+  --bm-state-errored: #e6c65a;
+  --bm-state-errored-bg: #2e2911;
+  --bm-state-unreached: var(--cs-neutral-500);
+
+  --cs-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  --cs-shadow-pressed: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  --cs-shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  --cs-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --cs-fill-muted: rgba(200, 200, 200, 0.07);
+  --cs-fill-muted-strong: rgba(200, 200, 200, 0.13);
+  --cs-fill-quiet: rgba(160, 166, 186, 0.08);
+  --cs-fill-unlinked: rgba(160, 166, 186, 0.14);
+  --cs-fill-retrying: rgba(245, 170, 58, 0.16);
+  --cs-outline-soft: rgba(255, 255, 255, 0.28);
+  --cs-accent-ring: rgba(240, 138, 60, 0.35);
+  --cs-accent-glow-low: 0 0 0 1px rgba(240, 138, 60, 0.6), 0 0 6px rgba(240, 138, 60, 0.2);
+  --cs-accent-glow-high: 0 0 0 1px rgba(240, 138, 60, 1), 0 0 16px rgba(240, 138, 60, 0.5);
+  --cs-selection: rgba(240, 138, 60, 0.3);
+  --cs-on-accent: #17191c;
+  /* The JasperFx avatar and repository icons are drawn for a light ground: on the dark one they sit on a small light plate. The Event
+     Model canvas (@jasperfx/event-model-vue) has no dark styling of its own, so it keeps a light sheet until it does. */
+  --cs-mark-plate: #f5f7fa;
+  --cs-canvas-plate: #f5f7fa;
+
+  --el-color-primary: var(--cs-accent);
+  --el-color-primary-light-3: #b9631f;
+  --el-color-primary-light-5: #8a4816;
+  --el-color-primary-light-7: #5c300f;
+  --el-color-primary-light-8: #4a280d;
+  --el-color-primary-light-9: #3a1f0a;
+  --el-color-primary-dark-2: #f7ae70;
+  --el-bg-color-page: var(--cs-ground);
+  --el-bg-color: var(--cs-surface);
+  --el-bg-color-overlay: var(--cs-surface-soft);
 }
 
 body {
@@ -101,7 +209,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::selection {
-  background: rgba(218, 97, 9, 0.2);
+  background: var(--cs-selection);
 }
 
 
@@ -117,7 +225,7 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--cs-neutral-700);
   border-radius: 4px;
   background: var(--cs-surface);
-  box-shadow: 0 1px 1px rgba(23, 25, 28, 0.08);
+  box-shadow: var(--cs-shadow);
   color: var(--cs-neutral-200);
   font: inherit;
   font-size: 12px;
@@ -133,7 +241,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .bm-press:active:not(:disabled),
 .bm-press[aria-pressed='true'] {
-  box-shadow: inset 0 1px 2px rgba(23, 25, 28, 0.15);
+  box-shadow: var(--cs-shadow-pressed);
 }
 
 .bm-press[aria-pressed='true'] {

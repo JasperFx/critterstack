@@ -221,6 +221,11 @@ reads and example lines by their labels where the code carries them (bobcat#934)
 <!-- /Jeremy to review -->
 
 <!-- Jeremy to review -->
+**Dark mode** (critterstack#73). A Light / Dark / System choice in the top bar, on critterstack's pages and the run console's
+alike, kept per browser and applied before first paint; System follows the computer. Every colour is a token with a dark value,
+the states keep AA contrast on the dark ground, and Element Plus and the run console follow the same choice. See
+[Light, dark or the system's](/guide/people#light-dark-or-the-system-s).
+
 **`critterstack service install`** (critterstack#30). The server can run at login: a launchd agent on macOS, a systemd user
 unit on Linux, a scheduled task at logon on Windows, restarted when it fails, with the PATH `gh auth token` needs and its
 output in `~/.critterstack/logs/server.log`. `service uninstall` and `service status` go with it, and `--dry-run` changes

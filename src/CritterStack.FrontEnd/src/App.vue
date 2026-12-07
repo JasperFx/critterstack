@@ -6,6 +6,7 @@ import { useSignalR } from '@/composables/useSignalR'
 import { useConnectionStore } from '@/stores/connection-store'
 import { pageDocs } from '@/lib/docs'
 import AboutDialog from '@/components/AboutDialog.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import ActorName from '@/components/ActorName.vue'
 import NeedsHumanAlert from '@/components/NeedsHumanAlert.vue'
 import AgentChat from '@/components/AgentChat.vue'
@@ -76,6 +77,7 @@ function connectionTip(status: string): string {
       <NeedsHumanAlert class="bm-topbar-alert" />
       <ActorName />
       <a :href="docs.href" target="_blank" rel="noopener" class="bm-topbar-docs" :title="`Docs: ${docs.title}`" data-testid="page-docs">Docs ↗</a>
+      <ThemeToggle />
       <button type="button" class="bm-about-trigger" title="About critterstack" aria-label="About critterstack" data-testid="about-trigger" @click="showAbout = true">ⓘ</button>
       <!-- below 1280px the word gives way to its dot, and the tooltip keeps it. -->
       <IndicatorTip :tip="connectionTip(connectionStore.status)" placement="bottom">
@@ -124,6 +126,9 @@ function connectionTip(status: string): string {
 .bm-brand-mark {
   width: 22px;
   height: 22px;
+  /* A light plate under the avatar on the dark ground (critterstack#73); nothing on the light one. */
+  border-radius: 4px;
+  background: var(--cs-mark-plate);
 }
 
 /* The wordmark is the coat, not the accent — the accent is a line, not a flood. */

@@ -28,6 +28,17 @@ On its own machine that is all there is to it. On a server told to
 are no accounts or per-person permissions, and the name recorded is whatever that person's browser
 says. Keep such a server where only the team can reach it.
 
+<!-- Jeremy to review -->
+## Light, dark or the system's
+
+The top bar's theme control (beside ⓘ, on critterstack's pages and on the run console's alike) steps through **☀ Light**,
+**☾ Dark** and **◐ System**. System, the default, follows the computer's light or dark setting and changes when it does. The
+choice is kept in this browser and applied before the page draws, so neither half of the site flashes the other theme. In
+dark mode the JasperFx orange stays the accent, the run states (passed, failed, running, retrying, no tests ran) keep their
+colours, and repository icons sit on a small light plate. The Event Model canvas keeps a light sheet until its renderer
+has a dark style of its own.
+<!-- /Jeremy to review -->
+
 ## Memories
 
 What agents record with `record_memory` (a decision, a gotcha, a convention, how to do something) and find again with

@@ -426,6 +426,7 @@ onBeforeUnmount(() => {
 
     <EventModelView
       v-else-if="model.descriptor"
+      class="bm-em-canvas"
       :descriptor="model.descriptor"
       :slice-outcomes="sliceOutcomes"
       :initial-viewport="initialViewport"
@@ -583,6 +584,13 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* @jasperfx/event-model-vue draws for a light ground and has no dark styling yet: in dark mode the canvas keeps a light sheet
+   (critterstack#73), so its slices, events and arrows read as they were drawn. */
+.bm-em-canvas {
+  background: var(--cs-canvas-plate);
+  border-radius: 4px;
+}
+
 .bm-em-stale {
   margin: 8px 0;
 }
