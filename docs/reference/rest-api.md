@@ -401,7 +401,7 @@ relayed over MCP only by a plan's live lead:
 |---|---|
 | `POST` / `DELETE /api/repositories/{owner}/{name}/ci-off` | Turn the repository's CI off on purpose, with a `reason`, or back on. See [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose). |
 | `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. See [A repository's own gates](/guide/gates#local-gates). |
-| `POST` / `DELETE /api/repositories/{owner}/{name}/may-cancel?check=` | <!-- Jeremy to review --> Let a CI check end cancelled or timed out without blocking a merge, or take that back; `check` is the check's name as GitHub reports it, `*` a wildcard, in the query because a name can hold a slash. `GET /api/repositories` and the lanes carry `mayCancelChecks`. See [Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled). <!-- /Jeremy to review --> |
+| `POST` / `DELETE /api/repositories/{owner}/{name}/may-cancel?check=` | <!-- Jeremy to review --> Let a CI check end cancelled or timed out without blocking a merge, or take that back; `check` is the check's name as GitHub reports it, `*` a wildcard, in the query because a name can hold a slash. `GET /api/repositories` and the lanes carry `mayCancelChecks`. A person's at this machine: it needs the `X-CritterStack-Person` header critterstack's own page sends, from this machine, with no foreign `Origin`, and is a **403** otherwise (critterstack#79); an agent goes through the plan's lead (`set_check_may_cancel`). See [Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled). <!-- /Jeremy to review --> |
 
 <!-- Jeremy to review -->
 ## Spoken updates

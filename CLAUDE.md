@@ -34,7 +34,7 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   left and said. The MCP `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change**
   (an agent-facing contract; the skills that name them are renamed in JasperFx/ai-skills#506).
 - **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on the voice switch
-  (`lib/voice.ts`, critterstack#53), the one route that asks.
+  (`lib/voice.ts`, critterstack#53) and on the may-cancel switch (`lib/repositoryLanes.ts`, critterstack#79), the routes that ask.
 - **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
   (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
@@ -269,7 +269,8 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
   process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (a cross-origin
   page cannot send it without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
-  the server's own. The voice switch (`/api/voice/on|off|mute`, critterstack#53) is the first route that asks; `LocalPersonRequestTests` pins the check.
+  the server's own. The voice switch (`/api/voice/on|off|mute`, critterstack#53) is the first route that asks, the may-cancel routes
+  (`/api/repositories/{owner}/{name}/may-cancel`, critterstack#79) the second; `LocalPersonRequestTests` pins the check.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
 a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`). A wider address

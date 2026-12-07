@@ -139,9 +139,9 @@ describe('RepositoriesView', () => {
 
   it('lists the checks that may be cancelled and lets a person add and take one back (critterstack#44)', async () => {
     ;(lanes.lanes as Record<string, unknown>[])[0]!.mayCancelChecks = ['CIRabbitMQ']
-    const calls: { url: string; method: string }[] = []
+    const calls: { url: string; method: string; person?: string }[] = []
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
-      calls.push({ url, method: init?.method ?? 'GET' })
+      calls.push({ url, method: init?.method ?? 'GET', person: (init?.headers as Record<string, string> | undefined)?.['X-CritterStack-Person'] })
       return Promise.resolve({ ok: true, json: () => Promise.resolve(lanes) } as Response)
     })
     const page = await render()
@@ -154,10 +154,12 @@ describe('RepositoriesView', () => {
     const added = calls.find((x) => x.method === 'POST')!
     expect(added.url).toContain('/api/repositories/JasperFx/critterstack/may-cancel?')
     expect(new URLSearchParams(added.url.split('?')[1]).get('check')).toBe('test (*)')
+    // A person's decision, so the page says it is one (critterstack#79).
+    expect(added.person).toBe('critterstack')
 
     await page.find('[data-test="may-cancel-remove"]').trigger('click')
     await flushPromises()
-    expect(calls.some((x) => x.method === 'DELETE' && new URLSearchParams(x.url.split('?')[1]).get('check') === 'CIRabbitMQ')).toBe(true)
+    expect(calls.some((x) => x.method === 'DELETE' && x.person === 'critterstack' && new URLSearchParams(x.url.split('?')[1]).get('check') === 'CIRabbitMQ')).toBe(true)
   })
 
   it('gives every status indicator a tip (critterstack#68)', async () => {

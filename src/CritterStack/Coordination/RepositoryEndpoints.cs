@@ -88,7 +88,8 @@ public static class RepositoryEndpoints
     /// <summary>
     /// A person says a check may end cancelled or timed out without blocking a merge (critterstack#44): <c>?check=</c> names it as GitHub
     /// does (<c>*</c> a wildcard), in the query because a check's name can hold a slash. A person's; over MCP only a plan's live lead relays it
-    /// (<c>set_check_may_cancel</c>).
+    /// (<c>set_check_may_cancel</c>). A person at this machine on critterstack's own page (<see cref="Security.LocalPersonRequest"/>,
+    /// critterstack#79): an agent able to call it could get its own PR read green.
     /// </summary>
     [WolverinePost("/api/repositories/{owner}/{name}/may-cancel")]
     public static Task<IResult> MayCancel(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
@@ -101,6 +102,8 @@ public static class RepositoryEndpoints
 
     private static async Task<IResult> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
     {
+        if (Security.LocalPersonRequest.Refusal(request.HttpContext) is { } refusal) return Security.LocalPersonRequest.Refused(refusal);
+
         var check = request.Query["check"].FirstOrDefault() ?? "";
         var result = await bus.InvokeAsync<RepositoryCommandResult>(
             new SetCheckMayCancel(slug, check, mayCancel, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);

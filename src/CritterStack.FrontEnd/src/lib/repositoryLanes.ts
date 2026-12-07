@@ -2,6 +2,8 @@
  * The repository lanes' wire — GET /api/repositories/lanes, mirrored by hand from
  * RepositoryLanes.cs as plans-store mirrors the plan views.
  */
+import { PERSON_HEADER } from '@/lib/voice'
+
 export interface LaneStep {
   id: string
   title: string
@@ -112,11 +114,14 @@ export async function setGateStandIn(slug: string, gate: string, standsIn: boole
 
 /**
  * A person says a check may end cancelled or timed out without blocking a merge, or takes that back (critterstack#44). The check rides
- * the query string, since a check's name can hold a slash.
+ * the query string, since a check's name can hold a slash. A person's decision, so it carries the page's person header (critterstack#79).
  */
 export async function setCheckMayCancel(slug: string, check: string, mayCancel: boolean, by: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   const query = new URLSearchParams({ check, by })
-  const response = await fetchImpl(`/api/repositories/${slug}/may-cancel?${query}`, { method: mayCancel ? 'POST' : 'DELETE' })
+  const response = await fetchImpl(`/api/repositories/${slug}/may-cancel?${query}`, {
+    method: mayCancel ? 'POST' : 'DELETE',
+    headers: { [PERSON_HEADER]: 'critterstack' },
+  })
   return response.ok
 }
 

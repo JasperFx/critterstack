@@ -1,3 +1,4 @@
+using CritterStack.Security;
 using Alba;
 using Bobcat;
 using Bobcat.Xunit;
@@ -88,6 +89,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
 
@@ -98,6 +100,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?by=jeremy");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });
 
@@ -105,9 +108,35 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Delete.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
         (await Host.GetAsJson<List<MayCancelRepository>>("/api/repositories"))!.Single().MayCancelChecks.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Only_a_person_on_critterstacks_own_page_lets_a_check_end_cancelled()
+    {
+        // Given a registered repository
+        await send(new RegisterRepository("JasperFx/wolverine", null, "Messaging", "agent-a"));
+
+        // When an agent posts the decision itself, with no person header (critterstack#79)
+        var refused = await Host.Scenario(x =>
+        {
+            x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=CIRabbitMQ&by=agent-a");
+            x.StatusCodeShouldBe(403);
+        });
+
+        // Then it is refused, saying why, and the repository carries nothing
+        (await refused.ReadAsTextAsync()).ShouldContain(LocalPersonRequest.Header);
+        ((await Host.GetAsJson<List<MayCancelRepository>>("/api/repositories"))!.Single().MayCancelChecks ?? []).ShouldBeEmpty();
+
+        // And taking one back without the header is refused too
+        await Host.Scenario(x =>
+        {
+            x.Delete.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=CIRabbitMQ&by=agent-a");
+            x.StatusCodeShouldBe(403);
+        });
     }
 
     [Fact]
