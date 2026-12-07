@@ -48,7 +48,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   top bar, `lib/consoleTheme.ts` on the console bar), applied before first paint by `THEME_PREPAINT`, which `index.html` and
   `ConsoleShell.ThemeScript` carry verbatim (`theme.test.ts` and `ConsoleShellTests` pin all three together). The console's pages keep
   Bobcat's `dark` class when the choice is dark, and `console-shell.css`'s `html.dark` maps Bobcat's tokens onto the dark palette. ⚠️ No
-  colour literal anywhere in `src/` but `variables.css` (`theme.test.ts` fails on one): add a token, in both blocks. `theme.test.ts` also
+  colour literal anywhere in `src/` but `variables.css` (`theme.test.ts` fails on one): add a token, in both blocks. Nor a `var(--x)` the front end never
+  defines (`theme.test.ts` again; `--el-*` and a short list of fallback-only fonts excepted): the earlier name's `--stoat-*` reads outlived #72 that way. `theme.test.ts` also
   measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`) has no dark styling, so it sits on
   `--cs-canvas-plate` (light) in dark mode; marks on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
   the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.

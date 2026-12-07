@@ -173,6 +173,21 @@ function code(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
 }
 
+describe('custom properties', () => {
+  // Read with a fallback and never defined, on purpose: the font stacks and the lane grid's column count, set inline.
+  const readWithAFallback = ['--bm-font-mono', '--bm-mono', '--cs-font-mono', '--bm-lane-cols']
+
+  it('are only read where the front end defines them, so a renamed token cannot leave a colour undefined', () => {
+    const sources = files(join(frontEnd, 'src')).map((path) => ({ path, text: code(readFileSync(path, 'utf8')) }))
+    const defined = new Set(sources.flatMap(({ text }) => [...text.matchAll(/(?:^|[\s{;'"])(--[a-zA-Z0-9-]+)['"]?\s*:/g)].map((m) => m[1])))
+    const undefinedReads = sources.flatMap(({ path, text }) => [...text.matchAll(/var\((--[a-zA-Z0-9-]+)/g)]
+      .map((m) => m[1]!)
+      .filter((name) => !name.startsWith('--el-') && !defined.has(name) && !readWithAFallback.includes(name))
+      .map((name) => `${path.slice(frontEnd.length)}: ${name}`))
+    expect(undefinedReads).toEqual([])
+  })
+})
+
 describe('colours', () => {
   it('are never hard-coded outside variables.css, so a new component cannot break dark mode quietly', () => {
     const literal = /#[0-9a-fA-F]{3,8}\b(?![\w-])|\brgba?\(|\bhsla?\(/

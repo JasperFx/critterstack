@@ -19,14 +19,14 @@ withDefaults(defineProps<{ what?: string }>(), { what: 'Loading…' })
   gap: 8px;
   padding: 24px 0;
   font-size: 13px;
-  color: var(--stoat-neutral-500);
+  color: var(--cs-neutral-500);
 }
 
 .bm-page-loading-spinner {
   width: 12px;
   height: 12px;
-  border: 2px solid var(--stoat-neutral-700);
-  border-top-color: var(--stoat-accent, var(--el-color-primary));
+  border: 2px solid var(--cs-neutral-700);
+  border-top-color: var(--cs-accent);
   border-radius: 50%;
   animation: bm-page-loading-spin 0.8s linear infinite;
 }

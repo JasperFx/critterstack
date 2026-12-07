@@ -72,6 +72,6 @@ async function confirm(): Promise<void> {
 }
 
 .bm-archive-free {
-  color: var(--stoat-neutral-500);
+  color: var(--cs-neutral-500);
 }
 </style>
