@@ -13,7 +13,7 @@ Three ways to report, one model:
 | Reporter | How |
 |---|---|
 | A program | HTTP, below |
-| A shell or build script | `critterstack progress start | add | report | finish`, which never fails the script |
+| A shell or build script | `critterstack progress start \| add \| report \| finish`, which never fails the script |
 | An agent | MCP: `start_progress`, `add_progress_steps`, `report_progress`, `finish_progress`, `get_progress` |
 
 ## Versioning {#version}

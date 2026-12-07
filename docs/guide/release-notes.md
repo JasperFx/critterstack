@@ -322,8 +322,8 @@ plan's source.
 `merge` out keeps the policy the node has, with a warning naming each node kept, so an export edited by hand never turns a person's
 merge-on-green back to manual review.
 
-**`critterstack mcp` and `critterstack events`** (critterstack#32). `critterstack mcp list` names every tool, and `critterstack mcp call
-<tool> [json]` calls one and prints its answer, with no JSON-RPC to speak. `critterstack events` reads the supervisor stream and prints
+**`critterstack mcp` and `critterstack events`** (critterstack#32). `critterstack mcp list` names every tool, and
+`critterstack mcp call <tool> [json]` calls one and prints its answer, with no JSON-RPC to speak. `critterstack events` reads the supervisor stream and prints
 one flushed line per event (terse, each ending with its cursor, or `--json`), reconnecting quietly when the server restarts, so a
 supervising agent can watch it as a background process with Claude Code's Monitor tool. `--kinds` filters, `--since` resumes, and
 `--until 'checks-passed|checks-failed pr=owner/name#n'` exits at the first match.
