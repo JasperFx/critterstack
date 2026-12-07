@@ -19,7 +19,7 @@ namespace CritterStack.Security;
 /// so a form post or a simple fetch from another site never carries it.</item>
 /// <item><b>Its own origin</b>: when the browser says where the request came from, it must be this server.</item>
 /// </list>
-/// No route asks today: nothing the server exposes starts a process. The rule and its tests stay for the first one that does.
+/// The voice switch (<c>/api/voice/on|off|mute</c>, critterstack#53) is the first route that asks: the voice is a person's to turn on.
 /// </remarks>
 public static class LocalPersonRequest
 {

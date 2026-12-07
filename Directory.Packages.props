@@ -201,6 +201,8 @@
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <!-- Plan documents (docs/agent-coordination-design.md) are hand-authored YAML. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <!-- Windows' own voice for the voice queue (critterstack#53), in process; used only on Windows. -->
+    <PackageVersion Include="System.Speech" Version="10.0.0" />
 
     <!--
       Test stack: xUnit v3 on Microsoft.Testing.Platform, no VSTest. xunit.v3 4.x runs on the

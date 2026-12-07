@@ -33,8 +33,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   By record, an entry setup wrote under another name (`RepositoryRecord.Name`) is replaced; an edited or hand-written one is
   left and said. The MCP `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change**
   (an agent-facing contract; the skills that name them are renamed in JasperFx/ai-skills#506).
-- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on no route today:
-  no route asks.
+- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on the voice switch
+  (`lib/voice.ts`, critterstack#53), the one route that asks.
 - **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
   (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
@@ -269,7 +269,7 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
   process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (a cross-origin
   page cannot send it without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
-  the server's own. No route asks it today, since nothing in the server starts a process; `LocalPersonRequestTests` pins the check.
+  the server's own. The voice switch (`/api/voice/on|off|mute`, critterstack#53) is the first route that asks; `LocalPersonRequestTests` pins the check.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
 a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`). A wider address
@@ -1677,6 +1677,19 @@ script: exit 0 and a stderr line, and `start` still prints an id). The superviso
 `ProgressRetentionService` removes one finished or silent past `CritterStack:ProgressRetentionDays` (7). The Agents page, a session's page and a
 node's zoom draw it (`components/ProgressStrip.vue`, `lib/progress.ts`). ⚠️ It describes: nothing in a plan's derivation reads it
 (`a_progress_never_moves_a_nodes_status`). Claim steps (`declare_node_steps`) are unchanged beside it. A node's CARD carries the newest running progress tied to it as one row (`lib/nodeProgress.ts` `progressByNode`, `NodeCardBody`'s `work`, `WORK_LINE` in `cardHeight`), which the plan page reads from `GET /api/progress?plan=` every 10s while some runs, else every 30s, since nothing pushes a report. Not built here: grouping a push gate's runs under its progress on `/runs` (Bobcat's, JasperFx/bobcat#915).
+
+### Spoken updates (critterstack#53)
+
+`Coordination/Voice/`. A progress report with `speak: true` (`ProgressEndpoints.Report`, `ProgressTools.ReportProgress`; the CLI goes through the
+route) is offered by `VoiceOffers.OfferAsync` to `VoiceQueue` (memory, singleton) ONLY while `VoiceSwitch.Speaks`: its message, else note, else
+step title and state, after `VoiceQueue.ShortName` of the session's name. The queue's rules each refuse a wrong answer: past `MaxWait` dropped, a
+repeat collapsed, cut at `MaxLength`, one per agent per `PerAgent`. `VoiceService` says them one at a time through `ISpeechSink`
+(`SpeechSinks.For`: `CommandSpeechSink`, `{text}` as ONE argument, no shell; `WindowsSpeechSink`, System.Speech in process; `NoSpeechSink`), and
+clears the queue whenever the voice is off or muted. `VoiceSwitch` is memory: a restart goes back to `CritterStack:Voice:Enabled` (false). ⚠️ The
+switch is a person's: `/api/voice/on|off|mute` are the first routes behind `LocalPersonRequest.Refusal`; the page sends the header with a constant
+value (a name may not be ASCII), `critterstack voice` (`Hosting/VoiceCommand.cs`) sends it from the terminal; no MCP tool switches it
+(`no_mcp_tool_switches_the_voice`). ⚠️ No test speaks: the service stands down unless Kestrel binds, `VoiceTests` use a fake sink, and
+`SpecHost` sets `CritterStack__Voice__Command=none`.
 
 ### The Timeline page (critterstack#52)
 

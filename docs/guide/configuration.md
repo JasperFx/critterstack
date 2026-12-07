@@ -94,6 +94,18 @@ what it sees differs from what it last saw.
 | `CritterStack:AssertedPackageGraceMinutes` | `15` | The same for an asserted package version, since a feed can take that long to list one. |
 
 
+<!-- Jeremy to review -->
+## Spoken updates
+
+| Key | Default | What it does |
+|---|---|---|
+| `CritterStack:Voice:Enabled` | `false` | Whether the voice starts on. A person's switch (the top bar, `critterstack voice`) overrides it until the server restarts. |
+| `CritterStack:Voice:Command` | `say {text}` on macOS; Windows' own voice (`System.Speech`, in process) on Windows; none on Linux | The command that says a message, `{text}` standing for it as one argument, run with no shell: `spd-say {text}`, `espeak-ng {text}`. `none` means no voice. With none, the page and `critterstack voice status` say so. |
+| `CritterStack:Voice:MaxWaitSeconds` | `120` | A message that waited longer is dropped rather than read out late. |
+| `CritterStack:Voice:MaxLength` | `200` | The most characters of one message read out; a longer one is cut at a word. |
+| `CritterStack:Voice:PerAgentSeconds` | `20` | At most one message per agent in this long. |
+<!-- /Jeremy to review -->
+
 ## Runs and the Event Model
 
 The run console is Bobcat's own (`Bobcat.Ui`), so it reads the same `Monitor:` / `BOBCAT_MONITOR_*` names as

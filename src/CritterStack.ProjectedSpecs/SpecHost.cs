@@ -47,6 +47,10 @@ public sealed class SpecHost : IAsyncLifetime
         // session driving the specs (dogfood log, 2026-08-31).
         Environment.SetEnvironmentVariable("CritterStack__Pollers", "false");
 
+        // ...and never this box's voice (critterstack#53): the voice service already stands down in a host that binds no socket, and
+        // with no command there is nothing it could run.
+        Environment.SetEnvironmentVariable("CritterStack__Voice__Command", "none");
+
         // ...and no reading this box's GitHub through `gh auth token` for the node detail's prose.
         Environment.SetEnvironmentVariable("CritterStack__GitHubTokenFromGh", "false");
 

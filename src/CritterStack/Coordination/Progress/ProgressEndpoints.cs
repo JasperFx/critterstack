@@ -51,7 +51,7 @@ public static class ProgressEndpoints
 
     [WolverinePost("/api/progress/{id}/report")]
     public static async Task<IResult> Report(string id, ReportProgressRequest request, IMessageBus bus, IObservationReader observations,
-        ProgressTicks ticks, CancellationToken ct)
+        ProgressTicks ticks, IDocumentSessionFactory store, Voice.VoiceQueue voice, Voice.VoiceSwitch voiceSwitch, CancellationToken ct)
     {
         int? total = null;
         var clears = false;
@@ -72,7 +72,12 @@ public static class ProgressEndpoints
         var report = new ReportProgress(id, request.Step, request.State, request.Done, total, clears,
             request.Unit, request.Note, request.ExitCode, request.Message, request.Speak ?? false, request.Title, request.Parent, request.RunTag);
         var result = await bus.InvokeAsync<ProgressResult>(report, ct);
-        if (result is { Recorded: true, Record: { } record }) ticks.After(record, report);
+        if (result is { Recorded: true, Record: { } record })
+        {
+            ticks.After(record, report);
+            // speak: true reaches the machine's one voice queue (critterstack#53), while a person has the voice on.
+            await Voice.VoiceOffers.OfferAsync(report, record, voice, voiceSwitch, store, ct);
+        }
         return await answer(id, result, observations, ct);
     }
 

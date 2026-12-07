@@ -2,6 +2,8 @@
 #pragma warning disable
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Progress;
+using CritterStack.Coordination.Voice;
+using JasperFx.Events.Documents;
 using Microsoft.AspNetCore.Routing;
 using System;
 using System.Linq;
@@ -17,13 +19,19 @@ namespace Internal.Generated.WolverineHandlers
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
         private readonly CritterStack.Coordination.Observations.IObservationReader _observationReader;
         private readonly CritterStack.Coordination.Progress.ProgressTicks _progressTicks;
+        private readonly CritterStack.Coordination.Voice.VoiceQueue _voiceQueue;
+        private readonly CritterStack.Coordination.Voice.VoiceSwitch _voiceSwitch;
+        private readonly JasperFx.Events.Documents.IDocumentSessionFactory _documentSessionFactory;
         private readonly Wolverine.Runtime.IWolverineRuntime _wolverineRuntime;
 
-        public POST_api_progress_id_report(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Observations.IObservationReader observationReader, CritterStack.Coordination.Progress.ProgressTicks progressTicks, Wolverine.Runtime.IWolverineRuntime wolverineRuntime) : base(wolverineHttpOptions)
+        public POST_api_progress_id_report(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Observations.IObservationReader observationReader, CritterStack.Coordination.Progress.ProgressTicks progressTicks, CritterStack.Coordination.Voice.VoiceQueue voiceQueue, CritterStack.Coordination.Voice.VoiceSwitch voiceSwitch, JasperFx.Events.Documents.IDocumentSessionFactory documentSessionFactory, Wolverine.Runtime.IWolverineRuntime wolverineRuntime) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
             _observationReader = observationReader;
             _progressTicks = progressTicks;
+            _voiceQueue = voiceQueue;
+            _voiceSwitch = voiceSwitch;
+            _documentSessionFactory = documentSessionFactory;
             _wolverineRuntime = wolverineRuntime;
         }
 
@@ -46,7 +54,7 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Progress.ProgressEndpoints.Report(id, request, messageContext, _observationReader, _progressTicks, httpContext.RequestAborted).ConfigureAwait(false);
+            var result = await CritterStack.Coordination.Progress.ProgressEndpoints.Report(id, request, messageContext, _observationReader, _progressTicks, _documentSessionFactory, _voiceQueue, _voiceSwitch, httpContext.RequestAborted).ConfigureAwait(false);
 
             await result.ExecuteAsync(httpContext).ConfigureAwait(false);
             

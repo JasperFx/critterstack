@@ -121,6 +121,7 @@
     <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="System.Speech" />
   </ItemGroup>
 
   <ItemGroup>

@@ -403,6 +403,20 @@ relayed over MCP only by a plan's live lead:
 | `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. See [A repository's own gates](/guide/gates#local-gates). |
 | `POST` / `DELETE /api/repositories/{owner}/{name}/may-cancel?check=` | <!-- Jeremy to review --> Let a CI check end cancelled or timed out without blocking a merge, or take that back; `check` is the check's name as GitHub reports it, `*` a wildcard, in the query because a name can hold a slash. `GET /api/repositories` and the lanes carry `mayCancelChecks`. See [Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled). <!-- /Jeremy to review --> |
 
+<!-- Jeremy to review -->
+## Spoken updates
+
+The machine's voice ([Spoken updates](/guide/progress#spoken-updates)). Reading is open; switching is a person's at this machine:
+each switch needs the `X-CritterStack-Person` header critterstack's own page sends, from this machine, with no foreign `Origin`,
+and is a 403 otherwise. `by` as a query string or a JSON body.
+
+| Route | |
+|---|---|
+| `GET /api/voice` | `{ on, mutedUntil, available, voice, speaking, waiting, by, at }`. |
+| `POST /api/voice/on`, `POST /api/voice/off` | Turn it on or off. Off drops what was waiting. |
+| `POST /api/voice/mute?minutes=` / `DELETE /api/voice/mute` | Mute for that long (default 60, at most 1440), or unmute. |
+<!-- /Jeremy to review -->
+
 ## Memories
 
 What agents have learned, the REST twins of the memory MCP tools.

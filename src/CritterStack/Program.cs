@@ -52,6 +52,9 @@ if (args is ["model", ..]) return await CritterStack.ModelImport.ModelCommand.Ru
 // `critterstack setup` writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
 // JasperFx command, so `critterstack help` lists it.
+// `critterstack voice on|off|mute|status` (critterstack#53): a person switches the machine's voice, one HTTP call, no host.
+if (CritterStack.Hosting.VoiceCommand.Matches(args)) return await CritterStack.Hosting.VoiceCommand.RunAsync(args);
+
 // `critterstack service install|uninstall|status` (critterstack#30): keep the server running at login. Files and the platform's own
 // launchctl, systemctl or schtasks, so no host.
 if (CritterStack.Hosting.Service.ServiceCommand.Matches(args)) return await CritterStack.Hosting.Service.ServiceCommand.RunAsync(args);
@@ -337,6 +340,15 @@ builder.Services.AddSingleton<CritterStack.Coordination.Progress.ProgressTicks>(
 builder.Services.AddSingleton<CritterStack.Coordination.Supervisor.SupervisorFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CritterStack.Coordination.Supervisor.SupervisorFeed>());
 // A supervisor's asserted observations, judged against what the sweeps read after them.
+// The voice queue (critterstack#53): progress reports with speak: true, read out one at a time while a person has the voice on (off by
+// default). Only a start that serves speaks, and the service stands down unless Kestrel binds, so no test host ever makes a sound.
+var voiceSettings = CritterStack.Coordination.Voice.VoiceSettings.From(builder.Configuration);
+builder.Services.AddSingleton(voiceSettings);
+builder.Services.AddSingleton<CritterStack.Coordination.Voice.VoiceQueue>();
+builder.Services.AddSingleton<CritterStack.Coordination.Voice.VoiceSwitch>();
+builder.Services.AddSingleton(CritterStack.Coordination.Voice.SpeechSinks.For(voiceSettings));
+if (DefaultAddress.StartServes(args)) builder.Services.AddHostedService<CritterStack.Coordination.Voice.VoiceService>();
+
 // Merge-when-green (critterstack#39): an agent asks critterstack to merge a merge-on-green node's PR once green; `gh pr merge` with this
 // machine's user does it. Only a start that serves runs it: codegen, describe and the tests never merge anything.
 builder.Services.AddSingleton<CritterStack.Coordination.Merging.IPullRequestMerger, CritterStack.Coordination.Merging.GhPullRequestMerger>();

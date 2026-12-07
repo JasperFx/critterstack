@@ -221,6 +221,12 @@ reads and example lines by their labels where the code carries them (bobcat#934)
 <!-- /Jeremy to review -->
 
 <!-- Jeremy to review -->
+**Spoken updates** (critterstack#53). A progress report with `speak: true` is read out by the machine's one voice queue, one at a
+time, after the agent's short name, so agents stop talking over one another with `say`. Off by default, and switched only by a
+person at this machine: the top bar's 🔇 / 🔊 with **mute 1h**, or `critterstack voice on|off|mute|unmute|status`. `say` on macOS,
+Windows' own voice in process, a configured command (`CritterStack:Voice:Command`) elsewhere. Stale, repeated and too-frequent
+messages are dropped. See [Spoken updates](/guide/progress#spoken-updates).
+
 **Dark mode** (critterstack#73). A Light / Dark / System choice in the top bar, on critterstack's pages and the run console's
 alike, kept per browser and applied before first paint; System follows the computer. Every colour is a token with a dark value,
 the states keep AA contrast on the dark ground, and Element Plus and the run console follow the same choice. See

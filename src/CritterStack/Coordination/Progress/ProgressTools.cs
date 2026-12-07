@@ -63,10 +63,12 @@ public class ProgressTools
     [Description(
         "Report on a progress: a step's state (queued, running, done, failed, skipped), how far it is inside (done, total, unit: " +
         "'37 of 120 tests'), a note or exit code, and/or a message. A step it does not have is added. A field left out keeps its " +
-        "value; unknownTotal makes the step's total unknown. 'speak' asks that the message be read aloud by critterstack's voice queue when a person has turned it on (#53); " +
-        "until then it is recorded and not spoken.")]
+        "value; unknownTotal makes the step's total unknown. 'speak' asks that the message (else the note, else the step and its state) be " +
+        "read aloud by the machine's one voice queue, prefixed with your session's name, when a person has turned the voice on; otherwise it " +
+        "is recorded and not spoken. Never run `say` yourself: agents talking over one another is what the queue is for.")]
     public static async Task<string> ReportProgress(
-        IMessageBus bus, IObservationReader observations, ProgressTicks ticks,
+        IMessageBus bus, IObservationReader observations, ProgressTicks ticks, IDocumentSessionFactory store,
+        Voice.VoiceQueue voice, Voice.VoiceSwitch voiceSwitch,
         [Description("The progress id.")] string id,
         [Description("The step reported; left out, the report is about the whole progress.")] string? step = null,
         string? state = null, int? done = null, int? total = null,
@@ -80,7 +82,11 @@ public class ProgressTools
         var report = new Progress.ReportProgress(id, step, state, done, unknownTotal ? null : total, unknownTotal, unit, note, exitCode, message, speak,
             title, parent, runTag);
         var result = await bus.InvokeAsync<ProgressResult>(report, cancellationToken);
-        if (result is { Recorded: true, Record: { } record }) ticks.After(record, report);
+        if (result is { Recorded: true, Record: { } record })
+        {
+            ticks.After(record, report);
+            await Voice.VoiceOffers.OfferAsync(report, record, voice, voiceSwitch, store, cancellationToken);
+        }
         return await relay(result, observations, cancellationToken);
     }
 

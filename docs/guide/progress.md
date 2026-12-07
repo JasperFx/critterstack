@@ -78,3 +78,31 @@ Wrap the calls so a critterstack that is not running never fails the build, as t
 - **`get_progress`** and `GET /api/progress`, by session, plan and node, or repository.
 
 A progress finished, or silent, for more than 7 days is removed (`CritterStack:ProgressRetentionDays`).
+
+<!-- Jeremy to review -->
+## Spoken updates
+
+Several agents running `say` at once talk over one another. Instead, an agent reports with `speak: true` (`report_progress`,
+the `report` route, or `critterstack progress report --speak`), and critterstack reads the reports out one at a time, each
+after the agent's short name: `Kafka batch for: the Kafka suite passed`.
+
+The voice is **off by default**, and only a person at this machine switches it: the top bar's 🔇 / 🔊 (with **mute 1h** while
+it is on), or
+
+```bash
+critterstack voice on
+critterstack voice mute 30m     # an hour when no duration is given
+critterstack voice unmute
+critterstack voice off
+critterstack voice status
+```
+
+No MCP tool switches it: an agent can ask to be spoken and never turn the voice on. Turned off or muted, what was waiting is
+dropped, never read out later. A message that waited more than two minutes is dropped too, one repeated while it waits is said
+once, a long one is cut, and each agent is heard at most once every 20 seconds
+([the settings](/guide/configuration#spoken-updates)).
+
+The voice is `say` on macOS and Windows' own on Windows. On Linux there is none until you name a command
+(`CritterStack:Voice:Command`, e.g. `spd-say {text}`); until then the toggle says the machine has no voice.
+<!-- /Jeremy to review -->
+
