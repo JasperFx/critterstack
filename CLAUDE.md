@@ -1331,7 +1331,7 @@ that is no longer wanted (sidecars under another folder, the session-context hoo
 `SetupCommand` adds the server check (`GET /api/about`, and when that does not answer, `/api/ping` to name a
 `bobcat ui` holding the address), and the folder feeds (`NuGetSetup`). Answered in `Program.cs`
 BEFORE any host is built (like `gate exec`), so a first run prints no host start-up lines; it is still a JasperFx command,
-so `critterstack help` lists it. ⚠️ `SetupTests` run against temporary home folders only; nothing here may install hooks into
+so `critterstack help host` lists it, and `CliHelp` describes it from its own `Usages`. ⚠️ `SetupTests` run against temporary home folders only; nothing here may install hooks into
 a real `~/.claude`.
 
 ⚠️ **Ownership is by RECORD, never by resemblance.** `{claude config}/critterstack/setup.json` lists every hook and server
@@ -1355,6 +1355,17 @@ then polls `launchctl print` until the service is gone (at most `GoneWithin`, 10
 bootout fails with "5: Input/output error". Label `net.jasperfx.critterstack` (the one this box's hand-written agent used, so install replaces
 it). A scheduled task, never a Windows service: a service's account has none of the user's `gh auth`. A token is never carried into the file.
 ⚠️ `ServiceCommandTests` run against a temp home and a fake runner only: nothing may install a service on the machine running the tests.
+
+### `critterstack help`: critterstack's commands, not the host's
+
+`Hosting/CliHelp.cs`, answered FIRST in `Program.cs`, before any host. `help`, `--help`, `-h`, `?`, `help <command>`, `<command> --help`
+and a group named with no verb (`gate`, `warnings`, `model`: exit 2) list or describe critterstack's own commands (`CliHelp.Groups`);
+a static command's usage is its `Usage` constant, a JasperFx one's (setup, import-event-model, model, db-compact) its `Usages`. JasperFx's
+own `help` listed the ~27 host commands (`db-apply`, `resources` …) and none of the commands answered before the host, and a leading
+`--help` started the server (`DefaultAddress.StartServes`). The host's commands still work: `critterstack help host` is JasperFx's list,
+`critterstack help <host command>` its usage. ⚠️ A new command answered before the host gets a row in `CliHelp.Groups` (and
+`docs/reference/cli.md`): `CliHelpTests` finds every static class with `Matches(string[])` and a `Usage` constant and fails for one
+left out.
 
 ### Repositories are first-class, and are the first formal memory (2026-09-04)
 

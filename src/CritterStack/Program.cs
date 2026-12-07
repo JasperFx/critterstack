@@ -20,6 +20,16 @@ using Wolverine;
 using Wolverine.Http;
 using Wolverine.SignalR;
 
+// `critterstack help`, `--help` and `<command> --help` list critterstack's own commands, before any host (CliHelp): JasperFx's
+// `help` listed the host's commands instead, and a leading `--help` started the server. `help host` is still JasperFx's list.
+if (CritterStack.Hosting.CliHelp.Matches(args)) return await CritterStack.Hosting.CliHelp.RunAsync(args);
+if (CritterStack.Hosting.CliHelp.ListsHostCommands(args))
+{
+    Console.WriteLine(CritterStack.Hosting.CliHelp.HostCommandsNote);
+    Console.WriteLine();
+    args = ["help"];
+}
+
 // `critterstack gate exec` wraps every gate command an agent runs, so it is answered before any
 // host is built: a process and two HTTP posts, not two bound ports and a daemon.
 if (CritterStack.Coordination.Gates.GateExec.Matches(args)) return await CritterStack.Coordination.Gates.GateExec.RunAsync(args);
@@ -51,7 +61,7 @@ if (args is ["model", ..]) return await CritterStack.ModelImport.ModelCommand.Ru
 
 // `critterstack setup` writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
-// JasperFx command, so `critterstack help` lists it.
+// JasperFx command, so `critterstack help host` lists it with the host's commands (`critterstack help` is CliHelp's list).
 // `critterstack voice on|off|mute|status` (critterstack#53): a person switches the machine's voice, one HTTP call, no host.
 if (CritterStack.Hosting.VoiceCommand.Matches(args)) return await CritterStack.Hosting.VoiceCommand.RunAsync(args);
 
