@@ -1339,6 +1339,16 @@ clean `DOTNET_CLI_HOME` + throwaway `NUGET_PACKAGES`, runs `setup --dry-run`, bo
 in a temp folder, and asks the SPA, the console's `/runs` page and stylesheet, the API, `/api/ping` and the MCP endpoint (`docs/publishing.md`). `publish.yml` pushes the
 package that smoke tested, then runs `PublishedSmoke` against nuget.org.
 
+### `critterstack service`: the server at login (critterstack#30)
+
+`Hosting/Service/`, answered in `Program.cs` before any host. `ServiceDefinitions` is pure (the launchd plist, the systemd user unit, the
+`schtasks` arguments, `PathFor`: `gh`'s and `dotnet`'s folders as the installing shell finds them, the dotnet tools folder, the platform's usual
+ones). `ServiceCommand` writes the file and runs `launchctl` / `systemctl --user` / `schtasks` through `IServiceRunner`; on macOS it boots out,
+then polls `launchctl print` until the service is gone (at most `GoneWithin`, 10s) before `bootstrap`, since a bootstrap straight after a
+bootout fails with "5: Input/output error". Label `net.jasperfx.critterstack` (the one this box's hand-written agent used, so install replaces
+it). A scheduled task, never a Windows service: a service's account has none of the user's `gh auth`. A token is never carried into the file.
+⚠️ `ServiceCommandTests` run against a temp home and a fake runner only: nothing may install a service on the machine running the tests.
+
 ### Repositories are first-class, and are the first formal memory (2026-09-04)
 
 `Coordination/Repositories/` — one stream per repo (`repo/{owner}/{name}`), asserted events

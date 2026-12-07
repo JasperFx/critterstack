@@ -203,7 +203,8 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
     {
         output.WriteLine("Next:");
         var step = 1;
-        if (!probe.Coordination) output.WriteLine($"  {step++}. Start the server: critterstack");
+        if (!probe.Coordination)
+            output.WriteLine($"  {step++}. Start the server: critterstack (or keep it running at login: critterstack service install)");
         output.WriteLine($"  {step++}. Restart Claude Code in this repository so it reads the new hooks and .mcp.json, and approve the \"{ClaudeSetup.ServerName}\" MCP server when it asks.");
         output.WriteLine($"  {step++}. Open {options.CoordinationUrl} for the ready board, plans, agents and memories.");
         output.WriteLine($"  {step}. Point your agent at a plan: {AboutEndpoints.Docs}/guide/first-agent");

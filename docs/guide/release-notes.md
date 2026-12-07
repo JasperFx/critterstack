@@ -221,6 +221,11 @@ reads and example lines by their labels where the code carries them (bobcat#934)
 <!-- /Jeremy to review -->
 
 <!-- Jeremy to review -->
+**`critterstack service install`** (critterstack#30). The server can run at login: a launchd agent on macOS, a systemd user
+unit on Linux, a scheduled task at logon on Windows, restarted when it fails, with the PATH `gh auth token` needs and its
+output in `~/.critterstack/logs/server.log`. `service uninstall` and `service status` go with it, and `--dry-run` changes
+nothing. See [Keep it running at login](/guide/installation#keep-it-running-at-login).
+
 **Merge when green, at an agent's request** (critterstack#39). A supervising agent no longer needs its own watcher:
 `request_merge` (or `POST /api/plans/{slug}/nodes/{id}/merge-request`) asks critterstack to merge a node's PR once it is
 green. Only for a node a person set to merge-on-green; it waits for every check on the head, mergeability, the node's

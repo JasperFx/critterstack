@@ -61,6 +61,36 @@ too: critterstack composes Bobcat's run console and serves everything `bobcat ui
 does not start (it never stops it). See [Ports and wire contracts](/reference/ports#critterstack-and-bobcat-ui).
 :::
 
+<!-- Jeremy to review -->
+## Keep it running at login
+
+For a machine where critterstack should always be up, so runs always reach 5525 and plans keep observing GitHub,
+install it as a service of your user:
+
+```bash
+critterstack service install     # --dry-run prints the file and the commands and changes nothing
+critterstack service status
+critterstack service uninstall
+```
+
+| | What `install` writes | How it is loaded |
+|---|---|---|
+| macOS | a launchd agent, `~/Library/LaunchAgents/net.jasperfx.critterstack.plist` | `launchctl bootstrap gui/<uid>`, after waiting (at most 10 seconds) for launchd to let go of one it is replacing |
+| Linux | a systemd user unit, `~/.config/systemd/user/critterstack.service` | `systemctl --user enable --now` |
+| Windows | a scheduled task `critterstack`, at logon, as you, not elevated | `schtasks /Create` and `/Run` |
+
+The server starts at login, starts again (after 10 seconds) when it fails but not when it exits cleanly, and writes its
+output to `~/.critterstack/logs/server.log`. Its PATH holds the folders this shell finds `gh` and `dotnet` in and the
+dotnet tools folder: under launchd and systemd the GitHub token comes from `gh auth token` and nothing else, so
+`install` warns when `gh` is not on your PATH. `CritterStack__Home`, `CritterStack__DataPath` and `DOTNET_ROOT` are carried
+over when set; a token never is, since the definition is a plain file. It runs the `critterstack` you ran `install` with
+(`--command <path>` names another). A Windows service is not offered: it would run as another account, with none of your
+`gh` sign-in.
+
+A server you started by hand still holds 5525: stop it, and the service's own takes over. `critterstack setup` mentions
+`service install` when no server answers. Uninstalling leaves the data folder and the log.
+<!-- /Jeremy to review -->
+
 ## A build of your own
 
 To run critterstack from a checkout of its repository, pack it with the web UI embedded (the frontend build needs

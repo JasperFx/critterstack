@@ -52,6 +52,10 @@ if (args is ["model", ..]) return await CritterStack.ModelImport.ModelCommand.Ru
 // `critterstack setup` writes two JSON files and asks two HTTP questions, so it needs no host either; answered
 // here, a person's first command prints what setup did rather than a screen of host start-up lines. It is still a
 // JasperFx command, so `critterstack help` lists it.
+// `critterstack service install|uninstall|status` (critterstack#30): keep the server running at login. Files and the platform's own
+// launchctl, systemctl or schtasks, so no host.
+if (CritterStack.Hosting.Service.ServiceCommand.Matches(args)) return await CritterStack.Hosting.Service.ServiceCommand.RunAsync(args);
+
 if (args is ["setup", ..]) return await JasperFx.CommandLine.CommandExecutor.ExecuteCommandAsync<CritterStack.Hosting.Setup.SetupCommand>(args);
 
 var builder = WebApplication.CreateBuilder(args);
