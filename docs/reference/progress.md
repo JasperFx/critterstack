@@ -127,7 +127,7 @@ has is left as it is and listed in `ignored`.
 | `note` | The reporter's word on the step: what it is doing, why it failed. |
 | `exitCode` | The step's command's exit code. |
 | `message` | A line for the progress, a step's or the whole progress's: kept as its latest message and as a line in its history. |
-| `speak` | <!-- Jeremy to review -->`true` asks that the report be read aloud by the machine's one voice queue: its `message`, else its `note`, else its step's title and state, after the agent's short name (its session's title, the first words). Read out only while a person has the voice on and not muted ([Spoken updates](/guide/progress#spoken-updates)); otherwise recorded and not spoken. Never run `say` yourself. It decides nothing.<!-- /Jeremy to review --> |
+| `speak` | <!-- Jeremy to review -->`true` asks that the report be read aloud by the machine's one voice queue: its `message`, else its `note`, else its step's title and state, after the agent's short name: the first three words of the progress's session's title, else the agent name declared for that session, else the progress's `by`, else its name. Read out only while a person has the voice on and not muted ([Spoken updates](/guide/progress#spoken-updates)); otherwise recorded and not spoken. Never run `say` yourself. It decides nothing.<!-- /Jeremy to review --> |
 | `title`, `parent`, `runTag` | For a step the report adds, or to set them on one it names. |
 
 At least one of `step` and `message` is required. A field left out keeps its value. Reports are applied in the order

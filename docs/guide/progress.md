@@ -84,7 +84,8 @@ A progress finished, or silent, for more than 7 days is removed (`CritterStack:P
 
 Several agents running `say` at once talk over one another. Instead, an agent reports with `speak: true` (`report_progress`,
 the `report` route, or `critterstack progress report --speak`), and critterstack reads the reports out one at a time, each
-after the agent's short name: `Kafka batch for: the Kafka suite passed`.
+after the agent's short name: `Kafka batch for: the Kafka suite passed`. <!-- Jeremy to review -->The short name is the first three
+words of the progress's session's title, else the agent name declared for that session, else the progress's `by`, else its name.<!-- /Jeremy to review -->
 
 The voice is **off by default**, and only a person at this machine switches it: the top bar's 🔇 / 🔊 (with **mute 1h** while
 it is on), or

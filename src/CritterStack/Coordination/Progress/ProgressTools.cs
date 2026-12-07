@@ -64,8 +64,8 @@ public class ProgressTools
         "Report on a progress: a step's state (queued, running, done, failed, skipped), how far it is inside (done, total, unit: " +
         "'37 of 120 tests'), a note or exit code, and/or a message. A step it does not have is added. A field left out keeps its " +
         "value; unknownTotal makes the step's total unknown. 'speak' asks that the message (else the note, else the step and its state) be " +
-        "read aloud by the machine's one voice queue, prefixed with your session's name, when a person has turned the voice on; otherwise it " +
-        "is recorded and not spoken. Never run `say` yourself: agents talking over one another is what the queue is for.")]
+        "read aloud by the machine's one voice queue, after a short name (the first three words of your session's title, else your declared " +
+        "agent name, else the progress's 'by'), when a person has turned the voice on; otherwise it is recorded and not spoken. Never run `say` yourself: agents talking over one another is what the queue is for.")]
     public static async Task<string> ReportProgress(
         IMessageBus bus, IObservationReader observations, ProgressTicks ticks, IDocumentSessionFactory store,
         Voice.VoiceQueue voice, Voice.VoiceSwitch voiceSwitch,
