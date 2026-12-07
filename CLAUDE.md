@@ -298,7 +298,7 @@ must not render "in progress" forever.
 them, works it through the MCP tools and their REST twins: `next_ready_nodes` (or `/api/plans/ready`)
 says what is free to take, `claim_node` / `report_node` / `release_node` hold and hand back a node,
 `critterstack gate exec` / `gate run` prove a gate, and the `await_*` tools park on upstream. critterstack records
-what it is told and observes the rest; it launches, steers and merges nothing.
+what it is told and observes the rest; it launches and steers nothing, and merges only a PR an agent asked it to (#39, below).
 
 ### Four pollers, one shape
 
@@ -1154,8 +1154,8 @@ run tag `{plan}/{node}/{step}`), so the agent view shows it before the agent say
 **The merge policy and cloud agents**. An issue node's work ends at a PR saying `Fixes #n`, and the node is done only when
 GitHub observes the issue closed. Who merges is the node's `merge:` policy, per node: `manual-review`
 (the default; the status SAYS so rather than null, or "needs a human" missed default-policy
-reviews) or `merge-on-green`: the PR may be merged with no review once critterstack observes its CI green. ⚠️ critterstack itself merges nothing; whoever works the plan
-acts on the policy, and never while one of the node's dependencies is not done (`NodeStatusView.Unmet`). A person flips it from the card's
+reviews) or `merge-on-green`: the PR may be merged with no review once critterstack observes its CI green. ⚠️ critterstack merges nothing on its own initiative; whoever works the plan
+acts on the policy (or asks critterstack to, below), and never while one of the node's dependencies is not done (`NodeStatusView.Unmet`). A person flips it from the card's
 pill (`NodeMergePolicyChanged`, `POST .../nodes/{id}/merge`), which keeps the asserted grant where a
 `NodeChanged` would clear it. ⚠️ **Only a person turns it on**: the pill's MCP twin is the lead's relay alone,
 and `add_plan_node` / `change_plan_node` / `import_plan` send `FromAgent`, which
@@ -1164,6 +1164,22 @@ person's setting while editing is fine, and back to manual review always is).
 `PlanToolsTests.an_agent_that_is_not_the_plans_live_lead_can_never_turn_on_merge_on_green` is named for it. Nothing reorders the queue: there is no expedite.
 `NodeExpedited` / `NodeExpediteWithdrawn`, `NodeMarkedForCloud` / `NodeCloudMarkWithdrawn` and `PlanRealizeIssuesSet` are earlier
 versions' events that fold to nothing, kept so old streams load.
+**Merge when green, at an agent's request** (critterstack#39, `Coordination/Merging/`). `request_merge` / `POST .../nodes/{id}/merge-request`
+appends ASSERTED `MergeRequested` to `merge/{plan}/{node}` (inline `MergeRequestRecord`), refused unless the node's `merge:` is merge-on-green (a
+person's word). `MergeWhenGreen.Decide` is pure over the node's status: merge when every check on the head is green (`Checks` after #44's
+`WithMayCancel`; with CI off, a stand-in gate passed on the head), open, not a draft, mergeable, no changes requested, no `Unmet`, and no open
+upstream PR (`MergeOrder.OpenUpstream`, the walk `MergeOrder.Stamp` uses, since a merge-on-green node owes no `merge` need and gets no
+`MergeOrder`); everything that can change by itself WAITS (a new push keeps the request, waiting for the new head); what only a person can sort
+out REFUSES (the node off merge-on-green, the PR closed, several open PRs and none named). `PlanStatus` stamps `NodeStatusView.MergeRequest`
+early (a refused one is the `merge-refused` need, so a stance of `you`) and its `Why` last, after the merge order. `MergeWhenGreenService` (hosted
+only for a start that serves with pollers on, and it stands down unless Kestrel binds, so no test host merges) passes every derivation and every
+30s: `RecordMergeAttempt` FIRST, then `IPullRequestMerger` (`GhPullRequestMerger`: `gh pr merge N --repo R --{method} --match-head-commit SHA`,
+the user's own `gh`, no write token held, `GH_PROMPT_DISABLED`), then `RecordMergeOutcome`. ⚠️ Never retried: a refusal is recorded and is a
+person's; a request found `merging` that this process did not start (a restart cut it off) is refused unless the PR merged
+(`a_merge_cut_off_by_a_restart_is_never_run_again`). The method is a repository fact (`declare_repository_merge_method`, `RepositoryMergeMethodDeclared`,
+default `merge`). The stream's `merge/` facts say `merge-requested`, `merged`, `merge-refused`; the card says it on the PR's after-line
+(`lib/mergeOrder.ts` `mergeRequestLine`), so `cardHeight` is unchanged. Refused answers: `a_node_no_person_set_to_merge_on_green_is_never_merged_on_request`,
+`a_merge_the_command_refuses_is_handed_to_a_person_and_never_retried`.
 **Cloud agents**: no node is kept for one (critterstack#42). A cloud agent claims the node `where: cloud` (`ClaimPlacement.Cloud`), with the URL of its
 session as the claim's `Link` (`NodeClaimed.Where` / `Link`, `ClaimRenewed.Link`, `NodeStatusView.ClaimWhere` / `ClaimLink`), and renews its own lease: no probe
 here can see it, so its lease is its sign of life.

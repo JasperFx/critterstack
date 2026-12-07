@@ -230,7 +230,11 @@ public class PlanLeadTests : IAsyncLifetime
 
         // Merge policy, allow-asserted and re-verify have a twin only as the live lead RELAYING a person's word (LeadRelayTests
         // refuses everyone else); dismissing a question and the runner's commands have none at all, nor the go-ahead (critterstack#41).
-        RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("allow") || x.Contains("merge") || x.Contains("reverify"))
+        // The merge-when-green tools (critterstack#39) are an agent's request, never a person's merge policy: they act only on a node a
+        // person set to merge-on-green (MergeWhenGreenTests.a_node_no_person_set_to_merge_on_green_is_never_merged_on_request), and the
+        // merge method is how, never whether.
+        RelayedControls.OnlyTheLeadRelays(x => x.Contains("approve") || x.Contains("allow") || x.Contains("reverify")
+                                               || (x.Contains("merge") && x is not ("request_merge" or "withdraw_merge_request" or "declare_repository_merge_method")))
             .Order().ShouldBe(["allow_asserted_results", "reverify_gate", "set_merge_policy"]);
         tools.ShouldNotContain(x => x.Contains("dismiss") || x.Contains("runner_command"));
 

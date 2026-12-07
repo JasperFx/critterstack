@@ -31,6 +31,10 @@ public record CiWorkflowDeclared(string Workflow, string By, DateTimeOffset At);
 
 public record CiWorkflowRetracted(string Workflow, string By, DateTimeOffset At);
 
+/// <summary>How a pull request of this repository is merged when critterstack merges it at an agent's request (critterstack#39):
+/// <c>merge</c> (a merge commit, the default), <c>squash</c> or <c>rebase</c>, as <c>gh pr merge</c> takes them.</summary>
+public record RepositoryMergeMethodDeclared(string Method, string By, DateTimeOffset At);
+
 /// <summary>A coarse repo-level dependency for planning context ("wolverine builds on
 /// marten's store"), independent of any one package edge.</summary>
 /// <summary>
@@ -172,6 +176,9 @@ public class RepositoryRecord
     /// <summary>The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44); <c>*</c> is a wildcard.</summary>
     public List<string> MayCancelChecks { get; set; } = new();
 
+    /// <summary>How merge-when-green merges its pull requests (critterstack#39); null for a merge commit.</summary>
+    public string? MergeMethod { get; set; }
+
     /// <summary>Repository-specific gates an agent runs locally, by name.</summary>
     public List<RepositoryGate> Gates { get; set; } = new();
 
@@ -259,6 +266,12 @@ public class RepositoryRecord
         touch(e.By, e.At);
     }
 
+    public void Apply(RepositoryMergeMethodDeclared e)
+    {
+        MergeMethod = e.Method;
+        touch(e.By, e.At);
+    }
+
     public void Apply(CheckMayCancelSet e)
     {
         MayCancelChecks.RemoveAll(x => string.Equals(x, e.Check, StringComparison.Ordinal));
@@ -332,6 +345,8 @@ public class RepositoryRecord
         Publishes = new List<string>(Publishes),
         Consumes = new List<string>(Consumes),
         CiWorkflows = new List<string>(CiWorkflows),
+        MayCancelChecks = new List<string>(MayCancelChecks),
+        MergeMethod = MergeMethod,
         Gates = new List<RepositoryGate>(Gates),
         Pack = Pack,
         CiOff = CiOff,

@@ -153,6 +153,7 @@ public sealed class CritterStackObservationReader : IObservationReader
             SessionActivity = _sessionActivity ?? new SessionActivityCache(),
             Reviews = new Reviews.ReviewCache(await session.Query<Reviews.ReviewRecord>().ToListAsync(ct)),
             Progress = (await session.Query<Progress.ProgressRecord>().ToListAsync(ct)).Where(x => x.ProgressId is not null).ToList(),
+            MergeRequests = (await session.Query<Merging.MergeRequestRecord>().ToListAsync(ct)).Where(x => x.Plan is not null).ToList(),
             GitHubProblem = _gitHubHealth?.Problem(DateTimeOffset.UtcNow),
             FolderFeeds = _feeds?.FolderFeeds() ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         };

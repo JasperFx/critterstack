@@ -221,6 +221,15 @@ reads and example lines by their labels where the code carries them (bobcat#934)
 <!-- /Jeremy to review -->
 
 <!-- Jeremy to review -->
+**Merge when green, at an agent's request** (critterstack#39). A supervising agent no longer needs its own watcher:
+`request_merge` (or `POST /api/plans/{slug}/nodes/{id}/merge-request`) asks critterstack to merge a node's PR once it is
+green. Only for a node a person set to merge-on-green; it waits for every check on the head, mergeability, the node's
+dependencies and the merge order, then merges exactly that head with `gh pr merge` as this machine's user and the
+repository's method (`declare_repository_merge_method`). A new push keeps the request waiting for the new head. Anything it
+cannot get past stops the request and becomes a `merge-refused` need; it never retries. The card's PR line says where it
+stands, and the event stream says `merge-requested`, `merged` and `merge-refused`. See
+[Merge when green](/guide/people#merge-when-green).
+
 **Checks that may be cancelled** (critterstack#44). A person says which CI checks of a repository may end cancelled or timed
 out without blocking a merge (the Repositories page, `POST /api/repositories/{owner}/{name}/may-cancel?check=`, or the lead's
 `set_check_may_cancel`). A PR whose only failed checks are those reads passed on its card, for merge-on-green and as

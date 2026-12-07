@@ -90,6 +90,7 @@ export const NEED_LABELS: Record<string, string> = {
   question: '? question',
   'fix-base': 'fix base',
   merge: 'merge',
+  'merge-refused': 'merge stopped',
   partial: 'partial',
   findings: 'findings',
   person: 'your step',

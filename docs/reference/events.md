@@ -80,7 +80,7 @@ The needs are the plan's own (what the plan page's needs panel lists, node by no
 
 | `need` | `actor` | Open while |
 |---|---|---|
-| `question`, `fix-base`, `merge`, `partial`, `findings`, `person`, `publish`, `bump`, `align`, `bind` | `person` | The node owes a person that action, as the needs panel says. A `merge` carries the PR's `pr` and `url`. |
+| `question`, `fix-base`, `merge`, `merge-refused`, `partial`, `findings`, `person`, `publish`, `bump`, `align`, `bind` | `person` | The node owes a person that action, as the needs panel says. A `merge` carries the PR's `pr` and `url`. |
 | `claim` | `agent` | The node is ready and free to take: its `launch` is `next`. |
 | `broken` | `any` | The node's stance is `broken` (a stalled or orphaned claim, red CI nobody is on). `detail` says why. |
 
@@ -112,6 +112,19 @@ issue or pull requests they are.
 | `issue-closed`, `issue-reopened` | An issue's state changed. | |
 | `base-red` | A repository's default branch turned red. | `sha` (where it turned), `branch`, `detail` (failing checks) |
 | `base-green` | It is green again. | `branch` |
+
+### Merge when green {#kinds-merge}
+
+<!-- Jeremy to review -->
+An agent asked critterstack to merge a node's PR once green (`request_merge`, critterstack#39). Stored. Each carries `repository`,
+`pr`, `url`, `by` (who asked) and the node.
+
+| Kind | When | Also |
+|---|---|---|
+| `merge-requested` | An agent asked, or asked again after a request ended. | `state` |
+| `merged` | critterstack merged it, or the PR merged while the request waited. | `sha` (the head merged), `detail` (the method) |
+| `merge-refused` | critterstack stopped: `gh pr merge` refused, or the request no longer held (the node off merge-on-green, the PR closed, several open PRs). A `merge-refused` need follows. | `detail` (the reason) |
+<!-- /Jeremy to review -->
 
 ### Feeds and pins {#kinds-feeds}
 

@@ -24,13 +24,15 @@ public record RepositoryView(
     // The repository's own gates, which critterstack records and never runs.
     IReadOnlyList<RepositoryGate>? Gates = null,
     // The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44).
-    IReadOnlyList<string>? MayCancelChecks = null)
+    IReadOnlyList<string>? MayCancelChecks = null,
+    // How merge-when-green merges its pull requests (critterstack#39): merge, squash or rebase; null for merge.
+    string? MergeMethod = null)
 {
     public static RepositoryView From(RepositoryRecord r) => new(
         r.Slug, r.Host, r.Description, r.DefaultBranch,
         r.Publishes, r.Consumes, r.CiWorkflows,
         r.DependsOn.OrderBy(x => x.Key).Select(x => new RepositoryDependencyView(x.Key, x.Value)).ToList(),
-        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates, r.MayCancelChecks);
+        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates, r.MayCancelChecks, r.MergeMethod);
 }
 
 public record RepositoryDependencyView(string Repository, string? Reason);

@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **92 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **95 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -215,7 +215,7 @@ the plan works in.
 | `set_gate_stand_in` | Let a repository's declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. A new command or checkout on the gate clears it. |
 | `set_check_may_cancel` | <!-- Jeremy to review --> Say a repository's CI `check` may end cancelled or timed out without blocking a merge, or take that back (`mayCancel: false`): a job cancelled at its workflow's time cap on a suite the change does not touch. `*` is a wildcard (`test (*)`). With every failed check on a PR one of these, its CI reads passed: on the card, for merge-on-green and as `checks-passed` on the event stream. A check that failed still fails. <!-- /Jeremy to review --> |
 
-## Repositories — 15 tools {#repositories}
+## Repositories — 16 tools {#repositories}
 
 The cross-plan knowledge base. Check here before asking a question a previous session answered.
 
@@ -228,6 +228,7 @@ The cross-plan knowledge base. Check here before asking a question a previous se
 | `declare_repository_package` | This repository publishes or consumes a package — the cross-repo edge planning runs on. Re-declaring a known fact is a no-op. |
 | `retract_repository_package` | Removes it from publishes and consumes both. |
 | `declare_repository_ci` | A gating check name — the expected-check list PR status is read against. |
+| `declare_repository_merge_method` | <!-- Jeremy to review --> How critterstack merges this repository's PRs when an agent asks it to (`request_merge`): `merge` (a merge commit, the default), `squash` or `rebase`, as `gh pr merge` takes them. <!-- /Jeremy to review --> |
 | `retract_repository_ci` | |
 | `declare_repository_pack` | How the repository packs its NuGet packages to a local folder feed: a command with `{version}` and `{feed}`, such as `./build.sh Pack --version {version} --feed {feed}`. A publish node on a folder feed carries it, filled with the next `-local.N` version and the feed folder, so the next pack is one command. Re-declaring replaces it; no person's OK is needed. |
 | `declare_repository_gate` | A repository-specific **gate**: a build target an agent runs before committing or pushing, like CritterWatch's `./build.sh CommitGate`, with what it is made of. Not a test run and not a CI workflow. critterstack records it and **never runs it**. With a `role`, it is run on a node's work: a commit gate through `critterstack gate run`, proved on the commit it ran on. Only a person lets a gate stand in for CI, and changing its command takes that back. Re-declaring by name replaces it. |
@@ -256,6 +257,18 @@ What one session learned, the next one recalls.
 
 Recall is a full-text search over title, tags and body: every word must match, a word also matches
 the start of a longer one, and the best match comes first.
+
+## Merging when green — 2 tools {#merging}
+
+<!-- Jeremy to review -->
+critterstack merges a pull request only when an agent asks it to, and only for a node a person set to `merge-on-green`
+([Merge when green](/guide/people#merge-when-green)).
+
+| Tool | What it does |
+|---|---|
+| `request_merge` | Ask critterstack to merge a node's PR once it is green: `plan`, `node`, `agent`, your `session`, and `pr` when the node has more than one open PR. Refused for a node not set to merge-on-green. It merges when every check on the head is green (a check its repository lets be cancelled counts), the PR is mergeable and not a draft, nobody asked for changes, every dependency is done and no upstream PR in the merge order is open; then it merges exactly that head with the repository's method through `gh pr merge`, as this machine's user. A new push does not cancel the request. Anything it cannot get past stops the request (`refused`, with the reason, and a `merge-refused` need for a person); it never retries. Answers `{ recorded, mergeRequest }`: `state` (`waiting`, `merging`, `merged`, `refused`, `withdrawn`), `why` (what a waiting request waits for), `reason`, `pr`, `head`, `method`. Asking again for an open request records nothing. |
+| `withdraw_merge_request` | Take a request back before it merges. Refused while the merge is running. |
+<!-- /Jeremy to review -->
 
 ## The supervisor event stream — 2 tools {#events}
 

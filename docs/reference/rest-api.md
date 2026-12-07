@@ -208,6 +208,20 @@ an MCP twin of its own (`report_node`'s `pr` sends the first):
 | `POST /api/plans/{slug}/nodes/{id}/linked-pr` | `{ number, repo?, url?, by }`: a pull request for an issue node that names no closing keyword. Observed and shown like a closing PR; it never closes the node. |
 | `POST /api/plans/{slug}/nodes/{id}/bump-pr` | `{ repo, number, url, by }`: the pin-bump PR a consume node rides. Observed like any PR and shown on the node under its `merge:`; recording the same PR again records nothing. |
 
+### Merge when green {#merge-request}
+
+<!-- Jeremy to review -->
+The twins of `request_merge` and `withdraw_merge_request` ([Merge when green](/guide/people#merge-when-green)):
+
+| Route | |
+|---|---|
+| `POST /api/plans/{slug}/nodes/{id}/merge-request` | `{ by, session?, pr? }`: ask critterstack to merge the node's PR once it is green. 400 for a node not set to merge-on-green. Answers `{ recorded, mergeRequest }`. |
+| `DELETE /api/plans/{slug}/nodes/{id}/merge-request?by=` | Take the request back; 404 with none open, 400 while the merge runs. |
+
+A node's status carries its request as `mergeRequest`, with `why` while it waits. `GET /api/repositories` carries each
+repository's `mergeMethod`.
+<!-- /Jeremy to review -->
+
 ### A node's conversation
 
 | Route | |

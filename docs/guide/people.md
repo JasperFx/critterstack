@@ -220,10 +220,34 @@ GitHub observes the issue closed. Each issue, pr and consume node carries a **me
 - `merge-on-green` (**🤖** on the card): the PR may be merged with no review once critterstack observes its
   checks green. It is your statement that no review is needed; the open PR is no need of yours.
 
-**critterstack merges nothing.** The policy is read by whoever does: you, or a session you told to. Only a
-person turns `merge-on-green` on (the card's pill, `POST /api/plans/{slug}/nodes/{id}/merge`, or the
-lead relaying your word with `set_merge_policy`); plan authoring by an agent is refused for any node
-moving to it.
+**critterstack merges nothing on its own.** The policy is read by whoever merges: you, a session you told to, or
+critterstack when an agent asks it to (below). Only a person turns `merge-on-green` on (the card's pill,
+`POST /api/plans/{slug}/nodes/{id}/merge`, or the lead relaying your word with `set_merge_policy`); plan authoring by
+an agent is refused for any node moving to it.
+
+<!-- Jeremy to review -->
+### Merge when green
+
+A supervising agent used to run its own watcher on the event stream and call `gh pr merge` when a merge-on-green
+node's checks passed, and the merge happened only while that session was alive. Now it can ask critterstack instead:
+`request_merge` (or `POST /api/plans/{slug}/nodes/{id}/merge-request`). critterstack accepts the request only for a
+node you set to `merge-on-green`, and merges when all of these hold:
+
+- every check on the PR's head is green (a check its repository lets be cancelled counts; with CI off, a gate
+  standing in for it passed on that head);
+- the PR is open, not a draft, and mergeable, and nobody asked for changes;
+- every dependency of the node is done, and no upstream PR in the merge order is still open.
+
+It then merges exactly the head that went green (`gh pr merge --match-head-commit`), with the repository's method
+(`declare_repository_merge_method`: `merge` by default, `squash` or `rebase`), as this machine's user: critterstack
+holds no token for writing. A new push does not cancel the request; it waits for the new head to go green. The card
+says where it stands on the PR's line (`⇉ merges when green: CI running on 1a2b3c4`).
+
+Anything it cannot get past stops the request: `gh` refusing, you taking the node off `merge-on-green`, the PR
+closing, several open PRs and none named. The card says `⇉ merge stopped: …`, and the node owes you a
+**merge-refused** need: look at the PR, merge it yourself, or have the agent ask again. critterstack never retries
+on its own. The event stream says `merge-requested`, `merged` and `merge-refused`.
+<!-- /Jeremy to review -->
 
 ### Cloud agents
 

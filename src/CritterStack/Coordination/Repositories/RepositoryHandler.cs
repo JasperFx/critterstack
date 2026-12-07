@@ -36,6 +36,12 @@ public record DeclareRepositoryCi(string Slug, string Workflow, string By)
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
+/// <summary>How merge-when-green merges this repository's pull requests: merge, squash or rebase (critterstack#39).</summary>
+public record DeclareRepositoryMergeMethod(string Slug, string Method, string By)
+{
+    public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
+}
+
 public record RetractRepositoryCi(string Slug, string Workflow, string By)
 {
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
@@ -286,6 +292,22 @@ public static class RepositoryHandler
     }
 
     public static RepositoryCommandResult Handle(
+        DeclareRepositoryMergeMethod command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
+        DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } repo)
+            return RepositoryCommandResult.NoSuchRepository(command.Slug);
+
+        var method = command.Method?.Trim().ToLowerInvariant() ?? "";
+        if (!Merging.MergeWhenGreen.Methods.Contains(method))
+            return RepositoryCommandResult.Refused($"merge method '{command.Method}' is not one of {string.Join(", ", Merging.MergeWhenGreen.Methods)}");
+
+        return (repo.MergeMethod ?? Merging.MergeWhenGreen.DefaultMethod) == method && repo.MergeMethod is not null
+            ? new RepositoryCommandResult(repo, [], 0)
+            : commit(stream, [new RepositoryMergeMethodDeclared(method, command.By, now)], repo);
+    }
+
+    public static RepositoryCommandResult Handle(
         SetCheckMayCancel command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
         DateTimeOffset now)
     {
@@ -474,6 +496,7 @@ public static class RepositoryHandler
             case PackageConsumptionDeclared x: record.Apply(x); break;
             case PackageDeclarationRetracted x: record.Apply(x); break;
             case CiWorkflowDeclared x: record.Apply(x); break;
+            case RepositoryMergeMethodDeclared x: record.Apply(x); break;
             case CiWorkflowRetracted x: record.Apply(x); break;
             case RepositoryGateDeclared x: record.Apply(x); break;
             case RepositoryGateRetracted x: record.Apply(x); break;

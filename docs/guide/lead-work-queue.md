@@ -223,7 +223,7 @@ the plan nodes it affects, so the lead can act on it without a second call:
 | The event | What the lead might do |
 |---|---|
 | `checks-failed` on a node it holds | `failing_tests`, or read the failing job with `get_node(includeGitHub: true)`, and fix it |
-| `checks-passed` on a `merge-on-green` node with no unmet dependencies | Have the PR merged, as the node's policy allows |
+| `checks-passed` on a `merge-on-green` node with no unmet dependencies | Have the PR merged, as the node's policy allows, or ask critterstack to do it with `request_merge` |
 | `need-appeared` with `actor: agent` (`need: claim`) | `claim_node` it, or hand it to a session it supervises |
 | `need-appeared` with `actor: person` | Tell you, in the conversation |
 | `claim-health` `orphaned` | Look at the session; the claim holds the node until its lease runs out |
@@ -232,8 +232,10 @@ the plan nodes it affects, so the lead can act on it without a second call:
 
 critterstack only reports. Every action in the right-hand column is the lead's, through the tools it already has.
 
-critterstack never merges. A lead that merges a
-`merge-on-green` PR when its checks pass does it itself, on GitHub, because the node's policy says it may.
+critterstack never merges on its own. A lead that merges a `merge-on-green` PR when its checks pass does it itself, on
+GitHub, because the node's policy says it may, or <!-- Jeremy to review -->asks critterstack to with `request_merge` as soon
+as the PR is open: critterstack then merges it once it is green, mergeable and first in the merge order, and says
+`merged` or `merge-refused` on the stream ([Merge when green](/guide/people#merge-when-green)).<!-- /Jeremy to review -->
 
 ### Telling critterstack what you just did
 

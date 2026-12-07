@@ -25,6 +25,8 @@ public class RepositoryCloneTests
             Publishes = ["critterstack"],
             Consumes = ["JasperFx"],
             CiWorkflows = ["tests"],
+            MayCancelChecks = ["CIRabbitMQ"],
+            MergeMethod = "squash",
             Gates = [new RepositoryGate("CommitGate", "./build.sh CommitGate", [], null)],
             Pack = new RepositoryPack("dotnet pack -o {feed} -p:Version={version}", null, ["critterstack"], "jeremy", at),
             CiOff = new RepositoryCiOff("Actions queue", "jeremy", at),

@@ -37,6 +37,10 @@ public record ObservationStores(
     /// <summary>The progresses scripts and agents report (critterstack#51): asserted, describing only. The supervisor stream reads them.</summary>
     public IReadOnlyList<Progress.ProgressRecord> Progress { get; init; } = [];
 
+    /// <summary>Every node's latest merge-when-green request (critterstack#39), open or ended. An agent's request and critterstack's own record of
+    /// what it did.</summary>
+    public IReadOnlyList<Merging.MergeRequestRecord> MergeRequests { get; init; } = [];
+
     /// <summary>
     /// The active repositories — what a publish node needs to be attributed to the one
     /// repository whose <c>publishes</c> names its package. Asserted, like the declarations above;
@@ -366,6 +370,11 @@ public record NodeStatusView(
     /// null on every other kind. A manual-review PR that is open is a person's ready work — the
     /// ready board's "needs a human" strip reads it.</summary>
     public string? Merge { get; init; }
+
+    /// <summary>The node's merge-when-green request (critterstack#39): an agent asked critterstack to merge its PR once green. While it waits,
+    /// <see cref="Merging.MergeRequestView.Why"/> says for what; a refused one is a person's need. Null when none was ever asked, or the last one
+    /// ended more than a day ago.</summary>
+    public Merging.MergeRequestView? MergeRequest { get; init; }
 }
 
 /// <summary>One repository's share of a plan: how many of its nodes are done, out of how many, and
@@ -482,6 +491,11 @@ public static class PlanStatus
     /// are right. Keyed by plan slug.</summary>
     public static IReadOnlyDictionary<string, PlanStatusView> ForAll(PlanRegistry registry, ObservationStores stores)
     {
+        // Each node's latest merge-when-green request, by qualified key (critterstack#39).
+        var mergeRequests = stores.MergeRequests
+            .GroupBy(x => PlanRefs.Qualify(x.Plan, x.Node), StringComparer.Ordinal)
+            .ToDictionary(x => x.Key, x => x.OrderByDescending(r => r.RequestedAt).First(), StringComparer.Ordinal);
+
         var plans = registry.All().Where(x => x.IsValid).ToArray();
 
         var entries = plans
@@ -698,6 +712,10 @@ public static class PlanStatus
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
+            // The node's merge-when-green request as stored (critterstack#39): before the needs, since a refused one is a person's. What it waits
+            // for is stamped at the end, once the merge order is known.
+            if (mergeRequests.TryGetValue(entry.Key, out var mergeRequest) && Merging.MergeWhenGreen.Shows(mergeRequest, stores.Gates.AsOf))
+                stamped = stamped with { MergeRequest = Merging.MergeRequestView.Of(mergeRequest) };
             // A PR whose only failed checks may be cancelled reads as its CI says now, and so does the node's own verdict (critterstack#44).
             if (stamped.Prs?.Any(x => x.ObservedChecks is not null) == true)
                 stamped = stamped with { Checks = stamped.Prs.Where(x => x.IsOpen && x.Checks is not null).OrderBy(x => checksRank(x.Checks!)).FirstOrDefault()?.Checks ?? stamped.Checks };
@@ -777,6 +795,15 @@ public static class PlanStatus
             .Select(x => (x.Plan.Slug, (IReadOnlyList<string>)x.Own.Select(o => PlanRefs.Qualify(x.Plan.Slug, o.Id)).ToArray(), repositoryOrders[x.Plan.Slug]))
             .ToList());
 
+        // Last: what each waiting merge-when-green request waits for (critterstack#39), over the merge order's upstream walk, so the card says
+        // exactly what the service will act on.
+        foreach (var (key, request) in mergeRequests)
+        {
+            if (!finals.TryGetValue(key, out var view) || view.MergeRequest is null) continue;
+            var decision = Merging.MergeWhenGreen.Decide(request, view, MergeUpstreamOf(key, finals, depsByKey), MergeMethodOf(view, stores.Repositories));
+            finals[key] = view with { MergeRequest = Merging.MergeWhenGreen.View(request, decision) };
+        }
+
         var result = new Dictionary<string, PlanStatusView>();
         foreach (var (plan, stampedOwn) in stampedPlans)
         {
@@ -810,6 +837,17 @@ public static class PlanStatus
 
         return result;
     }
+
+    /// <summary>The nearest upstream nodes with an open PR, each with its PR: what a merge-when-green request waits on (critterstack#39).</summary>
+    public static IReadOnlyList<(string Node, int Pr)> MergeUpstreamOf(string key, IReadOnlyDictionary<string, NodeStatusView> views,
+        IReadOnlyDictionary<string, string[]> deps)
+        => Plans.MergeOrder.OpenUpstream(key, views, deps)
+            .Select(x => (Node: x, Pr: Plans.MergeOrder.OpenPr(views[x])!.Value.Pr))
+            .ToList();
+
+    /// <summary>The merge method the node's repository declared, or null for a merge commit.</summary>
+    public static string? MergeMethodOf(NodeStatusView view, Repositories.RepositoryRegistry repositories)
+        => view.Repository is { } repository ? repositories.Find(repository)?.MergeMethod : null;
 
     /// <summary>The plan's version diamonds, stamped on the low pins after every node is derived, since a diamond needs every consume's pin.</summary>
     private static void versionSkew(RegisteredPlan plan, Dictionary<string, NodeStatusView> views, ObservationStores stores)

@@ -101,6 +101,7 @@ const NEED: Record<string, string> = {
   question: 'A question waits for your answer',
   'fix-base': 'Its merge turned the default branch red',
   merge: 'A pull request ready for your review and merge',
+  'merge-refused': 'critterstack stopped a merge an agent asked for: look at the PR, merge it yourself or have the agent ask again',
   partial: 'Partial work to accept or send back',
   findings: 'Findings to accept or reject',
   person: 'A step a person does',

@@ -67,6 +67,12 @@ public static class SupervisorKinds
     public const string ProgressFinished = "progress-finished";
     public const string ProgressTick = "progress-tick";
 
+    // Merge-when-green (critterstack#39), stored: an agent asked critterstack to merge a node's PR once green, critterstack merged it, or
+    // it stopped and handed the merge to a person.
+    public const string MergeRequested = "merge-requested";
+    public const string Merged = "merged";
+    public const string MergeRefused = "merge-refused";
+
     // Needs, stored.
     public const string NeedAppeared = "need-appeared";
     public const string NeedCleared = "need-cleared";

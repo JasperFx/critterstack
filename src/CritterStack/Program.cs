@@ -333,6 +333,10 @@ builder.Services.AddSingleton<CritterStack.Coordination.Progress.ProgressTicks>(
 builder.Services.AddSingleton<CritterStack.Coordination.Supervisor.SupervisorFeed>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CritterStack.Coordination.Supervisor.SupervisorFeed>());
 // A supervisor's asserted observations, judged against what the sweeps read after them.
+// Merge-when-green (critterstack#39): an agent asks critterstack to merge a merge-on-green node's PR once green; `gh pr merge` with this
+// machine's user does it. Only a start that serves runs it: codegen, describe and the tests never merge anything.
+builder.Services.AddSingleton<CritterStack.Coordination.Merging.IPullRequestMerger, CritterStack.Coordination.Merging.GhPullRequestMerger>();
+if (DefaultAddress.StartServes(args) && pollersEnabled) builder.Services.AddHostedService<CritterStack.Coordination.Merging.MergeWhenGreenService>();
 builder.Services.AddSingleton(CritterStack.Coordination.Supervisor.AssertionGrace.From(builder.Configuration));
 builder.Services.AddSingleton<CritterStack.Coordination.Supervisor.AssertedObservationJudge>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CritterStack.Coordination.Supervisor.AssertedObservationJudge>());
@@ -361,6 +365,8 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     // Named, nested progress (critterstack#51). Every [McpServerToolType] class must be on this list:
     // McpStatelessHttpSpecs.A_tool_class_is_never_left_off_the_mcp_server finds them by reflection and fails for one left off.
     .WithTools<CritterStack.Coordination.Progress.ProgressTools>()
+    // Merge-when-green, at an agent's request (critterstack#39).
+    .WithTools<CritterStack.Coordination.Merging.MergeTools>()
     // A call with a missing or misnamed argument is told which, and what the tool takes, instead of the SDK's
     // "An error occurred invoking …" (McpArguments).
     .WithRequestFilters(filters => filters.AddCallToolFilter(CritterStack.Coordination.McpArguments.Filter));

@@ -47,8 +47,12 @@ public static class NodeNeeds
     /// exists yet: a person fixes it or adds the node that will. Gone once the branch is green or a node's brief carries the red's marker.</summary>
     public const string FixBase = "fix-base";
 
+    /// <summary>critterstack stopped a merge-when-green request (critterstack#39): the merge command refused, or the request no longer held. A
+    /// person looks, merges by hand or asks again; critterstack never retries.</summary>
+    public const string MergeRefused = "merge-refused";
+
     /// <summary>In the order the panel lists them.</summary>
-    public static IReadOnlyList<string> All { get; } = [Question, FixBase, Merge, Partial, Findings, Person, Publish, Bump, Align, Bind];
+    public static IReadOnlyList<string> All { get; } = [Question, FixBase, Merge, MergeRefused, Partial, Findings, Person, Publish, Bump, Align, Bind];
 }
 
 /// <summary>
@@ -112,6 +116,10 @@ public static class PlanNeeds
             .ThenByDescending(x => x[0].Node.Holds ?? 0)
             .Select(x => mergeLine(x.Select(n => n.Node).ToList(), x[0].Pr, heldBy)).ToList(), ordered: true);
 
+        add(NodeNeeds.MergeRefused, "A merge critterstack stopped", owing(NodeNeeds.MergeRefused)
+            .Select(x => new PlanNeedItem($"{x.Title}: {x.MergeRequest!.Reason}", x.Id,
+                Link: x.Prs?.FirstOrDefault(pr => pr.Number == x.MergeRequest.Pr)?.Url ?? x.Prs?.FirstOrDefault(pr => pr.IsOpen)?.Url)).ToList());
+
         add(NodeNeeds.Partial, "Accept or send back partial work", owing(NodeNeeds.Partial)
             .Select(x => new PlanNeedItem($"{x.Title} ({x.Partial?.Label ?? "partial"})", x.Id)).ToList());
 
@@ -155,6 +163,7 @@ public static class PlanNeeds
         NodeNeeds.Question => node.Question is not null && node.QuestionRoute != Leads.QuestionRoutes.Lead,
         NodeNeeds.FixBase => node.BrokeBase is { FixNode: null },
         NodeNeeds.Merge => toMerge(node).Any(),
+        NodeNeeds.MergeRefused => Merging.MergeWhenGreen.Owes(node),
         NodeNeeds.Partial => node.Status == "partial",
         // A red gate's findings too: its worker's diagnosis, a person's to accept into fix work or reject.
         NodeNeeds.Findings => node is { Kind: "review" or "test-run-gate", Status: "findings" },

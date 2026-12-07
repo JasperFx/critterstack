@@ -259,6 +259,8 @@ public static class CritterStackStorage
         store.Projections.Snapshot<MemoryRecord>(SnapshotLifecycle.Inline);
         // A script's or an agent's named, nested steps (critterstack#51).
         store.Projections.Snapshot<CritterStack.Coordination.Progress.ProgressRecord>(SnapshotLifecycle.Inline);
+        // A node's merge-when-green request, and what critterstack did about it (critterstack#39).
+        store.Projections.Snapshot<CritterStack.Coordination.Merging.MergeRequestRecord>(SnapshotLifecycle.Inline);
 
         // The memory recall index: FTS5 over title, body and the space-joined tags.
         // Declared here rather than with [FullTextIndex] on the record because the attribute is

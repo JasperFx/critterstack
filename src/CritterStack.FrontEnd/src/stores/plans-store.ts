@@ -178,7 +178,23 @@ export interface PullRequest {
 }
 
 /** What a person can owe on one node. */
-export type NodeNeed = 'question' | 'fix-base' | 'merge' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
+export type NodeNeed = 'question' | 'fix-base' | 'merge' | 'merge-refused' | 'partial' | 'findings' | 'person' | 'publish' | 'bump' | 'align' | 'bind'
+
+/** An agent asked critterstack to merge the node's PR once green (critterstack#39), and where that stands. */
+export interface MergeRequest {
+  /** waiting | merging | merged | refused | withdrawn */
+  state: string
+  by: string
+  requestedAt: string
+  pr?: number | null
+  /** While waiting: what it waits for. */
+  why?: string | null
+  /** Why it was refused or withdrawn. */
+  reason?: string | null
+  head?: string | null
+  method?: string | null
+  endedAt?: string | null
+}
 
 /**
  * This node's own merge turned its repository's default branch red: the merge commit the sweep saw it turn on, the PR,
@@ -365,6 +381,8 @@ export interface NodeStatus {
   failing?: FailingTest[] | null
   /** An issue or pr node's merge policy: manual-review | merge-on-green. */
   merge?: string | null
+  /** An agent's request that critterstack merge the node's PR once green (critterstack#39). */
+  mergeRequest?: MergeRequest | null
   /** The plan that OWNS the node — differs from the page's plan on a borrowed node. */
   plan: string
   /** The owning plan's colour. */

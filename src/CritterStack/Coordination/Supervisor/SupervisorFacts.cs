@@ -245,6 +245,16 @@ public static class SupervisorFacts
             }
         }
 
+        // Merge-when-green requests (critterstack#39), as each node's card carries them.
+        foreach (var x in own.Where(x => x.View.MergeRequest is not null))
+        {
+            var request = x.View.MergeRequest!;
+            add($"merge/{x.Plan}/{x.View.Id}", [at(x)],
+                ("state", request.State), ("pr", request.Pr?.ToString(CultureInfo.InvariantCulture)), ("head", request.Head), ("by", request.By),
+                ("reason", request.Reason), ("method", request.Method), ("repo", x.View.Repository),
+                ("requested", stamp(request.RequestedAt)));
+        }
+
         return facts;
     }
 
@@ -257,7 +267,8 @@ public static class SupervisorFacts
         [NodeNeeds.Publish] = "publish to the real feed",
         [NodeNeeds.Bump] = "bump a package",
         [NodeNeeds.Align] = "align a version",
-        [NodeNeeds.Bind] = "bind an issue"
+        [NodeNeeds.Bind] = "bind an issue",
+        [NodeNeeds.MergeRefused] = "look at a merge critterstack stopped"
     };
 
     public static string PrKey(string repo, int number) => $"pr/{repo}#{number}".ToLowerInvariant();
@@ -313,6 +324,7 @@ public static class SupervisorFacts
                 "assert" => assertion(was, fact, at),
                 "session" => session(was, fact, at),
                 "progress" => progress(was, fact, at),
+                "merge" => merge(was, fact, at),
                 _ => []
             });
         }
@@ -646,6 +658,45 @@ public static class SupervisorFacts
             yield return draft with { Kind = SupervisorKinds.ProgressStarted, From = null, Summary = $"{fact["name"]} started" };
         else if (state != Progress.ProgressStates.Running)
             yield return draft with { Kind = SupervisorKinds.ProgressFinished, Summary = $"{fact["name"]} finished {state}{(fact["message"] is { } m ? $": {m}" : "")}" };
+    }
+
+    private static IEnumerable<SupervisorEvent> merge(Dictionary<string, string?>? was, SupervisorFact? fact, DateTimeOffset at)
+    {
+        if (fact is null) yield break;
+        var state = fact["state"];
+        // A new request after one ended is a request again, even in the same state.
+        var again = was is not null && field(was, "requested") != fact["requested"];
+        if (state == field(was, "state") && !again) yield break;
+
+        var pr = number(fact["pr"]);
+        var draft = new SupervisorEvent
+        {
+            At = at, Source = "merge", Nodes = fact.Nodes, Repository = fact["repo"], Pr = pr, Sha = fact["head"], By = fact["by"], State = state,
+            From = field(was, "state"), Url = pr is { } n && fact["repo"] is { } repo ? PrUrl(repo, n) : null
+        };
+        var node = fact.Nodes.FirstOrDefault() is { } x ? $"{x.Plan}/{x.Node}" : "a node";
+        var named = pr is { } prNumber ? $"#{prNumber}" : $"{node}'s PR";
+
+        switch (state)
+        {
+            case Merging.MergeRequestStates.Waiting:
+                yield return draft with { Kind = SupervisorKinds.MergeRequested, Summary = $"{fact["by"]} asked critterstack to merge {named} ({node}) once green" };
+                break;
+            case Merging.MergeRequestStates.Merged:
+                yield return draft with
+                {
+                    Kind = SupervisorKinds.Merged, Detail = fact["method"],
+                    Summary = $"{named} ({node}) merged at {shortSha(fact["head"])}{(fact["method"] is { } method ? $" ({method})" : "")}"
+                };
+                break;
+            case Merging.MergeRequestStates.Refused:
+                yield return draft with
+                {
+                    Kind = SupervisorKinds.MergeRefused, Detail = fact["reason"],
+                    Summary = $"critterstack did not merge {named} ({node}): {fact["reason"]}"
+                };
+                break;
+        }
     }
 
     private static IEnumerable<SupervisorEvent> session(Dictionary<string, string?>? was, SupervisorFact? fact, DateTimeOffset at)

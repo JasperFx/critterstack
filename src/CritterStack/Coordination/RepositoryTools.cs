@@ -133,6 +133,22 @@ public class RepositoryTools
             new DeclareRepositoryCi(slug, workflow, agent), cancellationToken));
     }
 
+    [McpServerTool(Name = "declare_repository_merge_method")]
+    [Description(
+        "How critterstack merges this repository's pull requests when an agent asks it to merge one once green (request_merge): " +
+        "'merge' (a merge commit, the default, keeping the PR's commits and authors), 'squash' or 'rebase', as `gh pr merge` takes them. " +
+        "Declare what the repository allows.")]
+    public static async Task<string> DeclareRepositoryMergeMethod(
+        IMessageBus bus,
+        [Description("Repository slug.")] string slug,
+        [Description("merge | squash | rebase")] string method,
+        [Description("Your agent identity.")] string agent,
+        CancellationToken cancellationToken = default)
+    {
+        return relay(await bus.InvokeAsync<RepositoryCommandResult>(
+            new DeclareRepositoryMergeMethod(slug, method, agent), cancellationToken));
+    }
+
     [McpServerTool(Name = "declare_repository_gate")]
     [Description(
         "Assert a repository-specific GATE — a build target an agent runs before committing or " +

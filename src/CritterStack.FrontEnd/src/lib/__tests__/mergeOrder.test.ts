@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeAfterLine, mergeRank, withMergeAfter } from '@/lib/mergeOrder'
+import { mergeAfterLine, mergeRank, mergeRequestLine, withMergeAfter } from '@/lib/mergeOrder'
 import type { MergeOrder } from '@/stores/plans-store'
 
 /**
@@ -23,5 +23,23 @@ describe('mergeOrder', () => {
     expect(mergeAfterLine({ mergeOrder: { rank: 0, after: [], words: null } })).toBeNull()
     expect(withMergeAfter({}, 'PR #796 open')).toBe('PR #796 open')
     expect(mergeRank({})).toBe(Number.MAX_SAFE_INTEGER)
+  })
+})
+
+describe('a merge an agent asked critterstack for (critterstack#39)', () => {
+  const request = { by: 'lead', requestedAt: '2026-12-07T00:00:00Z', pr: 5070 }
+
+  it('says what a waiting request waits for, on the line the merge order uses', () => {
+    expect(mergeAfterLine({ mergeRequest: { ...request, state: 'waiting', why: 'CI running on aaa1111' } })).toBe('⇉ merges when green: CI running on aaa1111')
+  })
+
+  it('says why critterstack stopped, so a person knows what to look at', () => {
+    expect(mergeRequestLine({ ...request, state: 'refused', reason: 'gh pr merge refused: not mergeable' })).toBe('⇉ merge stopped: gh pr merge refused: not mergeable')
+    expect(mergeRequestLine({ ...request, state: 'merging' })).toBe('⇉ merging #5070')
+  })
+
+  it('says nothing for a request that ended, or none', () => {
+    expect(mergeRequestLine({ ...request, state: 'merged' })).toBeNull()
+    expect(mergeRequestLine(null)).toBeNull()
   })
 })

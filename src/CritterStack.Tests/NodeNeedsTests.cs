@@ -103,6 +103,12 @@ public class NodeNeedsTests
                 BrokeBase = new BrokeBaseView("JasperFx/bobcat", "main", "7c438f1aa", 819, "https://github.com/JasperFx/bobcat/pull/819", ["build"], ["NETSDK1045"], Now)
             },
             node("nothing", "done", ready: false),
+            // A merge critterstack stopped (critterstack#39): a person's to look at.
+            node("stopped", "pr-open", ready: false, merge: "merge-on-green") with
+            {
+                Prs = [pr(2, "open")],
+                MergeRequest = new CritterStack.Coordination.Merging.MergeRequestView("refused", "lead", Now, 2, Reason: "gh pr merge refused: not mergeable")
+            },
         ];
 
         var panel = PlanNeeds.For(own)!.Actions.ToDictionary(x => x.Kind, x => x.Items.Select(i => i.Node).ToArray());
