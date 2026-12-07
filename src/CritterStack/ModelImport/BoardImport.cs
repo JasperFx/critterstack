@@ -93,6 +93,19 @@ public static class BoardImport
     public static string OutDirectoryOf(ImportEventModelInput input)
         => Path.GetFullPath(input.OutFlag ?? Path.GetDirectoryName(Path.GetFullPath(input.FilePath))!);
 
+    /// <summary>
+    /// What the code under <c>--out</c> already calls the board's titles: the <c>[EventModelLabel]</c>s of the C# there
+    /// (bobcat#935, critterstack#78). Every format resolves its titles against them before it infers a name, so a board drawn
+    /// in the domain's language lands on the code's own types, fields and enum members. A title that matches no label, or the
+    /// labels of several types, is a <c>title-matches-no-label</c> / <c>title-label-ambiguous</c> callout in the report and the
+    /// <c>--json</c>. With no label under <c>--out</c> nothing is resolved and the import is what it always was.
+    /// </summary>
+    /// <remarks>
+    /// <c>EventModelImport.Run</c> scans on its own for an emlang board or an eventmodelers.ai export, but the dcb.events and
+    /// ESDM readers lower the model before that, so they must be handed the labels: one scan, given to every path alike.
+    /// </remarks>
+    public static ImportLabels LabelsOf(ImportEventModelInput input) => ImportLabels.Scan(OutDirectoryOf(input));
+
     /// <summary>The file given, or every <c>*.esdm.yaml</c> under the directory given, in name order.</summary>
     public static IReadOnlyList<string> EsdmFiles(string path)
         => Directory.Exists(path)
@@ -148,7 +161,8 @@ public static class BoardImport
         }
 
         var model = input.ModelFlag ?? EmlangImport.PascalName(Path.GetFileName(input.FilePath).Split('.')[0]);
-        return import(input, run, model, (options, outDirectory) => EventModelImport.Run(board, outDirectory, options));
+        var labels = LabelsOf(input);
+        return import(input, run, model, (options, outDirectory) => EventModelImport.Run(board, outDirectory, options with { Labels = labels }));
     }
 
     /// <summary>A dcb.events Playground model, lowered by its own reader, then written exactly as a board import is.</summary>
@@ -157,7 +171,8 @@ public static class BoardImport
         EmlangImportResult curated;
         try
         {
-            curated = Bobcat.EventModel.Dcb.DcbPlaygroundReader.ToCurated(json, input.ModelFlag, input.NamespaceFlag);
+            // critterstack#78: the titles the code already labels resolve to its types before the lowering infers a name
+            curated = Bobcat.EventModel.Dcb.DcbPlaygroundReader.ToCurated(json, input.ModelFlag, input.NamespaceFlag, LabelsOf(input));
         }
         catch (EmlangFormatException e)
         {
@@ -174,7 +189,9 @@ public static class BoardImport
         EmlangImportResult curated;
         try
         {
-            curated = Bobcat.EventModel.Esdm.EsdmReader.ToCurated(EsdmFiles(input.FilePath).Select(File.ReadAllText), input.ModelFlag, input.NamespaceFlag);
+            // critterstack#78, as for a dcb.events model
+            curated = Bobcat.EventModel.Esdm.EsdmReader.ToCurated(EsdmFiles(input.FilePath).Select(File.ReadAllText), input.ModelFlag,
+                input.NamespaceFlag, LabelsOf(input));
         }
         catch (EmlangFormatException e)
         {

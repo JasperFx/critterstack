@@ -133,8 +133,14 @@ public static class ModelWarningParser
                         var file = text(x, "file");
                         var aggregates = strings(x, "aggregates");
                         var evidence = x.TryGetProperty("evidence", out var e) && e.ValueKind == JsonValueKind.Object ? e : default;
+
+                        // A callout about one field of a type (a board title resolved by label, critterstack#78, or a field
+                        // differing from the board) is told apart by the field: two fields of one type are two warnings. Only
+                        // when it names one, so the key of every callout that names none is what it always was.
+                        string?[] field = text(x, "field") is { } named ? [named] : [];
                         return new ModelWarning(
-                            KeyFor(ModelWarningTools.Import, code, slice, [file, text(x, "type"), .. aggregates, .. strings(x, "roles")]),
+                            KeyFor(ModelWarningTools.Import, code, slice,
+                                [file, text(x, "type"), .. aggregates, .. strings(x, "roles"), .. field]),
                             ModelWarningTools.Import, "Callout", code, slice, text(x, "message") ?? "", file,
                             text(x, "override") ?? text(x, "fix"), aggregates,
                             strings(evidence, "events"), strings(evidence, "examples"), strings(evidence, "chapters"));

@@ -1706,6 +1706,15 @@ writer are `Bobcat.EventModel` (pinned with the other Bobcat packages), whose st
   file-named, so a board exported again under a new name replaces its old half. `model import` passes `--source` to the import
   step only. `EventModelImportHttpSpecs` runs the import against the booted host: the halves list both and the canvas is the union. `ImportEventModelCommandTests` pin the flag surface (`FlagsOf`, read off the usage graph as Bobcat's
   `ShortFlagTests` did) on copies of Bobcat's boards (`CritterStack.Tests/Fixtures/boards`).
+- **Titles resolve by label on every format** (critterstack#78, Bobcat 1.3.5, bobcat#935). `BoardImport.LabelsOf` scans the
+  `[EventModelLabel]`s under `--out` once (`ImportLabels.Scan`) and hands them to all four paths: `EventModelImport.Run` through
+  `EventModelImportOptions.Labels` for emlang and eventmodelers.ai, and ⚠ `DcbPlaygroundReader.ToCurated` / `EsdmReader.ToCurated`
+  directly, since those lower the model BEFORE `Run` and a call without labels silently resolves nothing (what #78 fixed). The
+  `title-matches-no-label` / `title-label-ambiguous` callouts arrive in the report lines and `--json` with no work here. A field
+  callout's `field` is part of its warning key (`ModelWarningParser`), added only when present so every other key is unchanged:
+  without it, the fields of one type collapsed into one warning. `ImportLabelTests`: one board per format (Bobcat's `typed.json`
+  and `tool-lending.dcb.json`, the ESDM guide's MIT model with its licence) plus a no-labels theory over all four. ⚠ Never add
+  the Nebulit eventmodelers.ai demo here: it is CC BY-NC.
 - **`critterstack model import <board> --project <app>`** (`ModelCommand`, `ModelLoop`; `model plan` is the other verb,
   below): the import, then
   `dotnet run --project <app> -- write-specs <board> …` with the import flags AS GIVEN plus `--store` / `--acts`, then

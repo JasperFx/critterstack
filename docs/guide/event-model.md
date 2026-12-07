@@ -148,6 +148,39 @@ next Bobcat release names this command when it runs, and the one after removes i
 corrected with a one-line edit in the generated `{Chapter}Model.cs` or with the override flag the line names, never by
 a re-import.
 
+<!-- Jeremy to review -->
+#### A board in the domain's language
+
+A board is often drawn in the words the business uses, and the code in other words. Where the code already says what it
+calls a thing, with `[EventModelLabel]`, the import uses the code's name for it rather than inventing one from the card's
+title:
+
+```csharp
+[EventModelLabel("Place Order")]
+public record SubmitOrder(Guid OrderId, [property: EventModelLabel("total")] decimal Amount);
+
+public enum OrderStatus { [EventModelLabel("Open")] Pending, [EventModelLabel("Shipped")] Dispatched }
+```
+
+Before it names anything, the import reads the `[EventModelLabel]`s of the C# already under `--out` (skipping `bin`, `obj`
+and dot folders). A card titled "Place Order" then becomes `SubmitOrder` in the definitions, and no `PlaceOrder` stub is
+written. The same goes for a field titled "total" on that command, and for a value written on the board that is a labelled
+enum member. This works for all four inputs: an eventmodelers.ai export, an emlang model, a dcb.events Playground model
+and ESDM documents. A label matches a title by its letters, whatever the spacing and case, so `"Register tool"` matches the
+title `RegisterTool`.
+
+Two callouts report what the labels could not settle. Each one is a ⚠ line in the report, an entry in `--json`, and a
+warning when piped to `critterstack warnings push`:
+
+- `title-matches-no-label`: the code labels things, but nothing with this title. The name comes from the title, as before.
+  If the type or field already exists under another name, label it and import again.
+- `title-label-ambiguous`: more than one type (or field) carries this label, so the import cannot pick one. The name comes
+  from the title. Give the labels distinct words.
+
+A callout about a field names the type in `type` and the field in `field`, and each field is its own warning. Code that
+carries no `[EventModelLabel]` at all imports exactly as it did before.
+<!-- /Jeremy to review -->
+
 #### `--json`
 
 ```json

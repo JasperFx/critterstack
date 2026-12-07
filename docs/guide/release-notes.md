@@ -207,6 +207,19 @@ export until the application pushed again (a model of 115 slices read 84). It no
 half and a spec run's `{Model}-Specs` half, and `--source <name>` picks another name; `critterstack model import` takes the same
 flag. Importing a board again replaces the `import` half and nothing else.
 
+<!-- Jeremy to review -->
+**`critterstack import-event-model` resolves board titles by label** (critterstack#78, Bobcat 1.3.5, bobcat#935, thanks
+@attrectomma). A board drawn in the domain's language lands on the types, fields and enum members the code under `--out`
+already labels with `[EventModelLabel]`, for an eventmodelers.ai export, an emlang model, a dcb.events Playground model and
+ESDM documents alike. A title that matches no label, or the labels of more than one type, is called out as
+`title-matches-no-label` or `title-label-ambiguous` in the report, in `--json` and in the warnings list. Each field a callout
+names is its own warning there, where two fields of one type used to show as one. Code without labels imports as before. See
+[A board in the domain's language](/guide/event-model#a-board-in-the-domain-s-language).
+
+**Bobcat 1.3.5, JasperFx 3.23.0, Wolverine 7.0.0-rc.8 and Fisher 2.0.0-rc.6.** The Event Model page titles slices, boundary
+reads and example lines by their labels where the code carries them (bobcat#934).
+<!-- /Jeremy to review -->
+
 **Wolverine 7.0.0-rc.4**, with Fisher 2.0.0-rc.4 and JasperFx 3.20.1. A REST route that takes a body now answers 400 to a
 body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
 added beside what is there, and a store an earlier version wrote still loads.
