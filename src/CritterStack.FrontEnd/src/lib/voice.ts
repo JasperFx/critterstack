@@ -16,6 +16,32 @@ export interface VoiceStatus {
   waiting: number
   by: string | null
   at: string | null
+  /** The supervisor events said aloud, by kind (critterstack#54). */
+  events?: string[]
+  /** A page holds the voice and speaks in the browser. */
+  inBrowser?: boolean
+  /** The voices agents are given, one each; empty: one voice for all. */
+  voices?: string[]
+  quietHours?: string | null
+  quiet?: boolean
+}
+
+/** The kinds of supervisor event the voice can say, in the order the menu lists them, with what each means. */
+export const VOICE_EVENT_KINDS: { kind: string; label: string }[] = [
+  { kind: 'question', label: 'a question for you' },
+  { kind: 'failure', label: 'a gate, run or progress failed' },
+  { kind: 'ci', label: 'CI finished on a pull request' },
+  { kind: 'published', label: 'a package published' },
+]
+
+/** Which events the voice says, a person's choice (critterstack#54). */
+export async function setVoiceEvents(kinds: string[], by: string, fetchImpl: typeof fetch = fetch): Promise<VoiceStatus | null> {
+  const response = await fetchImpl('/api/voice/events', {
+    method: 'PUT',
+    headers: { [PERSON_HEADER]: 'critterstack', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ events: kinds, by }),
+  })
+  return response.ok ? ((await response.json()) as VoiceStatus) : null
 }
 
 export const PERSON_HEADER = 'X-CritterStack-Person'
@@ -62,6 +88,7 @@ export function voiceIcon(status: VoiceStatus | null): string {
 /** What the toggle's tip says. */
 export function voiceTitle(status: VoiceStatus | null, now: Date = new Date()): string {
   if (!status) return 'Spoken updates: this server does not say'
+  if (status.quiet) return `Spoken updates: quiet hours (${status.quietHours}), nothing is said`
   if (!status.available) return `Spoken updates: ${status.on ? 'on' : 'off'}, but this machine has no voice (${status.voice})`
   if (!status.on) return 'Spoken updates are off: agents that report with speak are not read out. Click to turn them on.'
   if (status.mutedUntil) {

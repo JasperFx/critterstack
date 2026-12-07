@@ -15,9 +15,12 @@ public sealed class VoiceService : BackgroundService
     private readonly ISpeechSink _sink;
     private readonly ILogger<VoiceService> _logger;
     private readonly IServiceProvider? _services;
+    private readonly BrowserVoice? _browser;
 
-    public VoiceService(VoiceQueue queue, VoiceSwitch voiceSwitch, ISpeechSink sink, ILogger<VoiceService> logger, IServiceProvider? services = null)
+    public VoiceService(VoiceQueue queue, VoiceSwitch voiceSwitch, ISpeechSink sink, ILogger<VoiceService> logger, IServiceProvider? services = null,
+        BrowserVoice? browser = null)
     {
+        _browser = browser;
         _queue = queue;
         _switch = voiceSwitch;
         _sink = sink;
@@ -52,7 +55,9 @@ public sealed class VoiceService : BackgroundService
     /// <summary>Says the next waiting message, if the voice speaks now; whether it said one. Public so tests drive it.</summary>
     public async Task<bool> SayNextAsync(CancellationToken ct)
     {
-        if (!_switch.Speaks || !_sink.Available)
+        // A page that holds the voice speaks it (critterstack#54), with or without a voice on this machine; the server stays quiet meanwhile.
+        var inBrowser = _browser?.Holder is not null;
+        if (!_switch.Speaks || !(_sink.Available || inBrowser))
         {
             // Nothing waits for a voice that is off or muted: when it comes back it starts from what is said then.
             if (_queue.Count > 0) _queue.Clear();
@@ -60,7 +65,8 @@ public sealed class VoiceService : BackgroundService
         }
 
         if (_queue.Next() is not { } message) return false;
-        await _sink.SpeakAsync(message.Spoken, ct);
+        if (inBrowser) _browser!.Hand(message);
+        else await _sink.SpeakAsync(message.Spoken, message.Voice, ct);
         return true;
     }
 }

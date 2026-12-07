@@ -16,19 +16,19 @@ public static class VoiceEndpoints
     public static readonly TimeSpan DefaultMute = TimeSpan.FromHours(1);
 
     [WolverineGet("/api/voice")]
-    public static VoiceStatus Status(VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink) => voiceSwitch.Status(sink, queue.Count);
+    public static VoiceStatus Status(VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser) => voiceSwitch.Status(sink, queue.Count, browser, queue.Settings);
 
     [WolverinePost("/api/voice/on")]
-    public static Task<IResult> On(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink)
-        => turnAsync(context, voiceSwitch, queue, sink, true);
+    public static Task<IResult> On(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+        => turnAsync(context, voiceSwitch, queue, sink, browser, true);
 
     [WolverinePost("/api/voice/off")]
-    public static Task<IResult> Off(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink)
-        => turnAsync(context, voiceSwitch, queue, sink, false);
+    public static Task<IResult> Off(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+        => turnAsync(context, voiceSwitch, queue, sink, browser, false);
 
     /// <summary>Mute for <c>?minutes=</c> (default 60), while it stays on.</summary>
     [WolverinePost("/api/voice/mute")]
-    public static async Task<IResult> Mute(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink)
+    public static async Task<IResult> Mute(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
     {
         if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
 
@@ -39,24 +39,83 @@ public static class VoiceEndpoints
         else return Results.BadRequest(new { errors = new[] { "'minutes' is a whole number of minutes, 1 to 1440" } });
 
         voiceSwitch.Mute(duration, (await PersonWord.ReadAsync(context.Request)).By!);
-        return Results.Ok(voiceSwitch.Status(sink, queue.Count));
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
     }
 
     [WolverineDelete("/api/voice/mute")]
-    public static async Task<IResult> Unmute(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink)
+    public static async Task<IResult> Unmute(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
     {
         if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
         voiceSwitch.Mute(TimeSpan.Zero, (await PersonWord.ReadAsync(context.Request)).By!);
-        return Results.Ok(voiceSwitch.Status(sink, queue.Count));
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
     }
 
-    private static async Task<IResult> turnAsync(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, bool on)
+    /// <summary>A person picks which supervisor events are said aloud (critterstack#54): <c>{ "events": ["question", "failure"] }</c>.</summary>
+    [WolverinePut("/api/voice/events")]
+    public static async Task<IResult> Events(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+    {
+        if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
+
+        VoiceEventsRequest? body;
+        try
+        {
+            body = await context.Request.ReadFromJsonAsync<VoiceEventsRequest>(context.RequestAborted);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            body = null;
+        }
+
+        if (body?.Events is not { } kinds) return Results.BadRequest(new { errors = new[] { "send { \"events\": [...] }, each one of " + string.Join(", ", VoiceEvents.Kinds) } });
+        if (kinds.FirstOrDefault(x => !VoiceEvents.Kinds.Contains(x)) is { } unknown)
+            return Results.BadRequest(new { errors = new[] { $"'{unknown}' is not one of {string.Join(", ", VoiceEvents.Kinds)}" } });
+
+        voiceSwitch.SayEvents(kinds, body.By ?? PersonWord.Anonymous);
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
+    }
+
+    /// <summary>A page a person opted in claims the voice, or renews its claim, and speaks in the browser (critterstack#54).</summary>
+    [WolverinePost("/api/voice/browser")]
+    public static IResult ClaimBrowser(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+    {
+        if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
+        if (context.Request.Query["tab"].FirstOrDefault() is not { Length: > 0 and <= 100 } tab)
+            return Results.BadRequest(new { errors = new[] { "name the page: ?tab=" } });
+
+        browser.Claim(tab);
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
+    }
+
+    [WolverineDelete("/api/voice/browser")]
+    public static IResult ReleaseBrowser(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+    {
+        if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
+        browser.Release(context.Request.Query["tab"].FirstOrDefault());
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
+    }
+
+    /// <summary>What the page holding the voice reads out: the messages after <c>?after=</c>.</summary>
+    [WolverineGet("/api/voice/browser/messages")]
+    public static BrowserVoiceMessages Messages(HttpContext context, BrowserVoice browser)
+    {
+        long.TryParse(context.Request.Query["after"].FirstOrDefault(), out var after);
+        var (messages, last) = browser.After(after);
+        return new BrowserVoiceMessages(messages, last, browser.Holder);
+    }
+
+    private static async Task<IResult> turnAsync(HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser, bool on)
     {
         if (LocalPersonRequest.Refusal(context) is { } refusal) return LocalPersonRequest.Refused(refusal);
         voiceSwitch.Turn(on, (await PersonWord.ReadAsync(context.Request)).By!);
-        return Results.Ok(voiceSwitch.Status(sink, queue.Count));
+        return Results.Ok(voiceSwitch.Status(sink, queue.Count, browser, queue.Settings));
     }
 }
+
+/// <summary>Which supervisor events the voice says (critterstack#54).</summary>
+public record VoiceEventsRequest(IReadOnlyList<string>? Events, string? By = null);
+
+/// <summary>The page's messages to read out, the number to ask after next, and the page holding the voice.</summary>
+public record BrowserVoiceMessages(IReadOnlyList<BrowserVoiceMessage> Messages, long Last, string? Holder);
 
 /// <summary>
 /// A progress report with <c>speak: true</c> offered to the voice queue (critterstack#53): what it says (its message, else its note, else

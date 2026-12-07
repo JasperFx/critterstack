@@ -63,7 +63,7 @@ argument inside its own name, documents' and Wolverine envelopes' type names, th
 `critterstack-live` subscription (`CritterStackStorage.LiveSubscription`, whose progress is stored under its name), the database
 file `critterstack.db` (`DatabaseFileName`), the base-fix marker `critterstack-base-red:` in briefs (`BaseBreaks.MarkerPrefix`),
 the anonymous actor `critterstack-ui` in `by` fields, and the SPA's localStorage keys (`critterstack.by`,
-`critterstack.planLens.stalledDefault`, `critterstack.theme`). Moving a namespace or renaming one of these breaks every existing store unless a
+`critterstack.planLens.stalledDefault`, `critterstack.theme`, `critterstack.voice.browser`). Moving a namespace or renaming one of these breaks every existing store unless a
 migration moves it, proven by a test that loads a store written by the code before the change.
 
 **`Persistence/EarlierStoreMigration.cs` is that migration for #72**, the one file (with its tests, the fixtures and the SPA's
@@ -1690,6 +1690,13 @@ switch is a person's: `/api/voice/on|off|mute` are the first routes behind `Loca
 value (a name may not be ASCII), `critterstack voice` (`Hosting/VoiceCommand.cs`) sends it from the terminal; no MCP tool switches it
 (`no_mcp_tool_switches_the_voice`). ⚠️ No test speaks: the service stands down unless Kestrel binds, `VoiceTests` use a fake sink, and
 `SpecHost` sets `CritterStack__Voice__Command=none`.
+**Later (critterstack#54)**: `VoiceEvents.Of` (pure) says a supervisor event (`checks-*` as `ci`, a question need, a failed progress, run, node or
+merge as `failure`, `package-published`); `VoiceEventFeed` reads the stream from now on (`SupervisorLog.WaitAsync`) and offers the kinds
+`VoiceSwitch.Events` holds (settings `Events`, none by default; `PUT /api/voice/events`) as `critterstack`, urgent ones (question, failure) ahead of
+routine and never held back by the interval. `VoiceQueue.VoiceFor` gives each speaker a stable voice from `Voices` (`{voice}` in the command,
+dropped with its flag when none); `QuietHours` refuses offers and drops what waited. `BrowserVoice` is a page's lease (30s, renewed every 10s):
+while held, `VoiceService` hands messages to it instead of the sink, even with no voice here; the SPA's `lib/browserVoice.ts` elects one tab through
+localStorage `critterstack.voice.browser`, polls `/api/voice/browser/messages` and speaks a sentence at a time (Chrome cuts long ones).
 
 ### The Timeline page (critterstack#52)
 

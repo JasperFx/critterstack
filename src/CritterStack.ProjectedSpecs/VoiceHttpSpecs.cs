@@ -81,4 +81,51 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             });
         }
     }
+
+    [Fact]
+    public async Task A_person_picks_the_events_said_aloud_and_a_page_can_take_the_voice()
+    {
+        try
+        {
+            // critterstack#54: no event is said until a person picks, and only a person picks
+            (await status())!.Events.ShouldBeEmpty();
+            await Host.Scenario(x =>
+            {
+                x.Put.Json(new VoiceEventsRequest(["question", "failure"])).ToUrl("/api/voice/events");
+                x.StatusCodeShouldBe(403);
+            });
+            await Host.Scenario(x =>
+            {
+                x.Put.Json(new VoiceEventsRequest(["question", "failure"], "jeremy")).ToUrl("/api/voice/events");
+                x.WithRequestHeader(LocalPersonRequest.Header, "page");
+                x.StatusCodeShouldBe(200);
+            });
+            (await status())!.Events.ShouldBe(["question", "failure"]);
+
+            // A page a person opted in takes the voice, which this host has none of
+            await Host.Scenario(x =>
+            {
+                x.Post.Url("/api/voice/browser?tab=tab-1");
+                x.WithRequestHeader(LocalPersonRequest.Header, "page");
+                x.StatusCodeShouldBe(200);
+            });
+            var held = (await status())!;
+            held.InBrowser.ShouldBeTrue();
+            held.Available.ShouldBeTrue();
+            (await Host.GetAsJson<BrowserVoiceMessages>("/api/voice/browser/messages?after=0"))!.Holder.ShouldBe("tab-1");
+        }
+        finally
+        {
+            await Host.Scenario(x =>
+            {
+                x.Delete.Url("/api/voice/browser?tab=tab-1");
+                x.WithRequestHeader(LocalPersonRequest.Header, "page");
+            });
+            await Host.Scenario(x =>
+            {
+                x.Put.Json(new VoiceEventsRequest([])).ToUrl("/api/voice/events");
+                x.WithRequestHeader(LocalPersonRequest.Header, "page");
+            });
+        }
+    }
 }

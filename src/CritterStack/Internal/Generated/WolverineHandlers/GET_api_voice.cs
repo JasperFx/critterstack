@@ -13,13 +13,15 @@ namespace Internal.Generated.WolverineHandlers
     public sealed class GET_api_voice : Wolverine.Http.HttpHandler
     {
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
+        private readonly CritterStack.Coordination.Voice.BrowserVoice _browserVoice;
         private readonly CritterStack.Coordination.Voice.ISpeechSink _speechSink;
         private readonly CritterStack.Coordination.Voice.VoiceQueue _voiceQueue;
         private readonly CritterStack.Coordination.Voice.VoiceSwitch _voiceSwitch;
 
-        public GET_api_voice(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Voice.ISpeechSink speechSink, CritterStack.Coordination.Voice.VoiceQueue voiceQueue, CritterStack.Coordination.Voice.VoiceSwitch voiceSwitch) : base(wolverineHttpOptions)
+        public GET_api_voice(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Voice.BrowserVoice browserVoice, CritterStack.Coordination.Voice.ISpeechSink speechSink, CritterStack.Coordination.Voice.VoiceQueue voiceQueue, CritterStack.Coordination.Voice.VoiceSwitch voiceSwitch) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
+            _browserVoice = browserVoice;
             _speechSink = speechSink;
             _voiceQueue = voiceQueue;
             _voiceSwitch = voiceSwitch;
@@ -30,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var voiceStatus_response = CritterStack.Coordination.Voice.VoiceEndpoints.Status(_voiceSwitch, _voiceQueue, _speechSink);
+            var voiceStatus_response = CritterStack.Coordination.Voice.VoiceEndpoints.Status(_voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
             await WriteJsonAsync(httpContext, voiceStatus_response, 404);

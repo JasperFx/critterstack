@@ -31,4 +31,25 @@ describe('VoiceToggle', () => {
     expect(toggle.find('[data-testid="voice-toggle"]').attributes('data-on')).toBe('true')
     expect(toggle.find('[data-testid="voice-mute"]').text()).toBe('mute 1h')
   })
+
+  it('lets a person pick which events are said with no agent asking (critterstack#54)', async () => {
+    const calls: { url: string; body: string | undefined }[] = []
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body as string | undefined })
+      const events = init?.body ? (JSON.parse(init.body as string) as { events: string[] }).events : []
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ on: true, mutedUntil: null, available: true, voice: 'say {text}',
+        speaking: true, waiting: 0, by: null, at: null, events }) } as Response)
+    })
+    const toggle = mount(VoiceToggle)
+    await flushPromises()
+
+    expect(toggle.findAll('[data-testid^="voice-event-"]').map((x) => x.text())).toEqual([
+      'a question for you', 'a gate, run or progress failed', 'CI finished on a pull request', 'a package published',
+    ])
+    await toggle.find('[data-testid="voice-event-question"] input').setValue(true)
+    await flushPromises()
+
+    const put = calls.find((x) => x.url === '/api/voice/events')!
+    expect(JSON.parse(put.body!).events).toEqual(['question'])
+  })
 })

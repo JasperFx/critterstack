@@ -14,8 +14,8 @@ public interface ISpeechSink
     /// <summary>The voice, in words: "say {text}", "System.Speech", or why there is none.</summary>
     string Describe { get; }
 
-    /// <summary>Say it, returning once it has been said.</summary>
-    Task SpeakAsync(string text, CancellationToken ct);
+    /// <summary>Say it, in <paramref name="voice"/> when a voice per agent is on, returning once it has been said.</summary>
+    Task SpeakAsync(string text, string? voice, CancellationToken ct);
 }
 
 /// <summary>The machine's voice as the settings name it.</summary>
@@ -36,7 +36,7 @@ public sealed class NoSpeechSink : ISpeechSink
 {
     public bool Available => false;
     public string Describe => SpeechSinks.NoVoice;
-    public Task SpeakAsync(string text, CancellationToken ct) => Task.CompletedTask;
+    public Task SpeakAsync(string text, string? voice, CancellationToken ct) => Task.CompletedTask;
 }
 
 /// <summary>
@@ -51,15 +51,24 @@ public sealed class CommandSpeechSink(string template) : ISpeechSink
     public bool Available => Arguments(template, "").Count > 0;
     public string Describe => template;
 
-    /// <summary>The program and its arguments for one message: the first is the program.</summary>
-    public static IReadOnlyList<string> Arguments(string template, string text)
-        => template.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => part == "{text}" ? text : part.Replace("{text}", text))
-            .ToList();
-
-    public async Task SpeakAsync(string text, CancellationToken ct)
+    /// <summary>The program and its arguments for one message: the first is the program. <c>{voice}</c> is the agent's voice; with none,
+    /// it is left out with the flag before it (<c>say -v {voice} {text}</c> becomes <c>say {text}</c>).</summary>
+    public static IReadOnlyList<string> Arguments(string template, string text, string? voice = null)
     {
-        var arguments = Arguments(template, text);
+        var parts = template.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var at = parts.IndexOf("{voice}");
+        if (at >= 0 && voice is null)
+        {
+            parts.RemoveAt(at);
+            if (at > 0 && parts[at - 1].StartsWith('-')) parts.RemoveAt(at - 1);
+        }
+
+        return parts.Select(part => part == "{text}" ? text : part == "{voice}" ? voice! : part.Replace("{text}", text)).ToList();
+    }
+
+    public async Task SpeakAsync(string text, string? voice, CancellationToken ct)
+    {
+        var arguments = Arguments(template, text, voice);
         var start = new ProcessStartInfo(arguments[0]) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments.Skip(1)) start.ArgumentList.Add(argument);
 
@@ -85,19 +94,21 @@ public sealed class WindowsSpeechSink : ISpeechSink
     public bool Available => OperatingSystem.IsWindows();
     public string Describe => VoiceSettings.WindowsVoice;
 
-    public Task SpeakAsync(string text, CancellationToken ct)
+    public Task SpeakAsync(string text, string? voice, CancellationToken ct)
     {
-        return OperatingSystem.IsWindows() ? sayAsync(text, ct) : Task.CompletedTask;
+        return OperatingSystem.IsWindows() ? sayAsync(text, voice, ct) : Task.CompletedTask;
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static Task sayAsync(string text, CancellationToken ct) => Task.Run(() => say(text), ct);
+    private static Task sayAsync(string text, string? voice, CancellationToken ct) => Task.Run(() => say(text, voice), ct);
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static void say(string text)
+    private static void say(string text, string? voice)
     {
         using var synthesizer = new System.Speech.Synthesis.SpeechSynthesizer();
         synthesizer.SetOutputToDefaultAudioDevice();
+        // A voice per agent (critterstack#54): one this machine has installed, else its default.
+        if (voice is not null && synthesizer.GetInstalledVoices().Any(x => x.VoiceInfo.Name == voice)) synthesizer.SelectVoice(voice);
         synthesizer.Speak(text);
     }
 }

@@ -13,13 +13,15 @@ namespace Internal.Generated.WolverineHandlers
     public sealed class DELETE_api_voice_mute : Wolverine.Http.HttpHandler
     {
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
+        private readonly CritterStack.Coordination.Voice.BrowserVoice _browserVoice;
         private readonly CritterStack.Coordination.Voice.ISpeechSink _speechSink;
         private readonly CritterStack.Coordination.Voice.VoiceQueue _voiceQueue;
         private readonly CritterStack.Coordination.Voice.VoiceSwitch _voiceSwitch;
 
-        public DELETE_api_voice_mute(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Voice.ISpeechSink speechSink, CritterStack.Coordination.Voice.VoiceQueue voiceQueue, CritterStack.Coordination.Voice.VoiceSwitch voiceSwitch) : base(wolverineHttpOptions)
+        public DELETE_api_voice_mute(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, CritterStack.Coordination.Voice.BrowserVoice browserVoice, CritterStack.Coordination.Voice.ISpeechSink speechSink, CritterStack.Coordination.Voice.VoiceQueue voiceQueue, CritterStack.Coordination.Voice.VoiceSwitch voiceSwitch) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
+            _browserVoice = browserVoice;
             _speechSink = speechSink;
             _voiceQueue = voiceQueue;
             _voiceSwitch = voiceSwitch;
@@ -30,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice/mute").SetTag("http.request.method", "DELETE");
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Voice.VoiceEndpoints.Unmute(httpContext, _voiceSwitch, _voiceQueue, _speechSink).ConfigureAwait(false);
+            var result = await CritterStack.Coordination.Voice.VoiceEndpoints.Unmute(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice).ConfigureAwait(false);
 
             await result.ExecuteAsync(httpContext).ConfigureAwait(false);
         }

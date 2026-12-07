@@ -15,6 +15,32 @@ namespace CritterStack.Coordination.Voice;
 /// <param name="PerAgent">At most one message per agent in this long.</param>
 public record VoiceSettings(bool Enabled, string? Command, TimeSpan MaxWait, int MaxLength, TimeSpan PerAgent)
 {
+    /// <summary>The supervisor stream's events said aloud with no agent asking (critterstack#54), by <see cref="VoiceEvents"/> kind. None by
+    /// default; a person turns each on.</summary>
+    public IReadOnlyList<string> Events { get; init; } = [];
+
+    /// <summary>A voice per agent (critterstack#54): the voices to give agents, each agent always the same one, through <c>{voice}</c> in
+    /// <see cref="Command"/> (<c>say -v {voice} {text}</c>), Windows' voice names, or the browser's. Empty, the default: one voice for all.</summary>
+    public IReadOnlyList<string> Voices { get; init; } = [];
+
+    /// <summary>Quiet hours, local time (critterstack#54): nothing is said from <see cref="QuietHours"/>'s start to its end, which may wrap
+    /// past midnight. Null for none.</summary>
+    public (TimeOnly From, TimeOnly To)? QuietHours { get; init; }
+
+    /// <summary>"22:00-07:00" into quiet hours, or null when it is not that shape.</summary>
+    public static (TimeOnly From, TimeOnly To)? ParseQuietHours(string? text)
+    {
+        if (text?.Split('-', 2, StringSplitOptions.TrimEntries) is not [var from, var to]) return null;
+        return TimeOnly.TryParse(from, System.Globalization.CultureInfo.InvariantCulture, out var start)
+               && TimeOnly.TryParse(to, System.Globalization.CultureInfo.InvariantCulture, out var end) && start != end
+            ? (start, end)
+            : null;
+    }
+
+    /// <summary>Whether <paramref name="local"/> falls in the quiet hours.</summary>
+    public bool IsQuiet(TimeOnly local)
+        => QuietHours is { } quiet && (quiet.From < quiet.To ? local >= quiet.From && local < quiet.To : local >= quiet.From || local < quiet.To);
+
     public const string Section = "CritterStack:Voice";
 
     /// <summary>The in-process voice on Windows, named so the page and the command line can say which voice it is.</summary>
@@ -38,6 +64,14 @@ public record VoiceSettings(bool Enabled, string? Command, TimeSpan MaxWait, int
             command is null ? DefaultCommand() : string.IsNullOrWhiteSpace(command) || command.Trim() == NoCommand ? null : command.Trim(),
             TimeSpan.FromSeconds(Math.Max(1, section.GetValue("MaxWaitSeconds", 120))),
             Math.Max(20, section.GetValue("MaxLength", 200)),
-            TimeSpan.FromSeconds(Math.Max(0, section.GetValue("PerAgentSeconds", 20))));
+            TimeSpan.FromSeconds(Math.Max(0, section.GetValue("PerAgentSeconds", 20))))
+        {
+            Events = list(section["Events"]).Where(VoiceEvents.Kinds.Contains).ToList(),
+            Voices = list(section["Voices"]),
+            QuietHours = ParseQuietHours(section["QuietHours"])
+        };
     }
+
+    private static IReadOnlyList<string> list(string? text)
+        => (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).ToList();
 }

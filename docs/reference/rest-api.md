@@ -415,6 +415,11 @@ and is a 403 otherwise. `by` as a query string or a JSON body.
 | `GET /api/voice` | `{ on, mutedUntil, available, voice, speaking, waiting, by, at }`. |
 | `POST /api/voice/on`, `POST /api/voice/off` | Turn it on or off. Off drops what was waiting. |
 | `POST /api/voice/mute?minutes=` / `DELETE /api/voice/mute` | Mute for that long (default 60, at most 1440), or unmute. |
+| `PUT /api/voice/events` | `{ events: ["question", "failure", "ci", "published"], by }`: the event stream's kinds said with no agent asking. |
+| `POST /api/voice/browser?tab=` / `DELETE /api/voice/browser?tab=` | A page claims (and every 10 seconds renews, for 30) the voice, or gives it back: while held the server hands its messages to the page and stays quiet. |
+| `GET /api/voice/browser/messages?after=` | Open: `{ messages: [{ seq, text, speaker, voice, urgent, at }], last, holder }`, what the holding page reads out. |
+
+`GET /api/voice` also carries `events`, `inBrowser`, `voices`, `quietHours` and `quiet`.
 <!-- /Jeremy to review -->
 
 ## Memories

@@ -103,7 +103,10 @@ what it sees differs from what it last saw.
 | `CritterStack:Voice:Command` | `say {text}` on macOS; Windows' own voice (`System.Speech`, in process) on Windows; none on Linux | The command that says a message, `{text}` standing for it as one argument, run with no shell: `spd-say {text}`, `espeak-ng {text}`. `none` means no voice. With none, the page and `critterstack voice status` say so. |
 | `CritterStack:Voice:MaxWaitSeconds` | `120` | A message that waited longer is dropped rather than read out late. |
 | `CritterStack:Voice:MaxLength` | `200` | The most characters of one message read out; a longer one is cut at a word. |
-| `CritterStack:Voice:PerAgentSeconds` | `20` | At most one message per agent in this long. |
+| `CritterStack:Voice:PerAgentSeconds` | `20` | At most one message per agent in this long. A question or a failure is never held back. |
+| `CritterStack:Voice:Events` | none | The event stream's events said with no agent asking, a comma-separated list of `question`, `failure`, `ci`, `published`. A person changes it from the page until the server restarts. |
+| `CritterStack:Voice:Voices` | none | A voice per agent: the voices to give agents (`Samantha,Daniel,Karen`), used through `{voice}` in the command and by the browser. |
+| `CritterStack:Voice:QuietHours` | none | `22:00-07:00`: nothing is said between, in this machine's local time. |
 <!-- /Jeremy to review -->
 
 ## Runs and the Event Model

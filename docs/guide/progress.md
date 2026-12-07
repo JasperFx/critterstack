@@ -104,5 +104,22 @@ once, a long one is cut, and each agent is heard at most once every 20 seconds
 
 The voice is `say` on macOS and Windows' own on Windows. On Linux there is none until you name a command
 (`CritterStack:Voice:Command`, e.g. `spd-say {text}`); until then the toggle says the machine has no voice.
+
+### Events, the browser, a voice each, quiet hours
+
+The **▾** beside the toggle (while the voice is on) has the rest:
+
+- **Also say, with no agent asking**: events from the [event stream](/reference/events), each kind switched on or off,
+  none by default: *a question for you*, *a gate, run or progress failed* (including a merge critterstack stopped),
+  *CI finished on a pull request*, *a package published*. A question or a failure goes ahead of routine reports. The same
+  list is `CritterStack:Voice:Events` (`question,failure,ci,published`) or `PUT /api/voice/events`.
+- **Speak in this browser**: this page takes over the voice while it is open, on any operating system and with no
+  command configured, and the machine stays quiet. A browser needs one click per page load before it may speak; that
+  click is it. Several tabs agree among themselves which one speaks, and closing the page gives the voice back.
+- **A voice per agent**: off by default. Name the voices in `CritterStack:Voice:Voices` (on macOS, `say -v '?'` lists
+  them) and put `{voice}` in the command (`say -v {voice} {text}`); each agent always gets the same one, so they can be
+  told apart by ear. The browser uses its own voice of the same name, else one of its own per agent.
+- **Quiet hours**: `CritterStack:Voice:QuietHours`, such as `22:00-07:00` in this machine's time. Nothing is said then,
+  and nothing waits to be said after.
 <!-- /Jeremy to review -->
 

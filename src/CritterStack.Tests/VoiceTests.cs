@@ -25,9 +25,12 @@ public class VoiceTests
         public bool Available => available;
         public string Describe => "fake {text}";
 
-        public Task SpeakAsync(string text, CancellationToken ct)
+        public List<string?> Voices { get; } = [];
+
+        public Task SpeakAsync(string text, string? voice, CancellationToken ct)
         {
             Said.Add(text);
+            Voices.Add(voice);
             return Task.CompletedTask;
         }
     }

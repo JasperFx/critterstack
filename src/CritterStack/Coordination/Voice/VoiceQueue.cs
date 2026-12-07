@@ -3,6 +3,12 @@ namespace CritterStack.Coordination.Voice;
 /// <summary>One thing to say: who says it (an agent's short name) and what.</summary>
 public record VoiceMessage(string Speaker, string Text, DateTimeOffset At)
 {
+    /// <summary>A question or a failure (critterstack#54): said ahead of routine reports.</summary>
+    public bool Urgent { get; init; }
+
+    /// <summary>The voice this speaker always gets, with a voice per agent on (critterstack#54); null for the one voice.</summary>
+    public string? Voice { get; init; }
+
     /// <summary>What is read out: "wolverine-gate: the Kafka suite passed".</summary>
     public string Spoken => $"{Speaker}: {Text}";
 }
@@ -13,6 +19,7 @@ public static class VoiceRefusals
     public const string Empty = "nothing to say";
     public const string Repeated = "already waiting to be said";
     public const string TooSoon = "this agent spoke a moment ago";
+    public const string Quiet = "quiet hours";
 }
 
 /// <summary>
@@ -50,31 +57,51 @@ public sealed class VoiceQueue
         get { lock (_gate) return _arrived.Task; }
     }
 
-    /// <summary>Queue a message, or say why not.</summary>
-    public string? Offer(string speaker, string text)
+    /// <summary>Queue a message, or say why not. An <paramref name="urgent"/> one (a question, a failure) goes ahead of every routine one
+    /// waiting, and is never held back by its speaker's interval.</summary>
+    public string? Offer(string speaker, string text, bool urgent = false)
     {
         var said = Shorten(text, Settings.MaxLength);
         if (said.Length == 0) return VoiceRefusals.Empty;
 
         var now = _clock.GetUtcNow();
+        if (IsQuiet(now)) return VoiceRefusals.Quiet;
         lock (_gate)
         {
             var who = string.IsNullOrWhiteSpace(speaker) ? "an agent" : speaker.Trim();
             if (_waiting.Any(x => string.Equals(x.Speaker, who, StringComparison.OrdinalIgnoreCase) && x.Text == said)) return VoiceRefusals.Repeated;
-            if (_lastBySpeaker.TryGetValue(who, out var last) && now - last < Settings.PerAgent) return VoiceRefusals.TooSoon;
+            if (!urgent && _lastBySpeaker.TryGetValue(who, out var last) && now - last < Settings.PerAgent) return VoiceRefusals.TooSoon;
 
             _lastBySpeaker[who] = now;
-            _waiting.AddLast(new VoiceMessage(who, said, now));
+            var message = new VoiceMessage(who, said, now) { Urgent = urgent, Voice = VoiceFor(who, Settings.Voices) };
+            if (urgent && _waiting.First is { } first)
+            {
+                var routine = first;
+                while (routine is not null && routine.Value.Urgent) routine = routine.Next;
+                if (routine is null) _waiting.AddLast(message);
+                else _waiting.AddBefore(routine, message);
+            }
+            else
+            {
+                _waiting.AddLast(message);
+            }
+
             _arrived.TrySetResult();
             _arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             return null;
         }
     }
 
-    /// <summary>The next message to say, dropping every one that waited too long; null when nothing is left.</summary>
+    /// <summary>The next message to say, dropping every one that waited too long; null when nothing is left, or in quiet hours.</summary>
     public VoiceMessage? Next()
     {
         var now = _clock.GetUtcNow();
+        if (IsQuiet(now))
+        {
+            Clear();
+            return null;
+        }
+
         lock (_gate)
         {
             while (_waiting.First is { } first)
@@ -91,6 +118,20 @@ public sealed class VoiceQueue
     public void Clear()
     {
         lock (_gate) _waiting.Clear();
+    }
+
+    /// <summary>Whether <paramref name="now"/> is in the quiet hours, read in this machine's local time.</summary>
+    public bool IsQuiet(DateTimeOffset now)
+        => Settings.QuietHours is not null && Settings.IsQuiet(TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _clock.LocalTimeZone).DateTime));
+
+    /// <summary>The voice a speaker always gets out of <paramref name="voices"/> (critterstack#54): a stable hash of its name, so an agent is
+    /// told apart by ear across messages and restarts. Null with no voices.</summary>
+    public static string? VoiceFor(string speaker, IReadOnlyList<string> voices)
+    {
+        if (voices.Count == 0) return null;
+        var hash = 17u;
+        foreach (var c in speaker.ToLowerInvariant()) hash = unchecked(hash * 31 + c);
+        return voices[(int)(hash % (uint)voices.Count)];
     }
 
     /// <summary>The text cut to <paramref name="max"/> characters at a word, with an ellipsis, and its whitespace collapsed.</summary>

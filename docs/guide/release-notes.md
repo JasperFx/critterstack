@@ -227,6 +227,12 @@ person at this machine: the top bar's 🔇 / 🔊 with **mute 1h**, or `critters
 Windows' own voice in process, a configured command (`CritterStack:Voice:Command`) elsewhere. Stale, repeated and too-frequent
 messages are dropped. See [Spoken updates](/guide/progress#spoken-updates).
 
+**Spoken events, the browser, a voice each, quiet hours** (critterstack#54). The voice can also say the event stream's questions,
+failures, CI results and published packages with no agent asking, each kind switched on by a person (none by default), a question
+or a failure ahead of routine reports. A page can speak in the browser in place of the machine, one tab at a time. A voice per agent
+(`CritterStack:Voice:Voices`, `{voice}` in the command) and quiet hours (`CritterStack:Voice:QuietHours`) are settings, both off by
+default. See [Events, the browser, a voice each, quiet hours](/guide/progress#events-the-browser-a-voice-each-quiet-hours).
+
 **Dark mode** (critterstack#73). A Light / Dark / System choice in the top bar, on critterstack's pages and the run console's
 alike, kept per browser and applied before first paint; System follows the computer. Every colour is a token with a dark value,
 the states keep AA contrast on the dark ground, and Element Plus and the run console follow the same choice. See

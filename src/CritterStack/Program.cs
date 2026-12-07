@@ -347,7 +347,13 @@ builder.Services.AddSingleton(voiceSettings);
 builder.Services.AddSingleton<CritterStack.Coordination.Voice.VoiceQueue>();
 builder.Services.AddSingleton<CritterStack.Coordination.Voice.VoiceSwitch>();
 builder.Services.AddSingleton(CritterStack.Coordination.Voice.SpeechSinks.For(voiceSettings));
-if (DefaultAddress.StartServes(args)) builder.Services.AddHostedService<CritterStack.Coordination.Voice.VoiceService>();
+// A page that speaks in the browser (critterstack#54), and the supervisor stream's events said aloud with no agent asking.
+builder.Services.AddSingleton<CritterStack.Coordination.Voice.BrowserVoice>();
+if (DefaultAddress.StartServes(args))
+{
+    builder.Services.AddHostedService<CritterStack.Coordination.Voice.VoiceService>();
+    builder.Services.AddHostedService<CritterStack.Coordination.Voice.VoiceEventFeed>();
+}
 
 // Merge-when-green (critterstack#39): an agent asks critterstack to merge a merge-on-green node's PR once green; `gh pr merge` with this
 // machine's user does it. Only a start that serves runs it: codegen, describe and the tests never merge anything.
