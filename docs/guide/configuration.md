@@ -92,6 +92,7 @@ what it sees differs from what it last saw.
 | `CritterStack:EventRetentionCount` | `20000` | The most stored events the stream keeps. Whichever of the two keeps fewer wins. |
 | `CritterStack:AssertedGitHubGraceSeconds` | `30` | How long after an [asserted observation](/reference/events#asserted) about a PR or an issue a GitHub sweep that does not see the fact contradicts it. |
 | `CritterStack:AssertedPackageGraceMinutes` | `15` | The same for an asserted package version, since a feed can take that long to list one. |
+| `CritterStack:ProgressRetentionDays` | `7` | <!-- Jeremy to review -->How long a [progress](/guide/progress) is kept once it finished, or went silent. Removed once an hour.<!-- /Jeremy to review --> |
 
 
 <!-- Jeremy to review -->
@@ -125,13 +126,18 @@ The run console is Bobcat's own (`Bobcat.Ui`), so it reads the same `Monitor:` /
 
 ## The command-line tools
 
-`critterstack gate exec`, `critterstack gate run` and `critterstack warnings push` are clients of a running critterstack, and find it
-from the environment:
+<!-- Jeremy to review -->
+`critterstack plan`, `gate exec`, `gate run`, `progress`, `events`, `mcp`, `voice`, `warnings push` and `model plan` are
+clients of a running critterstack, and find it from the environment. Every command is on the
+[command-line reference](/reference/cli).
 
 | Variable | Default | Read by |
 |---|---|---|
-| `CRITTERSTACK_URL` | `http://localhost:5525` | `critterstack gate exec`, `critterstack gate run` and `critterstack warnings push`, unless `--url` is given |
+| `CRITTERSTACK_URL` | `http://localhost:5525` | Every client above, unless `--url` is given |
+| `CRITTERSTACK_PROGRESS` | — | `critterstack progress add`, `report` and `finish`: the progress to report to, unless `--id` is given. `start` prints the id to put in it: `export CRITTERSTACK_PROGRESS=$(critterstack progress start …)` |
 | `BOBCAT_RUN_TAG` | — | `critterstack gate exec` and `critterstack gate run`: the gate to report for, `{plan}/{node}`, when none is named |
+| `CLAUDE_CODE_SESSION_ID` | — | `critterstack progress start`: the Claude Code session the progress belongs to, set by Claude Code itself |
+<!-- /Jeremy to review -->
 
 ## Memory recall
 

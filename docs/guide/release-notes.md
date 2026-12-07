@@ -398,7 +398,8 @@ package feeds, test runs and the sessions on the machine to say what is done.
 - **Commands**: `critterstack` (the server), `critterstack setup`, <!-- Jeremy to review -->`critterstack service`,
   `critterstack plan`, `critterstack progress`, `critterstack events`, `critterstack mcp`, `critterstack voice`,<!-- /Jeremy to review -->
   `critterstack gate exec`, `critterstack gate run`, `critterstack warnings push`, `critterstack import-event-model`,
-  `critterstack model import`, `critterstack model plan` and `critterstack db-compact`.
+  `critterstack model import`, `critterstack model plan` and `critterstack db-compact`; see the
+  <!-- Jeremy to review -->[command-line reference](/reference/cli)<!-- /Jeremy to review -->.
 - **95 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. <!-- Jeremy to review -->critterstack

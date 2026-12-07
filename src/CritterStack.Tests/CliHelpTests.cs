@@ -1,4 +1,7 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
+using Bobcat.Ui.Repositories;
+using JasperFx.CommandLine;
 using Shouldly;
 using CritterStack.Hosting;
 
@@ -144,5 +147,61 @@ public class CliHelpTests
 
         usages.Count.ShouldBeGreaterThanOrEqualTo(9);
         usages.Where(u => CliHelp.Commands.All(c => c.Usage != u)).ShouldBeEmpty();
+    }
+
+    private static string cliPage()
+        => File.ReadAllText(Path.Combine(GitRemotes.FindRoot(AppContext.BaseDirectory)!, "docs", "reference", "cli.md"));
+
+    // The page's section for one command: from its heading to the next heading.
+    private static string sectionOf(string page, CliHelp.CliCommand command)
+    {
+        var heading = command.Name == "run" ? "### `critterstack` " : $"### `critterstack {command.Name}` ";
+        var start = page.IndexOf(heading, StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"docs/reference/cli.md has no section for {command.Name}");
+        var end = page.IndexOf("\n#", start + heading.Length, StringComparison.Ordinal);
+        return end < 0 ? page[start..] : page[start..end];
+    }
+
+    /// <summary>docs/reference/cli.md has a section per command, with a static command's usage as the command prints it.</summary>
+    [Fact]
+    public void the_cli_reference_has_every_command_and_its_usage_as_printed()
+    {
+        var page = cliPage();
+        foreach (var command in CliHelp.Commands.Where(c => c.Usage is not null))
+        {
+            sectionOf(page, command).ShouldContain(command.Usage!.TrimEnd(), Case.Sensitive, $"the usage of {command.Name}");
+        }
+    }
+
+    /// <summary>A JasperFx command's flags (its own, not the host's) are each named in its section.</summary>
+    [Fact]
+    public void the_cli_reference_names_every_flag_of_a_jasperfx_command()
+    {
+        var page = cliPage();
+        var missing = new List<string>();
+        foreach (var command in CliHelp.Commands.Where(c => c.Command is not null && c.Name != "model plan"))
+        {
+            var section = sectionOf(page, command);
+            // The input's own flag properties (critterstack's, not NetCoreInput's host options); JasperFx's handlers may be
+            // source generated, with no MemberInfo, so they are matched by member name.
+            var input = command.Command!.BaseType!.GetGenericArguments().Single();
+            var own = input.GetProperties()
+                .Where(p => p.DeclaringType!.Assembly == typeof(CliHelp).Assembly && p.Name.EndsWith("Flag", StringComparison.Ordinal))
+                .Select(p => p.Name)
+                .ToHashSet();
+            own.ShouldNotBeEmpty();
+            var flags = ((IJasperFxCommand)Activator.CreateInstance(command.Command!)!).Usages.Flags
+                .Where(f => own.Contains(f.MemberName))
+                .Select(f => Regex.Match(f.ToUsageDescription(), "--[a-z-]+").Value)
+                .ToList();
+            flags.Count.ShouldBe(own.Count, $"the flags JasperFx reads for {command.Name}");
+            missing.AddRange(flags.Where(f => !section.Contains(f, StringComparison.Ordinal)).Select(f => $"{command.Name} {f}"));
+        }
+
+        // model import names the import's flags by reference; every one of the model command's own is in one of its two sections.
+        missing.Where(m => !m.StartsWith("model import ", StringComparison.Ordinal)
+                           || !sectionOf(page, CliHelp.Commands.Single(c => c.Name == "model plan")).Contains(m["model import ".Length..])
+                              && !sectionOf(page, CliHelp.Commands.Single(c => c.Name == "import-event-model")).Contains(m["model import ".Length..]))
+            .ShouldBeEmpty();
     }
 }

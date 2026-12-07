@@ -72,6 +72,7 @@ export default defineConfig({
           text: 'Reference',
           items: [
             { text: 'MCP tools', link: '/reference/mcp-tools' },
+            { text: 'Command line', link: '/reference/cli' },
             { text: 'REST API', link: '/reference/rest-api' },
             { text: 'Supervisor event stream', link: '/reference/events' },
             { text: 'Progress wire contract', link: '/reference/progress' },
