@@ -24,7 +24,7 @@ features:
   - title: Agents park, they don't poll
     details: await_dependencies, await_package_version and await_memories block until the fact changes. An agent waiting on an upstream publish costs one open request, not a loop.
     link: /reference/mcp-tools
-    linkText: All 87 tools
+    linkText: All 95 tools
   - title: Runs and evidence
     details: critterstack receives every Bobcat run sent its way, so a gate closes on a green run, agents read failures over MCP, and CI gets CTRF and JUnit exports.
     link: /guide/run-board

@@ -1587,8 +1587,8 @@ technical path was never as close as that sentence implied:
 - `src/CritterStack` is `PackAsTool`. There is no library package for another host to reference.
 - `ConfigureProjections` takes **Fisher's** `StoreOptions`, so it could only ever have joined
   CritterWatch's SQLite flavour — not the Marten/Postgres one that is its primary.
-- Since the console folded in, this host binds two ports, serves a SPA, runs the async daemon
-  and hosts 88 MCP tools. That is an application, not a module.
+- Since the console folded in, this host binds a port, serves a SPA, runs the async daemon
+  and hosts every MCP tool. That is an application, not a module.
 
 What stays true: both stores use string stream identity and the same serialization choices, which
 is why they still read alike to a human and to any future migration between them.

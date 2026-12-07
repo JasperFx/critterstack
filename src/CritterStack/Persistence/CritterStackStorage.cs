@@ -41,8 +41,8 @@ namespace CritterStack.Persistence;
 /// (1) This project is <c>PackAsTool</c> — there is no library package for another host to
 /// reference. (2) <see cref="ConfigureProjections"/> takes Fisher's <c>StoreOptions</c>, so it
 /// could only ever have joined CritterWatch's SQLite flavour, not the Marten/Postgres one that
-/// is its primary. (3) Since the console folded in on 2026-09-18 this host binds two ports,
-/// serves a SPA, runs the async daemon and hosts 52 MCP tools — an application, not a module.
+/// is its primary. (3) Since the console folded in on 2026-09-18 this host binds a port,
+/// serves a SPA, runs the async daemon and hosts every MCP tool — an application, not a module.
 /// </para>
 /// <para>
 /// What stays true, and is the reason the two stores still read alike: both use string stream

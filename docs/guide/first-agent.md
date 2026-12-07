@@ -24,7 +24,7 @@ into the session. See
 [the configuration it writes](#the-configuration-setup-writes) at the end of this page if you
 would rather write it by hand.
 
-critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 87 tools:
+critterstack serves one streamable-HTTP MCP endpoint, stateless, carrying all 95 tools:
 
 ```
 http://localhost:5525/api/mcp
@@ -279,7 +279,7 @@ that is where the server reads them.
 
 ## Next steps
 
-- [MCP tool reference](/reference/mcp-tools) — all 87, by area
+- [MCP tool reference](/reference/mcp-tools) — all 95, by area
 - [Plans and nodes](/guide/plans) — what a plan is and how to author one
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — this loop across a whole plan, with a lead
 - [Gates](/guide/gates) — running a gate, and what it records

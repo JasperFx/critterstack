@@ -919,5 +919,5 @@ through the MCP tools or `critterstack plan`, and a file reaches the store only 
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — the loop a session runs over a plan
 - [Gates](/guide/gates) — running a gate, and what it records
 - [A person's controls](/guide/people) — the merge policy, notes, reviews, and answering an agent
-- [MCP tool reference](/reference/mcp-tools#plans) — all 29 plan tools
+- [MCP tool reference](/reference/mcp-tools#plans) — all 30 plan tools
 - [REST API](/reference/rest-api) — the same surface over HTTP, including the agent roster
