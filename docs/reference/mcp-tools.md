@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **91 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **92 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -183,7 +183,7 @@ lead that is not alive never leaves a question unrouted, since every question it
 relay is accepted from it.
 :::
 
-## Relaying a person's decision — 11 tools {#relay}
+## Relaying a person's decision — 12 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
 the session that took `lead_plan`, while it is alive: the session probe sees it running, idle or awaiting input, or,
@@ -213,6 +213,7 @@ the plan works in.
 | `decide_review` | `accept` or `reject` a review finding, or `sign-off` a review that found nothing. A red test-run gate's findings are decided the same way: an accepted one becomes an unbound issue (or a person node for an environment) the gate waits on. |
 | `set_repository_ci` | Turn a repository's CI off on purpose, with a reason, or back on. It removes the wait, never the review. |
 | `set_gate_stand_in` | Let a repository's declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. A new command or checkout on the gate clears it. |
+| `set_check_may_cancel` | <!-- Jeremy to review --> Say a repository's CI `check` may end cancelled or timed out without blocking a merge, or take that back (`mayCancel: false`): a job cancelled at its workflow's time cap on a suite the change does not touch. `*` is a wildcard (`test (*)`). With every failed check on a PR one of these, its CI reads passed: on the card, for merge-on-green and as `checks-passed` on the event stream. A check that failed still fails. <!-- /Jeremy to review --> |
 
 ## Repositories — 15 tools {#repositories}
 

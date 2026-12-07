@@ -59,6 +59,9 @@ public record RepositoryLaneView(
     /// not <see cref="Ready"/>, which keeps what an agent is free to take.
     /// </summary>
     public IReadOnlyList<LaneItemView> Merging { get; init; } = [];
+
+    /// <summary>The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44).</summary>
+    public IReadOnlyList<string> MayCancelChecks { get; init; } = [];
 }
 
 /// <summary>Every lane, busiest first, plus the live agents no repository could be read for — shown
@@ -178,7 +181,8 @@ public static partial class RepositoryLanes
                 recentRuns.GetValueOrDefault(slug) ?? [],
                 repositories.Find(slug)?.Gates)
             {
-                Merging = merging
+                Merging = merging,
+                MayCancelChecks = repositories.Find(slug)?.MayCancelChecks ?? []
             };
         });
 

@@ -380,13 +380,14 @@ agent is free to take; an issue whose pull request is open is in `merging`, with
 Each item carries the node's `needs` and the card's `why`, and each run its `framework` and `tag` when it has them. A session
 idle for more than a day and holding nothing is left out, and so is a lane only such a session made.
 
-Two repository facts are a person's, each with `by` (and `reason`) as a query string or a JSON body,
+Three repository facts are a person's, each with `by` (and `reason`) as a query string or a JSON body,
 relayed over MCP only by a plan's live lead:
 
 | Route | |
 |---|---|
 | `POST` / `DELETE /api/repositories/{owner}/{name}/ci-off` | Turn the repository's CI off on purpose, with a `reason`, or back on. See [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose). |
 | `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. See [A repository's own gates](/guide/gates#local-gates). |
+| `POST` / `DELETE /api/repositories/{owner}/{name}/may-cancel?check=` | <!-- Jeremy to review --> Let a CI check end cancelled or timed out without blocking a merge, or take that back; `check` is the check's name as GitHub reports it, `*` a wildcard, in the query because a name can hold a slash. `GET /api/repositories` and the lanes carry `mayCancelChecks`. See [Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled). <!-- /Jeremy to review --> |
 
 ## Memories
 

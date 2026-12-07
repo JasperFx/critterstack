@@ -888,6 +888,13 @@ worked out by `KeepingKnownFacts` from the previous observation and STORED, neve
 head, which is news anyway. `PullRequestView.ResolvedUntested` is stamped in `PlanStatus` only under CI off, until `LocalGates.PassedOn` (the commit gate's latest run, exit 0, clean, on the
 head, ANY command, so a scoped run counts), and the PR line says `resolved at 1a2b3c4, not tested`. CI on changes nothing (`ConflictResolutionStatusTests`).
 
+**Checks that may be cancelled** (critterstack#44, `GitHub/PullRequestView.cs` `MayCancelChecks`, `CheckMayCancelSet` on the repository stream,
+`RepositoryRecord.MayCancelChecks`): a person's word (`POST|DELETE /api/repositories/{owner}/{name}/may-cancel?check=`, the Repositories page; MCP only as
+the lead's relay `set_check_may_cancel`) that a check may end `cancelled` / `timed_out` without blocking a merge, `*` a wildcard. `PlanStatus` stamps
+`PullRequestView.WithMayCancel` before anything reads CI: every failed check tolerated makes `Checks` `success` (`pending` while a check runs),
+GitHub's word kept in `ObservedChecks`, the tolerated ones in `MayCancel`, and the node's `Checks` re-ranked. `SupervisorFacts.checksOf` reads the
+same rule, so `checks-passed` means it too. ⚠️ A check that FAILED never passes (`a_check_that_failed_never_passes_because_it_may_be_cancelled`),
+and failed checks are the sweep's memory: until the first sweep after a restart, GitHub's word stands (a second `checks-passed` can follow).
 **Local gates stand in for CI** (`Gates/LocalGates.cs`): a repository gate declared with a `role` (`commit` / `push`), optionally `checkout: primary` and a `timeout`, is run on a node's work
 through `critterstack gate run <plan>/<node>` (`--step` for one step), landing on the node's `gate/{plan}/{node}` stream as an exec run under the gate's name. `NodeStatusView.LocalGates` is pure over that evidence and the open PR's
 head. ⚠️ A pass proves a commit, never a node: it is `passed` only on the head it ran on, on a clean tree, under the declared command, else `stale` or `mismatch`, so nobody's word moves it.

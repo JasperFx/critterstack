@@ -61,6 +61,13 @@ public record SetRepositoryCiMode(string Slug, bool Off, string? Reason, string 
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
+/// <summary>A person says a check may end cancelled or timed out without blocking a merge, or takes that back (critterstack#44). A person's;
+/// over MCP only a plan's live lead relays it.</summary>
+public record SetCheckMayCancel(string Slug, string Check, bool MayCancel, string By, string? RelayedBy = null)
+{
+    public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
+}
+
 /// <summary>A person lets a gate stand in for CI, or takes that back. A person's; over MCP only a plan's live lead relays it.</summary>
 public record SetRepositoryGateStandIn(string Slug, string Name, bool StandsIn, string By, string? RelayedBy = null)
 {
@@ -279,6 +286,22 @@ public static class RepositoryHandler
     }
 
     public static RepositoryCommandResult Handle(
+        SetCheckMayCancel command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
+        DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } repo)
+            return RepositoryCommandResult.NoSuchRepository(command.Slug);
+
+        var check = command.Check?.Trim() ?? "";
+        if (check.Length == 0) return RepositoryCommandResult.Refused("name the check, as GitHub reports it");
+        if (check.Trim('*').Length == 0) return RepositoryCommandResult.Refused($"'{check}' would let every check be cancelled: name the check");
+
+        return repo.MayCancelChecks.Contains(check, StringComparer.Ordinal) == command.MayCancel
+            ? new RepositoryCommandResult(repo, [], 0)
+            : commit(stream, [new CheckMayCancelSet(check, command.MayCancel, command.By, now, command.RelayedBy)], repo);
+    }
+
+    public static RepositoryCommandResult Handle(
         SetRepositoryGateStandIn command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
         DateTimeOffset now)
     {
@@ -455,6 +478,7 @@ public static class RepositoryHandler
             case RepositoryGateDeclared x: record.Apply(x); break;
             case RepositoryGateRetracted x: record.Apply(x); break;
             case RepositoryGateStandIn x: record.Apply(x); break;
+            case CheckMayCancelSet x: record.Apply(x); break;
             case RepositoryCiModeSet x: record.Apply(x); break;
             case RepositoryRunnerLaunchSet x: record.Apply(x); break;
             case RepositoryPackDeclared x: record.Apply(x); break;

@@ -9,7 +9,7 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import { externalLink } from '@/lib/nodeLinks'
 import { currentActor } from '@/lib/actor'
-import { laneColumns, loadLanes, setGateStandIn, statusWords, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
+import { laneColumns, loadLanes, setCheckMayCancel, setGateStandIn, statusWords, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
 import { usePlansStore } from '@/stores/plans-store'
 import { formatRelative, useNow } from '@/composables/time'
 
@@ -58,6 +58,16 @@ onUnmounted(() => {
 /** A person's word that merge-on-green may read this gate instead of CI. */
 async function toggleStandIn(slug: string, gate: RepositoryGate): Promise<void> {
   await setGateStandIn(slug, gate.name, !gate.standsIn, currentActor())
+  await refresh()
+}
+
+/** The check a person is typing in each lane, to let it end cancelled or timed out (critterstack#44). */
+const newCheck = ref<Record<string, string>>({})
+
+/** A person's word that a check may end cancelled or timed out without blocking a merge, or taking it back. */
+async function setMayCancel(slug: string, check: string, mayCancel: boolean): Promise<void> {
+  if (!check.trim()) return
+  if (await setCheckMayCancel(slug, check.trim(), mayCancel, currentActor())) newCheck.value = { ...newCheck.value, [slug]: '' }
   await refresh()
 }
 
@@ -126,6 +136,21 @@ function githubUrl(slug: string): string {
             {{ gate.standsIn ? 'stands in for CI ✓' : 'stand in for CI' }}
           </button>
         </span>
+      </div>
+
+      <div v-if="lane.registered" class="bm-lane-gates" data-test="lane-may-cancel">
+        <IndicatorTip tip="Checks that may end cancelled or timed out without blocking a merge: with every failed check one of these, the PR's CI reads passed. A check that failed still fails.">
+          <span class="bm-lane-may-cancel-label">may be cancelled:</span>
+        </IndicatorTip>
+        <span v-for="check in lane.mayCancelChecks ?? []" :key="check" class="bm-lane-gate" data-test="may-cancel-check">
+          {{ check }}
+          <button type="button" data-test="may-cancel-remove" :title="`A cancelled or timed-out ${check} blocks a merge again`" @click="setMayCancel(lane.slug, check, false)">✕</button>
+        </span>
+        <span v-if="!(lane.mayCancelChecks ?? []).length" class="bm-lane-may-cancel-none">none</span>
+        <form class="bm-lane-may-cancel-add" @submit.prevent="setMayCancel(lane.slug, newCheck[lane.slug] ?? '', true)">
+          <input v-model="newCheck[lane.slug]" data-test="may-cancel-input" placeholder="check name, * for any" aria-label="A check that may be cancelled" />
+          <button type="submit" data-test="may-cancel-add" :disabled="!(newCheck[lane.slug] ?? '').trim()">+ may cancel</button>
+        </form>
       </div>
 
       <div v-if="columnCount(lane) > 0" class="bm-lane-grid" :style="{ '--bm-lane-cols': columnCount(lane) }">
@@ -265,6 +290,21 @@ a.bm-lane-slug:hover {
 .bm-lane-registered {
   font-size: 11px;
   color: var(--cs-neutral-500);
+}
+
+.bm-lane-may-cancel-label,
+.bm-lane-may-cancel-none {
+  color: var(--cs-neutral-500);
+}
+
+.bm-lane-may-cancel-add {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.bm-lane-may-cancel-add input {
+  font-size: 12px;
+  width: 160px;
 }
 
 .bm-lane-gates {

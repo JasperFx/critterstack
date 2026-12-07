@@ -53,6 +53,7 @@ public static class CoordinationEvents
         typeof(Repositories.RepositoryGateDeclared),
         typeof(Repositories.RepositoryGateRetracted),
         typeof(Repositories.RepositoryGateStandIn),
+        typeof(Repositories.CheckMayCancelSet),
         typeof(Repositories.RepositoryCiModeSet),
         typeof(Repositories.RepositoryPackDeclared),
         typeof(ClaimScopeReported),
@@ -149,6 +150,7 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<Repositories.RepositoryGateDeclared> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateRetracted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateStandIn> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<Repositories.CheckMayCancelSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryCiModeSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryPackDeclared> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<ClaimScopeReported> e, CoordinationChangeSignal signal) => signal.Pulse();

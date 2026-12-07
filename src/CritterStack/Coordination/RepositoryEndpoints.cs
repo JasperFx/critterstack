@@ -22,13 +22,15 @@ public record RepositoryView(
     DateTimeOffset UpdatedAt,
     string LastChangedBy,
     // The repository's own gates, which critterstack records and never runs.
-    IReadOnlyList<RepositoryGate>? Gates = null)
+    IReadOnlyList<RepositoryGate>? Gates = null,
+    // The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44).
+    IReadOnlyList<string>? MayCancelChecks = null)
 {
     public static RepositoryView From(RepositoryRecord r) => new(
         r.Slug, r.Host, r.Description, r.DefaultBranch,
         r.Publishes, r.Consumes, r.CiWorkflows,
         r.DependsOn.OrderBy(x => x.Key).Select(x => new RepositoryDependencyView(x.Key, x.Value)).ToList(),
-        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates);
+        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates, r.MayCancelChecks);
 }
 
 public record RepositoryDependencyView(string Repository, string? Reason);
@@ -77,6 +79,29 @@ public static class RepositoryEndpoints
         var said = await PersonWord.ReadAsync(request);
         var result = await bus.InvokeAsync<RepositoryCommandResult>(
             new SetRepositoryCiMode(slug, off, said.Reason, said.By!), request.HttpContext.RequestAborted);
+        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
+        return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
+    }
+
+    /// <summary>
+    /// A person says a check may end cancelled or timed out without blocking a merge (critterstack#44): <c>?check=</c> names it as GitHub
+    /// does (<c>*</c> a wildcard), in the query because a check's name can hold a slash. A person's; over MCP only a plan's live lead relays it
+    /// (<c>set_check_may_cancel</c>).
+    /// </summary>
+    [WolverinePost("/api/repositories/{owner}/{name}/may-cancel")]
+    public static Task<IResult> MayCancel(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+        => mayCancelAsync($"{owner}/{name}", true, request, bus);
+
+    /// <summary>And back: a cancelled or timed-out run of the check blocks a merge again.</summary>
+    [WolverineDelete("/api/repositories/{owner}/{name}/may-cancel")]
+    public static Task<IResult> MayNotCancel(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+        => mayCancelAsync($"{owner}/{name}", false, request, bus);
+
+    private static async Task<IResult> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
+    {
+        var check = request.Query["check"].FirstOrDefault() ?? "";
+        var result = await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayCancel(slug, check, mayCancel, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);
         if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
         return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
     }

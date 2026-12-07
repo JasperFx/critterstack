@@ -324,6 +324,29 @@ public class LeadRelayTools
             new SetRepositoryGateStandIn(repository, gate, standsIn, relayFor.Trim(), agent.Trim()), cancellationToken));
     }
 
+    [McpServerTool(Name = "set_check_may_cancel")]
+    [Description(
+        "Say a repository's CI check may end cancelled or timed out without blocking a merge, or take that back: a job cancelled at its " +
+        "workflow's time cap on a suite the change does not touch. With every failed check on a PR one of these, its CI reads passed: " +
+        "checks-passed on the event stream, merge-on-green and the card agree. A check that failed still fails. The repository must be one " +
+        "the plan works in." + LeadOnly)]
+    public static async Task<string> SetCheckMayCancel(
+        IMessageBus bus, IPlanReader plans, IObservationReader observations,
+        [Description("Plan slug: the plan you lead.")] string plan,
+        [Description("The repository, owner/name.")] string repository,
+        [Description("The check's name as GitHub reports it (the failedChecks name); * is a wildcard, e.g. 'test (*)'.")] string check,
+        [Description("True to let it end cancelled or timed out, false to take that back.")] bool mayCancel,
+        [Description(AgentDescription)] string agent,
+        [Description(SessionDescription)] string session,
+        [Description(RelayForDescription)] string relayFor,
+        CancellationToken cancellationToken = default)
+    {
+        if (await repositoryGate(plans, observations, plan, agent, session, relayFor, repository, cancellationToken) is { } why) return refused(why);
+
+        return repositoryAnswer(await bus.InvokeAsync<RepositoryCommandResult>(
+            new Repositories.SetCheckMayCancel(repository, check, mayCancel, relayFor.Trim(), agent.Trim()), cancellationToken));
+    }
+
     private static string repositoryAnswer(RepositoryCommandResult result)
         => result.Succeeded && !result.NotFound ? toJson(new { changed = result.EventsAppended > 0 }) : refused(result.Errors);
 }

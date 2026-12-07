@@ -221,6 +221,12 @@ reads and example lines by their labels where the code carries them (bobcat#934)
 <!-- /Jeremy to review -->
 
 <!-- Jeremy to review -->
+**Checks that may be cancelled** (critterstack#44). A person says which CI checks of a repository may end cancelled or timed
+out without blocking a merge (the Repositories page, `POST /api/repositories/{owner}/{name}/may-cancel?check=`, or the lead's
+`set_check_may_cancel`). A PR whose only failed checks are those reads passed on its card, for merge-on-green and as
+`checks-passed` on the event stream; a check that failed still fails. See
+[Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled).
+
 **A plan edit over MCP answers in a few lines** (critterstack#75). `add_plan_node`, `change_plan_node`, `remove_plan_node`,
 `link_plan_nodes`, `unlink_plan_nodes`, `bind_plan_node`, `change_plan`, `import_plan` and the other authoring tools answered
 with the whole plan, about 125 KB for a plan of 70 nodes. They now answer with whether anything changed, the warnings, the

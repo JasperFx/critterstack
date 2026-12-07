@@ -137,6 +137,29 @@ describe('RepositoriesView', () => {
     expect(runs[0]!.text()).toContain('last passed')
   })
 
+  it('lists the checks that may be cancelled and lets a person add and take one back (critterstack#44)', async () => {
+    ;(lanes.lanes as Record<string, unknown>[])[0]!.mayCancelChecks = ['CIRabbitMQ']
+    const calls: { url: string; method: string }[] = []
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET' })
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(lanes) } as Response)
+    })
+    const page = await render()
+
+    expect(page.findAll('[data-test="may-cancel-check"]').map((x) => x.text())).toEqual(['CIRabbitMQ ✕'])
+
+    await page.find('[data-test="may-cancel-input"]').setValue('test (*)')
+    await page.find('.bm-lane-may-cancel-add').trigger('submit')
+    await flushPromises()
+    const added = calls.find((x) => x.method === 'POST')!
+    expect(added.url).toContain('/api/repositories/JasperFx/critterstack/may-cancel?')
+    expect(new URLSearchParams(added.url.split('?')[1]).get('check')).toBe('test (*)')
+
+    await page.find('[data-test="may-cancel-remove"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((x) => x.method === 'DELETE' && new URLSearchParams(x.url.split('?')[1]).get('check') === 'CIRabbitMQ')).toBe(true)
+  })
+
   it('gives every status indicator a tip (critterstack#68)', async () => {
     const page = await render()
     const indicators = ['.bm-state-dot', '.bm-lane-registered', '[data-testid="lane-item-status"]']

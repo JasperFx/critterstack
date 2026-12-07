@@ -174,8 +174,9 @@ Jeremy D. Miller".
 | "Accept that finding" / "reject it" / "sign it off" | `decide_review` |
 | "CI is off for marten today" | `set_repository_ci` |
 | "CommitGate stands in for CI there" | `set_gate_stand_in` |
+| "CIRabbitMQ may be cancelled at its cap" | `set_check_may_cancel` |
 
-Those eleven are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
+Those twelve are the whole list; each is described in the [MCP reference](/reference/mcp-tools#relay).
 
 ### Guardrails
 

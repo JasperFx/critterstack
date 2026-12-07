@@ -30,6 +30,22 @@ describe('the PR line', () => {
     expect(line[1].title).toBe('failing: test (failure), long-suite (timed out)')
   })
 
+  it('reads passed when every failed check is one the repository lets end cancelled, and says which (critterstack#44)', () => {
+    const line = prLine(pr({ checks: 'success', observedChecks: 'failure', failingChecks: ['CIRabbitMQ'],
+      failedChecks: [{ name: 'CIRabbitMQ', conclusion: 'cancelled' }], mayCancel: [{ name: 'CIRabbitMQ', conclusion: 'cancelled' }],
+      checkCounts: { running: 0, passed: 5, failed: 1, total: 6 } }))
+    expect(line[1].tone).toBe('passed')
+    expect(line[1].text).toContain('CI ✓')
+    expect(line[1].text).toContain('(CIRabbitMQ cancelled, may cancel)')
+  })
+
+  it('still fails a PR with a failed check beside one that may cancel', () => {
+    const line = prLine(pr({ checks: 'failure', failingChecks: ['test', 'CIRabbitMQ'],
+      failedChecks: [{ name: 'test', conclusion: 'failure' }, { name: 'CIRabbitMQ', conclusion: 'cancelled' }],
+      mayCancel: [{ name: 'CIRabbitMQ', conclusion: 'cancelled' }], checkCounts: { running: 0, passed: 4, failed: 2, total: 6 } }))
+    expect(line[1].tone).toBe('failed')
+  })
+
   it('says a conflict before CI, because a conflicting PR cannot merge however green it is', () => {
     const line = prLine(pr({ mergeable: 'conflicting', mergeState: 'dirty' }))
     expect(line.map((x) => x.text)).toEqual(['open', 'conflicts with main', 'CI ✓ 6/6'])

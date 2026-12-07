@@ -56,6 +56,14 @@ public record RepositoryGateRetracted(string Name, string By, DateTimeOffset At)
 public record RepositoryGateStandIn(string Name, bool StandsIn, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
 
 /// <summary>
+/// A person says a CI check of this repository may end cancelled or timed out without blocking a merge (critterstack#44), or takes
+/// that back: a job cancelled at its workflow's time cap on a suite the change does not touch. Only cancelled and timed out:
+/// a check that FAILED still fails. A person's, like a stand-in: an agent able to set it could have its own PR read green on a
+/// suite that never finished. <paramref name="Check"/> is the check's name as GitHub reports it, and may hold <c>*</c> as a wildcard.
+/// </summary>
+public record CheckMayCancelSet(string Check, bool MayCancel, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
+
+/// <summary>
 /// A person turned the repository's CI off on purpose, or back on: with it off, nothing waits for checks that will never run.
 /// Whoever works a node there proves the change with the repository's commit gate instead. A person's: an agent able to set it
 /// could have its own PR merged with nothing run.
@@ -161,6 +169,9 @@ public class RepositoryRecord
     /// <summary>CI workflow / check names expected to gate this repository.</summary>
     public List<string> CiWorkflows { get; set; } = new();
 
+    /// <summary>The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44); <c>*</c> is a wildcard.</summary>
+    public List<string> MayCancelChecks { get; set; } = new();
+
     /// <summary>Repository-specific gates an agent runs locally, by name.</summary>
     public List<RepositoryGate> Gates { get; set; } = new();
 
@@ -245,6 +256,13 @@ public class RepositoryRecord
     {
         var at = Gates.FindIndex(x => x.Name == e.Name);
         if (at >= 0) Gates[at] = Gates[at] with { StandsInBy = e.StandsIn ? e.By : null, StandsInAt = e.StandsIn ? e.At : null };
+        touch(e.By, e.At);
+    }
+
+    public void Apply(CheckMayCancelSet e)
+    {
+        MayCancelChecks.RemoveAll(x => string.Equals(x, e.Check, StringComparison.Ordinal));
+        if (e.MayCancel) MayCancelChecks.Add(e.Check);
         touch(e.By, e.At);
     }
 

@@ -497,6 +497,22 @@ and when it merged. The plan card shows each as one line, the number linking to 
 ⇄ #584  merged 16:28
 ```
 
+<!-- Jeremy to review -->
+#### Checks that may be cancelled
+
+A suite the change does not touch can still be cancelled at its workflow's `timeout-minutes` cap, and GitHub then calls the
+whole PR failed. A person says which checks of a repository may end **cancelled** or **timed out** without blocking a merge:
+on the Repositories page (**may be cancelled:**, type the check's name and **+ may cancel**; ✕ takes one back), with
+`POST /api/repositories/{owner}/{name}/may-cancel?check=CIRabbitMQ`, or through the plan's lead (`set_check_may_cancel`). The
+name is the check's as GitHub reports it, and `*` stands for anything (`test (*)`).
+
+When every failed check on a PR is one of these, its CI reads passed (or running, while another check still runs): the card says
+`CI ✓ 9/10 (CIRabbitMQ cancelled, may cancel)`, the node is no longer stuck on "CI failing", merge-on-green may merge it, and the
+event stream says `checks-passed`. The PR keeps GitHub's own word as `observedChecks` and the tolerated checks as `mayCancel`. A
+check that **failed** still fails, and so does a cancelled check that is not on the list. Only a person sets it: an agent able to
+could have its own PR read green on a suite that never finished.
+<!-- /Jeremy to review -->
+
 `plan_status` and `next_ready_nodes` return the same list, so an agent reads exactly what the person
 sees. State, review, mergeability and head commit are stored. The CI counts, the failing checks'
 names and the merge state change with every finished check, so critterstack keeps them in memory only, and

@@ -76,6 +76,40 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         all[0].Description.ShouldBe("Documents and events");
     }
 
+    private record MayCancelRepository(string Slug, List<string>? MayCancelChecks);
+
+    [Fact]
+    public async Task A_person_lets_a_check_end_cancelled_and_takes_it_back()
+    {
+        // Given a registered repository
+        await send(new RegisterRepository("JasperFx/wolverine", null, "Messaging", "agent-a"));
+
+        // When a person says a check may end cancelled or timed out, its name holding a slash and a wildcard
+        await Host.Scenario(x =>
+        {
+            x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            x.StatusCodeShouldBe(200);
+        });
+
+        // Then the repository carries it
+        (await Host.GetAsJson<List<MayCancelRepository>>("/api/repositories"))!.Single().MayCancelChecks.ShouldBe(["ci / test (*)"]);
+
+        // And naming no check is refused
+        await Host.Scenario(x =>
+        {
+            x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?by=jeremy");
+            x.StatusCodeShouldBe(400);
+        });
+
+        // When the person takes it back, it is gone
+        await Host.Scenario(x =>
+        {
+            x.Delete.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            x.StatusCodeShouldBe(200);
+        });
+        (await Host.GetAsJson<List<MayCancelRepository>>("/api/repositories"))!.Single().MayCancelChecks.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task Nothing_registered_lists_as_an_empty_array()
     {

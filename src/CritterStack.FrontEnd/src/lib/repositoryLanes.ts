@@ -78,6 +78,8 @@ export interface RepositoryLane {
   done: number
   runs: LaneRun[]
   gates?: RepositoryGate[] | null
+  /** The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44); `*` is a wildcard. */
+  mayCancelChecks?: string[]
 }
 
 /** A gate the repository declares. */
@@ -105,6 +107,16 @@ export async function setGateStandIn(slug: string, gate: string, standsIn: boole
   const response = await fetchImpl(`/api/repositories/${slug}/gates/${encodeURIComponent(gate)}/stand-in?by=${encodeURIComponent(by)}`, {
     method: standsIn ? 'POST' : 'DELETE',
   })
+  return response.ok
+}
+
+/**
+ * A person says a check may end cancelled or timed out without blocking a merge, or takes that back (critterstack#44). The check rides
+ * the query string, since a check's name can hold a slash.
+ */
+export async function setCheckMayCancel(slug: string, check: string, mayCancel: boolean, by: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const query = new URLSearchParams({ check, by })
+  const response = await fetchImpl(`/api/repositories/${slug}/may-cancel?${query}`, { method: mayCancel ? 'POST' : 'DELETE' })
   return response.ok
 }
 

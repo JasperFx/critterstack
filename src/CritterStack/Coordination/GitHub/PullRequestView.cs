@@ -31,6 +31,9 @@ namespace CritterStack.Coordination.GitHub;
 /// has not passed on its head: merge-on-green waits for that. Never set with CI on, where CI runs on every head.</param>
 /// <param name="Title">The PR's own title, from the sweep's memory (critterstack#61), never stored; null until the first sweep after a
 /// restart. A merge line leads with it, since a PR closing six issues is not any one of them.</param>
+/// <param name="MayCancel">The failed checks its repository lets end cancelled or timed out without blocking a merge (critterstack#44), each
+/// with how it ended; null when none. When every failed check is one of them, <see cref="Checks"/> reads as if they had passed.</param>
+/// <param name="ObservedChecks">GitHub's own roll-up when <see cref="MayCancel"/> changed what <see cref="Checks"/> says; null otherwise.</param>
 public record PullRequestView(
     int Number,
     string Url,
@@ -50,7 +53,9 @@ public record PullRequestView(
     string? ResolvedAt = null,
     bool ResolvedUntested = false,
     IReadOnlyList<FailedCheck>? FailedChecks = null,
-    string? Title = null)
+    string? Title = null,
+    IReadOnlyList<FailedCheck>? MayCancel = null,
+    string? ObservedChecks = null)
 {
     public bool IsOpen => State is "open" or "draft";
 
@@ -100,6 +105,20 @@ public record PullRequestView(
     public PullRequestView WithResolutionTested(Repositories.CiOffView? ciOff, Func<string, bool> testedOn)
         => this with { ResolvedUntested = IsOpen && ciOff is not null && ResolvedAt is not null && !(HeadSha is { } head && testedOn(head)) };
 
+    /// <summary>
+    /// Read against the checks its repository lets end cancelled or timed out (critterstack#44): when every failed check is one of
+    /// them, its CI reads <c>success</c> (or <c>pending</c> while anything still runs), GitHub's own word kept in
+    /// <see cref="ObservedChecks"/>. A check that FAILED, a failed check that is not on the list, or failed checks not yet read (after a
+    /// restart, before the first sweep) leave it as GitHub says.
+    /// </summary>
+    public PullRequestView WithMayCancel(IReadOnlyCollection<string>? patterns)
+    {
+        var (checks, tolerated) = MayCancelChecks.Effective(Checks, FailedChecks, CheckCounts, patterns);
+        return tolerated.Count == 0
+            ? this
+            : this with { MayCancel = tolerated, Checks = checks, ObservedChecks = checks != Checks ? Checks : null };
+    }
+
     /// <summary>"resolved at 1a2b3c4, not tested": what the card's PR line says.</summary>
     public string? Untested => ResolvedUntested && ResolvedAt is { } at ? $"resolved at {at[..Math.Min(7, at.Length)]}, not tested" : null;
 
@@ -108,4 +127,59 @@ public record PullRequestView(
         => defaultBranch is { Red: { } red } && (@base is null || @base == red.Branch) ? red : null;
 
     public static string UrlFor(string repo, int number) => $"https://github.com/{repo}/pull/{number}";
+}
+
+/// <summary>
+/// The checks a repository lets end cancelled or timed out without blocking a merge (critterstack#44), matched by name, <c>*</c> a wildcard.
+/// Only those two endings: a check that failed is a failure whatever the list says.
+/// </summary>
+public static class MayCancelChecks
+{
+    public static readonly IReadOnlyList<string> Endings = ["cancelled", "timed_out"];
+
+    /// <summary>
+    /// The CI verdict read against the patterns: GitHub's <paramref name="checks"/> when any failed check is not one they let pass, else
+    /// <c>success</c>, or <c>pending</c> while a check still runs. With the failed checks unknown (null), GitHub's word stands.
+    /// </summary>
+    public static (string? Checks, IReadOnlyList<FailedCheck> Tolerated) Effective(string? checks, IReadOnlyList<FailedCheck>? failed,
+        CheckCounts? counts, IReadOnlyCollection<string>? patterns)
+    {
+        var tolerated = Tolerated(failed, patterns);
+        if (tolerated.Count == 0 || checks is not ("failure" or "error") || tolerated.Count != failed!.Count) return (checks, tolerated);
+        return (counts is { Running: > 0 } ? "pending" : "success", tolerated);
+    }
+
+    /// <summary>The failed checks the patterns let pass, in the order given; empty when none.</summary>
+    public static IReadOnlyList<FailedCheck> Tolerated(IReadOnlyList<FailedCheck>? failed, IReadOnlyCollection<string>? patterns)
+        => failed is not { Count: > 0 } || patterns is not { Count: > 0 }
+            ? []
+            : failed.Where(x => Endings.Contains(x.Conclusion) && patterns.Any(p => Matches(p, x.Name))).ToArray();
+
+    /// <summary>The check's name matches the pattern: equal, ignoring case, with <c>*</c> standing for any run of characters.</summary>
+    public static bool Matches(string pattern, string name)
+    {
+        var parts = pattern.Split('*');
+        if (parts.Length == 1) return string.Equals(pattern, name, StringComparison.OrdinalIgnoreCase);
+
+        var at = 0;
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var part = parts[i];
+            if (i == 0)
+            {
+                if (!name.StartsWith(part, StringComparison.OrdinalIgnoreCase)) return false;
+                at = part.Length;
+                continue;
+            }
+
+            if (i == parts.Length - 1)
+                return name.Length - at >= part.Length && name.EndsWith(part, StringComparison.OrdinalIgnoreCase);
+
+            var found = name.IndexOf(part, at, StringComparison.OrdinalIgnoreCase);
+            if (found < 0) return false;
+            at = found + part.Length;
+        }
+
+        return true;
+    }
 }

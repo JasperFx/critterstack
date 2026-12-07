@@ -87,7 +87,8 @@ function moveOf(pr: PullRequest, merge: string | null | undefined, gates: LocalG
     const gate = gateMove(gates)
     if (gate) return gate
   } else {
-    const failing = pr.checks === 'failure' || pr.checks === 'error' || (pr.checkCounts?.failed ?? 0) > 0
+    // A PR whose only failed checks may be cancelled (critterstack#44) reads by its verdict, not by the failed count.
+    const failing = pr.checks === 'failure' || pr.checks === 'error' || (!pr.observedChecks && (pr.checkCounts?.failed ?? 0) > 0)
     if (failing) return { move: 'CI failing', tone: 'failed' }
     if (pr.checks === 'pending' || pr.checks === 'expected' || (pr.checkCounts?.running ?? 0) > 0) return { move: 'CI running', tone: 'running' }
   }
@@ -131,7 +132,8 @@ function stateOf(pr: PullRequest, now: Date): PrPart {
 function ciPart(pr: PullRequest, brief = false): PrPart | null {
   if (!pr.checks && !pr.checkCounts) return null
 
-  const failing = pr.checks === 'failure' || pr.checks === 'error' || (pr.checkCounts?.failed ?? 0) > 0
+  // A PR whose only failed checks may be cancelled (critterstack#44) reads by its verdict, not by the failed count.
+  const failing = pr.checks === 'failure' || pr.checks === 'error' || (!pr.observedChecks && (pr.checkCounts?.failed ?? 0) > 0)
   const running = !failing && (pr.checks === 'pending' || pr.checks === 'expected' || (pr.checkCounts?.running ?? 0) > 0)
   const glyph = failing ? '✕' : running ? '●' : '✓'
   const counts = pr.checkCounts
@@ -142,9 +144,10 @@ function ciPart(pr: PullRequest, brief = false): PrPart | null {
   // A check that did not end in a plain failure says how it ended (critterstack#38): "long-suite cancelled" is a job cut off
   // at its time cap, which a person reads apart from a test failure.
   const checks = failedCheckLabels(pr)
+  const allowed = mayCancelLabels(pr)
   const text = failing
     ? `CI ✕ ${counts ? `${counts.failed} failed` : 'failing'}${checks.length ? ` (${names(checks)}${tests})` : tests ? ` (${tests.slice(2)})` : ''}`
-    : `CI ${glyph}${counts ? ` ${ciShort(counts)}` : ''}`
+    : `CI ${glyph}${counts ? ` ${ciShort(counts)}` : ''}${allowed.length ? ` (${names(allowed)}, may cancel)` : ''}`
 
   return {
     text,
@@ -153,6 +156,11 @@ function ciPart(pr: PullRequest, brief = false): PrPart | null {
       ? `failing: ${failedCheckTitles(pr).join(', ')}${pr.failingTests?.length ? `\ntests: ${pr.failingTests.join(', ')}` : ''}`
       : pr.failingTests?.length ? `tests: ${pr.failingTests.join(', ')}` : undefined,
   }
+}
+
+/** The failed checks the repository lets end cancelled or timed out, with how each ended: `CIRabbitMQ cancelled` (critterstack#44). */
+export function mayCancelLabels(pr: Pick<PullRequest, 'mayCancel'>): string[] {
+  return (pr.mayCancel ?? []).map((x) => `${x.name} ${x.conclusion.replace(/_/g, ' ')}`)
 }
 
 /** Each failing check's name, with how it ended when that was not a plain failure: `long-suite cancelled`. */

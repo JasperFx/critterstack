@@ -74,6 +74,13 @@ public static class SupervisorFacts
 
         IReadOnlyList<SupervisorNode> nodesOf(string reference) => byRef.TryGetValue(reference, out var list) ? list : [];
 
+        // A PR's CI as its repository reads it: checks it lets end cancelled or timed out pass (critterstack#44), so checks-passed means
+        // what merge-on-green means. The failed checks are the sweep's memory: until it has read them, GitHub's word stands.
+        string? checksOf(string repo, string reference, string? checks)
+            => stores.Repositories.Find(repo)?.MayCancelChecks is { Count: > 0 } patterns && stores.CheckCounts.LiveFor(reference) is { } live
+                ? GitHub.MayCancelChecks.Effective(checks, live.FailedChecks, live.Counts, patterns).Checks
+                : checks;
+
         // GitHub, as observed.
         foreach (var observation in stores.ObservedGitHub.All())
         {
@@ -85,7 +92,7 @@ public static class SupervisorFacts
                 add(PrKey(repo, number), nodesOf(observation.Ref),
                     ("repo", repo), ("number", number.ToString(CultureInfo.InvariantCulture)), ("url", PrUrl(repo, number)),
                     ("state", observation.State == "open" && observation.Draft ? "draft" : observation.State), ("head", observation.HeadSha),
-                    ("checks", ChecksClass(observation.Checks)), ("mergeable", observation.Mergeable), ("review", observation.Review),
+                    ("checks", ChecksClass(checksOf(repo, observation.Ref, observation.Checks))), ("mergeable", observation.Mergeable), ("review", observation.Review),
                     ("mergeCommit", observation.MergeCommit), ("mergedAt", stamp(observation.MergedAt)), ("base", observation.Base),
                     ("title", observation.Title));
                 continue;
@@ -103,7 +110,7 @@ public static class SupervisorFacts
                 var state = pr.Merged ? "merged" : pr.State == "open" && pr.Draft ? "draft" : pr.State;
                 add(key, nodesOf($"{repo}#{pr.Number}"),
                     ("repo", repo), ("number", pr.Number.ToString(CultureInfo.InvariantCulture)), ("url", PrUrl(repo, pr.Number)),
-                    ("state", state), ("head", pr.HeadSha), ("checks", ChecksClass(pr.Checks)), ("mergeable", pr.Mergeable),
+                    ("state", state), ("head", pr.HeadSha), ("checks", ChecksClass(checksOf(repo, $"{repo}#{pr.Number}", pr.Checks))), ("mergeable", pr.Mergeable),
                     ("review", pr.Review), ("mergeCommit", pr.MergeCommit), ("mergedAt", stamp(pr.MergedAt)), ("base", pr.Base),
                     ("closes", observation.Ref));
             }

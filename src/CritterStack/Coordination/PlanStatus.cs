@@ -669,6 +669,12 @@ public static class PlanStatus
             var ciOff = node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && repositoryOf[plan.Slug][node.Id] is { } ciRepository
                 ? Repositories.CiOffView.Of(stores.Repositories.Find(ciRepository))
                 : null;
+            // The checks the node's repository lets end cancelled or timed out (critterstack#44), read before anything asks whether CI fails.
+            var mayCancelChecks = repositoryOf[plan.Slug][node.Id] is { } checksRepository
+                ? stores.Repositories.Find(checksRepository)?.MayCancelChecks
+                : null;
+            IReadOnlyList<GitHub.PullRequestView>? mayCancel(IReadOnlyList<GitHub.PullRequestView>? prs)
+                => mayCancelChecks is { Count: > 0 } ? prs?.Select(pr => pr.WithMayCancel(mayCancelChecks)).ToList() : prs;
             var stamped = view with
             {
                 Heavy = node.Uses.Contains(Claims.MachineResources.Heavy),
@@ -686,12 +692,15 @@ public static class PlanStatus
                 Repository = repositoryOf[plan.Slug][node.Id],
                 CiOff = ciOff,
                 // A conflict resolution under CI off waits for the commit gate on its head; with CI on this changes nothing.
-                Prs = ciOff is null ? view.Prs
-                    : view.Prs?.Select(pr => pr.WithResolutionTested(ciOff, head => Gates.LocalGates.PassedOn(ciOff.Gate, stores.Gates.For(plan.Slug, node.Id), head))).ToList(),
+                Prs = ciOff is null ? mayCancel(view.Prs)
+                    : mayCancel(view.Prs)?.Select(pr => pr.WithResolutionTested(ciOff, head => Gates.LocalGates.PassedOn(ciOff.Gate, stores.Gates.For(plan.Slug, node.Id), head))).ToList(),
                 ForPerson = Plans.PersonNode.Is(node),
                 Unblocks = reach.Count,
                 UnblocksPlans = reach.Select(k => byKey[k].Plan.Slug).Where(s => s != plan.Slug).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray()
             };
+            // A PR whose only failed checks may be cancelled reads as its CI says now, and so does the node's own verdict (critterstack#44).
+            if (stamped.Prs?.Any(x => x.ObservedChecks is not null) == true)
+                stamped = stamped with { Checks = stamped.Prs.Where(x => x.IsOpen && x.Checks is not null).OrderBy(x => checksRank(x.Checks!)).FirstOrDefault()?.Checks ?? stamped.Checks };
             // Read last, over everything stamped above: the claim.
             var launched = stamped with { Launch = Plans.NodeLaunches.For(node, stamped) };
             // After the launch, which a need is read from. Here rather than in the plan loop below so a borrowed node carries it too, and that loop's
@@ -1015,19 +1024,17 @@ public static class PlanStatus
     /// <summary>The open closing PR with the worst CI verdict: failure/error beat pending/expected
     /// beat success. Null when no open PR carries checks.</summary>
     private static ClosingPr? worstChecks(IReadOnlyList<ClosingPr> closingPrs)
-    {
-        static int rank(string checks) => checks switch
-        {
-            "failure" or "error" => 0,
-            "pending" or "expected" => 1,
-            _ => 2
-        };
-
-        return closingPrs
+        => closingPrs
             .Where(x => x.State == "open" && x.Checks is not null)
-            .OrderBy(x => rank(x.Checks!))
+            .OrderBy(x => checksRank(x.Checks!))
             .FirstOrDefault();
-    }
+
+    private static int checksRank(string checks) => checks switch
+    {
+        "failure" or "error" => 0,
+        "pending" or "expected" => 1,
+        _ => 2
+    };
 
     private static string classifyObserved(PlanNodeKind kind, GitHubObservation observation)
     {

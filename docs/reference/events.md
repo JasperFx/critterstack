@@ -101,7 +101,7 @@ issue or pull requests they are.
 | `pr-opened` | A pull request is first seen open (or as a draft). | `sha` (head), `branch` (base), `state` |
 | `pr-pushed` | An open PR has a new head. | `sha`, `from` (the old head) |
 | `pr-ready` | A draft PR is marked ready for review. | `sha` |
-| `checks-passed` | Its CI turned green, or a push came back green. | `sha` (the head the checks ran on) |
+| `checks-passed` | Its CI turned green, or a push came back green. A check its repository lets end cancelled or timed out counts as green (critterstack#44). | `sha` (the head the checks ran on) |
 | `checks-failed` | Its CI turned red, or a push came back red. | `sha` |
 | `pr-conflicting` | It conflicts with its base. | `sha`, `branch` |
 | `pr-mergeable` | It no longer conflicts. | `sha` |
