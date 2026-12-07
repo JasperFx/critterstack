@@ -178,6 +178,10 @@ warning when piped to `critterstack warnings push`:
 - `title-label-ambiguous`: more than one type (or field) carries this label, so the import cannot pick one. The name comes
   from the title. Give the labels distinct words.
 
+<!-- Jeremy to review -->After either callout, the import has already written a stub (or a field) named after the title, and importing again only adds:
+once you label the type or field (or make its label distinct) and import again, the code's name is used, but the title's stub
+stays until you delete it.<!-- /Jeremy to review -->
+
 A callout about a field names the type in `type` and the field in `field`, and each field is its own warning. Code that
 carries no `[EventModelLabel]` at all imports exactly as it did before.
 <!-- /Jeremy to review -->
