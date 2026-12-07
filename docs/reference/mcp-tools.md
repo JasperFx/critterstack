@@ -64,6 +64,16 @@ observation**, never asserted.
 
 ### Authoring
 
+<!-- Jeremy to review -->
+Every authoring tool that changes a plan (`create_plan`, `change_plan`, `declare_plan_resources`, `add_plan_node`,
+`change_plan_node`, `remove_plan_node`, `link_plan_nodes`, `unlink_plan_nodes`, `bind_plan_node`, `archive_plan` and
+`import_plan`) answers with a **short ack**, not the whole plan: `changed`, `eventsRecorded`, `warnings`, the plan's header
+under `plan` (`slug`, `title`, `version`, `color`, `anchor`, `branch`, the node count as `nodes`, `repos`, `repoBranches`,
+`resources`), the `nodes` the call touched in `get_plan`'s node shape (the node it named, even when nothing changed; every
+node an import added or changed), and the ids it `removed`. Pass `includePlan: true` to have the whole plan back under `plan`,
+as `get_plan` answers it. A refusal is unchanged: `{ error, errors }`. The REST twins still answer with the whole plan.
+<!-- /Jeremy to review -->
+
 | Tool | What it does |
 |---|---|
 | `create_plan` | An empty plan. Status derives from observation immediately. `repoBranches` names the branch each repository's consume pins are read from, alias or `org/name` → branch ([the branch a pin is read from](/guide/plans#repositories-and-the-branch-a-pin-is-read-from)). |

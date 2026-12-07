@@ -49,8 +49,9 @@ public class PlanToolsTests : IAsyncLifetime
     private async Task seed()
         => parse(await PlanTools.ImportPlan(_host.Bus, Document, "seed", cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
 
+    // A plan-editing tool answers with the nodes it touched, not the whole plan (critterstack#75).
     private static JsonElement node(JsonElement relayed, string id)
-        => relayed.GetProperty("plan").GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("id").GetString() == id);
+        => relayed.GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("id").GetString() == id);
 
     private static string[] dependsOn(JsonElement node)
         => node.GetProperty("dependsOn").EnumerateArray().Select(x => x.GetString()!).ToArray();
@@ -157,7 +158,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        parse(await PlanTools.ArchivePlan(_host.Bus, "tooled", "agent-a", ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
+        parse(await PlanTools.ArchivePlan(_host.Bus, "tooled", "agent-a", cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
 
         parse(await PlanTools.ListPlans(_host.Plans, ct)).GetArrayLength().ShouldBe(0);
         parse(await PlanTools.GetPlan(_host.Plans, "tooled", ct)).GetProperty("error").GetString()!.ShouldContain("no plan 'tooled'");
@@ -166,7 +167,7 @@ public class PlanToolsTests : IAsyncLifetime
         (await historyTypes("tooled")).Last().ShouldBe("plan_archived");
 
         // An archived plan is not there to archive again.
-        parse(await PlanTools.ArchivePlan(_host.Bus, "tooled", "agent-a", ct)).GetProperty("error").GetString().ShouldBe("no such plan");
+        parse(await PlanTools.ArchivePlan(_host.Bus, "tooled", "agent-a", cancellationToken: ct)).GetProperty("error").GetString().ShouldBe("no such plan");
     }
 
     [Fact]
@@ -395,17 +396,18 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var refused = parse(await PlanTools.RemovePlanNode(_host.Bus, "tooled", "upstream", "agent-a", ct));
+        var refused = parse(await PlanTools.RemovePlanNode(_host.Bus, "tooled", "upstream", "agent-a", cancellationToken: ct));
         refused.GetProperty("error").GetString().ShouldBe("refused");
         firstError(refused).ShouldContain("depended on by downstream");
 
-        parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "downstream", "upstream", "agent-a", ct))
+        parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "downstream", "upstream", "agent-a", cancellationToken: ct))
             .GetProperty("changed").GetBoolean().ShouldBeTrue();
 
-        var removed = parse(await PlanTools.RemovePlanNode(_host.Bus, "tooled", "upstream", "agent-a", ct));
+        var removed = parse(await PlanTools.RemovePlanNode(_host.Bus, "tooled", "upstream", "agent-a", cancellationToken: ct));
         removed.GetProperty("changed").GetBoolean().ShouldBeTrue();
-        removed.GetProperty("plan").GetProperty("nodes").EnumerateArray()
-            .Select(n => n.GetProperty("id").GetString()).ShouldBe(["downstream", "fix"], ignoreOrder: true);
+        removed.GetProperty("removed").EnumerateArray().Select(x => x.GetString()).ShouldBe(["upstream"]);
+        removed.GetProperty("nodes").GetArrayLength().ShouldBe(0);
+        removed.GetProperty("plan").GetProperty("nodes").GetInt32().ShouldBe(2);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -417,19 +419,19 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var linked = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", ct));
+        var linked = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", cancellationToken: ct));
         linked.GetProperty("changed").GetBoolean().ShouldBeTrue();
         dependsOn(node(linked, "fix")).ShouldBe(["upstream"]);
 
-        parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", ct))
+        parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", cancellationToken: ct))
             .GetProperty("changed").GetBoolean().ShouldBeFalse();
 
-        var unlinked = parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", ct));
+        var unlinked = parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", cancellationToken: ct));
         unlinked.GetProperty("changed").GetBoolean().ShouldBeTrue();
         dependsOn(node(unlinked, "fix")).ShouldBeEmpty();
 
         // Unlinking an edge that is not there is no change, not a refusal.
-        parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", ct))
+        parse(await PlanTools.UnlinkPlanNodes(_host.Bus, "tooled", "fix", "upstream", "agent-a", cancellationToken: ct))
             .GetProperty("changed").GetBoolean().ShouldBeFalse();
     }
 
@@ -438,7 +440,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var refused = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "upstream", "downstream", "agent-a", ct));
+        var refused = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "upstream", "downstream", "agent-a", cancellationToken: ct));
 
         refused.GetProperty("error").GetString().ShouldBe("refused");
         refused.GetProperty("errors").EnumerateArray().ShouldContain(e => e.GetString()!.Contains("cycle"));
@@ -451,7 +453,7 @@ public class PlanToolsTests : IAsyncLifetime
     {
         await seed();
 
-        var refused = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "elsewhere/base", "agent-a", ct));
+        var refused = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "elsewhere/base", "agent-a", cancellationToken: ct));
 
         refused.GetProperty("error").GetString().ShouldBe("refused");
         firstError(refused).ShouldContain("not a node in an active plan");
@@ -464,7 +466,7 @@ public class PlanToolsTests : IAsyncLifetime
         await PlanTools.CreatePlan(_host.Bus, "lender", "agent-a", cancellationToken: ct);
         await PlanTools.AddPlanNode(_host.Bus, "lender", "base", "test-run-gate", "agent-a", cancellationToken: ct);
 
-        var linked = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "lender/base", "agent-a", ct));
+        var linked = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "fix", "lender/base", "agent-a", cancellationToken: ct));
 
         linked.GetProperty("changed").GetBoolean().ShouldBeTrue();
         dependsOn(node(linked, "fix")).ShouldBe(["lender/base"]);
@@ -656,5 +658,84 @@ public class PlanToolsTests : IAsyncLifetime
             .GetProperty("plan").GetProperty("branch").GetString().ShouldBe("gh-5016-outbox");
         var cleared = parse(await PlanTools.ChangePlan(_host.Bus, "branched", "agent-a", branch: "", cancellationToken: ct)).GetProperty("plan");
         (!cleared.TryGetProperty("branch", out var branch) || branch.ValueKind == JsonValueKind.Null).ShouldBeTrue();
+    }
+
+    // ------------------------------------------------------------------- a short ack (critterstack#75)
+
+    [Fact]
+    public async Task a_plan_edit_answers_with_the_node_it_touched_and_never_the_whole_plan()
+    {
+        await seed();
+
+        var added = parse(await PlanTools.AddPlanNode(_host.Bus, "tooled", "extra", "test-run-gate", "agent-a",
+            dependsOn: ["upstream"], cancellationToken: ct));
+
+        added.GetProperty("changed").GetBoolean().ShouldBeTrue();
+        added.GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
+        added.GetProperty("plan").GetProperty("slug").GetString().ShouldBe("tooled");
+        added.GetProperty("plan").GetProperty("version").GetInt32().ShouldBeGreaterThan(0);
+        added.GetProperty("plan").GetProperty("nodes").GetInt32().ShouldBe(4);
+        added.GetProperty("plan").TryGetProperty("dependencyOrder", out _).ShouldBeFalse();
+        added.GetProperty("nodes").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ShouldBe(["extra"]);
+        dependsOn(node(added, "extra")).ShouldBe(["upstream"]);
+    }
+
+    [Fact]
+    public async Task a_plan_edit_that_changes_nothing_still_shows_the_node_it_named()
+    {
+        await seed();
+
+        var again = parse(await PlanTools.LinkPlanNodes(_host.Bus, "tooled", "downstream", "upstream", "agent-a", cancellationToken: ct));
+
+        again.GetProperty("changed").GetBoolean().ShouldBeFalse();
+        dependsOn(node(again, "downstream")).ShouldBe(["upstream"]);
+    }
+
+    [Fact]
+    public async Task an_import_answers_with_the_nodes_it_changed()
+    {
+        await seed();
+
+        var changed = parse(await PlanTools.ImportPlan(_host.Bus, Document.Replace("    kind: issue\n    repo: bobcat", "    kind: issue\n    title: Retitled\n    repo: bobcat"),
+            "agent-a", cancellationToken: ct));
+
+        changed.GetProperty("eventsRecorded").GetInt32().ShouldBe(1);
+        changed.GetProperty("nodes").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ShouldBe(["fix"]);
+        node(changed, "fix").GetProperty("title").GetString().ShouldBe("Retitled");
+    }
+
+    [Fact]
+    public async Task include_plan_hands_back_the_whole_plan()
+    {
+        await seed();
+
+        var whole = parse(await PlanTools.AddPlanNode(_host.Bus, "tooled", "extra", "test-run-gate", "agent-a",
+            includePlan: true, cancellationToken: ct));
+
+        whole.GetProperty("plan").GetProperty("nodes").GetArrayLength().ShouldBe(4);
+        whole.GetProperty("plan").GetProperty("dependencyOrder").GetArrayLength().ShouldBe(4);
+        whole.GetProperty("nodes").EnumerateArray().Select(x => x.GetProperty("id").GetString()).ShouldBe(["extra"]);
+    }
+
+    [Fact]
+    public async Task adding_a_node_to_a_seventy_node_plan_answers_in_a_few_kilobytes()
+    {
+        var yaml = new System.Text.StringBuilder("schema: 1\nplan: big\ntitle: Seventy nodes\nrepos:\n  bobcat: JasperFx/bobcat\nnodes:\n");
+        for (var i = 0; i < 70; i++)
+        {
+            yaml.Append($"  - id: n{i}\n    kind: issue\n    repo: bobcat\n    title: The work item number {i}, with a title as long as a real one\n");
+            yaml.Append($"    brief: |\n      {new string('x', 1200)}\n");
+            if (i > 0) yaml.Append($"    depends_on: [n{i - 1}]\n");
+        }
+
+        parse(await PlanTools.ImportPlan(_host.Bus, yaml.ToString(), "seed", cancellationToken: ct)).GetProperty("changed").GetBoolean().ShouldBeTrue();
+
+        var whole = await PlanTools.AddPlanNode(_host.Bus, "big", "extra", "test-run-gate", "agent-a", dependsOn: ["n69"],
+            includePlan: true, cancellationToken: ct);
+        var ack = await PlanTools.AddPlanNode(_host.Bus, "big", "extra-2", "test-run-gate", "agent-a", dependsOn: ["extra"],
+            cancellationToken: ct);
+
+        whole.Length.ShouldBeGreaterThan(90_000);
+        ack.Length.ShouldBeLessThan(3_000);
     }
 }

@@ -220,6 +220,14 @@ names is its own warning there, where two fields of one type used to show as one
 reads and example lines by their labels where the code carries them (bobcat#934).
 <!-- /Jeremy to review -->
 
+<!-- Jeremy to review -->
+**A plan edit over MCP answers in a few lines** (critterstack#75). `add_plan_node`, `change_plan_node`, `remove_plan_node`,
+`link_plan_nodes`, `unlink_plan_nodes`, `bind_plan_node`, `change_plan`, `import_plan` and the other authoring tools answered
+with the whole plan, about 125 KB for a plan of 70 nodes. They now answer with whether anything changed, the warnings, the
+plan's header and version, and only the nodes the call touched; `includePlan: true` brings the whole plan back. The REST
+routes and `critterstack plan` are unchanged. See [Authoring](/reference/mcp-tools#authoring).
+<!-- /Jeremy to review -->
+
 **Wolverine 7.0.0-rc.4**, with Fisher 2.0.0-rc.4 and JasperFx 3.20.1. A REST route that takes a body now answers 400 to a
 body of JSON `null` rather than handing the route a null request. The store gains Fisher's rebuild-by-identity tables on its first start,
 added beside what is there, and a store an earlier version wrote still loads.

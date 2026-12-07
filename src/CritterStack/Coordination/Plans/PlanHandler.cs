@@ -176,6 +176,26 @@ public record PlanCommandResult(PlanRecord? Plan, IReadOnlyList<string> Errors, 
     /// merge policy the document left out, or a brief the document cut short. Never a refusal.</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
+    /// <summary>The nodes the appended events were about, in the order first named: added, changed, removed, rewired or
+    /// bound. What a plan-editing MCP tool answers with in place of the whole plan (critterstack#75).</summary>
+    public IReadOnlyList<string> Touched { get; init; } = [];
+
+    /// <summary>The node ids <paramref name="events"/> name, each once, in the order first named.</summary>
+    public static IReadOnlyList<string> TouchedBy(IEnumerable<object> events)
+        => events.Select(e => e switch
+            {
+                NodeAdded x => x.Node.Id,
+                NodeChanged x => x.Node.Id,
+                NodeRemoved x => x.NodeId,
+                DependencyAdded x => x.NodeId,
+                DependencyRemoved x => x.NodeId,
+                NodeBound x => x.NodeId,
+                _ => null
+            })
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
     public static PlanCommandResult Refused(params string[] errors) => new(null, errors, 0);
 
     public static PlanCommandResult NoSuchPlan(string slug)
@@ -791,7 +811,7 @@ public static class PlanHandler
         if (errors.Count > 0) return new PlanCommandResult(null, errors, 0);
 
         stream.AppendMany(events);
-        return new PlanCommandResult(candidate, [], events.Count);
+        return new PlanCommandResult(candidate, [], events.Count) { Touched = PlanCommandResult.TouchedBy(events) };
     }
 
     /// <summary>Every qualified reference names a node in another ACTIVE plan, and the global
@@ -866,7 +886,7 @@ public static class PlanHandler
         foreach (var e in events) apply(candidate, e);
 
         stream.AppendMany(events);
-        return new PlanCommandResult(candidate, [], events.Count);
+        return new PlanCommandResult(candidate, [], events.Count) { Touched = PlanCommandResult.TouchedBy(events) };
     }
 
     private static void apply(PlanRecord record, object e)

@@ -1,3 +1,5 @@
+using CritterStack.Coordination.Plans;
+
 namespace CritterStack.Coordination;
 
 /// <summary>
@@ -78,8 +80,41 @@ public record PlanDetail(
     // How many events a write recorded (0: nothing changed); null on a read.
     int? EventsRecorded = null);
 
+/// <summary>
+/// A plan's header without its nodes: what a plan-editing MCP tool answers with (critterstack#75), so an edit to a
+/// 70-node plan does not hand the agent 125 KB back. <see cref="Version"/> is the stream's, a cheap "did anything move".
+/// </summary>
+public record PlanHeaderView(
+    string Slug,
+    string Title,
+    int Version,
+    string Color,
+    string? Anchor,
+    string? Branch,
+    int Nodes,
+    IReadOnlyDictionary<string, string>? Repos,
+    IReadOnlyDictionary<string, string>? RepoBranches,
+    IReadOnlyDictionary<string, int>? Resources);
+
 public static class PlanViews
 {
+    /// <summary>The plan's header, nodes counted rather than listed.</summary>
+    public static PlanHeaderView Header(PlanRecord plan)
+        => new(
+            plan.Slug,
+            plan.Title,
+            plan.Version,
+            plan.EffectiveColor,
+            plan.Anchor,
+            plan.Branch,
+            plan.Nodes.Count,
+            plan.Repos.Count > 0 ? plan.Repos : null,
+            plan.RepoBranches.Count > 0 ? plan.RepoBranches : null,
+            plan.Resources.Count > 0 ? plan.Resources : null);
+
+    /// <summary>One node's definition, the shape <see cref="Detail"/> lists.</summary>
+    public static PlanNodeView Node(PlanNode node) => PlanViews.node(node);
+
     public static PlanSummary Summarize(RegisteredPlan plan)
         => new(
             plan.Slug,

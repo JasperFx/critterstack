@@ -685,7 +685,11 @@ downstream always consumed. **Every planning step is a command** (`Coordination/
 create/change-header/add-node/change-node/remove-node/link/unlink/bind/archive/import), sent
 identically by the MCP tools and the REST endpoints (`PlanEndpoints`), decided under
 `[WriteModel]`, validated with the parser's own rules (`PlanParser.BuildNode` /
-`ValidateEdges` / `SortByDependencies`) before anything is appended. **Nobody edits YAML by
+`ValidateEdges` / `SortByDependencies`) before anything is appended. ⚠️ **An authoring MCP tool answers with a short ack**
+(critterstack#75, `PlanTools.relay`): `changed`, `eventsRecorded`, `warnings`, `PlanViews.Header` under `plan` (slug, version,
+node count), the `nodes` it touched (`PlanCommandResult.Touched`, from the appended events, plus the node the call named) and
+the ids it `removed`; `includePlan: true` is the whole `PlanDetail`. A 70-node plan's answer was 125 KB
+(`adding_a_node_to_a_seventy_node_plan_answers_in_a_few_kilobytes`). The REST twins still answer `PlanDetail`. **Nobody edits YAML by
 hand**: it is an import/export format only — `import_plan` / `PUT /api/plans/{slug}` diff a
 document into the existing plan, and `export_plan` / `GET /api/plans/{slug}/export` (`PlanParser.Export`, the plan page's YAML view) write one back out. ⚠️ The export's contract is
 that importing it into the plan it came from appends NOTHING (`PlanExportTests`): it writes the

@@ -199,10 +199,11 @@ public class PlanTools
         [Description("Plan colour on the board, #rrggbb; the server assigns a distinct one when omitted.")] string? color = null,
         [Description("The plan's integration branch: where its finished work is gathered before one PR to the default branch (never main); omit for none.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch; omit for the default branch.")] Dictionary<string, string>? repoBranches = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(
-            new Plans.CreatePlan(slug, title ?? slug, anchor, repos, agent, color, branch, repoBranches), cancellationToken));
+            new Plans.CreatePlan(slug, title ?? slug, anchor, repos, agent, color, branch, repoBranches), cancellationToken), includePlan: includePlan);
     }
 
     [McpServerTool(Name = "change_plan")]
@@ -217,10 +218,11 @@ public class PlanTools
         [Description("Plan colour on the board, #rrggbb.")] string? color = null,
         [Description("Integration branch (never main); \"\" clears it, omit to leave it.")] string? branch = null,
         [Description("The branch each repository's consume pins are read from, alias or 'org/name' -> branch, replacing what the plan had; {} clears them, omit to leave them.")] Dictionary<string, string>? repoBranches = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
         return relay(await bus.InvokeAsync<PlanCommandResult>(
-            new ChangePlanHeader(slug, title, anchor, repos, agent, color, branch, repoBranches), cancellationToken));
+            new ChangePlanHeader(slug, title, anchor, repos, agent, color, branch, repoBranches), cancellationToken), includePlan: includePlan);
     }
 
     [McpServerTool(Name = "declare_plan_resources")]
@@ -237,9 +239,10 @@ public class PlanTools
         [Description("Resource name (lower-case kebab) to capacity (at least 1). An empty map declares none.")] Dictionary<string, int> resources,
         [Description("Your agent identity.")] string agent,
         [Description("The declared resources every plan on this machine shares, e.g. ['docker-fleet'].")] string[]? machine = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new Plans.DeclarePlanResources(slug, resources, agent, machine), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new Plans.DeclarePlanResources(slug, resources, agent, machine), cancellationToken), includePlan: includePlan);
     }
 
     [McpServerTool(Name = "add_plan_node")]
@@ -288,12 +291,13 @@ public class PlanTools
         [Description("'machine' when the node must be the only work on the machine while it runs, e.g. a memory stress test: its claim waits until every other claim and gate run has finished, and while it holds one no other claim is taken in any plan. Issue, slice, test-run-gate and review nodes only.")] string? exclusive = null,
         [Description("Consume nodes: the id of another node in this plan that moves this pin, e.g. a release PR that bumps every pin. The card names that node, and no person is asked to bump the pin.")] string? bumpedBy = null,
         [Description(CheckoutDescription)] string? checkout = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
             slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, branch, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new AddPlanNode(slug, node, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)), includePlan, id);
     }
 
     [McpServerTool(Name = "change_plan_node")]
@@ -332,12 +336,13 @@ public class PlanTools
         [Description("'machine' when the node runs alone on the machine; omitted clears it.")] string? exclusive = null,
         [Description("The node that moves a consume node's pin; omitted clears it.")] string? bumpedBy = null,
         [Description(CheckoutDescription)] string? checkout = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
         var node = spec(id, kind, title, repo, issue, pr, merge, package, feed, bump, version, dependsOn,
             slice, pattern, domain, specs, manifest, steps, brief, reverify, uses, branch, assignee, rehearses, exclusive, bumpedBy);
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, node, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, id, PlanCheckouts.For(checkout)), includePlan, id);
     }
 
     [McpServerTool(Name = "remove_plan_node")]
@@ -347,9 +352,10 @@ public class PlanTools
         [Description("Plan slug.")] string slug,
         [Description("Node id.")] string id,
         [Description("Your agent identity.")] string agent,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new RemovePlanNode(slug, id, agent), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new RemovePlanNode(slug, id, agent), cancellationToken), includePlan: includePlan);
     }
 
     [McpServerTool(Name = "link_plan_nodes")]
@@ -360,9 +366,10 @@ public class PlanTools
         [Description("The downstream node id.")] string node,
         [Description("The upstream node id it must wait for.")] string dependsOn,
         [Description("Your agent identity.")] string agent,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new LinkPlanNodes(slug, node, dependsOn, agent), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new LinkPlanNodes(slug, node, dependsOn, agent), cancellationToken), null, includePlan, node);
     }
 
     [McpServerTool(Name = "unlink_plan_nodes")]
@@ -373,9 +380,10 @@ public class PlanTools
         [Description("The downstream node id.")] string node,
         [Description("The upstream node id to stop waiting for.")] string dependsOn,
         [Description("Your agent identity.")] string agent,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new UnlinkPlanNodes(slug, node, dependsOn, agent), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new UnlinkPlanNodes(slug, node, dependsOn, agent), cancellationToken), null, includePlan, node);
     }
 
     [McpServerTool(Name = "bind_plan_node")]
@@ -391,9 +399,10 @@ public class PlanTools
         [Description("'org/name' or a declared alias; keeps the node's current repo when omitted.")] string? repo = null,
         [Description("Issue number (issue nodes).")] int? issue = null,
         [Description("PR number (pr nodes).")] int? pr = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new BindPlanNode(slug, node, repo, issue, pr, agent), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new BindPlanNode(slug, node, repo, issue, pr, agent), cancellationToken), null, includePlan, node);
     }
 
     [McpServerTool(Name = "archive_plan")]
@@ -402,9 +411,10 @@ public class PlanTools
         IMessageBus bus,
         [Description("Plan slug.")] string slug,
         [Description("Your agent identity.")] string agent,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<PlanCommandResult>(new ArchivePlan(slug, agent), cancellationToken));
+        return relay(await bus.InvokeAsync<PlanCommandResult>(new ArchivePlan(slug, agent), cancellationToken), includePlan: includePlan);
     }
 
     [McpServerTool(Name = "import_plan")]
@@ -419,13 +429,14 @@ public class PlanTools
         [Description("The YAML document.")] string yaml,
         [Description("Your agent identity.")] string agent,
         [Description(CheckoutDescription)] string? checkout = null,
+        [Description(IncludePlanDescription)] bool includePlan = false,
         CancellationToken cancellationToken = default)
     {
         var parsed = PlanParser.Parse(yaml);
         if (!parsed.Succeeded) return toJson(new { error = "the document does not parse", errors = parsed.Errors });
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new Plans.ImportPlan(parsed.Document!.Plan, yaml, agent, FromAgent: true), cancellationToken);
-        return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)));
+        return relay(result, PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)), includePlan);
     }
 
     [McpServerTool(Name = "plan_from_model")]
@@ -1027,16 +1038,37 @@ public class PlanTools
         "A checkout of the work (your working directory) to check gate steps against: a `dotnet test` step's project exists, is a test project and targets the framework it names. " +
         "Left out, nothing is checked. Problems come back as warnings, never a refusal.";
 
-    /// <summary>A planning command's answer: the plan as it now is, with any step warnings, or the refusal.</summary>
-    private static string relay(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
-        => result.Succeeded
-            ? toJson(new
-            {
-                changed = result.EventsAppended > 0, eventsRecorded = result.EventsAppended,
-                warnings = result.Warnings.Concat(warnings ?? []).ToList() is { Count: > 0 } all ? all : null,
-                plan = PlanViews.Detail(result.Plan!.ToRegisteredPlan())
-            })
-            : toJson(new { error = result.NotFound ? "no such plan" : "refused", errors = result.Errors });
+    private const string IncludePlanDescription =
+        "True to have the whole plan back (every node, the dependency order). Left out, the answer is a short ack: whether " +
+        "anything changed, the plan's header and version, and only the nodes this call touched. get_plan or plan_status read the rest.";
+
+    /// <summary>
+    /// A planning command's answer (critterstack#75): whether it changed anything, the warnings, the plan's header and
+    /// version, and the nodes it touched as their own views, with <paramref name="about"/> (the node the call named)
+    /// counted as touched even when nothing changed, so a no-op still shows the node as it stands. A removed node is
+    /// listed by id. The whole plan only when the caller asks, since an edit answering with a 70-node plan spent about
+    /// 125 KB of the agent's context.
+    /// </summary>
+    private static string relay(PlanCommandResult result, IReadOnlyList<string>? warnings = null, bool includePlan = false,
+        params string[] about)
+    {
+        if (!result.Succeeded) return toJson(new { error = result.NotFound ? "no such plan" : "refused", errors = result.Errors });
+
+        var plan = result.Plan!;
+        var touched = result.Touched.Concat(about).Distinct(StringComparer.Ordinal).ToArray();
+        var nodes = touched.Select(id => plan.Nodes.FirstOrDefault(x => x.Id == id)).OfType<PlanNode>().Select(PlanViews.Node).ToArray();
+        var removed = touched.Where(id => plan.Nodes.All(x => x.Id != id)).ToArray();
+
+        return toJson(new
+        {
+            changed = result.EventsAppended > 0,
+            eventsRecorded = result.EventsAppended,
+            warnings = result.Warnings.Concat(warnings ?? []).ToList() is { Count: > 0 } all ? all : null,
+            plan = includePlan ? (object)PlanViews.Detail(plan.ToRegisteredPlan()) : PlanViews.Header(plan),
+            nodes,
+            removed = removed.Length > 0 ? removed : null
+        });
+    }
 
     /// <summary>Common guard: valid plan, known node — returns the node's current status view.</summary>
     private static async Task<(NodeStatusView? Node, string? Problem)> statusAndNode(
