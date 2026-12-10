@@ -56,12 +56,12 @@ critterstack setup [--dry-run] [--uninstall] [--repo <repo>] [--no-repo] [--clau
 
 | Flag | |
 |---|---|
-| `--dry-run` | Print what setup would change, and write nothing. |
-| `--uninstall` | Remove exactly what setup added: its hooks in `settings.json` and its server in every `.mcp.json` it wrote. |
-| `--repo <repo>` | The repository whose `.mcp.json` gets the critterstack server; the git root above the current folder by default. |
-| `--no-repo` | Wire the machine only (its NuGet feeds and the session hooks), and leave every `.mcp.json` alone. |
-| `--claude-dir <claudedir>` | Claude Code's config folder; `CLAUDE_CONFIG_DIR`, else `~/.claude`, by default. |
-| `--url <url>` | critterstack's address, for the MCP entry, the journal hooks and the server check; `http://localhost:5525` by default. |
+| `-d`, `--dry-run` | Print what setup would change, and write nothing. |
+| `--uninstall` | Remove exactly what setup added: its hooks in `settings.json` and its server in every `.mcp.json` it wrote. Long form only. |
+| `-r`, `--repo <repo>` | The repository whose `.mcp.json` gets the critterstack server; the git root above the current folder by default. |
+| `-n`, `--no-repo` | Wire the machine only (its NuGet feeds and the session hooks), and leave every `.mcp.json` alone. |
+| `-c`, `--claude-dir <claudedir>` | Claude Code's config folder; `CLAUDE_CONFIG_DIR`, else `~/.claude`, by default. |
+| `-u`, `--url <url>` | critterstack's address, for the MCP entry, the journal hooks and the server check; `http://localhost:5525` by default. |
 
 It never starts a server. See [What `critterstack setup` writes](/guide/installation#what-critterstack-setup-writes).
 
@@ -85,11 +85,11 @@ critterstack db-compact [--keep <keep>] [--batch <batch>] [--no-vacuum] [--adopt
 
 | Flag | |
 |---|---|
-| `--keep <keep>` | Newest events to keep on each observation stream, beside its snapshot. Default 0. |
-| `--batch <batch>` | Events replaced per compaction step. Each step loads this many, so keep it small. Default 25. |
-| `--no-vacuum` | Skip the `VACUUM` that gives the freed space back to the filesystem. |
-| `--adopt-rebuilt` | Where a stream no longer rebuilds to its snapshot, store what it rebuilds to (what a projection rebuild would do). |
-| `--url <url>` | The critterstack server to check for. db-compact refuses while one answers there. |
+| `-k`, `--keep <keep>` | Newest events to keep on each observation stream, beside its snapshot. Default 0. |
+| `-b`, `--batch <batch>` | Events replaced per compaction step. Each step loads this many, so keep it small. Default 25. |
+| `-n`, `--no-vacuum` | Skip the `VACUUM` that gives the freed space back to the filesystem. |
+| `--adopt-rebuilt` | Where a stream no longer rebuilds to its snapshot, store what it rebuilds to (what a projection rebuild would do). Long form only: `-a` is the host's. |
+| `-u`, `--url <url>` | The critterstack server to check for. db-compact refuses while one answers there. |
 
 It also takes the host's options (`--environment`, `--config:<key> <value>` …). See
 [Compacting the store](/guide/installation#compacting-the-store).
