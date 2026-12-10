@@ -13,7 +13,7 @@ public class ServerGarbageCollectorTests
     [Fact]
     public void the_server_runs_on_workstation_gc_with_concurrent_gc_on()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "critterstack.runtimeconfig.json");
+        var path = Path.Combine(AppContext.BaseDirectory, "CritterStack.runtimeconfig.json");
         File.Exists(path).ShouldBeTrue($"the server's runtimeconfig was not copied beside the tests: {path}");
 
         using var document = JsonDocument.Parse(File.ReadAllText(path));

@@ -25,7 +25,7 @@ public class StoreDisciplineTests
         }
 
         directory.ShouldNotBeNull("could not find critterstack.slnx above the test directory");
-        return Path.Combine(directory.FullName, "src", "critterstack");
+        return Path.Combine(directory.FullName, "src", "CritterStack");
     }
 
     [Fact]
