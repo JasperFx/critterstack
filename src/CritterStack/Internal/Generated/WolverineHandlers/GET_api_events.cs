@@ -28,9 +28,30 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Supervisor.SupervisorEndpoints").SetTag("http.route", "/api/events").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Read(httpContext.Request, _supervisorLog, _supervisorWait).ConfigureAwait(false);
+            var eventsReadOutcome = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Read(httpContext.Request, _supervisorLog, _supervisorWait).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (eventsReadOutcome.Value)
+            {
+                case CritterStack.Coordination.Supervisor.SupervisorPage eventsReadOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, eventsReadOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.Supervisor.CursorRefused eventsReadOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, eventsReadOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 

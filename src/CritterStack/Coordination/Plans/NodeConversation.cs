@@ -72,6 +72,15 @@ public static class NodeConversation
     }
 }
 
+/// <summary>Where a person's reply went (<c>claim</c>: the agent parked on the claim's question) and the question it answered.</summary>
+public record ConversationReplySent(string Sent, string QuestionId);
+
+/// <summary>The node's conversation, or 404 for no such node.</summary>
+public union NodeConversationOutcome(NodeConversationView, NotFoundErrors);
+
+/// <summary>200 when the reply reached the agent; 400 for no text, 404 for no such node, 409 when nothing is waiting.</summary>
+public union ConversationReplyOutcome(ConversationReplySent, BadRequestErrors, NotFoundErrors, ConflictErrors);
+
 /// <summary>
 /// The chat's endpoints, under <c>/api/plans</c>.
 /// A person's: an agent answers through <c>answer_question</c>, which keeps the lead's rules.
@@ -79,38 +88,38 @@ public static class NodeConversation
 public static class ConversationEndpoints
 {
     [WolverineGet("/api/plans/{slug}/nodes/{id}/conversation")]
-    public static async Task<IResult> Read(
+    public static async Task<NodeConversationOutcome> Read(
         string slug, string id, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store, CancellationToken ct)
     {
         var registered = (await plans.LoadAsync(ct)).Find(slug);
-        if (registered?.Document?.FindNode(id) is not { } node) return Results.NotFound(new { errors = new[] { $"plan '{slug}' has no node '{id}'" } });
+        if (registered?.Document?.FindNode(id) is not { } node) return new NotFoundErrors($"plan '{slug}' has no node '{id}'");
 
         var status = PlanStatus.For(registered, await observations.LoadAsync(ct)).Nodes.FirstOrDefault(x => x.Id == id);
         await using var session = store.QuerySession();
         var claim = (await session.Events.FetchStreamAsync(NodeClaim.KeyFor(slug, id), token: ct)).Select(e => new TimelineEvent(e.Data, e.Timestamp)).ToList();
 
-        return Results.Ok(NodeConversation.Build(slug, node, status, claim));
+        return NodeConversation.Build(slug, node, status, claim);
     }
 
     /// <summary>A person's reply to the agent parked on the claim's question. 409 when nothing is waiting.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/conversation")]
-    public static async Task<IResult> Reply(
+    public static async Task<ConversationReplyOutcome> Reply(
         string slug, string id, ConversationReplyRequest request, IPlanReader plans, IObservationReader observations, IMessageBus bus,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Text)) return Results.BadRequest(new { errors = new[] { "a reply needs some text" } });
+        if (string.IsNullOrWhiteSpace(request.Text)) return new BadRequestErrors("a reply needs some text");
         var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var registered = (await plans.LoadAsync(ct)).Find(slug);
-        if (registered?.Document?.FindNode(id) is null) return Results.NotFound(new { errors = new[] { $"plan '{slug}' has no node '{id}'" } });
+        if (registered?.Document?.FindNode(id) is null) return new NotFoundErrors($"plan '{slug}' has no node '{id}'");
 
         // An agent parked in ask_person: a person answers whichever way it is routed.
         if ((await observations.LoadAsync(ct)).Claims.Find(slug, id)?.OpenQuestionAt(DateTimeOffset.UtcNow) is not { } open)
-            return Results.Conflict(new { errors = new[] { $"nothing on '{slug}/{id}' is waiting for an answer: no agent is parked on a question" } });
+            return new ConflictErrors($"nothing on '{slug}/{id}' is waiting for an answer: no agent is parked on a question");
 
         var answered = await bus.InvokeAsync<ClaimQuestionResult>(new Claims.AnswerQuestion(NodeClaim.KeyFor(slug, id), open.Id, request.Text, by), ct);
         return answered.Succeeded
-            ? Results.Ok(new { sent = "claim", questionId = open.Id })
-            : Results.Conflict(new { errors = answered.Errors });
+            ? new ConversationReplySent("claim", open.Id)
+            : new ConflictErrors(answered.Errors);
     }
 }

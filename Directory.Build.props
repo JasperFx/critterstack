@@ -9,8 +9,9 @@
     observes Bobcat over HTTP the same way it observes GitHub and NuGet.
   -->
   <PropertyGroup>
-    <!-- critterstack's first version (decided 2026-11-30). See docs/publishing.md before shipping. -->
-    <Version>0.5.0</Version>
+    <!-- The first release to nuget.org (2026-12-10): 1.0.0-alpha.1. 0.5.0 was decided 2026-11-30 and never published. See
+         docs/publishing.md before shipping. -->
+    <Version>1.0.0-alpha.1</Version>
     <!--
       The assembly version is pinned, and never below 0.6.0.0. The store records a generic event's type
       argument by its assembly-qualified name, so a Compacted<T> written by an earlier version names
@@ -19,7 +20,7 @@
       0.5.0.0 every compacted stream in an earlier store lost its first event on read (EarlierStoreTests).
       Pinned rather than following <Version>, so no future release can fall below what a store recorded.
       0.6.0.0 exactly (Jeremy, 2026-11-30): the version the earliest store critterstack must read recorded. FileVersion
-      follows AssemblyVersion unless set, so it reads 0.6.0.0 too; the package and the informational version say 0.5.0.
+      follows AssemblyVersion unless set, so it reads 0.6.0.0 too; the package and the informational version say <Version>.
     -->
     <AssemblyVersion>0.6.0.0</AssemblyVersion>
 
@@ -33,8 +34,12 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>ai;agents;coordination;critterstack;planning</PackageTags>
 
-    <!-- Both frameworks of the .NET 11 release train (critterstack#12), as every repository on it targets. -->
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <!--
+      net11.0 only (critterstack#77): the HTTP endpoints return C# 15 unions, which need .NET 11, and Wolverine's union
+      handling is off on net10.0. critterstack#12 had both frameworks of the .NET 11 train; keeping net10.0 would put every
+      union endpoint behind #if NET11_0_OR_GREATER. The global tool therefore needs the .NET 11 runtime.
+    -->
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 

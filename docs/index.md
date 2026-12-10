@@ -38,7 +38,7 @@ features:
     link: /guide/event-model
     linkText: The Event Model
   - title: Free, and on your machine
-    details: dotnet tool install -g critterstack, then critterstack setup in your repository. MIT licensed, with no account to create; the server listens on localhost and serves the machine it runs on. 0.5.0 is a preview.
+    details: dotnet tool install -g critterstack --prerelease, then critterstack setup in your repository. MIT licensed, with no account to create; the server listens on localhost and serves the machine it runs on. 1.0.0-alpha.1 is a preview, and needs the .NET 11 runtime.
     link: /guide/installation
     linkText: Installation
 ---

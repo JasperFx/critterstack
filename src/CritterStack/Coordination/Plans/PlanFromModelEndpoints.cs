@@ -202,11 +202,14 @@ public static class PlanFromModelRun
 /// </summary>
 public static class PlanFromModelEndpoints
 {
+    /// <summary>200 with what changed (or would), 400 with the same shape when nothing is imported.</summary>
+    public union Outcome(PlanFromModelResult, Microsoft.AspNetCore.Http.HttpResults.BadRequest<PlanFromModelResult>);
+
     [WolverinePost("/api/plans/from-model")]
-    public static async Task<IResult> Post(PlanFromModelRequest request, [NotBody] EventModelStore store, [NotBody] IRepositoryIdentity identity,
-        [NotBody] IPlanReader plans, [NotBody] IObservationReader observations, [NotBody] IMessageBus bus, CancellationToken ct)
+    public static async Task<Outcome> Post(PlanFromModelRequest request, EventModelStore store, IRepositoryIdentity identity,
+        IPlanReader plans, IObservationReader observations, IMessageBus bus, CancellationToken ct)
     {
         var result = await PlanFromModelRun.RunAsync(request, store, identity, plans, observations, bus, request.By ?? "http", fromAgent: false, ct);
-        return result.Succeeded ? Results.Ok(result) : Results.BadRequest(result);
+        return result.Succeeded ? result : TypedResults.BadRequest(result);
     }
 }

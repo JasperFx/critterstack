@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using CritterStack.Coordination.Gates;
 using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Observations;
@@ -37,6 +38,18 @@ public record ArchivedPlanView(string Slug, string Title, string? Color, int Nod
 /// <summary>DependsOn is a bare node id or a qualified <c>plan/node</c> — in the body, because a
 /// slash in a path segment does not survive routing.</summary>
 public record LinkNodesRequest(string DependsOn, string? By);
+
+/// <summary>A purged plan: where its YAML was written, how many streams went, and the YAML itself.</summary>
+public record PlanPurged(string Slug, string? ExportPath, int StreamsDeleted, string? Yaml);
+
+/// <summary>200 with the purge, 404 for no such plan, 400 when the confirmation is not the slug, 409 when the plan cannot go.</summary>
+public union PurgeOutcome(PlanPurged, NotFoundErrors, BadRequestErrors, ConflictErrors);
+
+/// <summary>A plan command's answer: 200 with the plan as it now stands, 404 for no such plan, 400 with the handler's own reasons.</summary>
+public union PlanCommandOutcome(PlanDetail, NotFoundErrors, BadRequestErrors);
+
+/// <summary><see cref="PlanCommandOutcome"/> for a create (a plan, a node): 201 with its location when it made something.</summary>
+public union PlanCreateOutcome(PlanDetail, Created<PlanDetail>, NotFoundErrors, BadRequestErrors);
 
 /// <summary>
 /// The live DAG read, in its own class because its 409 guard is class-scoped middleware —
@@ -82,10 +95,10 @@ public static class PlanStatusEndpoint
 /// The plan surface over HTTP — reads as concrete views, every planning step as a command
 /// through Wolverine to <see cref="PlanHandler"/>, exactly as the MCP tools send it: one
 /// decision path, two transports (the architecture of record; the endpoint-as-mediator caution
-/// in the Wolverine.HTTP guidance yields to it here, deliberately). The command responses keep
-/// <c>IResult</c> under that guidance's own carve-out — mapping one <see cref="PlanCommandResult"/>
-/// onto 201/200/400/404 is genuinely variable runtime branching, and the refusal errors are the
-/// HANDLER's (the parser's own messages), not re-derivable in a Validate without a second decider.
+/// in the Wolverine.HTTP guidance yields to it here, deliberately). The command responses map one
+/// <see cref="PlanCommandResult"/> onto 201/200/400/404, the refusal errors being the HANDLER's (the parser's own
+/// messages), not re-derivable in a Validate without a second decider. They return <see cref="PlanCommandOutcome"/>,
+/// a C# union whose cases carry those statuses (critterstack#77); they returned <c>IResult</c> before.
 /// </summary>
 public static class PlanEndpoints
 {
@@ -113,18 +126,18 @@ public static class PlanEndpoints
     /// there is no MCP twin. 404 for no such plan, 409 when it is active or another plan depends on it.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/purge")]
-    public static async Task<IResult> Purge(string slug, PurgePlanRequest request, PlanPurger purger, CancellationToken ct)
+    public static async Task<PurgeOutcome> Purge(string slug, PurgePlanRequest request, PlanPurger purger, CancellationToken ct)
     {
         var result = await purger.PurgeAsync(slug, request.Confirm, request.By ?? DefaultBy, DateTimeOffset.UtcNow, ct);
-        if (result.NotFound) return Results.NotFound(new { errors = new[] { $"no plan '{slug}'" } });
+        if (result.NotFound) return new NotFoundErrors($"no plan '{slug}'");
         if (result.Errors.Count > 0)
         {
             return request.Confirm != slug
-                ? Results.BadRequest(new { errors = result.Errors })
-                : Results.Conflict(new { errors = result.Errors });
+                ? new BadRequestErrors(result.Errors)
+                : new ConflictErrors(result.Errors);
         }
 
-        return Results.Ok(new { slug, exportPath = result.ExportPath, streamsDeleted = result.StreamsDeleted, yaml = result.Yaml });
+        return new PlanPurged(slug, result.ExportPath, result.StreamsDeleted, result.Yaml);
     }
 
     [WolverineGet("/api/plans/{slug}")]
@@ -170,14 +183,13 @@ public static class PlanEndpoints
     }
 
     [WolverinePost("/api/plans")]
-    public static async Task<IResult> Create(CreatePlanRequest request, IMessageBus bus, CancellationToken ct)
-        => respond(await bus.InvokeAsync<PlanCommandResult>(
+    public static async Task<PlanCreateOutcome> Create(CreatePlanRequest request, IMessageBus bus, CancellationToken ct)
+        => created(await bus.InvokeAsync<PlanCommandResult>(
             new CreatePlan(request.Slug, request.Title ?? request.Slug, request.Anchor, request.Repos, request.By ?? DefaultBy, request.Color, request.Branch,
-                request.RepoBranches), ct),
-            created: true);
+                request.RepoBranches), ct));
 
     [WolverinePatch("/api/plans/{slug}")]
-    public static async Task<IResult> ChangeHeader(string slug, ChangePlanHeaderRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> ChangeHeader(string slug, ChangePlanHeaderRequest request, IMessageBus bus, CancellationToken ct)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new ChangePlanHeader(slug, request.Title, request.Anchor, request.Repos, request.By ?? DefaultBy, request.Color, request.Branch,
                 request.RepoBranches), ct));
@@ -188,7 +200,7 @@ public static class PlanEndpoints
     /// there to hear them. <c>?by=</c> names who is importing.
     /// </summary>
     [WolverinePut("/api/plans/{slug}")]
-    public static async Task<IResult> Import(string slug, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<PlanCommandOutcome> Import(string slug, HttpRequest request, IMessageBus bus)
     {
         using var reader = new StreamReader(request.Body);
         var yaml = await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
@@ -200,22 +212,22 @@ public static class PlanEndpoints
 
     /// <summary>Archive — out of the active set; the history stays. <c>?by=</c> names who.</summary>
     [WolverineDelete("/api/plans/{slug}")]
-    public static async Task<IResult> Archive(string slug, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<PlanCommandOutcome> Archive(string slug, HttpRequest request, IMessageBus bus)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new ArchivePlan(slug, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
 
     [WolverinePost("/api/plans/{slug}/nodes")]
-    public static async Task<IResult> AddNode(string slug, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCreateOutcome> AddNode(string slug, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         var result = await bus.InvokeAsync<PlanCommandResult>(new AddPlanNode(slug, request.Node, request.By ?? DefaultBy), ct);
-        return respond(result, created: true, PlanCheckouts.Warnings(result, request.Node.Id, PlanCheckouts.For(request.Checkout)));
+        return created(result, PlanCheckouts.Warnings(result, request.Node.Id, PlanCheckouts.For(request.Checkout)));
     }
 
     [WolverinePut("/api/plans/{slug}/nodes/{id}")]
-    public static async Task<IResult> ChangeNode(string slug, string id, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> ChangeNode(string slug, string id, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         request.Node.Id ??= id;
-        if (request.Node.Id != id) return Results.BadRequest(new { errors = new[] { $"the body names node '{request.Node.Id}' but the route names '{id}'" } });
+        if (request.Node.Id != id) return new BadRequestErrors($"the body names node '{request.Node.Id}' but the route names '{id}'");
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, request.Node, request.By ?? DefaultBy), ct);
         return respond(result, warnings: PlanCheckouts.Warnings(result, id, PlanCheckouts.For(request.Checkout)));
@@ -223,21 +235,21 @@ public static class PlanEndpoints
 
     /// <summary>The plan's shared resources and their capacities, replaced whole.</summary>
     [WolverinePut("/api/plans/{slug}/resources")]
-    public static async Task<IResult> DeclareResources(string slug, PlanResourcesRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> DeclareResources(string slug, PlanResourcesRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new DeclarePlanResources(slug, request.Resources ?? [], request.By ?? DefaultBy, request.Machine), ct));
     }
 
     /// <summary>A person's note on the plan. A person's; over MCP only the plan's live lead relays one.</summary>
     [WolverinePost("/api/plans/{slug}/notes")]
-    public static async Task<IResult> AddNote(string slug, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> AddNote(string slug, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(slug, null, request.Text ?? "", request.Links, request.By ?? DefaultBy), ct));
     }
 
     /// <summary>A person's note on one node.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/notes")]
-    public static async Task<IResult> AddNodeNote(string slug, string id, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> AddNodeNote(string slug, string id, PlanNoteRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(new AddPlanNote(slug, id, request.Text ?? "", request.Links, request.By ?? DefaultBy), ct));
     }
@@ -245,7 +257,7 @@ public static class PlanEndpoints
     /// <summary>A person clears the plan's lead: <c>?by=…&amp;reason=…</c>. The lead takes it over MCP
     /// (<c>lead_plan</c>), and a person can always take it away, alive or not.</summary>
     [WolverineDelete("/api/plans/{slug}/lead")]
-    public static async Task<IResult> ClearLead(string slug, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<PlanCommandOutcome> ClearLead(string slug, HttpRequest request, IMessageBus bus)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(
             new ClearPlanLead(slug, request.Query["by"].FirstOrDefault() ?? DefaultBy, Reason: request.Query["reason"].FirstOrDefault()),
@@ -253,23 +265,23 @@ public static class PlanEndpoints
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}")]
-    public static async Task<IResult> RemoveNode(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<PlanCommandOutcome> RemoveNode(string slug, string id, HttpRequest request, IMessageBus bus)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new RemovePlanNode(slug, id, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
 
     /// <summary>Add a dependency edge; the dependency may be <c>plan/node</c> in another plan.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/depends-on")]
-    public static async Task<IResult> Link(string slug, string id, LinkNodesRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> Link(string slug, string id, LinkNodesRequest request, IMessageBus bus, CancellationToken ct)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new LinkPlanNodes(slug, id, request.DependsOn, request.By ?? DefaultBy), ct));
 
     /// <summary>Remove a dependency edge: <c>?dependsOn=plan/node&amp;by=…</c>.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/depends-on")]
-    public static async Task<IResult> Unlink(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<PlanCommandOutcome> Unlink(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         var dependsOn = request.Query["dependsOn"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(dependsOn))
-            return Results.BadRequest(new { errors = new[] { "'dependsOn' query parameter is required" } });
+            return new BadRequestErrors("'dependsOn' query parameter is required");
 
         return respond(await bus.InvokeAsync<PlanCommandResult>(
             new UnlinkPlanNodes(slug, id, dependsOn, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
@@ -277,20 +289,32 @@ public static class PlanEndpoints
 
     /// <summary>Bind an unrealized issue/pr node to the real GitHub thing.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/bind")]
-    public static async Task<IResult> Bind(string slug, string id, BindNodeRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<PlanCommandOutcome> Bind(string slug, string id, BindNodeRequest request, IMessageBus bus, CancellationToken ct)
         => respond(await bus.InvokeAsync<PlanCommandResult>(
             new BindPlanNode(slug, id, request.Repo, request.Issue, request.Pr, request.By ?? DefaultBy), ct));
 
-    private static IResult respond(PlanCommandResult result, bool created = false, IReadOnlyList<string>? warnings = null)
+    private static PlanCommandOutcome respond(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
     {
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        return detailOf(result, warnings);
+    }
 
+    /// <summary><see cref="respond"/>, but 201 with the plan's location when the create appended anything.</summary>
+    private static PlanCreateOutcome created(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
+    {
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        var detail = detailOf(result, warnings);
+        return result.EventsAppended > 0 ? TypedResults.Created($"/api/plans/{result.Plan!.Slug}", detail) : detail;
+    }
+
+    private static PlanDetail detailOf(PlanCommandResult result, IReadOnlyList<string>? warnings)
+    {
         var all = result.Warnings.Concat(warnings ?? []).ToList();
-        var detail = PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with
+        return PlanViews.Detail(result.Plan!.ToRegisteredPlan()) with
         {
             Warnings = all.Count > 0 ? all : null, EventsRecorded = result.EventsAppended
         };
-        return created && result.EventsAppended > 0 ? Results.Created($"/api/plans/{result.Plan.Slug}", detail) : Results.Ok(detail);
     }
 }

@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Claims;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
@@ -48,6 +50,54 @@ public record AnswerQuestionRequest(string Answer, string? By);
 /// <summary>One ready node across plans — <c>Node.Plan</c> names the home plan.</summary>
 public record ReadyView(IReadOnlyList<NodeStatusView> Ready);
 
+/// <summary>A claim taken or renewed: until when, the node, and a warning when its dependencies may not be done.</summary>
+public record ClaimGranted(bool Claimed, DateTimeOffset ExpiresAt, NodeStatusView Node, string? ReadyWarning);
+
+/// <summary>
+/// 409 on a claim: another agent's live lease (<c>heldBy</c>, <c>heldUntil</c>), a machine resource held (<c>held</c>, <c>reason</c>),
+/// or a plan registered with errors (<c>errors</c>). Each says only its own fields, as each said before as its own object.
+/// </summary>
+[ProducesResponseType(StatusCodes.Status409Conflict)]
+public record ClaimConflict(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Errors = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Claimed = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Held = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? HeldBy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? HeldUntil = null);
+
+/// <summary>A report taken: the renewed lease, the gate running on the node, and whether the PR it named was linked
+/// (<c>prErrors</c> saying why not, left out when it was or none was named).</summary>
+public record NodeReported(bool Reported, DateTimeOffset ExpiresAt, string? GateRunning, bool? PrLinked,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? PrErrors = null);
+
+/// <summary>The holder's steps as they now stand, and whether the call recorded anything.</summary>
+public record StepsRecorded(bool Recorded, IReadOnlyList<ClaimStep> Steps);
+
+/// <summary>A question asked or answered, and whether the call recorded anything.</summary>
+public record QuestionRecorded(bool Recorded, ClaimQuestion? Question);
+
+/// <summary>A claim released, and the gate still running on the node.</summary>
+public record ClaimReleaseAnswer(bool Released, string? GateRunning);
+
+/// <summary>The ready set, or 404 for a plan that is not here (or not valid).</summary>
+public union ReadyOutcome(ReadyView, NotFoundErrors);
+
+/// <summary>A claim: 200 granted, 400 refused, 404 for no such plan or node, 409 held by someone else.</summary>
+public union ClaimOutcome(ClaimGranted, BadRequestErrors, NotFoundErrors, ClaimConflict);
+
+/// <summary>A report: 200 taken, 400 refused, 409 when the caller holds no live claim.</summary>
+public union ReportOutcome(NodeReported, BadRequestErrors, ConflictErrors);
+
+/// <summary>Steps declared or reported: 200, 409 for a node the caller does not hold, 400 for a step command that could not be read.</summary>
+public union StepsOutcome(StepsRecorded, ConflictErrors, BadRequestErrors);
+
+/// <summary>A question asked or answered: 200, or 409 with why not.</summary>
+public union QuestionOutcome(QuestionRecorded, ConflictErrors);
+
+/// <summary>A release: 200, 400 refused, 409 when the caller holds no live claim.</summary>
+public union ReleaseOutcome(ClaimReleaseAnswer, BadRequestErrors, ConflictErrors);
+
 /// <summary>
 /// REST twins of the MCP work loop: next-ready / claim / report / release for an
 /// agent that can reach the HTTP API but has no MCP client — without these, such an agent can
@@ -62,15 +112,15 @@ public static class ClaimEndpoints
     /// <summary>Ready work across every plan (or one, with <c>?plan=</c>), sorted by leverage —
     /// the REST twin of next_ready_nodes. Each entry carries claimedBy when someone holds it.</summary>
     [WolverineGet("/api/plans/ready")]
-    public static async Task<IResult> Ready(
-        HttpRequest request, [NotBody] IPlanReader plans, [NotBody] IObservationReader observations)
+    public static async Task<ReadyOutcome> Ready(
+        HttpRequest request, IPlanReader plans, IObservationReader observations)
     {
         var ct = request.HttpContext.RequestAborted;
         var plan = request.Query["plan"].FirstOrDefault();
 
         var registry = await plans.LoadAsync(ct);
         if (plan is not null && registry.Find(plan) is not { IsValid: true })
-            return Results.NotFound(new { errors = new[] { $"no valid plan '{plan}'" } });
+            return new NotFoundErrors($"no valid plan '{plan}'");
 
         // Derived across EVERY plan even when scoped to one: a node's dependencies and its
         // leverage live wherever they live — the same stance as the MCP tool.
@@ -84,28 +134,29 @@ public static class ClaimEndpoints
             .ThenBy(n => n.Id, StringComparer.Ordinal)
             .ToArray();
 
-        return Results.Ok(new ReadyView(ready));
+        return new ReadyView(ready);
     }
 
     /// <summary>Claim or renew. 409 with the holder when another agent has a live lease;
     /// 400 for a node that is already done — there is nothing to claim.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/claim")]
-    public static async Task<IResult> Claim(
+    public static async Task<ClaimOutcome> Claim(
         string slug, string id, ClaimNodeRequest request, IMessageBus bus,
         IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Agent))
-            return Results.BadRequest(new { errors = new[] { "'agent' is required" } });
+            return new BadRequestErrors("'agent' is required");
 
         if (ClaimPlacement.Problem(request.Where, request.Link) is { } placement)
-            return Results.BadRequest(new { errors = new[] { placement } });
+            return new BadRequestErrors(placement);
 
-        var (status, problem) = await findNode(plans, observations, slug, id, ct);
-        if (problem is not null) return problem;
+        var (status, missing, invalid) = await findNode(plans, observations, slug, id, ct);
+        if (missing is not null) return missing;
+        if (invalid is not null) return new ClaimConflict(Errors: invalid);
         if (status!.Status == "done")
-            return Results.BadRequest(new { errors = new[] { $"node '{id}' is already done — nothing to claim" } });
+            return new BadRequestErrors($"node '{id}' is already done — nothing to claim");
 
-        if (status.ForPerson) return Results.BadRequest(new { errors = new[] { Plans.PersonNode.ClaimRefusal } });
+        if (status.ForPerson) return new BadRequestErrors(Plans.PersonNode.ClaimRefusal);
 
         ClaimResult result;
         try
@@ -116,60 +167,48 @@ public static class ClaimEndpoints
         }
         catch (Exception e) when (Gates.GateAppendRetry.IsConflict(e))
         {
-            return Results.Conflict(new { claimed = false, held = true, reason = "the machine's slots kept moving under this claim: try again" });
+            return new ClaimConflict(Claimed: false, Held: true, Reason: "the machine's slots kept moving under this claim: try again");
         }
 
-        if (result.Held is { } held) return Results.Conflict(new { claimed = false, held = true, reason = held });
+        if (result.Held is { } held) return new ClaimConflict(Claimed: false, Held: true, Reason: held);
 
         if (!result.Succeeded)
         {
-            return Results.Conflict(new
-            {
-                claimed = false,
-                heldBy = result.Conflict!.Agent,
-                heldUntil = result.Conflict.ExpiresAt,
-            });
+            return new ClaimConflict(Claimed: false, HeldBy: result.Conflict!.Agent, HeldUntil: result.Conflict.ExpiresAt);
         }
 
-        return Results.Ok(new
-        {
-            claimed = true,
-            expiresAt = result.Claim!.ExpiresAt,
-            node = status with { ClaimedBy = request.Agent },
-            readyWarning = status.Ready
-                ? null
-                : $"this node is not ready (status {status.Status}) — its dependencies may not be done",
-        });
+        return new ClaimGranted(true, result.Claim!.ExpiresAt, status with { ClaimedBy = request.Agent },
+            status.Ready ? null : $"this node is not ready (status {status.Status}) — its dependencies may not be done");
     }
 
     /// <summary>Attach/replace the claim's note and renew the lease. Only the holder can —
     /// anyone else answers 409.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/report")]
-    public static async Task<IResult> Report(
+    public static async Task<ReportOutcome> Report(
         string slug, string id, ReportNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Agent))
-            return Results.BadRequest(new { errors = new[] { "'agent' is required" } });
+            return new BadRequestErrors("'agent' is required");
 
         if (ClaimPlacement.Problem(null, request.Link) is { } placement)
-            return Results.BadRequest(new { errors = new[] { placement } });
+            return new BadRequestErrors(placement);
 
         var result = await bus.InvokeAsync<ReportResult>(
             new ReportNode(NodeClaim.KeyFor(slug, id), request.Agent, request.Note, lease(request.LeaseMinutes), request.Session, request.Link, request.LeftOut, request.ScopeDone, request.ScopeTotal), ct);
         if (!result.Succeeded)
-            return Results.Conflict(new { errors = new[] { $"no live claim on '{slug}/{id}' held by '{request.Agent}' — claim first" } });
+            return new ConflictErrors($"no live claim on '{slug}/{id}' held by '{request.Agent}' — claim first");
 
         // report_node's pr: the holder links the PR it opened.
         var linked = request.Pr is { } number ? await bus.InvokeAsync<PlanCommandResult>(new LinkNodePr(slug, id, number, request.Agent), ct) : null;
         return linked is { Succeeded: false }
-            ? Results.Ok(new { reported = true, expiresAt = result.Claim!.ExpiresAt, gateRunning = result.GateRunning, prLinked = false, prErrors = linked.Errors })
-            : Results.Ok(new { reported = true, expiresAt = result.Claim!.ExpiresAt, gateRunning = result.GateRunning, prLinked = linked is not null ? true : (bool?)null });
+            ? new NodeReported(true, result.Claim!.ExpiresAt, result.GateRunning, false, linked.Errors)
+            : new NodeReported(true, result.Claim!.ExpiresAt, result.GateRunning, linked is not null ? true : null);
     }
 
     /// <summary>Declare the holder's steps on its claim. 409 when someone else holds the
     /// node or nobody does — the same answer a report gets.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/steps")]
-    public static async Task<IResult> DeclareSteps(
+    public static async Task<StepsOutcome> DeclareSteps(
         string slug, string id, DeclareNodeStepsRequest request, IMessageBus bus, CancellationToken ct)
     {
         return stepsRelay(await bus.InvokeAsync<ClaimStepsResult>(
@@ -179,7 +218,7 @@ public static class ClaimEndpoints
     /// <summary>The holder asks a person something: 200 with the question, 409 when the asker does not hold
     /// the node. Does not wait — <c>ask_person</c> is the parking twin.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/questions")]
-    public static async Task<IResult> Ask(string slug, string id, AskPersonRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<QuestionOutcome> Ask(string slug, string id, AskPersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return questionRelay(await bus.InvokeAsync<ClaimQuestionResult>(
             new AskPerson(NodeClaim.KeyFor(slug, id), request.Agent, request.Text, request.Options, request.Session, request.Needs,
@@ -189,21 +228,21 @@ public static class ClaimEndpoints
     /// <summary>A person answers, whichever way the question is routed. The lead's MCP twin
     /// (<c>answer_question</c>) answers only a question marked for an agent; this one is a person's.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/questions/{questionId}/answer")]
-    public static async Task<IResult> Answer(
+    public static async Task<QuestionOutcome> Answer(
         string slug, string id, string questionId, AnswerQuestionRequest request, IMessageBus bus, CancellationToken ct)
     {
         return questionRelay(await bus.InvokeAsync<ClaimQuestionResult>(
             new AnswerQuestion(NodeClaim.KeyFor(slug, id), questionId, request.Answer, request.By ?? "critterstack-ui"), ct));
     }
 
-    private static IResult questionRelay(ClaimQuestionResult result)
+    private static QuestionOutcome questionRelay(ClaimQuestionResult result)
         => result.Succeeded
-            ? Results.Ok(new { recorded = result.Appended, question = result.Question })
-            : Results.Conflict(new { errors = result.Errors });
+            ? new QuestionRecorded(result.Appended, result.Question)
+            : new ConflictErrors(result.Errors);
 
     /// <summary>Report where one declared step stands.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/steps/{stepId}")]
-    public static async Task<IResult> ReportStep(
+    public static async Task<StepsOutcome> ReportStep(
         string slug, string id, string stepId, ReportNodeStepRequest request, IMessageBus bus, CancellationToken ct)
     {
         return stepsRelay(await bus.InvokeAsync<ClaimStepsResult>(
@@ -212,14 +251,14 @@ public static class ClaimEndpoints
 
     /// <summary>200 with the steps; 409 for a node the caller does not hold; 400 for a step command
     /// that could not be read.</summary>
-    private static IResult stepsRelay(ClaimStepsResult result)
+    private static StepsOutcome stepsRelay(ClaimStepsResult result)
     {
-        if (result.Succeeded) return Results.Ok(new { recorded = result.Appended, steps = result.Claim!.Steps });
+        if (result.Succeeded) return new StepsRecorded(result.Appended, result.Claim!.Steps);
 
         var notHolder = result.Errors.Any(e => e.Contains("claim_node first") || e.Contains("only the holder"));
         return notHolder
-            ? Results.Conflict(new { errors = result.Errors })
-            : Results.BadRequest(new { errors = result.Errors });
+            ? new ConflictErrors(result.Errors)
+            : new BadRequestErrors(result.Errors);
     }
 
     /// <summary>Release your claim. Status stays whatever observation says — finishing is
@@ -229,14 +268,14 @@ public static class ClaimEndpoints
     /// said. A person's, relayed over MCP only by the plan's live lead: a worker able to accept its own partial is no check at all.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-partial")]
-    public static async Task<IResult> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ChangeOutcome> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     /// <summary>A person sends accepted partial work back: the node reads partial again and its dependents wait. People only.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-partial")]
-    public static async Task<IResult> WithdrawPartialAccept(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<ChangeOutcome> WithdrawPartialAccept(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new AcceptPartialNode(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui", Accept: false), request.HttpContext.RequestAborted));
@@ -247,13 +286,13 @@ public static class ClaimEndpoints
     /// every other node is done by what was observed, and an asserted done there would break that.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/done")]
-    public static async Task<IResult> MarkDone(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ChangeOutcome> MarkDone(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/done")]
-    public static async Task<IResult> WithdrawDone(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<ChangeOutcome> WithdrawDone(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new MarkNodeDone(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui", Done: false), request.HttpContext.RequestAborted));
@@ -265,37 +304,37 @@ public static class ClaimEndpoints
     /// Plan authoring (<c>change_plan_node</c>) can still set it when a plan is written.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/merge")]
-    public static async Task<IResult> SetMergePolicy(
+    public static async Task<ChangeOutcome> SetMergePolicy(
         string slug, string id, NodeMergePolicyRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new SetNodeMergePolicy(slug, id, request.Merge, request.By ?? "critterstack-ui"), ct));
     }
 
-    private static IResult approval(PlanCommandResult result)
+    private static ChangeOutcome approval(PlanCommandResult result)
     {
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
-        return Results.Ok(new { changed = result.EventsAppended > 0 });
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        return new ChangedView(result.EventsAppended > 0);
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/release")]
-    public static async Task<IResult> Release(
+    public static async Task<ReleaseOutcome> Release(
         string slug, string id, ReleaseNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Agent))
-            return Results.BadRequest(new { errors = new[] { "'agent' is required" } });
+            return new BadRequestErrors("'agent' is required");
 
         var result = await bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor(slug, id), request.Agent), ct);
 
         return result.Released
-            ? Results.Ok(new { released = true, gateRunning = result.GateRunning })
-            : Results.Conflict(new { errors = new[] { $"no live claim on '{slug}/{id}' held by '{request.Agent}'" } });
+            ? new ClaimReleaseAnswer(true, result.GateRunning)
+            : new ConflictErrors($"no live claim on '{slug}/{id}' held by '{request.Agent}'");
     }
 
     /// <summary>The pin-bump PR a consume node's pin rides, recorded by whoever opened or found it, so the sweep observes it and
     /// the node's merge policy applies.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/bump-pr")]
-    public static async Task<IResult> RecordPinBumpPr(string slug, string id, BumpPrRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ChangeOutcome> RecordPinBumpPr(string slug, string id, BumpPrRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new RecordBumpPr(slug, id, request.Repo, request.Number, request.Url, request.By ?? "agent"), ct));
@@ -304,7 +343,7 @@ public static class ClaimEndpoints
     /// <summary>A PR linked to an issue node by someone other than the claim's holder, with no claim, like the pin-bump PR's.
     /// The holder's own way is <c>report_node</c>'s <c>pr</c>.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/linked-pr")]
-    public static async Task<IResult> LinkPr(string slug, string id, LinkPrRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ChangeOutcome> LinkPr(string slug, string id, LinkPrRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
             new LinkNodePr(slug, id, request.Number, request.By ?? "agent", request.Repo, request.Url), ct));
@@ -315,21 +354,21 @@ public static class ClaimEndpoints
 
     /// <summary>Valid plan, known node — or the 404/409 that says which is missing, the same
     /// guard the claim_node tool applies before it sends the command.</summary>
-    private static async Task<(NodeStatusView? Node, IResult? Problem)> findNode(
+    private static async Task<(NodeStatusView? Node, NotFoundErrors? Missing, IReadOnlyList<string>? Invalid)> findNode(
         IPlanReader plans, IObservationReader observations, string slug, string id, CancellationToken ct)
     {
         var registry = await plans.LoadAsync(ct);
         var plan = registry.Find(slug);
         if (plan is null)
-            return (null, Results.NotFound(new { errors = new[] { $"no plan '{slug}'" } }));
+            return (null, new NotFoundErrors($"no plan '{slug}'"), null);
         if (!plan.IsValid)
-            return (null, Results.Conflict(new { errors = plan.Errors }));
+            return (null, null, plan.Errors);
 
         var status = PlanStatus.ForAll(registry, await observations.LoadAsync(ct))[slug];
         var node = status.Nodes.FirstOrDefault(x => x.Id == id);
         return node is null
-            ? (null, Results.NotFound(new { errors = new[] { $"plan '{slug}' has no node '{id}'" } }))
-            : (node, null);
+            ? (null, new NotFoundErrors($"plan '{slug}' has no node '{id}'"), null)
+            : (node, null, null);
     }
 
 }

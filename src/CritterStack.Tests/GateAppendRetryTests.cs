@@ -85,12 +85,10 @@ public class GateAppendRetryTests : IAsyncLifetime
     }
 
     /// <summary>The 200's body as the route writes it.</summary>
-    private static string ok(IResult result)
-    {
-        result.ShouldBeAssignableTo<IStatusCodeHttpResult>()!.StatusCode.ShouldBe(StatusCodes.Status200OK);
-        return System.Text.Json.JsonSerializer.Serialize(result.ShouldBeAssignableTo<IValueHttpResult>()!.Value,
+    // The 200 case of the endpoint's union, as the wire carries it.
+    private static string ok(GateRunOutcome result)
+        => System.Text.Json.JsonSerializer.Serialize(result.Value.ShouldBeOfType<GateRunRecorded>(),
             new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-    }
 
     [Fact]
     public async Task an_append_that_lost_the_race_is_a_real_conflict_from_the_store()

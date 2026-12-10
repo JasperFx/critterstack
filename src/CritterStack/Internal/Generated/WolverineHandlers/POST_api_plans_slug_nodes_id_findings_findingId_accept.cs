@@ -60,9 +60,38 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Reviews.ReviewEndpoints.Accept(slug, id, findingId, request, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+            var findingAcceptOutcome = await CritterStack.Coordination.Reviews.ReviewEndpoints.Accept(slug, id, findingId, request, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (findingAcceptOutcome.Value)
+            {
+                case CritterStack.Coordination.Reviews.ReviewEndpoints.FindingAccepted findingAcceptOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, findingAcceptOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.NotFoundErrors findingAcceptOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    await WriteJsonAsync(httpContext, findingAcceptOutcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors findingAcceptOutcome_case3:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, findingAcceptOutcome_case3, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

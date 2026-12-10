@@ -7,7 +7,8 @@ invoked as `critterstack`). Nothing else in the tree is packable — `Directory.
 ## Not published yet
 
 The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). Its first version is
-**0.5.0**, already in `Directory.Build.props`. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
+**1.0.0-alpha.1**, already in `Directory.Build.props` (0.5.0 was planned and never shipped). A pre-release is installed
+only with `dotnet tool install -g critterstack --prerelease` or a named `--version`, so the install snippets say so. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
 notes should say.
 
 critterstack ships against the .NET 11 release train's Critter Stack set (WolverineFx, JasperFx, Fisher, Bobcat), so
@@ -37,9 +38,8 @@ dotnet pack src/CritterStack -c Release -p:EmbedFrontend=true -o artifacts/nupkg
 `EmbedFrontend=true` is **not optional for a published package**. It runs `npm ci && npm run
 build` and embeds `dist/` as resources. A pack without it fails at once with an error naming the
 flag (`RefuseHollowPack`), rather than a hollow tool or, as it once did, a warning and no package.
-The target errors out if the frontend build left no `dist/index.html`. With the flag on, the two
-target frameworks build one after the other, since each runs `npm ci` and two at once race on
-`node_modules`.
+The target errors out if the frontend build left no `dist/index.html`. The package carries one target framework,
+net11.0 (critterstack#77).
 
 To install a build of this checkout on your own machine, see
 [A build of your own](/guide/installation#a-build-of-your-own): `./build.sh PackLocal`.
@@ -48,8 +48,8 @@ Verify before pushing — these are the things nuget.org validates and the thing
 to get silently wrong:
 
 ```bash
-unzip -p artifacts/nupkg/critterstack.0.5.0.nupkg critterstack.nuspec | grep -E "license|icon|version"
-unzip -l artifacts/nupkg/critterstack.0.5.0.nupkg | grep -iE "LICENSE|\.png"
+unzip -p artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg critterstack.nuspec | grep -E "license|icon|version"
+unzip -l artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg | grep -iE "LICENSE|\.png"
 ```
 
 Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`, and both

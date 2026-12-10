@@ -44,9 +44,45 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.RepositoryEndpoints.MayNotCancel(owner, name, httpContext.Request, ((Wolverine.IMessageBus)messageContext)).ConfigureAwait(false);
+            var personChangeOutcome = await CritterStack.Coordination.RepositoryEndpoints.MayNotCancel(owner, name, httpContext.Request, messageContext).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (personChangeOutcome.Value)
+            {
+                case CritterStack.Coordination.ChangedView personChangeOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, personChangeOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.NotFoundErrors personChangeOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    await WriteJsonAsync(httpContext, personChangeOutcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors personChangeOutcome_case3:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, personChangeOutcome_case3, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.ForbiddenErrors personChangeOutcome_case4:
+                {
+                    httpContext.Response.StatusCode = 403;
+                    await WriteJsonAsync(httpContext, personChangeOutcome_case4, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

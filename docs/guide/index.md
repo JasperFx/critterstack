@@ -6,7 +6,7 @@ finished. The Event Model the work comes from sits beside it.
 
 ::: tip Preview
 critterstack is a preview, built as part of the .NET 11 release train. [Install it](/guide/installation) with
-`dotnet tool install -g critterstack` and `critterstack setup`, and see the [release notes](/guide/release-notes) for
+`dotnet tool install -g critterstack --prerelease` and `critterstack setup`, and see the [release notes](/guide/release-notes) for
 what changed.
 :::
 

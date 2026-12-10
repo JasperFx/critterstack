@@ -47,9 +47,38 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.ClaimEndpoints.Report(slug, id, request, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
+            var reportOutcome = await CritterStack.Coordination.ClaimEndpoints.Report(slug, id, request, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (reportOutcome.Value)
+            {
+                case CritterStack.Coordination.NodeReported reportOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, reportOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors reportOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, reportOutcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.ConflictErrors reportOutcome_case3:
+                {
+                    httpContext.Response.StatusCode = 409;
+                    await WriteJsonAsync(httpContext, reportOutcome_case3, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

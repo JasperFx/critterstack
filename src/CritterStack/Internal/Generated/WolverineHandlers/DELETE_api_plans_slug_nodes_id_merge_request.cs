@@ -50,9 +50,38 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Merging.MergeEndpoints.Withdraw(slug, id, httpContext.Request, ((Wolverine.IMessageBus)messageContext), _planReader, _observationReader).ConfigureAwait(false);
+            var mergeRequestOutcome = await CritterStack.Coordination.Merging.MergeEndpoints.Withdraw(slug, id, httpContext.Request, messageContext, _planReader, _observationReader).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (mergeRequestOutcome.Value)
+            {
+                case CritterStack.Coordination.Merging.MergeRequestAnswer mergeRequestOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.NotFoundErrors mergeRequestOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors mergeRequestOutcome_case3:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case3, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

@@ -87,6 +87,18 @@ public record MemoryDetailView(
     IReadOnlyList<MemoryLinkView> Links, IReadOnlyList<MemoryLinkView> LinkedFrom,
     IReadOnlyList<MemoryHistoryEntry> History);
 
+/// <summary>A memory command's 200: whether it changed anything, and the memory as it now stands.</summary>
+public record MemoryChangedView(bool Changed, MemorySummaryView Memory);
+
+/// <summary>200 with the memory, 404 for no such memory, 400 with the handler's reasons.</summary>
+public union MemoryChangeOutcome(MemoryChangedView, NotFoundErrors, BadRequestErrors);
+
+/// <summary>200 with the page of memories, 400 for a scope or kind that does not parse.</summary>
+public union MemoryListOutcome(MemorySummaryView[], BadRequestErrors);
+
+/// <summary>200 with the hits, best first; 400 for no query or a scope that does not parse.</summary>
+public union MemorySearchOutcome(MemoryHitView[], BadRequestErrors);
+
 /// <summary>
 /// Memories over REST — the twins of <see cref="MemoryTools"/> for the memories screen,
 /// over the same seams: <see cref="IMemoryReader"/> for listing, <see cref="IMemorySearch"/> for
@@ -106,19 +118,19 @@ public static class MemoryEndpoints
     /// newest change first. Tags are AND-ed. 400 for a scope or kind that does not parse.
     /// </summary>
     [WolverineGet("/api/memories")]
-    public static async Task<IResult> List(HttpRequest request, [NotBody] IMemoryReader memories)
+    public static async Task<MemoryListOutcome> List(HttpRequest request, IMemoryReader memories)
     {
         var query = request.Query;
         if (!MemoryScope.TryParsePath(query["scope"].FirstOrDefault(), out var scope, out var scopeError))
-            return Results.BadRequest(new { errors = new[] { scopeError } });
+            return new BadRequestErrors(scopeError!);
         if (!tryParseKind(query["kind"].FirstOrDefault(), out var kind, out var kindError))
-            return Results.BadRequest(new { errors = new[] { kindError } });
+            return new BadRequestErrors(kindError!);
 
         var found = await memories.ListAsync(new MemoryFilter(
             scope, kind, tags(request), flag(request, "archived"),
             number(request, "page") ?? 1, number(request, "pageSize") ?? 50), request.HttpContext.RequestAborted);
 
-        return Results.Ok(found.Select(MemorySummaryView.From).ToArray());
+        return found.Select(MemorySummaryView.From).ToArray();
     }
 
     /// <summary>
@@ -126,23 +138,23 @@ public static class MemoryEndpoints
     /// best match first, each hit naming the legs (lexical, vector) that found it.
     /// </summary>
     [WolverineGet("/api/memories/search")]
-    public static async Task<IResult> Search(HttpRequest request, [NotBody] IMemorySearch search)
+    public static async Task<MemorySearchOutcome> Search(HttpRequest request, IMemorySearch search)
     {
         var text = request.Query["q"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(text)) return Results.BadRequest(new { errors = new[] { "'q' is required" } });
+        if (string.IsNullOrWhiteSpace(text)) return new BadRequestErrors("'q' is required");
         if (!MemoryScope.TryParsePath(request.Query["scope"].FirstOrDefault(), out var scope, out var scopeError))
-            return Results.BadRequest(new { errors = new[] { scopeError } });
+            return new BadRequestErrors(scopeError!);
 
         var hits = await search.SearchAsync(
             new MemoryQuery(text, scope, tags(request), Math.Clamp(number(request, "limit") ?? 20, 1, 100), flag(request, "archived")),
             request.HttpContext.RequestAborted);
 
-        return Results.Ok(hits.Select(h => new MemoryHitView(MemorySummaryView.From(h.Memory), h.Rank, h.MatchedBy)).ToArray());
+        return hits.Select(h => new MemoryHitView(MemorySummaryView.From(h.Memory), h.Rank, h.MatchedBy)).ToArray();
     }
 
     /// <summary>The scopes, kinds and tags in use — the screen's filter choices. <c>?archived=true</c> counts archived ones too.</summary>
     [WolverineGet("/api/memories/facets")]
-    public static Task<MemoryFacets> Facets(HttpRequest request, [NotBody] IMemoryReader memories)
+    public static Task<MemoryFacets> Facets(HttpRequest request, IMemoryReader memories)
         => memories.FacetsAsync(flag(request, "archived"), request.HttpContext.RequestAborted);
 
     /// <summary>One memory in full, with its links both ways and its whole history. Null (a 404) for a memory that is not here.</summary>
@@ -172,7 +184,7 @@ public static class MemoryEndpoints
     }
 
     [WolverinePost("/api/memories/{id}/revise")]
-    public static async Task<IResult> Revise(string id, ReviseMemoryRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<MemoryChangeOutcome> Revise(string id, ReviseMemoryRequest request, IMessageBus bus, CancellationToken ct)
     {
         return relay(await bus.InvokeAsync<MemoryCommandResult>(new ReviseMemory(
             id, request.Title, request.Body, request.Tags, request.Kind, request.Confidence, request.Reason,
@@ -180,40 +192,40 @@ public static class MemoryEndpoints
     }
 
     [WolverinePost("/api/memories/{id}/refile")]
-    public static async Task<IResult> Refile(string id, RefileMemoryRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<MemoryChangeOutcome> Refile(string id, RefileMemoryRequest request, IMessageBus bus, CancellationToken ct)
     {
         return relay(await bus.InvokeAsync<MemoryCommandResult>(
             new RefileMemory(id, request.Scope, request.ScopeKey, request.By ?? DefaultBy), ct));
     }
 
     [WolverinePost("/api/memories/{id}/links")]
-    public static async Task<IResult> Link(string id, LinkMemoryRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<MemoryChangeOutcome> Link(string id, LinkMemoryRequest request, IMessageBus bus, CancellationToken ct)
     {
         return relay(await bus.InvokeAsync<MemoryCommandResult>(
             new LinkMemories(id, request.TargetId, request.Relationship, request.By ?? DefaultBy), ct));
     }
 
     [WolverinePost("/api/memories/{id}/archive")]
-    public static async Task<IResult> Archive(string id, ArchiveMemoryRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<MemoryChangeOutcome> Archive(string id, ArchiveMemoryRequest request, IMessageBus bus, CancellationToken ct)
     {
         return relay(await bus.InvokeAsync<MemoryCommandResult>(
             new ArchiveMemory(id, request.Reason, request.By ?? DefaultBy), ct));
     }
 
     [WolverinePost("/api/memories/{id}/restore")]
-    public static async Task<IResult> Restore(string id, RestoreMemoryRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<MemoryChangeOutcome> Restore(string id, RestoreMemoryRequest request, IMessageBus bus, CancellationToken ct)
     {
         return relay(await bus.InvokeAsync<MemoryCommandResult>(new RestoreMemory(id, request.By ?? DefaultBy), ct));
     }
 
     /// <summary>200 with the memory as it now stands, and whether that was news; 404 for no such
     /// memory; 400 with the handler's own reasons for a refusal (an immutable memory revised, say).</summary>
-    private static IResult relay(MemoryCommandResult result)
+    private static MemoryChangeOutcome relay(MemoryCommandResult result)
     {
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
 
-        return Results.Ok(new { changed = result.EventsAppended > 0, memory = MemorySummaryView.From(result.Memory!) });
+        return new MemoryChangedView(result.EventsAppended > 0, MemorySummaryView.From(result.Memory!));
     }
 
 

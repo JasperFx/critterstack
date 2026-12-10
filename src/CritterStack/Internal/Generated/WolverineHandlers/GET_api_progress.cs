@@ -29,9 +29,30 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Progress.ProgressEndpoints").SetTag("http.route", "/api/progress").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Progress.ProgressEndpoints.List(httpContext.Request, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+            var progressListOutcome = await CritterStack.Coordination.Progress.ProgressEndpoints.List(httpContext.Request, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (progressListOutcome.Value)
+            {
+                case System.Collections.Generic.List<CritterStack.Coordination.Progress.ProgressView> progressListOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, progressListOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.Progress.ProgressRefused progressListOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, progressListOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 

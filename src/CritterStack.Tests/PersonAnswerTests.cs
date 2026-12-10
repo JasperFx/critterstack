@@ -101,7 +101,7 @@ public class PersonAnswerTests : IAsyncLifetime
         var answered = await ConversationEndpoints.Reply("bobcat", "dogfood", new ConversationReplyRequest("v2", "jeremy"), _host.Plans, _host.Reader,
             _host.Bus, ct);
 
-        answered.ShouldBeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()!.StatusCode.ShouldBe(200);
+        answered.Value.ShouldBeOfType<ConversationReplySent>();
         (await node()).Question.ShouldBeNull();
         (await stream(Key)).OfType<TimelineEvent>().Select(x => x.Data).OfType<QuestionAnswered>().Single().By.ShouldBe("jeremy");
     }
@@ -112,7 +112,7 @@ public class PersonAnswerTests : IAsyncLifetime
         var refused = await ConversationEndpoints.Reply("bobcat", "dogfood", new ConversationReplyRequest("v2", "jeremy"), _host.Plans, _host.Reader,
             _host.Bus, ct);
 
-        refused.ShouldBeAssignableTo<Microsoft.AspNetCore.Http.IStatusCodeHttpResult>()!.StatusCode.ShouldBe(409);
+        refused.Value.ShouldBeOfType<ConflictErrors>();
         (await stream(Key)).ShouldBeEmpty();
     }
 }

@@ -29,9 +29,30 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.ClaimEndpoints").SetTag("http.route", "/api/plans/ready").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.ClaimEndpoints.Ready(httpContext.Request, _planReader, _observationReader).ConfigureAwait(false);
+            var readyOutcome = await CritterStack.Coordination.ClaimEndpoints.Ready(httpContext.Request, _planReader, _observationReader).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (readyOutcome.Value)
+            {
+                case CritterStack.Coordination.ReadyView readyOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, readyOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.NotFoundErrors readyOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    await WriteJsonAsync(httpContext, readyOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 

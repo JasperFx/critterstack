@@ -10,7 +10,7 @@ the UI are real and in daily use, but the surface can still change before 1.0. T
 
 | | |
 |---|---|
-| **.NET** | 10.0 or 11.0 (the package carries a build for each) |
+| **.NET** | The .NET 11 runtime (the package carries a net11.0 build only, since critterstack#77) |
 | **A database** | None to install. The store is [Fisher](https://github.com/JasperFx/fisher) on a SQLite file, created on first run. |
 
 Nothing else is required. critterstack does not need your solution to reference anything. Runs reach it as HTTP posts
@@ -22,9 +22,12 @@ token: `GITHUB_TOKEN`, `GH_TOKEN`, or a signed-in `gh` CLI (see [Configuration](
 critterstack ships as **one package**: a .NET global tool. Two commands install it and wire a repository:
 
 ```bash
-dotnet tool install -g critterstack
+dotnet tool install -g critterstack --prerelease
 critterstack setup
 ```
+
+While critterstack's releases are pre-releases (`1.0.0-alpha.1` is the first), `dotnet tool install` finds one only with
+`--prerelease` or a named `--version 1.0.0-alpha.1`. Without either it answers that there is no stable version.
 
 If this is the first .NET global tool on the machine, `dotnet` prints a line adding `~/.dotnet/tools` to your `PATH`:
 run it, or open a new terminal, before `critterstack setup`.
@@ -109,7 +112,7 @@ That writes the package to `artifacts/local-feed` with a `nuget.config` beside i
 install command:
 
 ```bash
-dotnet tool install -g critterstack --version 0.5.0 --configfile artifacts/local-feed/nuget.config
+dotnet tool install -g critterstack --version 1.0.0-alpha.1 --configfile artifacts/local-feed/nuget.config
 ```
 
 Use `update` in place of `install` over a critterstack already installed, and stop the running server first.
@@ -121,7 +124,7 @@ but `dotnet` refuses it on a machine that uses NuGet package source mapping. A p
 
 ```
 $ critterstack setup
-critterstack setup 0.5.0 (preview)
+critterstack setup 1.0.0-alpha.1 (preview)
 
 Changed /Users/you/.claude/settings.json
   + Notification hook: session sidecar: an agent blocked on a person

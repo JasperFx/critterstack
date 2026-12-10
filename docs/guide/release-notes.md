@@ -7,9 +7,17 @@ What changed in each release that a person or an agent using critterstack would 
 (the "What it does" and "The surface" blocks below are most of it), keep one dependency line, the current set, and move the
 per-issue history of builds nobody outside received into the GitHub release body or drop it. -->
 
-## critterstack 0.5.0 (unreleased)
+## critterstack 1.0.0-alpha.1 (unreleased)
 
-**critterstack, first release.** The package and the command are `critterstack` (`dotnet tool install -g critterstack`).
+**critterstack, first release.** The package and the command are `critterstack` (`dotnet tool install -g critterstack --prerelease`,
+or `--version 1.0.0-alpha.1`: a pre-release is installed only when asked for). It was to be 0.5.0, which never shipped.
+
+**.NET 11 only** (critterstack#77). The package carries a net11.0 build, so the tool needs the .NET 11 runtime. The HTTP routes
+that answer 200 / 400 / 404 / 409 return C# unions, which Wolverine writes one response per case; their bodies are the
+ones they were, and each route's metadata now names every status it answers with its body type.
+
+**Unique short flags** (critterstack#80). `critterstack setup --uninstall` and `critterstack db-compact --adopt-rebuilt` are
+long-only: `-u` is `setup --url`, and `-a` is the host's `--applicationName`.
 Its data folder is `~/.critterstack`, its settings are the `CritterStack:*` keys (`CritterStack__X` in the environment) and the
 `CRITTERSTACK_*` variables, and `critterstack setup` writes its MCP server into `.mcp.json` as `critterstack`.
 

@@ -73,7 +73,14 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
 
     private static JsonElement parse(string json) => JsonDocument.Parse(json).RootElement;
 
-    private static int? status(IResult result) => (result as IStatusCodeHttpResult)?.StatusCode;
+    // The status code the endpoint's union case is written with.
+    private static int? status(ChangeOutcome result) => result.Value switch
+    {
+        ChangedView => 200,
+        BadRequestErrors => 400,
+        NotFoundErrors => 404,
+        _ => null
+    };
 
     [Fact]
     public async Task a_person_accepts_a_dirty_pass_as_it_stands_and_takes_it_back()

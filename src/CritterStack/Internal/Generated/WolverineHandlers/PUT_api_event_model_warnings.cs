@@ -33,9 +33,30 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Put(httpContext.Request, _modelWarningStore, ((Wolverine.IMessageBus)messageContext)).ConfigureAwait(false);
+            var modelWarningsPushOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Put(httpContext.Request, _modelWarningStore, messageContext).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (modelWarningsPushOutcome.Value)
+            {
+                case CritterStack.Coordination.EventModel.ModelWarningsStored modelWarningsPushOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, modelWarningsPushOutcome_case1, 404);
+                    break;
+                }
+
+                case Microsoft.AspNetCore.Mvc.ProblemDetails modelWarningsPushOutcome_case2:
+                {
+                    await WriteProblems(modelWarningsPushOutcome_case2, httpContext);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

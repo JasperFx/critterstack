@@ -27,14 +27,42 @@ namespace Internal.Generated.WolverineHandlers
             _voiceSwitch = voiceSwitch;
         }
 
-        public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
+        public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice/browser").SetTag("http.request.method", "POST");
             
             // The actual HTTP request handler execution
-            var result = CritterStack.Coordination.Voice.VoiceEndpoints.ClaimBrowser(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
+            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.ClaimBrowser(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
-            return result.ExecuteAsync(httpContext);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (voiceOutcome.Value)
+            {
+                case CritterStack.Coordination.Voice.VoiceStatus voiceOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, voiceOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors voiceOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, voiceOutcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.ForbiddenErrors voiceOutcome_case3:
+                {
+                    httpContext.Response.StatusCode = 403;
+                    await WriteJsonAsync(httpContext, voiceOutcome_case3, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 
