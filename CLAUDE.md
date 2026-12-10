@@ -50,8 +50,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   Bobcat's `dark` class when the choice is dark, and `console-shell.css`'s `html.dark` maps Bobcat's tokens onto the dark palette. ⚠️ No
   colour literal anywhere in `src/` but `variables.css` (`theme.test.ts` fails on one): add a token, in both blocks. Nor a `var(--x)` the front end never
   defines (`theme.test.ts` again; `--el-*` and a short list of fallback-only fonts excepted): the earlier name's `--stoat-*` reads outlived #72 that way. `theme.test.ts` also
-  measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`) has no dark styling, so it sits on
-  `--cs-canvas-plate` (light) in dark mode; marks on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
+  measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`, 0.23.0 on) follows `html.dark` with its own dark
+  palette, so it needs no plate; marks sit on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
   the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.
 - **Versions**: the package is 0.5.0; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).

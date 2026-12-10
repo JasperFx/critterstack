@@ -84,9 +84,8 @@
   --cs-selection: rgba(218, 97, 9, 0.2);
   /* Text on a filled accent or state badge. */
   --cs-on-accent: #ffffff;
-  /* What a mark (the JasperFx avatar, a repository's icon) and the Event Model canvas sit on: nothing on the light ground. */
+  /* What a mark (the JasperFx avatar, a repository's icon) sits on: nothing on the light ground. */
   --cs-mark-plate: transparent;
-  --cs-canvas-plate: transparent;
 
   /* Element Plus: CritterWatch's primary ramp, over Element's own light palette. */
   --el-color-primary: var(--cs-accent);
@@ -168,9 +167,8 @@ html.dark {
   --cs-selection: rgba(240, 138, 60, 0.3);
   --cs-on-accent: #17191c;
   /* The JasperFx avatar and repository icons are drawn for a light ground: on the dark one they sit on a small light plate. The Event
-     Model canvas (@jasperfx/event-model-vue) has no dark styling of its own, so it keeps a light sheet until it does. */
+     Model canvas needs none: @jasperfx/event-model-vue (0.23.0 on) switches to its own dark palette under html.dark. */
   --cs-mark-plate: #f5f7fa;
-  --cs-canvas-plate: #f5f7fa;
 
   --el-color-primary: var(--cs-accent);
   --el-color-primary-light-3: #b9631f;

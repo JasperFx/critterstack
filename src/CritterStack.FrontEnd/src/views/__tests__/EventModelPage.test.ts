@@ -284,6 +284,35 @@ describe('EventModelPage — viewport in the URL (#296)', () => {
     expect(router.currentRoute.value.query.focus).toBeUndefined()
   })
 
+  it('keeps the behaviour view in the URL, and takes it out again for the implementation view (renderer 0.24.0)', async () => {
+    seedStores()
+    const wrapper = await mountPage()
+    const toggle = () => wrapper.find('[data-testid="implementation-toggle"]')
+
+    // The page starts in the implementation view, the canvas as it always was, and says nothing about it.
+    expect(toggle().text()).toBe('Hide implementation')
+    await settleUrl()
+    expect(router.currentRoute.value.query.view).toBeUndefined()
+
+    await toggle().trigger('click')
+    await settleUrl()
+    expect(toggle().text()).toBe('Show implementation')
+    expect(router.currentRoute.value.query.view).toBe('behaviour')
+
+    await toggle().trigger('click')
+    await settleUrl()
+    expect(router.currentRoute.value.query.view).toBeUndefined()
+  })
+
+  it('opens a link to the behaviour view in the behaviour view', async () => {
+    seedStores()
+    const wrapper = await mountPage({ view: 'behaviour' })
+    await settleUrl()
+
+    expect(wrapper.find('[data-testid="implementation-toggle"]').text()).toBe('Show implementation')
+    expect(router.currentRoute.value.query.view).toBe('behaviour')
+  })
+
   it('replaces rather than pushes, so Back does not walk every notch of a zoom', async () => {
     seedStores()
     const wrapper = await mountPage()

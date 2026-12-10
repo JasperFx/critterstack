@@ -35,8 +35,8 @@ The top bar's theme control (beside ⓘ, on critterstack's pages and on the run 
 **☾ Dark** and **◐ System**. System, the default, follows the computer's light or dark setting and changes when it does. The
 choice is kept in this browser and applied before the page draws, so neither half of the site flashes the other theme. In
 dark mode the JasperFx orange stays the accent, the run states (passed, failed, running, retrying, no tests ran) keep their
-colours, and repository icons sit on a small light plate. The Event Model canvas keeps a light sheet until its renderer
-has a dark style of its own.
+colours, and repository icons sit on a small light plate. The Event Model canvas follows the same choice with its
+renderer's own dark palette.
 <!-- /Jeremy to review -->
 
 ## Memories
