@@ -44,6 +44,12 @@
     <PackageIcon>critterstack-icon-128.png</PackageIcon>
 
     <!--
+      The nuget.org package page's README. Not the repository README.md: that opens with a relative image path nuget.org
+      cannot resolve. This one has no images and only absolute https links (docs/publishing.md, "The package README").
+    -->
+    <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
+
+    <!--
       The .NET 11 SDK registers a Blazor hot-reload JS module for every Web SDK project in Debug, and this project then
       failed StaticWebAssets with "scoped css bundles do not have matching endpoints:
       _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload...", which stopped ./build.sh Codegen and so CommitGate. There is no
@@ -72,6 +78,7 @@
     <PackageReference Include="Bobcat.EventModel" />
 
     <None Include="critterstack-icon-128.png" Pack="true" PackagePath="" />
+    <None Include="README.nuget.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <!--
