@@ -1,0 +1,5 @@
+# Findings gitleaks reports that are not secrets, one fingerprint per line (commit:file:rule:line). Never a rule or a path wildcard.
+#
+# A test's repository name, "JasperFx/crush", beside a spec project's path in src/Stoat.Tests/PlanFromModelGateStepTests.cs
+# (since renamed), read as a generic API key by its entropy. In history, so it is allowed by its fingerprint.
+490b96793054114da9b3301d2a35bae4dd4c31f2:src/Stoat.Tests/PlanFromModelGateStepTests.cs:generic-api-key:179
