@@ -296,6 +296,9 @@ function writeViewport(viewport: ViewportState) {
   // here instead — otherwise clearing a focus would leave its crumb in the URL for ever.
   if (!viewport.focus) delete (query as Record<string, unknown>).focus
   if (!viewport.selection) delete (query as Record<string, unknown>).sel
+  // The package writes `view=behaviour` for the behaviour view (renderer 0.24.0) and nothing for the implementation view,
+  // the default: so a link without `view` reads as before, and flipping back takes the key out again.
+  if (viewport.technicalDetail !== false) delete (query as Record<string, unknown>).view
 
   // `replace`, never `push`: a wheel zoom is not a navigation, and pushing one would make Back
   // walk the reader through every notch of it.
@@ -426,7 +429,6 @@ onBeforeUnmount(() => {
 
     <EventModelView
       v-else-if="model.descriptor"
-      class="bm-em-canvas"
       :descriptor="model.descriptor"
       :slice-outcomes="sliceOutcomes"
       :initial-viewport="initialViewport"
@@ -584,13 +586,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* @jasperfx/event-model-vue draws for a light ground and has no dark styling yet: in dark mode the canvas keeps a light sheet
-   (critterstack#73), so its slices, events and arrows read as they were drawn. */
-.bm-em-canvas {
-  background: var(--cs-canvas-plate);
-  border-radius: 4px;
-}
-
 .bm-em-stale {
   margin: 8px 0;
 }

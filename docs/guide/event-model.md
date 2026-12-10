@@ -454,6 +454,10 @@ in each.
   projection applies is a disagreement, and the right reading is that the view is under-specified.
 - **Slice colouring from run evidence**, by spec identity, with a drill-down drawer showing each
   bound spec's step results and flagging touched types the model does not declare.
+- **Implementation or behaviour.** The canvas opens in the implementation view, everything the code does. **Hide
+  implementation** in its toolbar switches to the behaviour view, the board a domain expert reads: screens, commands,
+  events and read models, with no handlers, aggregates, messages or projections, and arrows drawn through them. The
+  behaviour view goes into the URL as `?view=behaviour` with the rest of the viewport, so a link to it opens in it.
 
 ## What the tools could not decide
 
