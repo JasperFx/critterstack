@@ -6,7 +6,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${MEASURE_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/critterstack-measure.XXXXXX")}"
-framework="${MEASURE_FRAMEWORK:-net10.0}"
+framework="${MEASURE_FRAMEWORK:-net11.0}"
 startup_seconds="${MEASURE_STARTUP_SECONDS:-60}"
 steady_seconds="${MEASURE_STEADY_SECONDS:-300}"
 burst_seconds="${MEASURE_BURST_SECONDS:-90}"

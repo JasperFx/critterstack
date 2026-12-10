@@ -26,8 +26,20 @@ public record FindingAcceptance(string? Node, IReadOnlyList<string> Errors, bool
 /// </summary>
 public static class ReviewEndpoints
 {
+    /// <summary>Whether the decision was recorded, and the review's findings as they now stand.</summary>
+    public record ReviewAnswer(bool Recorded, IReadOnlyList<ReviewFinding>? Findings);
+
+    /// <summary>The finding accepted, and its fix node's id.</summary>
+    public record FindingAccepted(string Accepted, string? Node);
+
+    /// <summary>200 with the review, 404 for no such plan or node, 400 refused.</summary>
+    public union ReviewOutcome(ReviewAnswer, NotFoundErrors, BadRequestErrors);
+
+    /// <summary>200 with the fix node, 404 for no such finding or node, 400 refused.</summary>
+    public union FindingAcceptOutcome(FindingAccepted, NotFoundErrors, BadRequestErrors);
+
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review")]
-    public static async Task<IResult> Submit(string slug, string id, SubmitReviewRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ReviewOutcome> Submit(string slug, string id, SubmitReviewRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(
             new SubmitReview(slug, id, request.Agent, request.Summary, request.Findings ?? [], request.Session), ct));
@@ -38,16 +50,16 @@ public static class ReviewEndpoints
     /// review then depends on it — so the PR beyond the review waits for the fix too — and the acceptance is recorded.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/findings/{findingId}/accept")]
-    public static async Task<IResult> Accept(
+    public static async Task<FindingAcceptOutcome> Accept(
         string slug, string id, string findingId, AcceptFindingRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations,
         CancellationToken ct)
     {
         var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var accepted = await AcceptFindingAsync(bus, plans, observations, slug, id, findingId, request.Node, by, null, ct);
-        if (accepted.NotFound) return Results.NotFound(new { errors = accepted.Errors });
-        if (accepted.Errors.Count > 0) return Results.BadRequest(new { errors = accepted.Errors });
-        return Results.Ok(new { accepted = findingId, node = accepted.Node });
+        if (accepted.NotFound) return new NotFoundErrors(accepted.Errors);
+        if (accepted.Errors.Count > 0) return new BadRequestErrors(accepted.Errors);
+        return new FindingAccepted(findingId, accepted.Node);
     }
 
     /// <summary>
@@ -78,14 +90,14 @@ public static class ReviewEndpoints
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/findings/{findingId}/reject")]
-    public static async Task<IResult> Reject(string slug, string id, string findingId, RejectFindingRequest request, IMessageBus bus, CancellationToken ct)
+    public static async Task<ReviewOutcome> Reject(string slug, string id, string findingId, RejectFindingRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(
             new RejectFinding(slug, id, findingId, request.Reason, string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim()), ct));
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review/sign-off")]
-    public static async Task<IResult> SignOff(string slug, string id, HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<ReviewOutcome> SignOff(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(
             new SignOffReview(slug, id, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
@@ -160,10 +172,10 @@ public static class ReviewEndpoints
         return PlanParser.NormalizeBrief(string.Join("\n", lines))!;
     }
 
-    private static IResult respond(ReviewCommandResult result, object? ok = null)
+    private static ReviewOutcome respond(ReviewCommandResult result)
     {
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        if (!result.Succeeded) return Results.BadRequest(new { errors = result.Errors });
-        return Results.Ok(ok ?? new { recorded = result.Appended, findings = result.Review?.Findings });
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        return new ReviewAnswer(result.Appended, result.Review?.Findings);
     }
 }

@@ -68,21 +68,25 @@ public static class RepositoryEndpoints
     /// <summary>A person turns the repository's CI off on purpose, <c>reason</c> saying why. A person's; over MCP only a plan's
     /// live lead relays it (<c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/ci-off")]
-    public static Task<IResult> CiOff(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<ChangeOutcome> CiOff(string owner, string name, HttpRequest request, IMessageBus bus)
         => ciModeAsync($"{owner}/{name}", true, request, bus);
 
     /// <summary>And back on: CI is watched again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/ci-off")]
-    public static Task<IResult> CiOn(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<ChangeOutcome> CiOn(string owner, string name, HttpRequest request, IMessageBus bus)
         => ciModeAsync($"{owner}/{name}", false, request, bus);
 
-    private static async Task<IResult> ciModeAsync(string slug, bool off, HttpRequest request, IMessageBus bus)
+    private static async Task<ChangeOutcome> ciModeAsync(string slug, bool off, HttpRequest request, IMessageBus bus)
     {
         var said = await PersonWord.ReadAsync(request);
-        var result = await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetRepositoryCiMode(slug, off, said.Reason, said.By!), request.HttpContext.RequestAborted);
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
+        return changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetRepositoryCiMode(slug, off, said.Reason, said.By!), request.HttpContext.RequestAborted));
+    }
+
+    private static ChangeOutcome changed(RepositoryCommandResult result)
+    {
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : new BadRequestErrors(result.Errors);
     }
 
     /// <summary>
@@ -92,41 +96,37 @@ public static class RepositoryEndpoints
     /// critterstack#79): an agent able to call it could get its own PR read green.
     /// </summary>
     [WolverinePost("/api/repositories/{owner}/{name}/may-cancel")]
-    public static Task<IResult> MayCancel(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<PersonChangeOutcome> MayCancel(string owner, string name, HttpRequest request, IMessageBus bus)
         => mayCancelAsync($"{owner}/{name}", true, request, bus);
 
     /// <summary>And back: a cancelled or timed-out run of the check blocks a merge again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/may-cancel")]
-    public static Task<IResult> MayNotCancel(string owner, string name, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<PersonChangeOutcome> MayNotCancel(string owner, string name, HttpRequest request, IMessageBus bus)
         => mayCancelAsync($"{owner}/{name}", false, request, bus);
 
-    private static async Task<IResult> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
+    private static async Task<PersonChangeOutcome> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
     {
-        if (Security.LocalPersonRequest.Refusal(request.HttpContext) is { } refusal) return Security.LocalPersonRequest.Refused(refusal);
+        if (Security.LocalPersonRequest.Refusal(request.HttpContext) is { } refusal) return new ForbiddenErrors(refusal);
 
         var check = request.Query["check"].FirstOrDefault() ?? "";
         var result = await bus.InvokeAsync<RepositoryCommandResult>(
             new SetCheckMayCancel(slug, check, mayCancel, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
+        if (result.NotFound) return new NotFoundErrors(result.Errors);
+        return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : new BadRequestErrors(result.Errors);
     }
 
     /// <summary>A person lets a gate stand in for CI. A person's; over MCP only a plan's live lead relays it (/// <c>set_gate_stand_in</c>).</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
-    public static Task<IResult> StandIn(string owner, string name, string gate, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<ChangeOutcome> StandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
         => standInAsync($"{owner}/{name}", gate, true, request, bus);
 
     [WolverineDelete("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
-    public static Task<IResult> WithdrawStandIn(string owner, string name, string gate, HttpRequest request, [NotBody] IMessageBus bus)
+    public static Task<ChangeOutcome> WithdrawStandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
         => standInAsync($"{owner}/{name}", gate, false, request, bus);
 
-    private static async Task<IResult> standInAsync(string slug, string gate, bool standsIn, HttpRequest request, IMessageBus bus)
-    {
-        var result = await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetRepositoryGateStandIn(slug, gate, standsIn, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);
-        if (result.NotFound) return Results.NotFound(new { errors = result.Errors });
-        return result.Succeeded ? Results.Ok(new { changed = result.EventsAppended > 0 }) : Results.BadRequest(new { errors = result.Errors });
-    }
+    private static async Task<ChangeOutcome> standInAsync(string slug, string gate, bool standsIn, HttpRequest request, IMessageBus bus)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetRepositoryGateStandIn(slug, gate, standsIn, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
 
     /// <summary>
     /// Every repository with an icon of its own (a favicon in its tree), slug to the URL to load it from. The SPA reads this

@@ -36,9 +36,31 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Dismiss(request, _modelWarningStore, ((Wolverine.IMessageBus)messageContext)).ConfigureAwait(false);
+            var modelWarningDismissOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Dismiss(request, _modelWarningStore, messageContext).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (modelWarningDismissOutcome.Value)
+            {
+                case CritterStack.Coordination.EventModel.ModelWarningDismissal modelWarningDismissOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, modelWarningDismissOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.ConflictErrors modelWarningDismissOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 409;
+                    await WriteJsonAsync(httpContext, modelWarningDismissOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

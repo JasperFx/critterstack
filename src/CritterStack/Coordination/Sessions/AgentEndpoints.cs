@@ -27,6 +27,9 @@ namespace CritterStack.Coordination.Sessions;
 /// </summary>
 public static class AgentEndpoints
 {
+    /// <summary>202 for every hook payload, with what was recorded when the payload named a session.</summary>
+    public union HookOutcome(Microsoft.AspNetCore.Http.HttpResults.Accepted, Microsoft.AspNetCore.Http.HttpResults.Accepted<SessionHookRecorded>);
+
     /// <summary>The roster, with each session's latest runs and their live progress (critterstack#17).</summary>
     [WolverineGet("/api/agents")]
     public static async Task<AgentRosterView> Roster(
@@ -37,12 +40,9 @@ public static class AgentEndpoints
     }
 
     [WolverineGet("/api/agents/{sessionId}")]
-    public static async Task<IResult> Find(
+    public static async Task<AgentSessionView?> Find(
         string sessionId, IPlanReader plans, IObservationReader observations, CancellationToken ct)
-    {
-        var view = AgentRoster.Find(await plans.LoadAsync(ct), await observations.LoadAsync(ct), sessionId);
-        return view is null ? Results.NotFound() : Results.Ok(view);
-    }
+        => AgentRoster.Find(await plans.LoadAsync(ct), await observations.LoadAsync(ct), sessionId);
 
     /// <summary>
     /// Session-memory capture: a Claude Code hook posts its own payload here, verbatim —
@@ -51,7 +51,7 @@ public static class AgentEndpoints
     /// the hook never waits on it (202 either way, and nothing a hook can send is an error to it).
     /// </summary>
     [WolverinePost("/api/agents/hooks")]
-    public static async Task<IResult> CaptureHook(HttpRequest request, [NotBody] IMessageBus bus)
+    public static async Task<HookOutcome> CaptureHook(HttpRequest request, IMessageBus bus)
     {
         var body = await new StreamReader(request.Body).ReadToEndAsync(request.HttpContext.RequestAborted);
 
@@ -62,13 +62,13 @@ public static class AgentEndpoints
         }
         catch (System.Text.Json.JsonException)
         {
-            return Results.Accepted();
+            return TypedResults.Accepted((string?)null);
         }
 
-        if (session is null || session.Length > 128 || session.Any(c => char.IsWhiteSpace(c) || c == '/')) return Results.Accepted();
+        if (session is null || session.Length > 128 || session.Any(c => char.IsWhiteSpace(c) || c == '/')) return TypedResults.Accepted((string?)null);
 
         var recorded = await bus.InvokeAsync<SessionHookRecorded>(new RecordSessionHook(session, body), request.HttpContext.RequestAborted);
-        return Results.Accepted(value: recorded);
+        return TypedResults.Accepted((string?)null, recorded);
     }
 
     /// <summary>
@@ -76,12 +76,12 @@ public static class AgentEndpoints
     /// recorded in Session scope, and its runs. 404 only when there is nothing at all.
     /// </summary>
     [WolverineGet("/api/agents/{sessionId}/journal")]
-    public static async Task<IResult> Journal(
+    public static async Task<SessionJournalView?> Journal(
         string sessionId, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store,
         IMemoryReader memories, MonitorRunRegistry runs, CancellationToken ct)
     {
         var view = await JournalFor(sessionId, plans, observations, store, memories, runs, ct);
-        return view.IsEmpty ? Results.NotFound() : Results.Ok(view);
+        return view.IsEmpty ? null : view;
     }
 
     public static async Task<SessionJournalView> JournalFor(
@@ -118,12 +118,10 @@ public static class AgentEndpoints
     /// to the agent — <see cref="AgentRuns"/>. 404 for a session the roster does not know.
     /// </summary>
     [WolverineGet("/api/agents/{sessionId}/runs")]
-    public static async Task<IResult> Runs(
+    public static async Task<IReadOnlyList<AgentRunView>?> Runs(
         string sessionId, IPlanReader plans, IObservationReader observations, MonitorRunRegistry runs, CancellationToken ct)
     {
         var view = AgentRoster.Find(await plans.LoadAsync(ct), await observations.LoadAsync(ct), sessionId);
-        if (view is null) return Results.NotFound();
-
-        return Results.Ok(AgentRuns.For(view, Sightings(runs)));
+        return view is null ? null : AgentRuns.For(view, Sightings(runs));
     }
 }

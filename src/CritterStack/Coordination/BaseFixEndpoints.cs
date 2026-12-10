@@ -12,6 +12,9 @@ public record BaseFixRequest(string? By = null);
 /// <summary>What adding a base fix did: the fix node (<c>plan/node</c>), whether this call added it, and which nodes now wait on it.</summary>
 public record BaseFixAnswer(string Node, bool Added, IReadOnlyList<string> Held);
 
+/// <summary>200 with the fix node, 404 for no such plan, 400 when there is no red to fix.</summary>
+public union BaseFixOutcome(BaseFixAnswer, NotFoundErrors, BadRequestErrors);
+
 /// <summary>
 /// The fix node for a red default branch. The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
 /// lead relays a person's (<c>propose_base_fix</c>). Either way it is unbound and manual review: a person files and binds its issue.
@@ -20,13 +23,13 @@ public static class BaseFixEndpoints
 {
     /// <summary>Add the fix for the red <paramref name="id"/>'s merge began, or answer the one that exists.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/base-fix")]
-    public static async Task<IResult> Propose(
+    public static async Task<BaseFixOutcome> Propose(
         string slug, string id, BaseFixRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
         var (answer, errors, notFound) = await ProposeAsync(bus, plans, observations, slug, id,
             string.IsNullOrWhiteSpace(request.By) ? PersonWord.Anonymous : request.By.Trim(), false, null, ct);
-        if (answer is not null) return Results.Ok(answer);
-        return notFound ? Results.NotFound(new { errors }) : Results.BadRequest(new { errors });
+        if (answer is not null) return answer;
+        return notFound ? new NotFoundErrors(errors) : new BadRequestErrors(errors);
     }
 
     /// <summary>The proposal, from the plan's status as it stands: what the endpoint and the lead's relay both send.</summary>

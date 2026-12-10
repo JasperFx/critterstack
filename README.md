@@ -30,13 +30,15 @@ surface all work. critterstack is being built as part of the .NET 11 release tra
 ## Install
 
 ```bash
-dotnet tool install -g critterstack
+dotnet tool install -g critterstack --prerelease
 critterstack setup      # from your repository: the MCP server in .mcp.json, the session hooks in ~/.claude/settings.json
 critterstack            # the server: UI, API, MCP and the run console on http://localhost:5525
 ```
 
 `critterstack setup --dry-run` prints what it would change; `critterstack setup --uninstall` takes back exactly what it
-added. See [Installation](docs/guide/installation.md) and [An agent's first session](docs/guide/first-agent.md).
+added. critterstack needs the .NET 11 runtime, and while its releases are pre-releases `dotnet tool install` needs
+`--prerelease` (or `--version 1.0.0-alpha.1`). See [Installation](docs/guide/installation.md) and
+[An agent's first session](docs/guide/first-agent.md).
 
 The server has no sign-in, so it listens on `localhost` and serves the machine it runs on. Serving other machines is an
 explicit opt-in: see [Who can reach the server](docs/guide/configuration.md#who-can-reach-the-server).

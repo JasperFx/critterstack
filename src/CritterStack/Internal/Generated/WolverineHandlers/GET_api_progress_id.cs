@@ -36,9 +36,30 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Progress.ProgressEndpoints.Get(id, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+            var progressReadOutcome = await CritterStack.Coordination.Progress.ProgressEndpoints.Get(id, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (progressReadOutcome.Value)
+            {
+                case CritterStack.Coordination.Progress.ProgressView progressReadOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, progressReadOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.Progress.ProgressNotFound progressReadOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    await WriteJsonAsync(httpContext, progressReadOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 

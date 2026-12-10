@@ -40,9 +40,38 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Sessions.AgentDeclarationEndpoints.Declare(sessionId, request, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
+            var outcome = await CritterStack.Coordination.Sessions.AgentDeclarationEndpoints.Declare(sessionId, request, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (outcome.Value)
+            {
+                case CritterStack.Coordination.Sessions.DeclarationResponse outcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, outcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.Sessions.DeclarationConflict outcome_case2:
+                {
+                    httpContext.Response.StatusCode = 409;
+                    await WriteJsonAsync(httpContext, outcome_case2, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors outcome_case3:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, outcome_case3, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
+
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

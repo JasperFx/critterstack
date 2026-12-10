@@ -70,9 +70,10 @@ partial class Build : NukeBuild
             assertEveryFrameworkWritesTheSame();
         });
 
-    // Both target frameworks of the .NET 11 train (critterstack#12). The committed code is written on the first; each
-    // other one must write exactly the same files, since one Internal/Generated folder compiles into both builds.
-    static readonly string[] Frameworks = ["net10.0", "net11.0"];
+    // The target frameworks (net11.0 only since critterstack#77; critterstack#12 had both of the .NET 11 train's). The committed
+    // code is written on the first; any other must write exactly the same files, since one Internal/Generated folder compiles
+    // into every build.
+    static readonly string[] Frameworks = ["net11.0"];
 
     // Static never looks at a chain again, so nothing at run time would notice code gone stale. It stops the gate before
     // the build, having already rewritten the code, so the fix is to commit what it wrote.

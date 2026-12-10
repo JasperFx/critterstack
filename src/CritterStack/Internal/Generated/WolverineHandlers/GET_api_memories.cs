@@ -26,9 +26,30 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.MemoryEndpoints").SetTag("http.route", "/api/memories").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.MemoryEndpoints.List(httpContext.Request, _memoryReader).ConfigureAwait(false);
+            var memoryListOutcome = await CritterStack.Coordination.MemoryEndpoints.List(httpContext.Request, _memoryReader).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // The response is a union: each case is written as its own kind of HTTP response
+            switch (memoryListOutcome.Value)
+            {
+                case CritterStack.Coordination.MemorySummaryView[] memoryListOutcome_case1:
+                {
+                    await WriteJsonAsync(httpContext, memoryListOutcome_case1, 404);
+                    break;
+                }
+
+                case CritterStack.Coordination.BadRequestErrors memoryListOutcome_case2:
+                {
+                    httpContext.Response.StatusCode = 400;
+                    await WriteJsonAsync(httpContext, memoryListOutcome_case2, 404);
+                    break;
+                }
+
+                default:
+                {
+                    httpContext.Response.StatusCode = 404;
+                    break;
+                }
+            }
         }
     }
 

@@ -53,7 +53,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`, 0.23.0 on) follows `html.dark` with its own dark
   palette, so it needs no plate; marks sit on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
   the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.
-- **Versions**: the package is 0.5.0; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
+- **Versions**: the package is 1.0.0-alpha.1 (the first published; 0.5.0 never shipped), so an install needs `--prerelease` or a named
+  `--version`; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
 
 ⚠️ **The names the store keys on**: every event type's namespace and assembly (Fisher resolves a row's type from its
@@ -120,8 +121,8 @@ anything that shapes a chain, run:
 ```
 
 `CodegenCheck` (in `CommitGate` and `tests.yml`) rewrites the folder and fails if that changed anything, leaving the new code
-for you to commit. Both run `codegen write` on `net10.0` and then on `net11.0`, and fail if the two disagree: one folder
-compiles into both builds. Wolverine 7 makes Static (with `AssertAllPreGeneratedTypesExist`) the Production default; this
+for you to commit. Both run `codegen write` on every target framework in `build/Build.cs`'s `Frameworks` (only `net11.0` since
+critterstack#77) and fail if two disagree: one folder compiles into every build. Wolverine 7 makes Static (with `AssertAllPreGeneratedTypesExist`) the Production default; this
 repository set it explicitly long before, so nothing changed but the regenerated code. It stops stale code and it is what refuses an invalid chain, because `codegen write` assembles every chain
 where Dynamic only assembled the ones a test reached. The output is the same with pollers, a token, Development or
 `CritterStack:LiveUpdates` off. ⚠️ The composed run console's endpoints and handlers (Bobcat.Ui's, pulled in by
@@ -215,9 +216,11 @@ passes. That is how main went red for five pushes (2026-10-02, from the run butt
 run by hand was vacuous, and CI's `-b` was not. The vitest config has `lib: []`, so a test reaches
 the DOM through `@vue/test-utils` (stub `teleport` for a dialog), never through `document`.
 
-**Two target frameworks, `net10.0;net11.0`** (`Directory.Build.props`, critterstack#12), as every repository on the .NET 11
-train. `global.json` is the train's: `10.0.100` rolling forward to the latest major, so a box with the 11 SDK builds both, and
-CI installs `10.0.x` and `11.0.x`. `dotnet test --solution` runs every test project once per framework. ⚠️ Under the 11 SDK
+**One target framework, `net11.0`** (`Directory.Build.props`, critterstack#77). critterstack#12 had both of the .NET 11 train's,
+`net10.0;net11.0`; #77 dropped net10.0 because the HTTP endpoints return C# 15 unions, which need .NET 11 (Wolverine's union
+handling is off on net10.0). So the global tool needs the .NET 11 runtime. `global.json` is still the train's: `10.0.100` rolling
+forward to the latest major, and CI still installs `10.0.x` beside `11.0.x`, for the Nuke build project (`build/Build.csproj`,
+net10.0). ⚠️ Under the 11 SDK
 a Debug build of a Web SDK project registers a Blazor hot-reload module and dies in StaticWebAssets ("scoped css bundles do
 not have matching endpoints: _framework/Microsoft.NET.Sdk.BlazorWeb.HotReload…"); `src/CritterStack` sets
 `EnableHotReloadInRuntimeConfigDevFile=false`, as Wolverine's TracingTests do. There is no Blazor here.
@@ -248,6 +251,20 @@ which is why both sat at 3.2.2 / 1.9.1 until Bobcat moved. xUnit 4 also turned
 assemblies say `[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]`. A
 helper project that references the platform or xunit core without being a test host needs
 `IsTestingPlatformApplication=false`, or `dotnet test` collects it (critterstack has none today).
+
+## HTTP endpoints return C# unions (critterstack#77)
+
+An endpoint that only turned a result into 200 / 400 / 404 / 409 returns a C# 15 union of its outcome records, and Wolverine
+(7.0.0-rc.9+, wolverine#6266) writes each case as its own response: an unmarked case is a 200 written as JSON, a case type marked
+`[ProducesResponseType(n)]` is written with status n, a `ProblemDetails` case writes itself, an `IResult` case (`Created<T>`,
+`Accepted`, `BadRequest<T>`) executes itself, and `default(TUnion)` is a 404. The shared cases are in
+`Coordination/HttpOutcomes.cs`: `BadRequestErrors`, `NotFoundErrors`, `ConflictErrors`, `ForbiddenErrors` (each
+`{ "errors": [...] }`, the body every refusal had), `ChangedView`, and the `ChangeOutcome` / `PersonChangeOutcome` unions.
+⚠️ Two plain cases with one status code are refused at start-up (and by `codegen write`), so a route whose 409 had two shapes
+has one record with `JsonIgnore(WhenWritingNull)` fields (`ClaimConflict`). A case that is itself a union is refused. Files,
+redirects and streams stay `IResult` (`RepositoryEndpoints.Icon`, `SupervisorEndpoints.Stream`). A test that calls an endpoint
+directly reads the case from `.Value`. No `[NotBody]` is needed on a service parameter (Wolverine 7 infers no body from an
+interface or a registered concrete type), and none is left.
 
 ## Security — no authentication, so this machine only
 
@@ -460,7 +477,7 @@ it. 5526, the 5527 run receiver (`RunReceiver`, `CritterStack:RunReceiverUrl`, `
   them). Removing a half is Bobcat.Ui's own `DELETE /api/event-model/{source}?name=` now.
 - **The SPA's wire types** (`src/messages/monitor-events.ts`) are generated from Bobcat.Ui's records by
   `CritterStack.Tests/Contracts/TypeScriptContracts.cs`; `TypeScriptContractTests` fails on drift and
-  `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/CritterStack.Tests/ -f net10.0 --filter-class "*TypeScriptContractTests"`
+  `CRITTERSTACK_WRITE_CONTRACTS=1 dotnet test --project src/CritterStack.Tests/ --filter-class "*TypeScriptContractTests"`
   writes them. Run it after moving the Bobcat.Ui pin. There is no C# mirror of Bobcat's wire any more.
 - **Two pages, one origin** (`Hosting/ConsoleShell.cs`). critterstack's SPA owns the root, the Event Model page included
   (it draws the canvas). The console's pages (`/runs`, a run, a spec, `/runners/:id`) are Bobcat.Ui's embedded page,

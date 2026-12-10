@@ -48,14 +48,14 @@ public static class EventModelHalves
 
     /// <summary>Every half the console holds, newest first.</summary>
     [WolverineGet("/api/event-model/halves")]
-    public static IReadOnlyList<EventModelHalf> Get([NotBody] EventModelStore store, [NotBody] IRepositoryIdentity identity,
-        [NotBody] IConfiguration configuration)
+    public static IReadOnlyList<EventModelHalf> Get(EventModelStore store, IRepositoryIdentity identity,
+        IConfiguration configuration)
         => For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere);
 
     /// <summary>Every model the console holds, for the page's picker (critterstack#58): newest push first.</summary>
     [WolverineGet("/api/event-model/models")]
-    public static IReadOnlyList<EventModelChoice> GetModels([NotBody] EventModelStore store, [NotBody] IRepositoryIdentity identity,
-        [NotBody] IConfiguration configuration)
+    public static IReadOnlyList<EventModelChoice> GetModels(EventModelStore store, IRepositoryIdentity identity,
+        IConfiguration configuration)
         => Choices(store.Models(), store.Name, For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere));
 
     /// <summary>The models, each with its slices, its halves, its newest push, where its halves came from and how many are stale.</summary>

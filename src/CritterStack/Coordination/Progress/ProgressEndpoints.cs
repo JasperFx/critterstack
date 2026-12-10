@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
 using Wolverine;
@@ -28,16 +30,11 @@ public record FinishProgressRequest(string? State = null, string? Message = null
 /// </summary>
 public static class ProgressEndpoints
 {
-    private static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never
-    };
-
     [WolverinePost("/api/progress")]
-    public static async Task<IResult> Start(StartProgressRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations,
+    public static async Task<ProgressWriteOutcome> Start(StartProgressRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations,
         CancellationToken ct)
     {
-        if (await nodeRefusal(request.Plan, request.Node, plans, ct) is { } refusal) return error(400, refusal);
+        if (await nodeRefusal(request.Plan, request.Node, plans, ct) is { } refusal) return new ProgressRefused(refusal);
         var id = request.Id ?? ProgressHandler.MintId(request.Name ?? "");
         var result = await bus.InvokeAsync<ProgressResult>(
             new StartProgress(id, request.Name ?? "", request.Session, request.Plan, request.Node, request.Repository, request.By, request.Steps ?? []), ct);
@@ -45,12 +42,12 @@ public static class ProgressEndpoints
     }
 
     [WolverinePost("/api/progress/{id}/steps")]
-    public static async Task<IResult> AddSteps(string id, AddProgressStepsRequest request, IMessageBus bus, IObservationReader observations,
+    public static async Task<ProgressWriteOutcome> AddSteps(string id, AddProgressStepsRequest request, IMessageBus bus, IObservationReader observations,
         CancellationToken ct)
         => await answer(id, await bus.InvokeAsync<ProgressResult>(new AddProgressSteps(id, request.Parent, request.Steps ?? []), ct), observations, ct);
 
     [WolverinePost("/api/progress/{id}/report")]
-    public static async Task<IResult> Report(string id, ReportProgressRequest request, IMessageBus bus, IObservationReader observations,
+    public static async Task<ProgressWriteOutcome> Report(string id, ReportProgressRequest request, IMessageBus bus, IObservationReader observations,
         ProgressTicks ticks, IDocumentSessionFactory store, Voice.VoiceQueue voice, Voice.VoiceSwitch voiceSwitch, CancellationToken ct)
     {
         int? total = null;
@@ -66,7 +63,7 @@ public static class ProgressEndpoints
             case JsonValueKind.Undefined:
                 break;
             default:
-                return error(400, "'total' is a whole number, or null for unknown");
+                return new ProgressRefused("'total' is a whole number, or null for unknown");
         }
 
         var report = new ReportProgress(id, request.Step, request.State, request.Done, total, clears,
@@ -82,19 +79,19 @@ public static class ProgressEndpoints
     }
 
     [WolverinePost("/api/progress/{id}/finish")]
-    public static async Task<IResult> Finish(string id, FinishProgressRequest request, IMessageBus bus, IObservationReader observations,
+    public static async Task<ProgressWriteOutcome> Finish(string id, FinishProgressRequest request, IMessageBus bus, IObservationReader observations,
         CancellationToken ct)
         => await answer(id, await bus.InvokeAsync<ProgressResult>(new FinishProgress(id, request.State, request.Message, request.ExitCode), ct),
             observations, ct);
 
     [WolverineGet("/api/progress/{id}")]
-    public static async Task<IResult> Get(string id, IDocumentSessionFactory store, IObservationReader observations, CancellationToken ct)
+    public static async Task<ProgressReadOutcome> Get(string id, IDocumentSessionFactory store, IObservationReader observations, CancellationToken ct)
     {
         await using var session = store.QuerySession();
         var record = await session.LoadAsync<ProgressRecord>(ProgressRecord.KeyFor(id), ct);
-        if (record is null) return error(404, $"no progress '{id}'");
+        if (record is null) return new ProgressNotFound($"no progress '{id}'");
         var stores = await observations.LoadAsync(ct);
-        return Results.Json(ProgressViews.For(record, stores.Runs, stores.LiveRuns, DateTimeOffset.UtcNow), json);
+        return ProgressViews.For(record, stores.Runs, stores.LiveRuns, DateTimeOffset.UtcNow);
     }
 
     /// <summary>
@@ -102,16 +99,16 @@ public static class ProgressEndpoints
     /// (<c>open</c>, <c>finished</c> or <c>all</c>; by default the open ones and those finished within the last hour).
     /// </summary>
     [WolverineGet("/api/progress")]
-    public static async Task<IResult> List(HttpRequest request, IDocumentSessionFactory store, IObservationReader observations, CancellationToken ct)
+    public static async Task<ProgressListOutcome> List(HttpRequest request, IDocumentSessionFactory store, IObservationReader observations, CancellationToken ct)
     {
         var records = await ProgressReads.AllAsync(store, ct);
         var now = DateTimeOffset.UtcNow;
         var filtered = ProgressReads.Filter(records, query(request, "session"), query(request, "plan"), query(request, "node"),
             query(request, "repository"), query(request, "state"), now);
-        if (filtered is null) return error(400, "'state' is open, finished or all");
+        if (filtered is null) return new ProgressRefused("'state' is open, finished or all");
 
         var stores = await observations.LoadAsync(ct);
-        return Results.Json(filtered.Select(x => ProgressViews.For(x, stores.Runs, stores.LiveRuns, now)).ToList(), json);
+        return filtered.Select(x => ProgressViews.For(x, stores.Runs, stores.LiveRuns, now)).ToList();
     }
 
     private static string? query(HttpRequest request, string name)
@@ -125,21 +122,51 @@ public static class ProgressEndpoints
         return found.Document!.Nodes.Any(x => x.Id == node) ? null : $"plan '{plan}' has no node '{node}'";
     }
 
-    private static async Task<IResult> answer(string id, ProgressResult result, IObservationReader observations, CancellationToken ct)
+    private static async Task<ProgressWriteOutcome> answer(string id, ProgressResult result, IObservationReader observations, CancellationToken ct)
     {
-        if (result.NotFound) return error(404, result.Errors[0]);
-        if (result.Conflict is { } conflict) return error(409, conflict);
-        if (result.Record is null) return Results.Json(new { v = ProgressViews.ContractVersion, error = result.Errors.FirstOrDefault(), errors = result.Errors }, json, statusCode: 400);
+        if (result.NotFound) return new ProgressNotFound(result.Errors[0]);
+        if (result.Conflict is { } conflict) return new ProgressConflict(conflict);
+        if (result.Record is null) return new ProgressRefused(ProgressViews.ContractVersion, result.Errors.FirstOrDefault(), result.Errors);
 
         var stores = await observations.LoadAsync(ct);
         var view = ProgressViews.For(result.Record, stores.Runs, stores.LiveRuns, DateTimeOffset.UtcNow);
-        return Results.Json(new ProgressAnswer(ProgressViews.ContractVersion, result.Record.ProgressId, result.Recorded, view,
-            result.Started ? true : null, result.Ignored), json);
+        return new ProgressAnswer(ProgressViews.ContractVersion, result.Record.ProgressId, result.Recorded, view,
+            result.Started ? true : null, result.Ignored);
     }
-
-    private static IResult error(int status, string message)
-        => Results.Json(new { v = ProgressViews.ContractVersion, error = message, errors = new[] { message } }, json, statusCode: status);
 }
+
+/// <summary>A progress route's refusal: <c>{ v, error, errors }</c>, the first error twice for a client that reads one.</summary>
+public abstract record ProgressError(int V, string? Error, IReadOnlyList<string> Errors);
+
+/// <summary>400: the request could not be read or acted on.</summary>
+[ProducesResponseType(StatusCodes.Status400BadRequest)]
+public sealed record ProgressRefused(int V, string? Error, IReadOnlyList<string> Errors) : ProgressError(V, Error, Errors)
+{
+    public ProgressRefused(string message) : this(ProgressViews.ContractVersion, message, [message]) { }
+}
+
+/// <summary>404: no such progress (or plan and node).</summary>
+[ProducesResponseType(StatusCodes.Status404NotFound)]
+public sealed record ProgressNotFound(int V, string? Error, IReadOnlyList<string> Errors) : ProgressError(V, Error, Errors)
+{
+    public ProgressNotFound(string message) : this(ProgressViews.ContractVersion, message, [message]) { }
+}
+
+/// <summary>409: the write conflicts with the progress as it stands (a finished progress reported to, say).</summary>
+[ProducesResponseType(StatusCodes.Status409Conflict)]
+public sealed record ProgressConflict(int V, string? Error, IReadOnlyList<string> Errors) : ProgressError(V, Error, Errors)
+{
+    public ProgressConflict(string message) : this(ProgressViews.ContractVersion, message, [message]) { }
+}
+
+/// <summary>A write's answer, or why it was refused.</summary>
+public union ProgressWriteOutcome(ProgressAnswer, ProgressRefused, ProgressNotFound, ProgressConflict);
+
+/// <summary>One progress, or 404.</summary>
+public union ProgressReadOutcome(ProgressView, ProgressNotFound);
+
+/// <summary>The progresses, or 400 for a state the filter does not know.</summary>
+public union ProgressListOutcome(List<ProgressView>, ProgressRefused);
 
 /// <summary>A write's answer: <c>{ v, id, recorded, progress }</c>, a start's <c>started</c>, an add's <c>ignored</c>.</summary>
 public record ProgressAnswer(

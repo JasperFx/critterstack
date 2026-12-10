@@ -36,9 +36,10 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            var result = await CritterStack.Coordination.Sessions.AgentEndpoints.Find(sessionId, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+            var agentSessionView_response = await CritterStack.Coordination.Sessions.AgentEndpoints.Find(sessionId, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await result.ExecuteAsync(httpContext).ConfigureAwait(false);
+            // Writing the response body to JSON because this was the first 'return variable' in the method signature
+            await WriteJsonAsync(httpContext, agentSessionView_response, 404);
         }
     }
 

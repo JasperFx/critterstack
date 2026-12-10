@@ -52,6 +52,23 @@ public static class SupervisorFilter
     public const string SessionSource = "sessions";
 }
 
+/// <summary>400: <c>since</c> (or <c>Last-Event-ID</c>) is not a cursor.</summary>
+[Microsoft.AspNetCore.Mvc.ProducesResponseType(StatusCodes.Status400BadRequest)]
+public record CursorRefused(string Error);
+
+/// <summary>The events after the cursor, or 400 for one that is not a cursor.</summary>
+public union EventsReadOutcome(SupervisorPage, CursorRefused);
+
+/// <summary>An assertion recorded: whether it was news, the assertion, and its id.</summary>
+public record AssertionAnswer(bool Recorded, AssertedObservationView Assertion, string Id);
+
+/// <summary>400: the assertion was refused, and why.</summary>
+[Microsoft.AspNetCore.Mvc.ProducesResponseType(StatusCodes.Status400BadRequest)]
+public record AssertionRefused(string Error, IReadOnlyList<string> Errors);
+
+/// <summary>200 with the assertion, 400 refused.</summary>
+public union AssertOutcome(AssertionAnswer, AssertionRefused);
+
 /// <summary>
 /// The stream for programs (critterstack#8): Server-Sent Events with <c>Last-Event-ID</c>, a JSON long-poll twin of
 /// <c>await_events</c>, and the REST twin of <c>assert_observation</c>. Reads only, but the assertion; behind the local-request guard
@@ -62,13 +79,13 @@ public static class SupervisorEndpoints
     private static int? number(HttpRequest request, string name)
         => int.TryParse(request.Query[name].FirstOrDefault(), out var n) ? n : null;
 
-    private static IResult badCursor(string? text)
-        => Results.BadRequest(new { error = $"'{text}' is not a cursor: pass an event's id, a stored number, or nothing for now" });
+    private static CursorRefused badCursor(string? text)
+        => new($"'{text}' is not a cursor: pass an event's id, a stored number, or nothing for now");
 
     /// <summary><c>GET /api/events?since=&amp;wait=&amp;max=&amp;plan=&amp;type=</c>: the events after <c>since</c>, waiting up to
     /// <c>wait</c> seconds (default 0, at most the limit) for one.</summary>
     [WolverineGet("/api/events")]
-    public static async Task<IResult> Read(HttpRequest request, SupervisorLog log, SupervisorWait limit)
+    public static async Task<EventsReadOutcome> Read(HttpRequest request, SupervisorLog log, SupervisorWait limit)
     {
         var since = request.Query["since"].FirstOrDefault();
         if (!SupervisorCursor.TryParse(since, out var cursor)) return badCursor(since);
@@ -77,7 +94,7 @@ public static class SupervisorEndpoints
         var page = await log.WaitAsync(cursor, wait, number(request, "max") ?? 100,
             SupervisorFilter.Of(request.Query["plan"].FirstOrDefault(), request.Query["type"].FirstOrDefault()),
             request.HttpContext.RequestAborted);
-        return Results.Json(page, SupervisorEvent.Json);
+        return page;
     }
 
     /// <summary><c>GET /api/events/stream</c>: Server-Sent Events. Resumes after the <c>Last-Event-ID</c> header, else after
@@ -86,7 +103,7 @@ public static class SupervisorEndpoints
     public static IResult Stream(HttpRequest request, SupervisorLog log)
     {
         var resume = request.Headers["Last-Event-ID"].FirstOrDefault() is { Length: > 0 } header ? header : request.Query["since"].FirstOrDefault();
-        if (!SupervisorCursor.TryParse(resume, out var cursor)) return badCursor(resume);
+        if (!SupervisorCursor.TryParse(resume, out var cursor)) return TypedResults.BadRequest(badCursor(resume));
 
         return new SupervisorStreamResult(log, cursor,
             SupervisorFilter.Of(request.Query["plan"].FirstOrDefault(), request.Query["type"].FirstOrDefault()));
@@ -94,12 +111,12 @@ public static class SupervisorEndpoints
 
     /// <summary><c>POST /api/observations/asserted</c>: the REST twin of <c>assert_observation</c>.</summary>
     [WolverinePost("/api/observations/asserted")]
-    public static async Task<IResult> Assert(AssertObservation command, IMessageBus bus, HttpContext context)
+    public static async Task<AssertOutcome> Assert(AssertObservation command, IMessageBus bus, HttpContext context)
     {
         var result = await bus.InvokeAsync<AssertionResult>(command, context.RequestAborted);
         return result.Succeeded
-            ? Results.Json(new { recorded = result.Appended, assertion = result.Assertion!.View(), id = result.Assertion.AssertionId }, SupervisorEvent.Json)
-            : Results.BadRequest(new { error = "refused", errors = result.Errors });
+            ? new AssertionAnswer(result.Appended, result.Assertion!.View(), result.Assertion.AssertionId)
+            : new AssertionRefused("refused", result.Errors);
     }
 }
 
