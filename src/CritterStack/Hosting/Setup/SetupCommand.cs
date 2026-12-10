@@ -11,7 +11,9 @@ public class SetupInput
     [Description("Print what setup would change, and write nothing")]
     public bool DryRunFlag { get; set; }
 
+    // Long form only (critterstack#80): -u is --url's, and taking back what setup wrote is worth spelling out.
     [Description("Remove exactly what setup added: its hooks in settings.json and its server in every .mcp.json it wrote")]
+    [FlagAlias("uninstall", true)]
     public bool UninstallFlag { get; set; }
 
     [Description("The repository whose .mcp.json gets the critterstack server; defaults to the git root above the current folder")]

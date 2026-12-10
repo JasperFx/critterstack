@@ -15,7 +15,9 @@ public class DbCompactInput : NetCoreInput
     [Description("Skip the VACUUM that gives the freed space back to the filesystem")]
     public bool NoVacuumFlag { get; set; }
 
+    // Long form only (critterstack#80): -a is the host's --applicationName (NetCoreInput).
     [Description("Where a stream no longer rebuilds to its snapshot, store what it rebuilds to (what a projection rebuild would do)")]
+    [FlagAlias("adopt-rebuilt", true)]
     public bool AdoptRebuiltFlag { get; set; }
 
     [Description("The critterstack server to check for. db-compact refuses while one answers there")]
