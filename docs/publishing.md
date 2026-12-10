@@ -48,13 +48,13 @@ Verify before pushing — these are the things nuget.org validates and the thing
 to get silently wrong:
 
 ```bash
-unzip -p artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg critterstack.nuspec | grep -E "license|icon|version"
-unzip -l artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg | grep -iE "LICENSE|\.png"
+unzip -p artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg critterstack.nuspec | grep -E "license|icon|readme|version"
+unzip -l artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg | grep -iE "LICENSE|\.png|README"
 ```
 
-Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`, and both
-files present at the package root. The assembly inside is still `CritterStack.dll`: the package and the command are named
-critterstack, the project and its assembly are not (yet).
+Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`,
+`<readme>README.nuget.md</readme>`, and all three files present at the package root. The assembly inside is still
+`CritterStack.dll`: the package and the command are named critterstack, the project and its assembly are not (yet).
 
 ⚠️ Note the absence of `--no-build`, in the workflow and here. The target that builds the SPA
 and adds it as `EmbeddedResource` runs `BeforeTargets=BeforeBuild`. With `--no-build` it never runs — and neither does the guard that
@@ -110,10 +110,10 @@ icons and critterstack has no mark of its own yet (see `docs/BRAND.md`). Make it
 `sips -z 128 128 src/CritterStack.FrontEnd/public/jasperfx-avatar.png --out src/CritterStack/critterstack-icon-128.png`. A critterstack mark replaces the avatar in the web UI,
 the docs preview and this export together.
 
-## Known gap: no package README
+## The package README
 
-`dotnet pack` warns that the package has no readme, and it currently ships without one. The
-repository `README.md` opens with the avatar at `docs/public/jasperfx-avatar.png` — a relative path that
-nuget.org cannot resolve. Shipping it as-is would render a broken image on the package page. Fix by adding a
-package-specific readme with no images (or with images at an absolute public URL, which this public repository can
-now serve) before the first release.
+The nuget.org package page shows `src/CritterStack/README.nuget.md`, packed at the package root and named by
+`PackageReadmeFile` in `CritterStack.csproj`. It is not the repository `README.md`, which opens with the avatar at
+`docs/public/jasperfx-avatar.png`: a relative path nuget.org cannot resolve, so it would render a broken image. Keep the
+package README to what nuget.org renders: no images (or only absolute https ones), no HTML, and only absolute https
+links. It changes on nuget.org only with the next published version.
