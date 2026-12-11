@@ -1,0 +1,149 @@
+/* ---------------------------------------------------------------------------
+   The critterstack splash page (docs/index.md, `pageClass: critterstack-home`): critterstack's own colours, never blue.
+
+   The page takes the web UI's palette (src/CritterStack.FrontEnd/src/styles/variables.css): JasperFx orange and its ramp
+   for every highlight, on neutral grounds, in a light and a dark block. Every text colour here passes WCAG AA on its
+   ground (4.5:1, or 3:1 for the hero name's large text); docs/BRAND.md lists the values and their ratios.
+
+   Scoped to the splash alone: VitePress puts the page class on `.Layout`, and `:root:has(...)` lifts the variables to
+   the document so the body, the nav and the hero all read them. Nothing outside the splash changes.
+
+   This file is the source for both sites. The docs preview imports it (theme/index.ts), and the JasperFx website's sync
+   (sync-critterstack-docs.mjs) copies it to critterstack/splash.css, which that site's theme imports. Edit it here.
+   --------------------------------------------------------------------------- */
+
+/* Light */
+:root:has(.critterstack-home) {
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f5f7fa;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #fafbfc;
+
+  --vp-c-text-1: #303133;
+  --vp-c-text-2: #606266;
+  --vp-c-text-3: #909399;
+
+  --vp-c-divider: #e4e7ed;
+  --vp-c-border: #dcdfe6;
+  --vp-c-gutter: #f5f7fa;
+  --vp-nav-bg-color: #ffffff;
+
+  /* brand-1 is link text (6.4:1 on white), brand-2 its hover, brand-3 a fill */
+  --vp-c-brand-1: #9c4506;
+  --vp-c-brand-2: #b55007;
+  --vp-c-brand-3: #b55007;
+  --vp-c-brand-soft: rgba(218, 97, 9, 0.14);
+
+  --vp-c-default-1: #606266;
+  --vp-c-default-2: #c0c4cc;
+  --vp-c-default-3: #dcdfe6;
+  --vp-c-default-soft: #f0f2f5;
+
+  /* The hero name: #9c4506 (6.4:1) to #da6109 (3.7:1, large text) */
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #9c4506 15%, #da6109);
+  --vp-home-hero-image-background-image: radial-gradient(50% 50% at 50% 50%, rgba(218, 97, 9, 0.22), transparent 70%);
+  --vp-home-hero-image-filter: none;
+
+  /* White on #b55007 is 5.1:1, on its hover #9c4506 6.4:1 */
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #ffffff;
+  --vp-button-brand-bg: #b55007;
+  --vp-button-brand-hover-border: transparent;
+  --vp-button-brand-hover-text: #ffffff;
+  --vp-button-brand-hover-bg: #9c4506;
+  --vp-button-brand-active-border: transparent;
+  --vp-button-brand-active-text: #ffffff;
+  --vp-button-brand-active-bg: #7a3604;
+
+  --vp-button-alt-border: #dcdfe6;
+  --vp-button-alt-text: #303133;
+  --vp-button-alt-bg: #f5f7fa;
+  --vp-button-alt-hover-border: #da6109;
+  --vp-button-alt-hover-text: #17191c;
+  --vp-button-alt-hover-bg: #fdf0e6;
+  --vp-button-alt-active-border: #b55007;
+  --vp-button-alt-active-text: #17191c;
+  --vp-button-alt-active-bg: #fdf0e6;
+
+  /* The docs preview's own tokens (custom.css), so its focus ring and the like follow too */
+  --cs-accent: #da6109;
+  --cs-card-border: #e4e7ed;
+  --cs-selection: rgba(218, 97, 9, 0.22);
+}
+
+/* Dark: the web UI's dark block, JasperFx orange lifted to read on the dark ground */
+html.dark:has(.critterstack-home) {
+  --vp-c-bg: #121417;
+  --vp-c-bg-alt: #1b1d21;
+  --vp-c-bg-elv: #202329;
+  --vp-c-bg-soft: #1b1d21;
+
+  --vp-c-text-1: #e5e7eb;
+  --vp-c-text-2: #b4b8c0;
+  --vp-c-text-3: #9298a2;
+
+  --vp-c-divider: #2a2d33;
+  --vp-c-border: #383c43;
+  --vp-c-gutter: #0d0e10;
+  --vp-nav-bg-color: rgba(18, 20, 23, 0.9);
+  --vp-sidebar-bg-color: #121417;
+
+  /* brand-1 is link text (9.9:1 on the ground) */
+  --vp-c-brand-1: #f7ae70;
+  --vp-c-brand-2: #f39a50;
+  --vp-c-brand-3: #f08a3c;
+  --vp-c-brand-soft: rgba(240, 138, 60, 0.16);
+
+  --vp-c-default-1: #b4b8c0;
+  --vp-c-default-2: #50555e;
+  --vp-c-default-3: #383c43;
+  --vp-c-default-soft: #202329;
+
+  /* The hero name: #f7ae70 (9.9:1) to #f08a3c (7.4:1) */
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #f7ae70 15%, #f08a3c);
+  --vp-home-hero-image-background-image: radial-gradient(50% 50% at 50% 50%, rgba(240, 138, 60, 0.2), transparent 70%);
+
+  /* #17191c on #f08a3c is 7.1:1, on its hover #f7ae70 9.4:1 */
+  --vp-button-brand-text: #17191c;
+  --vp-button-brand-bg: #f08a3c;
+  --vp-button-brand-hover-text: #17191c;
+  --vp-button-brand-hover-bg: #f7ae70;
+  --vp-button-brand-active-text: #17191c;
+  --vp-button-brand-active-bg: #fbcda5;
+
+  --vp-button-alt-border: #383c43;
+  --vp-button-alt-text: #e5e7eb;
+  --vp-button-alt-bg: #202329;
+  --vp-button-alt-hover-border: #f08a3c;
+  --vp-button-alt-hover-text: #f4f5f7;
+  --vp-button-alt-hover-bg: #3a2414;
+  --vp-button-alt-active-border: #f39a50;
+  --vp-button-alt-active-text: #f4f5f7;
+  --vp-button-alt-active-bg: #3a2414;
+
+  --cs-accent: #f08a3c;
+  --cs-card-border: #2a2d33;
+  --cs-selection: rgba(240, 138, 60, 0.3);
+}
+
+/* Feature cards: a hairline neutral edge at rest; VitePress turns it to --vp-c-brand-1 on hover */
+.Layout.critterstack-home .VPFeature {
+  border-color: var(--cs-card-border);
+}
+
+/* The preview's custom.css greys the card text with its own ramp; the splash's text-2 reads on either ground */
+.Layout.critterstack-home .VPFeature .details {
+  color: var(--vp-c-text-2);
+}
+
+.Layout.critterstack-home .VPHero .image-bg {
+  background-image: var(--vp-home-hero-image-background-image);
+  filter: none;
+  opacity: 1;
+}
+
+.critterstack-home ::selection {
+  background: var(--cs-selection);
+}

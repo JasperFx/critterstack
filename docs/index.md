@@ -1,5 +1,7 @@
 ---
 layout: home
+# The splash's colours, scoped to this page: .vitepress/theme/splash.css (copied to the JasperFx website too)
+pageClass: critterstack-home
 title: critterstack
 titleTemplate: The design-time surface for Critter Stack development
 hero:

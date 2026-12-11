@@ -51,6 +51,27 @@ swaps an image by theme.
 ⚠️ The JasperFx website's sync (`sync-critterstack-docs.mjs` in jasperfx-net) copies only the `.md` pages, so it has to
 copy `docs/guide/images/` too before a site built from these pages can show them.
 
+## The splash page
+
+The docs home (`docs/index.md`, published at <https://jasperfx.net/critterstack/>) never uses blue, as a highlight or as a
+background. It takes the web UI's palette (`src/CritterStack.FrontEnd/src/styles/variables.css`): JasperFx orange and its
+ramp on neutral grounds, in a light and a dark block. `docs/.vitepress/theme/splash.css` holds it, scoped by the page's
+`pageClass: critterstack-home`, and is the one source for both sites: the preview imports it, and the JasperFx website's
+sync copies it to `critterstack/splash.css`, which that site's theme imports. Change the splash's colours there.
+
+| Role | Light | Dark |
+| --- | --- | --- |
+| Ground | `#ffffff` (alt `#f5f7fa`) | `#121417` (alt `#1b1d21`) |
+| Text | `#303133`, secondary `#606266` | `#e5e7eb`, secondary `#b4b8c0` |
+| Hero name (large text) | `#9c4506` to `#da6109`, 6.4:1 to 3.7:1 | `#f7ae70` to `#f08a3c`, 9.9:1 to 7.4:1 |
+| Links, card hover edge | `#9c4506`, 6.4:1 | `#f7ae70`, 9.9:1 |
+| Primary button | white on `#b55007` (5.1:1), hover `#9c4506` | `#17191c` on `#f08a3c` (7.1:1), hover `#f7ae70` |
+| Secondary button | `#303133` on `#f5f7fa`, orange edge on hover | `#e5e7eb` on `#202329`, orange edge on hover |
+| Feature card | `#fafbfc`, edge `#e4e7ed` | `#1b1d21`, edge `#2a2d33` |
+| Hero glow | `rgba(218, 97, 9, 0.22)` | `rgba(240, 138, 60, 0.2)` |
+
+The ratios are WCAG contrast against the ground. The rest of the preview keeps the palette below.
+
 ## Palette
 
 | Role | Token | Value |
