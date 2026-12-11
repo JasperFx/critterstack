@@ -1,0 +1,12 @@
+{
+  "name": "critterstack-screenshots",
+  "private": true,
+  "type": "module",
+  "description": "Retakes the docs' screenshots from an isolated critterstack server seeded with a demo plan. See README.md.",
+  "scripts": {
+    "shoot": "./shoot.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

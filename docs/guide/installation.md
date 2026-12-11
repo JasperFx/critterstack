@@ -1,8 +1,7 @@
 # Installation
 
-::: warning Preview
-critterstack is a **preview**, built as part of the .NET 11 release train. The coordination model, the MCP tools and
-the UI are real and in daily use, but the surface can still change before 1.0. Tell us what breaks:
+::: tip critterstack 1.0
+critterstack 1.0 was built as part of the .NET 11 release train. Tell us what breaks:
 <https://github.com/JasperFx/critterstack/issues>.
 :::
 
@@ -22,12 +21,12 @@ token: `GITHUB_TOKEN`, `GH_TOKEN`, or a signed-in `gh` CLI (see [Configuration](
 critterstack ships as **one package**: a .NET global tool. Two commands install it and wire a repository:
 
 ```bash
-dotnet tool install -g critterstack --prerelease
+dotnet tool install -g critterstack
 critterstack setup
 ```
 
-While critterstack's releases are pre-releases (`1.0.0-alpha.1` is the first), `dotnet tool install` finds one only with
-`--prerelease` or a named `--version 1.0.0-alpha.1`. Without either it answers that there is no stable version.
+The package carries a net11.0 build only, so the tool needs the .NET 11 runtime: on an older one, `dotnet tool install`
+refuses it. To upgrade later, stop the running server and run `dotnet tool update -g critterstack`.
 
 If this is the first .NET global tool on the machine, `dotnet` prints a line adding `~/.dotnet/tools` to your `PATH`:
 run it, or open a new terminal, before `critterstack setup`.
@@ -57,17 +56,55 @@ MCP           http://localhost:5525/api/mcp
 
 Open <http://localhost:5525> for the ready board, the plans, the agent roster, <!-- Jeremy to review -->the Timeline, <!-- /Jeremy to review -->repositories, memories, runs and the Event Model canvas.
 
-<!-- Jeremy to review: a 1.0 reader looks here for a short tour of the web UI: one paragraph per top-bar tab (Ready, Plans,
-Agents, Timeline, Repositories, Runs, Memories, Event Model, and the voice and theme controls), each with a screenshot as
-docs/BRAND.md "Screenshots wanted" lists, linking to the detailed sections in people.md, plans.md and run-board.md.
-Jeremy to write and capture. -->
-
 ::: tip 5525, and `bobcat ui`
 5525 is the address every Bobcat publisher sends to by default, so runs arrive with no configuration. It is `bobcat ui`'s
 too: critterstack composes Bobcat's run console and serves everything `bobcat ui` does, so you need only one. A
 `bobcat ui` started after critterstack stands aside; one already running holds the port, and critterstack says so and
 does not start (it never stops it). See [Ports and wire contracts](/reference/ports#critterstack-and-bobcat-ui).
 :::
+
+<!-- Jeremy to review: the tour's screenshots are taken (build/screenshots, docs/BRAND.md); its one-line captions are
+placeholders for the paragraph per tab this section wants. -->
+## A tour of the web UI
+
+The top bar's tabs, each in a sentence. The screenshots come from a demo plan over public repositories.
+
+**Ready**, the landing page: what waits on a person, the work ready now across every plan, and what the most work is
+blocked on. See [What is waiting on you](/guide/people#what-is-waiting-on-you).
+
+![The ready board](./images/ready-board.png)
+
+**Plans**: every active plan as a card or a table row, and each plan's own page. See
+[The Plans page](/guide/plans#the-plans-page) and [Reading the plan page](/guide/plans#reading-the-plan-page).
+
+![The Plans page](./images/plans.png)
+
+**Agents**: who is doing what, and how far along it is. See [Watching the agents work](/guide/people#watching-the-agents-work).
+
+![The Agents page](./images/agents.png)
+
+**Timeline**: what every agent did, newest first. See [The Timeline](/guide/people#the-timeline).
+
+![The Timeline page](./images/timeline.png)
+
+**Repositories**: one lane per repository. See [Where each repository stands](/guide/people#where-each-repository-stands).
+
+![The Repositories page](./images/repositories.png)
+
+**Runs**: the run console's board, Bobcat's own pages under critterstack's bar. See [Runs and evidence](/guide/run-board).
+
+![The run board](./images/runs.png)
+
+**Memories**: what agents recorded for the next session. See [Memories](/guide/people#memories).
+
+![The Memories page](./images/memories.png)
+
+**Event Model**: the model the work comes from, with its halves and warnings. See [The Event Model](/guide/event-model).
+
+![The Event Model page](./images/event-model.png)
+
+At the right of the bar: the ⚑ count of what waits on you, **You** (the name your decisions are recorded under), Docs, the
+voice switch, the theme control ([Light, dark or the system's](/guide/people#light-dark-or-the-system-s)) and ⓘ About.
 
 <!-- Jeremy to review -->
 ## Keep it running at login
@@ -112,7 +149,7 @@ That writes the package to `artifacts/local-feed` with a `nuget.config` beside i
 install command:
 
 ```bash
-dotnet tool install -g critterstack --version 1.0.0-alpha.1 --configfile artifacts/local-feed/nuget.config
+dotnet tool install -g critterstack --version 1.0.0 --configfile artifacts/local-feed/nuget.config
 ```
 
 Use `update` in place of `install` over a critterstack already installed, and stop the running server first.
@@ -124,7 +161,7 @@ but `dotnet` refuses it on a machine that uses NuGet package source mapping. A p
 
 ```
 $ critterstack setup
-critterstack setup 1.0.0-alpha.1 (preview)
+critterstack setup 1.0.0
 
 Changed /Users/you/.claude/settings.json
   + Notification hook: session sidecar: an agent blocked on a person

@@ -4,14 +4,16 @@ critterstack coordinates the AI agents building on the Critter Stack: the **work
 repositories; the **agents** doing it; what they **learned**; and the **evidence** that any of it is
 finished. The Event Model the work comes from sits beside it.
 
-::: tip Preview
-critterstack is a preview, built as part of the .NET 11 release train. [Install it](/guide/installation) with
-`dotnet tool install -g critterstack --prerelease` and `critterstack setup`, and see the [release notes](/guide/release-notes) for
+::: tip critterstack 1.0
+critterstack 1.0 was built as part of the .NET 11 release train, and needs the .NET 11 runtime. [Install it](/guide/installation)
+with `dotnet tool install -g critterstack` and `critterstack setup`, and see the [release notes](/guide/release-notes) for
 what changed.
 :::
 
 It is a server, not a library. You run `critterstack`, it binds one port, and everything else — your
 IDE's agent, a CI job, a test run, a browser — talks to it.
+
+![critterstack's ready board: two demo plans, a Needs a human strip with an agent's question and a person's step, the work ready now sorted by what it unblocks, and the junctions the most work is blocked on](./images/ready-board.png)
 
 ## The one-line boundary
 

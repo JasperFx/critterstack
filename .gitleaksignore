@@ -3,3 +3,9 @@
 # A test's repository name, "JasperFx/crush", beside a spec project's path in src/Stoat.Tests/PlanFromModelGateStepTests.cs
 # (since renamed), read as a generic API key by its entropy. In history, so it is allowed by its fingerprint.
 490b96793054114da9b3301d2a35bae4dd4c31f2:src/Stoat.Tests/PlanFromModelGateStepTests.cs:generic-api-key:179
+
+# The demo memories' repository names ("JasperFx/wolverine", "JasperFx/marten") as scopeKey values in
+# build/screenshots/seed.mjs, read as generic API keys by their entropy. Rewritten since; in history, so allowed by fingerprint.
+33b49e4cdfec1396ff69c2061f38182922ffb0be:build/screenshots/seed.mjs:generic-api-key:189
+33b49e4cdfec1396ff69c2061f38182922ffb0be:build/screenshots/seed.mjs:generic-api-key:192
+33b49e4cdfec1396ff69c2061f38182922ffb0be:build/screenshots/seed.mjs:generic-api-key:195

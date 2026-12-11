@@ -10,6 +10,8 @@ pushes by default. critterstack composes Bobcat's run console, so there is no se
 adds what only critterstack has: the tools' [warnings](#what-the-tools-could-not-decide), the producers'
 [halves](#the-halves-and-a-stale-one), and the slice a plan card's ⚠ badge opens.
 
+![The Event Model page on four chapters of the public K9CRUSH board as CritterCrush imports them: the model picker, 2 halves, 36 warnings, the chapter filters, and the canvas's lanes with an inferred-aggregate hotspot](./images/event-model.png)
+
 ## Choosing a model
 
 The console keeps every model pushed to it, and the page shows one. The **model** picker beside the title lists them by the
@@ -62,6 +64,8 @@ in `BOBCAT_MONITOR_URL`, under a source named for the assembly. Like the run its
 slows or fails the suite. With the variable unset that is 5525, so the half reaches critterstack.
 
 ### The halves, and a stale one
+
+![The halves drawer for CritterCrush: the board import's half and the host's export, each with its slice count, when and from which repository it was pushed, a remove button, and Forget CritterCrush](./images/event-model-halves.png)
 
 Each producer pushes its own **half** of the model, and every half naming the same model is merged into one
 canvas. A half stays until its producer pushes it again, so an old build's half (a renamed spec assembly, a host
@@ -477,6 +481,8 @@ critterstack import-event-model board.json --out ./src/MyApp --json | crittersta
 `critterstack warnings push` prints each warning as text (the `--json` flag took the tool's own report off the terminal) and
 sends the report to critterstack. `--source <name>` keeps two applications' reports apart, and `--url` names another critterstack;
 `curl -X PUT --data-binary @- http://localhost:5525/api/event-model-warnings` does the same without the text.
+
+![The warnings drawer: what import-event-model could not decide, grouped by slice, each with its code, the evidence, the flag that settles it with a copy button, and dismiss](./images/event-model-warnings.png)
 
 On the canvas, **⚠ n warnings** opens them grouped by slice, each with its code, the flag or line that settles it (a
 `--starts-stream` override, `public partial class Program;`), the file, and the evidence it was drawn from. A slice's

@@ -393,6 +393,11 @@ change.
 
 ## Repositories, and the branch a pin is read from
 
+![The Repositories page: one lane per repository of the demo plans, each with its agents, the work being done there, what is ready and what is waiting](./images/repositories.png)
+
+The **Repositories** page shows each repository a plan names as a lane of its own: see
+[Where each repository stands](/guide/people#where-each-repository-stands).
+
 `repos:` declares the repositories a plan spans, each under the alias node bodies use. The plain
 form is the alias and its `org/name`; the mapping form adds the **branch a consume node's pin is
 read from**:
@@ -534,10 +539,14 @@ indicators says what it means when you hover or tab to it. A repository pill ope
 names the plan, says what archiving does and lists the active plans that depend on it and the agents still holding its nodes; an
 archived plan is restored or purged from the page's archived list.
 
+![The Plans page as cards: each plan's repository pills with done and total, what it needs from a person, and the agents holding its nodes](./images/plans.png)
+
 ## Reading the plan page
 
 A plan's page is built to answer "what needs me, and what is everything else waiting on" before
 anything else.
+
+![A plan page in its graph view with the You lens on: the needs panel at the top, the agents holding nodes, the lens buttons, and the cards stacked in one band per repository, with every card outside the lens muted](./images/plan-graph.png)
 
 **Every card is in one of five classes**, from the server, so the card, the needs panel and an agent
 reading `plan_status` (`stance` and `stanceWhy` on each node) agree:
@@ -658,6 +667,8 @@ GitHub's rate limit is spent, and with no GitHub token there are no icons. Icons
 
 A card answers "where does this node stand?" in one line. **Clicking it** (on the plan page or the ready board) zooms
 in: a modal with everything critterstack knows about the node, and the GitHub text it is about, in one place.
+
+![A test-run gate zoomed in: its claim and declared steps, its test runs (build and CoreTests passed, PostgresqlTests failed with two tests, SqlServerTests pending), each with the command that runs it again, the gate script's progress, its Bobcat runs and its neighbours](./images/node-gate.png)
 
 - **Header:** id, kind, status, why it is or is not ready (``waiting on `marten-takes-rc1` ``, `ready, and claude
   holds it`), and the binding as a link.

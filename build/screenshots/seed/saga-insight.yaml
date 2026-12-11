@@ -1,0 +1,108 @@
+# The demo plan the docs' screenshots are taken from (build/screenshots/README.md). Public repositories only, and real
+# public issues, so the GitHub sweep has something true to read.
+schema: 1
+plan: saga-insight
+title: Saga insight for Wolverine 7.1
+anchor: JasperFx/wolverine#6426
+color: '#da6109'
+repos:
+  wolverine: JasperFx/wolverine
+  marten: JasperFx/marten
+  samples: JasperFx/CritterStackSamples
+nodes:
+  - id: saga-id-type
+    kind: issue
+    repo: wolverine
+    issue: 6425
+    brief: |
+      Fill in the saga id type from the saga's own identity member when no message carries one.
+  - id: saga-history
+    kind: issue
+    repo: wolverine
+    issue: 6424
+    depends_on: [saga-id-type]
+  - id: saga-count
+    kind: issue
+    repo: wolverine
+    issue: 6426
+    brief: |
+      A count on the saga storage, published from the durability metrics sweep.
+  - id: count-tables
+    kind: issue
+    repo: wolverine
+    issue: 6429
+    depends_on: [saga-count]
+  - id: marten-schema-check
+    kind: issue
+    repo: marten
+    issue: 6273
+    brief: |
+      Skip the runtime schema check once the schema was applied eagerly. Keep the check for a lazily built store.
+  - id: ship-marten
+    kind: publish
+    package: Marten
+    bump: minor
+    depends_on: [marten-schema-check]
+  - id: wolverine-takes-marten
+    kind: consume
+    repo: wolverine
+    package: Marten
+    depends_on: [ship-marten]
+  - id: polling-twice
+    kind: issue
+    repo: wolverine
+    issue: 6441
+    brief: |
+      One scheduled-job poll per node. Reproduce it with two durability agents on one store first.
+  - id: poll-race
+    kind: issue
+    repo: wolverine
+    issue: 6434
+    depends_on: [polling-twice]
+  - id: sqlserver-burst
+    kind: issue
+    repo: wolverine
+    issue: 6433
+    uses: [heavy]
+  - id: saga-gate
+    kind: test-run-gate
+    title: Saga suites green
+    repo: wolverine
+    steps:
+      - id: build
+        run: dotnet build wolverine.slnx -c Release -f net10.0
+      - id: core
+        title: CoreTests
+        run: dotnet test --project src/Testing/CoreTests -f net10.0
+      - id: postgres
+        title: PostgresqlTests
+        run: dotnet test --project src/Persistence/PostgresqlTests -f net10.0
+        timeout: 20m
+      - id: sqlserver
+        title: SqlServerTests
+        run: dotnet test --project src/Persistence/SqlServerTests -f net10.0
+        timeout: 20m
+    depends_on: [saga-history, count-tables]
+  - id: wolverine-green
+    kind: test-run-gate
+    title: Wolverine green on the new Marten
+    repo: wolverine
+    steps:
+      - id: all
+        run: dotnet test --solution wolverine.slnx -f net10.0
+    depends_on: [saga-gate, wolverine-takes-marten, poll-race, sqlserver-burst]
+  - id: samples-ga
+    kind: issue
+    repo: samples
+    issue: 45
+    depends_on: [wolverine-green]
+  - id: record-demo
+    kind: person
+    title: Record the saga insight demo
+    brief: |
+      Five minutes on the saga count and its history, from the CritterWatch side.
+    depends_on: [saga-history, count-tables]
+  - id: final-review
+    kind: review
+    title: Review the saga insight work as a whole
+    depends_on: [wolverine-green, samples-ga]

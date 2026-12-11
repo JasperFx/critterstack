@@ -7,10 +7,22 @@ What changed in each release that a person or an agent using critterstack would 
 (the "What it does" and "The surface" blocks below are most of it), keep one dependency line, the current set, and move the
 per-issue history of builds nobody outside received into the GitHub release body or drop it. -->
 
-## critterstack 1.0.0-alpha.1 (unreleased)
+## critterstack 1.0.0
 
-**critterstack, first release.** The package and the command are `critterstack` (`dotnet tool install -g critterstack --prerelease`,
-or `--version 1.0.0-alpha.1`: a pre-release is installed only when asked for). It was to be 0.5.0, which never shipped.
+**critterstack 1.0, the first stable release.** The package and the command are `critterstack`
+(`dotnet tool install -g critterstack`, with no `--prerelease`), and it needs the .NET 11 runtime. 1.0.0-alpha.1
+(2026-12-10) was the first version on nuget.org; it was to be 0.5.0, which never shipped. The list just below is what changed
+since 1.0.0-alpha.1; the rest of this section is what 1.0.0-alpha.1 brought, and all of it holds for 1.0.0.
+
+**Since 1.0.0-alpha.1:**
+
+- **A package README on nuget.org.** The package page shows `README.nuget.md`: what critterstack is, its requirements,
+  installing, updating and uninstalling the tool, the first commands, and links to the docs.
+- **Screenshots in the docs.** The guide shows the ready board, a plan's graph, a gate zoomed in, the ⚑ queue and its
+  chat, the Agents, Timeline, Repositories, Runs and Memories pages, and the Event Model with its halves and warnings.
+  `build/screenshots/shoot.sh` retakes them from a throwaway server seeded with a demo plan over public repositories.
+- **Stable install instructions.** The README, the package README and the docs install with
+  `dotnet tool install -g critterstack`, and `critterstack setup` no longer calls the version a preview.
 
 **.NET 11 only** (critterstack#77). The package carries a net11.0 build, so the tool needs the .NET 11 runtime. The HTTP routes
 that answer 200 / 400 / 404 / 409 return C# unions, which Wolverine writes one response per case; their bodies are the

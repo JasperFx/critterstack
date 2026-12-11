@@ -61,7 +61,7 @@ public class SetupCommand : JasperFxAsyncCommand<SetupInput>
             input.DryRunFlag, input.UninstallFlag, ToolVersion(), DateTimeOffset.Now);
 
         var output = System.Console.Out;
-        output.WriteLine($"critterstack setup {options.Version} (preview){(options.DryRun ? " — dry run" : "")}");
+        output.WriteLine($"critterstack setup {options.Version}{(options.DryRun ? " — dry run" : "")}");
         output.WriteLine();
 
         var report = ClaudeSetup.Run(options);

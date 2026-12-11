@@ -96,6 +96,10 @@ Each ready node nobody holds says whether it is free to take, as `launch`: `next
 (`machine-resource`, `exclusive`). Read it before
 you claim.
 
+A person sees the same answer on the ready board, the landing page at <http://localhost:5525>:
+
+![The ready board: the nodes ready now across every plan, each with who holds it and how many steps it unblocks, under the questions and steps waiting on a person](./images/ready-board.png)
+
 ## 5. Claim it, work, report
 
 ```

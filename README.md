@@ -21,23 +21,21 @@ agent asks it to (merge when green, critterstack#39)<!-- /Jeremy to review -->.
 
 ## Status
 
-**Preview.** Plans, GitHub, NuGet and npm observation, agent claims and the roster, the Agents page, memories, session
+**1.0.** Plans, GitHub, NuGet and npm observation, agent claims and the roster, the Agents page, memories, session
 journals, a plan's lead agent, test-run gates (`critterstack gate exec`, `critterstack gate run`), the run console and the MCP
-surface all work. critterstack is being built as part of the .NET 11 release train, and its surface can still change before
-1.0. What changed is in the
+surface all work. critterstack was built as part of the .NET 11 release train. What changed is in the
 [release notes](docs/guide/release-notes.md).
 
 ## Install
 
 ```bash
-dotnet tool install -g critterstack --prerelease
+dotnet tool install -g critterstack
 critterstack setup      # from your repository: the MCP server in .mcp.json, the session hooks in ~/.claude/settings.json
 critterstack            # the server: UI, API, MCP and the run console on http://localhost:5525
 ```
 
 `critterstack setup --dry-run` prints what it would change; `critterstack setup --uninstall` takes back exactly what it
-added. critterstack needs the .NET 11 runtime, and while its releases are pre-releases `dotnet tool install` needs
-`--prerelease` (or `--version 1.0.0-alpha.1`). See [Installation](docs/guide/installation.md) and
+added. critterstack needs the .NET 11 runtime. See [Installation](docs/guide/installation.md) and
 [An agent's first session](docs/guide/first-agent.md).
 
 The server has no sign-in, so it listens on `localhost` and serves the machine it runs on. Serving other machines is an
