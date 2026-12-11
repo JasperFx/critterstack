@@ -6,7 +6,7 @@ critterstack is a free, MIT-licensed CLI for coordinating AI agents across repos
 GitHub issues, pull requests, NuGet publishing and test runs, a web page that shows where it all stands, and MCP tools
 that agents block on instead of polling. It visualizes progress and never drives or initiates work.
 
-critterstack is a **preview**, built as part of the .NET 11 release train, and its surface can still change before 1.0.
+critterstack 1.0 was built as part of the .NET 11 release train, and needs the .NET 11 runtime.
 
 ## Requirements
 
@@ -16,12 +16,9 @@ critterstack is a **preview**, built as part of the .NET 11 release train, and i
 
 ## Install, update, uninstall
 
-While critterstack's releases are pre-releases, `dotnet tool` finds one only with `--prerelease` (or a named
-`--version`):
-
 ```bash
-dotnet tool install -g critterstack --prerelease
-dotnet tool update -g critterstack --prerelease      # stop the running server first
+dotnet tool install -g critterstack
+dotnet tool update -g critterstack      # stop the running server first
 dotnet tool uninstall -g critterstack
 ```
 

@@ -17,6 +17,8 @@ You do not need `bobcat ui` as well. Started after critterstack, it sees a conso
 before, it holds the port and critterstack says so and does not start. See
 [critterstack and `bobcat ui`](/reference/ports#critterstack-and-bobcat-ui).
 
+![The run board: four test suites with their latest result, PostgresqlTests opened on a run with 10 passed and 2 failed, run by the saga-gate agent](./images/runs.png)
+
 ## What critterstack builds on the runs
 
 - a [`test-run-gate`](/guide/plans) goes done on a green run carrying its `BOBCAT_RUN_TAG`. A run that ran no tests never

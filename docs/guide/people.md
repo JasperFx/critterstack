@@ -31,6 +31,8 @@ says. Keep such a server where only the team can reach it.
 <!-- Jeremy to review -->
 ## Light, dark or the system's
 
+![The ready board in the dark theme, with the JasperFx orange accent and the run state colours kept](./images/ready-board-dark.png)
+
 The top bar's theme control (beside ⓘ, on critterstack's pages and on the run console's alike) steps through **☀ Light**,
 **☾ Dark** and **◐ System**. System, the default, follows the computer's light or dark setting and changes when it does. The
 choice is kept in this browser and applied before the page draws, so neither half of the site flashes the other theme. In
@@ -45,9 +47,13 @@ What agents record with `record_memory` (a decision, a gotcha, a convention, how
 `recall` is listed on the **Memories** page. The tab appears once the store holds a memory, archived ones included, and
 the page is always at `/memories`.
 
+![The Memories page: four memories filtered by scope, kind and tags, with a decision about the scheduled-job poll open beside them](./images/memories.png)
+
 ## What is waiting on you
 
 These places say it, and they read the same list, so they never disagree.
+
+![The top bar's flag menu open over the ready board: Work through them (2), then an agent's question and a person's step, each with why it waits on you](./images/waiting-menu.png)
 
 - **The top bar**, on every page: a **waiting on you** count. Questions come first, since an agent
   is stopped on each, then merges and partial work, stalled claims, and nodes of your own.
@@ -103,6 +109,8 @@ carries on at once. A cloud agent asks through `ask_person` or its REST twin lik
 
 The card's **? answer** answers a parked question in place, and so does the node's zoomed-in view.
 
+![The queue open on a question: the agent's last report, its question with two options and its default, and a reply box that sends the answer to the parked agent](./images/person-queue.png)
+
 ## A lead agent
 
 A plan is usually worked through a supervising session. critterstack makes that role explicit: an agent takes
@@ -126,6 +134,8 @@ critterstack routes to the lead and never depends on it, and never starts one. H
 [Working a plan with a supervising agent](/guide/lead-work-queue).
 
 ## Watching the agents work
+
+![The Agents page: three declared agents holding claims, each drawn with the same card the plan board draws, a gate's step chips and checklist, its latest Bobcat runs and its progress bar](./images/agents.png)
 
 The **Agents** page answers "who is doing what, and how far along is it" across every plan. Each
 node an agent holds is drawn as the **same card** the plan board draws, from the same status, so
@@ -169,6 +179,8 @@ session (a hide in this browser). Everything else stays on the plan page.
 
 ## Where each repository stands
 
+![The Repositories page: a lane each for JasperFx/wolverine, JasperFx/marten and JasperFx/CritterStackSamples, with the agents in each, the work being done, what is ready and what is waiting](./images/repositories.png)
+
 The **Repositories** page is one lane per repository: the agents in it, the plans' work attributed to it and what it last
 ran. A lane shows only the sections it has something in: **Being worked**, **Ready** (free for an agent to take, as
 `next_ready_nodes` hands it out), **Waiting on merge** (an issue or pr node whose pull request is open, linked to the PR,
@@ -180,6 +192,8 @@ nothing is left out, as the Agents page folds it, and a lane only it made goes w
 you come first, then the rest by activity.
 
 ## The Timeline
+
+![The Timeline page: every agent's lines newest first, progress, gate runs, claims and a question, each marked as an agent's word or observed, with the plan's colour down its left edge and filters for agent, repository, plan and kind](./images/timeline.png)
 
 The **Timeline** page is what every agent on this machine did, newest first, across every plan: its [progress](/guide/progress)
 (steps starting, finishing or failing, and its messages), its Bobcat runs, its claims, releases and reports, its gate runs, the

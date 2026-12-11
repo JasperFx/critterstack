@@ -40,7 +40,9 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
   `docs/index.md`, `docs/guide` and `docs/reference` into its `critterstack/` folder with the links rebased, and the
   website is built and deployed from there. Change a page here, then run the sync there. `docs/.vitepress` only previews
-  the source locally (`npm run docs`); there is no separate docs deploy.
+  the source locally (`npm run docs`); there is no separate docs deploy. The guide's screenshots (`docs/guide/images`) come from a throwaway server seeded
+  with a demo over public repositories: `build/screenshots/shoot.sh` retakes them (`build/screenshots/README.md`,
+  `docs/BRAND.md`); never take one from a real server.
 - **The web UI's look**: CritterWatch's light theme (Element Plus light, JasperFx orange `#da6109`), set in
   `src/CritterStack.FrontEnd/src/styles/variables.css` on the `--cs-*` tokens every component reads (each ramp runs from most
   contrast with the ground to least), and a dark theme (critterstack#73) on the same tokens under `html.dark`, with Element Plus's dark
@@ -53,8 +55,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   measures the dark states for WCAG AA. The Event Model canvas (`@jasperfx/event-model-vue`, 0.23.0 on) follows `html.dark` with its own dark
   palette, so it needs no plate; marks sit on `--cs-mark-plate`. Everywhere a mark goes (the top bar, the favicons, the console bar, the docs preview,
   the README, the NuGet icon) is the JasperFx company avatar (`public/jasperfx-avatar.png`) until critterstack has a mark.
-- **Versions**: the package is 1.0.0-alpha.1 (the first published; 0.5.0 never shipped), so an install needs `--prerelease` or a named
-  `--version`; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
+- **Versions**: the package is 1.0.0, the first stable release (1.0.0-alpha.1 was the first published, 2026-12-10; 0.5.0 never
+  shipped), so an install needs no `--prerelease`; `<AssemblyVersion>` (and so the file version) is pinned at 0.6.0.0 (Jeremy, 2026-11-30) and must never drop below it,
   because a store records `Compacted<T>`'s type argument with its assembly version (`EarlierStoreTests`).
 
 ⚠️ **The names the store keys on**: every event type's namespace and assembly (Fisher resolves a row's type from its

@@ -1,0 +1,29 @@
+# A second, smaller demo plan, so the ready board and the Plans page show more than one plan.
+schema: 1
+plan: marten-10-docs
+title: Marten 10 docs follow-ups
+color: '#2f7fc1'
+repos:
+  marten: JasperFx/marten
+nodes:
+  - id: migration-guide
+    kind: issue
+    repo: marten
+    issue: 6268
+  - id: unions-page
+    kind: issue
+    repo: marten
+    issue: 6269
+  - id: runtime-async
+    kind: issue
+    repo: marten
+    issue: 6246
+    depends_on: [migration-guide]
+  - id: docs-green
+    kind: test-run-gate
+    title: Marten's docs build
+    repo: marten
+    steps:
+      - id: docs
+        run: npm run docs-build
+    depends_on: [runtime-async, unions-page]

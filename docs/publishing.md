@@ -4,12 +4,14 @@ critterstack ships as **one package**: `critterstack`, a .NET global tool (`dotn
 invoked as `critterstack`). Nothing else in the tree is packable — `Directory.Build.props` sets
 `IsPackable=false` and only `src/CritterStack/CritterStack.csproj` opts back in.
 
-## Not published yet
+## Versions
 
-The `critterstack` package id has never been published (it was free on nuget.org on 2026-11-30). Its first version is
-**1.0.0-alpha.1**, already in `Directory.Build.props` (0.5.0 was planned and never shipped). A pre-release is installed
-only with `dotnet tool install -g critterstack --prerelease` or a named `--version`, so the install snippets say so. The release's notes are `docs/guide/release-notes.md`, which is also what the GitHub release's
-notes should say.
+The first version on nuget.org was **1.0.0-alpha.1** (2026-12-10, tag `v1.0.0-alpha.1`; 0.5.0 was planned and never
+shipped). The next is **1.0.0**, the first stable release, already in `Directory.Build.props`. A stable version is what
+`dotnet tool install -g critterstack` finds with no flag, so the install snippets carry no `--prerelease`; a later
+pre-release would need it again, and the snippets with it. `<AssemblyVersion>` stays pinned at 0.6.0.0 whatever
+`<Version>` says (the comment in `Directory.Build.props` says why). The release's notes are
+`docs/guide/release-notes.md`, which is also what the GitHub release's notes should say.
 
 critterstack ships against the .NET 11 release train's Critter Stack set (WolverineFx, JasperFx, Fisher, Bobcat), so
 the pins in `Directory.Packages.props` move to that set before the tag.
@@ -48,8 +50,8 @@ Verify before pushing — these are the things nuget.org validates and the thing
 to get silently wrong:
 
 ```bash
-unzip -p artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg critterstack.nuspec | grep -E "license|icon|readme|version"
-unzip -l artifacts/nupkg/critterstack.1.0.0-alpha.1.nupkg | grep -iE "LICENSE|\.png|README"
+unzip -p artifacts/nupkg/critterstack.1.0.0.nupkg critterstack.nuspec | grep -E "license|icon|readme|version"
+unzip -l artifacts/nupkg/critterstack.1.0.0.nupkg | grep -iE "LICENSE|\.png|README"
 ```
 
 Expect `<license type="expression">MIT</license>`, `<icon>critterstack-icon-128.png</icon>`,

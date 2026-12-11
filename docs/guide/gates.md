@@ -124,6 +124,8 @@ critterstack: gate run wolverine-providers/providers-green
 
 ## Reading a red step
 
+![A gate's zoom with one red step: PostgresqlTests failed with two tests and exit code 1, beside the two passed steps and the one not yet run, each with its critterstack gate exec command](./images/node-gate.png)
+
 A red step says what kind of red it is, on its chip: `build ✕` (hatched) when it died before any test ran
 (no Bobcat run started while it ran, or its output ends on a compiler, MSBuild, NuGet or SDK error),
 `tests ✕ 12` when tests failed, `timeout ✕` when it was killed at its timeout and `gone ✕` when its process
