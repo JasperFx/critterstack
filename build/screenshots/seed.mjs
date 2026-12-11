@@ -186,19 +186,22 @@ console.log('progress reported')
 
 // --- Memories -------------------------------------------------------------------------------------------------------
 const memories = [
-  { title: 'The durability agent owns the scheduled-job poll', kind: 'decision', scope: 'repository', scopeKey: 'JasperFx/wolverine',
+  { title: 'The durability agent owns the scheduled-job poll', kind: 'decision', repository: 'JasperFx/wolverine',
     tags: ['durability', 'scheduling'],
     body: 'One poll per node, from the durability agent. The node-wide fan-out only wakes it.\n\nSee JasperFx/wolverine#6441.' },
-  { title: 'SQL Server compliance runs need the heavy resource', kind: 'gotcha', scope: 'repository', scopeKey: 'JasperFx/wolverine',
+  { title: 'SQL Server compliance runs need the heavy resource', kind: 'gotcha', repository: 'JasperFx/wolverine',
     tags: ['sqlserver', 'tests'],
     body: 'Run `SqlServerTests` alone on the machine. Two at once time out on the burst specs (JasperFx/wolverine#6433).' },
-  { title: 'Apply the schema eagerly in Marten test hosts', kind: 'convention', scope: 'repository', scopeKey: 'JasperFx/marten',
+  { title: 'Apply the schema eagerly in Marten test hosts', kind: 'convention', repository: 'JasperFx/marten',
     tags: ['schema', 'tests'],
     body: 'Call `ApplyAllConfiguredChangesToDatabaseAsync()` in the fixture, so no test pays for the first schema check.' },
-  { title: 'Proving the saga gate', kind: 'how-to', scope: 'plan', scopeKey: 'saga-insight', tags: ['gates'],
+  { title: 'Proving the saga gate', kind: 'how-to', plan: 'saga-insight', tags: ['gates'],
     body: 'Run `critterstack gate run saga-insight/saga-gate` from a Wolverine checkout with Postgres and SQL Server up (`docker compose up -d`).' }
 ]
-for (const m of memories) await mcp('record_memory', { ...m, agent: agents.gate.agent })
+// Each is filed under a repository or a plan; record_memory takes that as its scope and the scope's key.
+for (const { repository, plan, ...m } of memories) {
+  await mcp('record_memory', { ...m, scope: repository ? 'repository' : 'plan', scopeKey: repository ?? plan, agent: agents.gate.agent })
+}
 console.log('memories recorded')
 
 // --- A person's note --------------------------------------------------------------------------------------------------
