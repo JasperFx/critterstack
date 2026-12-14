@@ -2,7 +2,9 @@ using Bobcat.Ui.Runs;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
 using CritterStack.Coordination.Repositories;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination;
@@ -26,13 +28,15 @@ public record RepositoryView(
     // The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44).
     IReadOnlyList<string>? MayCancelChecks = null,
     // How merge-when-green merges its pull requests (critterstack#39): merge, squash or rebase; null for merge.
-    string? MergeMethod = null)
+    string? MergeMethod = null,
+    // The checks a person said may fail, with any ending, without blocking a merge or turning a branch red (critterstack#88).
+    IReadOnlyList<string>? MayFailChecks = null)
 {
     public static RepositoryView From(RepositoryRecord r) => new(
         r.Slug, r.Host, r.Description, r.DefaultBranch,
         r.Publishes, r.Consumes, r.CiWorkflows,
         r.DependsOn.OrderBy(x => x.Key).Select(x => new RepositoryDependencyView(x.Key, x.Value)).ToList(),
-        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates, r.MayCancelChecks, r.MergeMethod);
+        r.Notes, r.CreatedAt, r.UpdatedAt, r.LastChangedBy, r.Gates, r.MayCancelChecks, r.MergeMethod, r.MayFailChecks);
 }
 
 public record RepositoryDependencyView(string Repository, string? Reason);
@@ -65,14 +69,16 @@ public static class RepositoryEndpoints
                 r.PassedOnRetry, r.Indeterminate))),
             DateTimeOffset.UtcNow);
 
-    /// <summary>A person turns the repository's CI off on purpose, <c>reason</c> saying why. A person's; over MCP only a plan's
-    /// live lead relays it (<c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
+    /// <summary>A person turns the repository's CI off on purpose, <c>reason</c> saying why. A person's at this machine (critterstack#91); over
+    /// MCP only a plan's live lead relays it (<c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/ci-off")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static Task<ChangeOutcome> CiOff(string owner, string name, HttpRequest request, IMessageBus bus)
         => ciModeAsync($"{owner}/{name}", true, request, bus);
 
     /// <summary>And back on: CI is watched again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/ci-off")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static Task<ChangeOutcome> CiOn(string owner, string name, HttpRequest request, IMessageBus bus)
         => ciModeAsync($"{owner}/{name}", false, request, bus);
 
@@ -92,22 +98,22 @@ public static class RepositoryEndpoints
     /// <summary>
     /// A person says a check may end cancelled or timed out without blocking a merge (critterstack#44): <c>?check=</c> names it as GitHub
     /// does (<c>*</c> a wildcard), in the query because a check's name can hold a slash. A person's; over MCP only a plan's live lead relays it
-    /// (<c>set_check_may_cancel</c>). A person at this machine on critterstack's own page (<see cref="Security.LocalPersonRequest"/>,
-    /// critterstack#79): an agent able to call it could get its own PR read green.
+    /// (<c>set_check_may_cancel</c>). A person at this machine on critterstack's own page (<see cref="PersonAtThisMachine"/>,
+    /// critterstack#79, #91): an agent able to call it could get its own PR read green.
     /// </summary>
     [WolverinePost("/api/repositories/{owner}/{name}/may-cancel")]
-    public static Task<PersonChangeOutcome> MayCancel(string owner, string name, HttpRequest request, IMessageBus bus)
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static Task<ChangeOutcome> MayCancel(string owner, string name, HttpRequest request, IMessageBus bus)
         => mayCancelAsync($"{owner}/{name}", true, request, bus);
 
     /// <summary>And back: a cancelled or timed-out run of the check blocks a merge again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/may-cancel")]
-    public static Task<PersonChangeOutcome> MayNotCancel(string owner, string name, HttpRequest request, IMessageBus bus)
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static Task<ChangeOutcome> MayNotCancel(string owner, string name, HttpRequest request, IMessageBus bus)
         => mayCancelAsync($"{owner}/{name}", false, request, bus);
 
-    private static async Task<PersonChangeOutcome> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
+    private static async Task<ChangeOutcome> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
     {
-        if (Security.LocalPersonRequest.Refusal(request.HttpContext) is { } refusal) return new ForbiddenErrors(refusal);
-
         var check = request.Query["check"].FirstOrDefault() ?? "";
         var result = await bus.InvokeAsync<RepositoryCommandResult>(
             new SetCheckMayCancel(slug, check, mayCancel, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);
@@ -115,12 +121,38 @@ public static class RepositoryEndpoints
         return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : new BadRequestErrors(result.Errors);
     }
 
-    /// <summary>A person lets a gate stand in for CI. A person's; over MCP only a plan's live lead relays it (/// <c>set_gate_stand_in</c>).</summary>
+    /// <summary>
+    /// A person says a check may FAIL, with any ending, without blocking a merge or turning a branch red (critterstack#88): a
+    /// <c>continue-on-error</c> job expected to end red. <c>?check=</c> names it as GitHub does (<c>*</c> a wildcard). A person's at this
+    /// machine; over MCP only a plan's live lead relays it (<c>set_check_may_fail</c>): an agent able to call it could get its own PR read green.
+    /// </summary>
+    [WolverinePost("/api/repositories/{owner}/{name}/may-fail")]
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static Task<ChangeOutcome> MayFail(string owner, string name, HttpRequest request, IMessageBus bus)
+        => mayFailAsync($"{owner}/{name}", true, request, bus);
+
+    /// <summary>And back: a failed run of the check blocks a merge, and turns its branch red, again.</summary>
+    [WolverineDelete("/api/repositories/{owner}/{name}/may-fail")]
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static Task<ChangeOutcome> MayNotFail(string owner, string name, HttpRequest request, IMessageBus bus)
+        => mayFailAsync($"{owner}/{name}", false, request, bus);
+
+    private static async Task<ChangeOutcome> mayFailAsync(string slug, bool mayFail, HttpRequest request, IMessageBus bus)
+    {
+        var check = request.Query["check"].FirstOrDefault() ?? "";
+        return changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayFail(slug, check, mayFail, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
+    }
+
+    /// <summary>A person lets a gate stand in for CI. A person's at this machine (critterstack#91); over MCP only a plan's live lead relays it
+    /// (<c>set_gate_stand_in</c>).</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static Task<ChangeOutcome> StandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
         => standInAsync($"{owner}/{name}", gate, true, request, bus);
 
     [WolverineDelete("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static Task<ChangeOutcome> WithdrawStandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
         => standInAsync($"{owner}/{name}", gate, false, request, bus);
 

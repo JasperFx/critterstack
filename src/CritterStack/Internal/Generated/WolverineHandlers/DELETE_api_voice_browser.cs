@@ -30,6 +30,14 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice/browser").SetTag("http.request.method", "DELETE");
+            var result1 = CritterStack.Security.PersonAtThisMachine.Before(httpContext);
+            // Evaluate whether or not the execution should be stopped based on the IResult value
+            if (result1 != null && !(result1 is Wolverine.Http.WolverineContinue))
+            {
+                await result1.ExecuteAsync(httpContext).ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
             var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.ReleaseBrowser(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
@@ -47,13 +55,6 @@ namespace Internal.Generated.WolverineHandlers
                 {
                     httpContext.Response.StatusCode = 400;
                     await WriteJsonAsync(httpContext, voiceOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.ForbiddenErrors voiceOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 403;
-                    await WriteJsonAsync(httpContext, voiceOutcome_case3, 404);
                     break;
                 }
 

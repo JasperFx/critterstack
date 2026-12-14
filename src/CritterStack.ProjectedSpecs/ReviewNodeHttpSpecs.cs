@@ -5,6 +5,7 @@ using Bobcat.Xunit;
 using CritterStack.Coordination;
 using CritterStack.Coordination.Gates;
 using CritterStack.Coordination.Reviews;
+using CritterStack.Security;
 
 namespace CritterStack.ProjectedSpecs;
 
@@ -42,11 +43,13 @@ public class ReviewNodeHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Json(new AcceptFindingRequest(new NodeSpec { Id = "inline-send" }, "jeremy")).ToUrl("/api/plans/reviewed/nodes/review/findings/f1/accept");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
         await Host.Scenario(x =>
         {
             x.Post.Json(new RejectFindingRequest("matter of taste", "jeremy")).ToUrl("/api/plans/reviewed/nodes/review/findings/f2/reject");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
 
@@ -69,6 +72,7 @@ public class ReviewNodeHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Json(new RejectFindingRequest("changed my mind", "jeremy")).ToUrl("/api/plans/reviewed/nodes/review/findings/f1/reject");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });
     }

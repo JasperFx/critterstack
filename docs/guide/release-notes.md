@@ -7,6 +7,22 @@ What changed in each release that a person or an agent using critterstack would 
 (the "What it does" and "The surface" blocks below are most of it), keep one dependency line, the current set, and move the
 per-issue history of builds nobody outside received into the GitHub release body or drop it. -->
 
+## Unreleased
+
+- **Every person-only route asks for a person at this machine** (critterstack#91). The REST twins of the controls a plan's lead
+  relays over MCP now need what the voice and may-cancel switches already did: critterstack's own page's `X-CritterStack-Person`
+  header, from this machine, with no foreign `Origin`. That is allow-asserted, the merge policy, accept-partial, done,
+  re-verify, accept-stale, CI off, a gate standing in for CI, a review's decisions (accept, reject, sign-off), clearing a plan's lead,
+  may-cancel, may-fail and the voice's switches. Anything else gets a **403** before the route reads its body, so an agent with
+  `curl` can no longer make a person's decision under a `by` it chose itself. Agents go through the plan's lead, as before. A
+  script that called one of these routes must send the header (or ask the lead).
+- **Checks that may fail** (critterstack#88). A person (the Repositories page's **may fail:**, or
+  `POST /api/repositories/{owner}/{name}/may-fail?check=`) or the plan's lead (`set_check_may_fail`) says a check may end red, any
+  way at all, without blocking a merge: a `continue-on-error` job such as Marten's `ready-to-run (runtime-async watch)`. When
+  every failed check on a PR is one of these (or one that may be cancelled), its CI reads passed, so `request_merge` merges it
+  on green, and the PR still lists the check under `mayFail`. Nor does such a check turn the default branch red or name a
+  merge as the one that broke it. `GET /api/repositories` and the lanes carry `mayFailChecks`.
+
 ## critterstack 1.0.0
 
 **critterstack 1.0, the first stable release.** The package and the command are `critterstack`
@@ -424,7 +440,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
   `critterstack gate exec`, `critterstack gate run`, `critterstack warnings push`, `critterstack import-event-model`,
   `critterstack model import`, `critterstack model plan` and `critterstack db-compact`; see the
   <!-- Jeremy to review -->[command-line reference](/reference/cli)<!-- /Jeremy to review -->.
-- **95 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
+- **The MCP tools on one endpoint** (95 at 1.0.0), the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. <!-- Jeremy to review -->critterstack
   merges one only when an agent asks it to (`request_merge`); otherwise a person does, or a session they told to.<!-- /Jeremy to review -->

@@ -3,7 +3,9 @@ using CritterStack.Coordination.Gates;
 using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination;
@@ -257,6 +259,7 @@ public static class PlanEndpoints
     /// <summary>A person clears the plan's lead: <c>?by=…&amp;reason=…</c>. The lead takes it over MCP
     /// (<c>lead_plan</c>), and a person can always take it away, alive or not.</summary>
     [WolverineDelete("/api/plans/{slug}/lead")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<PlanCommandOutcome> ClearLead(string slug, HttpRequest request, IMessageBus bus)
     {
         return respond(await bus.InvokeAsync<PlanCommandResult>(

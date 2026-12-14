@@ -62,6 +62,9 @@ public record RepositoryLaneView(
 
     /// <summary>The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44).</summary>
     public IReadOnlyList<string> MayCancelChecks { get; init; } = [];
+
+    /// <summary>The checks a person said may fail without blocking a merge or turning a branch red (critterstack#88).</summary>
+    public IReadOnlyList<string> MayFailChecks { get; init; } = [];
 }
 
 /// <summary>Every lane, busiest first, plus the live agents no repository could be read for — shown
@@ -182,7 +185,8 @@ public static partial class RepositoryLanes
                 repositories.Find(slug)?.Gates)
             {
                 Merging = merging,
-                MayCancelChecks = repositories.Find(slug)?.MayCancelChecks ?? []
+                MayCancelChecks = repositories.Find(slug)?.MayCancelChecks ?? [],
+                MayFailChecks = repositories.Find(slug)?.MayFailChecks ?? []
             };
         });
 

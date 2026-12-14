@@ -29,18 +29,11 @@ public record ConflictErrors(IReadOnlyList<string> Errors)
     public ConflictErrors(string error) : this([error]) { }
 }
 
-/// <summary>403: a route only a person at this machine may use, asked by something else (<see cref="Security.LocalPersonRequest"/>).</summary>
-[ProducesResponseType(StatusCodes.Status403Forbidden)]
-public record ForbiddenErrors(IReadOnlyList<string> Errors)
-{
-    public ForbiddenErrors(string error) : this([error]) { }
-}
-
 /// <summary>200: a command was taken, and whether it changed anything (false when it was already so).</summary>
 public record ChangedView(bool Changed);
 
 /// <summary>A command that changes something named in the route: 200 with whether it changed, 404 for nothing by that name, 400 refused.</summary>
 public union ChangeOutcome(ChangedView, NotFoundErrors, BadRequestErrors);
 
-/// <summary><see cref="ChangeOutcome"/> on a route only a person at this machine may use: 403 for anything else.</summary>
-public union PersonChangeOutcome(ChangedView, NotFoundErrors, BadRequestErrors, ForbiddenErrors);
+// A route only a person at this machine may use carries [Middleware(typeof(Security.PersonAtThisMachine))] (critterstack#91): its 403
+// is written by the middleware before anything binds, so no union carries a Forbidden case.

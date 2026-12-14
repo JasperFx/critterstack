@@ -29,6 +29,8 @@ describe('a gate standing in for CI', () => {
 
     await setGateStandIn('JasperFx/CritterWatch', 'CommitGate', false, 'Jeremy', send as unknown as typeof fetch)
 
-    expect(send).toHaveBeenCalledWith('/api/repositories/JasperFx/CritterWatch/gates/CommitGate/stand-in?by=Jeremy', { method: 'DELETE' })
+    // A person's decision, so it carries the page's person header (critterstack#91).
+    expect(send).toHaveBeenCalledWith('/api/repositories/JasperFx/CritterWatch/gates/CommitGate/stand-in?by=Jeremy',
+      { method: 'DELETE', headers: { 'X-CritterStack-Person': 'critterstack' } })
   })
 })

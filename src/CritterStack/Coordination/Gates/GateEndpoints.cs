@@ -2,7 +2,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.Gates;
@@ -99,6 +101,7 @@ public static class GateEndpoints
     /// <summary>A person allows this gate to be decided by an agent's asserted result. A person's; over MCP only the plan's live lead
     /// relays it (<c>allow_asserted_results</c>). <c>by</c> as <c>?by=</c> or a JSON body (gotcha 17).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/allow-asserted")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> AllowAsserted(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         var said = await PersonWord.ReadAsync(request);
@@ -109,6 +112,7 @@ public static class GateEndpoints
     /// A person's; over MCP only the plan's live lead relays it (<c>reverify_gate</c>). <c>by</c> as <c>?by=</c> or a JSON
     /// body (gotcha 17: a body's <c>by</c> used to be dropped, and the re-verify recorded as the anonymous actor).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/reverify")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> Reverify(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         var said = await PersonWord.ReadAsync(request);
@@ -119,6 +123,7 @@ public static class GateEndpoints
     /// otherwise reads stale. Refused for a gate with no stale pass. A person's; over MCP only the plan's live lead relays it
     /// (<c>accept_stale_gate_pass</c>). <c>by</c> as <c>?by=</c> or a JSON body.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-stale")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> AcceptStale(string slug, string id, HttpRequest request, IMessageBus bus,
         IPlanReader plans, IObservationReader observations)
     {
@@ -131,6 +136,7 @@ public static class GateEndpoints
 
     /// <summary>A person takes an acceptance of a stale pass back: the gate reads stale again.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-stale")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawStaleAcceptance(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         var said = await PersonWord.ReadAsync(request);
@@ -138,6 +144,7 @@ public static class GateEndpoints
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/allow-asserted")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawAsserted(string slug, string id, HttpRequest request, IMessageBus bus)
     {
         return plan(await bus.InvokeAsync<PlanCommandResult>(

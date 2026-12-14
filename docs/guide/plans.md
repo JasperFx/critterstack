@@ -519,6 +519,20 @@ check that **failed** still fails, and so does a cancelled check that is not on 
 could have its own PR read green on a suite that never finished.
 <!-- /Jeremy to review -->
 
+#### Checks that may fail
+
+Some jobs are meant to end red: a `continue-on-error` job such as Marten's `ready-to-run (runtime-async watch)`, which GitHub reports
+as failed on every PR. A person says which checks of a repository may **fail**, with any ending, without blocking a merge (critterstack#88):
+on the Repositories page (**may fail:**, type the check's name and **+ may fail**; ✕ takes one back), with
+`POST /api/repositories/{owner}/{name}/may-fail?check=ready-to-run%20(*)` from critterstack's own page, or through the plan's lead
+(`set_check_may_fail`). Names and `*` work as for checks that may be cancelled.
+
+When every failed check on a PR is on one of the two lists, its CI reads passed: the card says
+`CI ✓ 9/10 (ready-to-run (runtime-async watch) failure, may fail)`, `request_merge` merges it on green, and the event stream says
+`checks-passed`. The PR keeps GitHub's word as `observedChecks` and the check under `mayFail`, so `get_node` still shows it. Nor does
+such a check make the default branch red: the sweep sets it aside before it records the branch's CI, so no merge is named as the one
+that broke it. A failed check on neither list still fails. Only a person sets it.
+
 `plan_status` and `next_ready_nodes` return the same list, so an agent reads exactly what the person
 sees. State, review, mergeability and head commit are stored. The CI counts, the failing checks'
 names and the merge state change with every finished check, so critterstack keeps them in memory only, and

@@ -9,7 +9,7 @@ import RepoIcon from '@/components/RepoIcon.vue'
 import NodeKindIcon from '@/components/NodeKindIcon.vue'
 import { externalLink } from '@/lib/nodeLinks'
 import { currentActor } from '@/lib/actor'
-import { laneColumns, loadLanes, setCheckMayCancel, setGateStandIn, statusWords, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
+import { laneColumns, loadLanes, setCheckMayCancel, setCheckMayFail, setGateStandIn, statusWords, stepProgress, type RepositoryGate, type LaneAgent, type LaneItem, type RepositoryLane, type RepositoryLanes } from '@/lib/repositoryLanes'
 import { usePlansStore } from '@/stores/plans-store'
 import { formatRelative, useNow } from '@/composables/time'
 
@@ -68,6 +68,16 @@ const newCheck = ref<Record<string, string>>({})
 async function setMayCancel(slug: string, check: string, mayCancel: boolean): Promise<void> {
   if (!check.trim()) return
   if (await setCheckMayCancel(slug, check.trim(), mayCancel, currentActor())) newCheck.value = { ...newCheck.value, [slug]: '' }
+  await refresh()
+}
+
+/** The check a person is typing in each lane, to let it fail (critterstack#88). */
+const newFailing = ref<Record<string, string>>({})
+
+/** A person's word that a check may fail, with any ending, without blocking a merge or turning a branch red, or taking it back. */
+async function setMayFail(slug: string, check: string, mayFail: boolean): Promise<void> {
+  if (!check.trim()) return
+  if (await setCheckMayFail(slug, check.trim(), mayFail, currentActor())) newFailing.value = { ...newFailing.value, [slug]: '' }
   await refresh()
 }
 
@@ -150,6 +160,21 @@ function githubUrl(slug: string): string {
         <form class="bm-lane-may-cancel-add" @submit.prevent="setMayCancel(lane.slug, newCheck[lane.slug] ?? '', true)">
           <input v-model="newCheck[lane.slug]" data-test="may-cancel-input" placeholder="check name, * for any" aria-label="A check that may be cancelled" />
           <button type="submit" data-test="may-cancel-add" :disabled="!(newCheck[lane.slug] ?? '').trim()">+ may cancel</button>
+        </form>
+      </div>
+
+      <div v-if="lane.registered" class="bm-lane-gates" data-test="lane-may-fail">
+        <IndicatorTip tip="Checks that may fail, with any ending, without blocking a merge: a continue-on-error job expected to end red. With every failed check one of these (or one that may be cancelled), the PR's CI reads passed, and such a check never turns the default branch red. It still shows on the PR.">
+          <span class="bm-lane-may-cancel-label">may fail:</span>
+        </IndicatorTip>
+        <span v-for="check in lane.mayFailChecks ?? []" :key="check" class="bm-lane-gate" data-test="may-fail-check">
+          {{ check }}
+          <button type="button" data-test="may-fail-remove" :title="`A failed ${check} blocks a merge again`" @click="setMayFail(lane.slug, check, false)">✕</button>
+        </span>
+        <span v-if="!(lane.mayFailChecks ?? []).length" class="bm-lane-may-cancel-none">none</span>
+        <form class="bm-lane-may-cancel-add bm-lane-may-fail-add" @submit.prevent="setMayFail(lane.slug, newFailing[lane.slug] ?? '', true)">
+          <input v-model="newFailing[lane.slug]" data-test="may-fail-input" placeholder="check name, * for any" aria-label="A check that may fail" />
+          <button type="submit" data-test="may-fail-add" :disabled="!(newFailing[lane.slug] ?? '').trim()">+ may fail</button>
         </form>
       </div>
 

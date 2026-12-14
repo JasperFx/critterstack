@@ -2,6 +2,7 @@ using Alba;
 using Bobcat;
 using Bobcat.Xunit;
 using CritterStack.Coordination;
+using CritterStack.Security;
 
 namespace CritterStack.ProjectedSpecs;
 
@@ -50,6 +51,7 @@ public class PersonNodeHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Json(new { by = "jeremy" }).ToUrl("/api/plans/reviews/nodes/record-demo/done");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
 

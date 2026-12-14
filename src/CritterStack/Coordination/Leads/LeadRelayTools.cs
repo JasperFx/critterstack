@@ -347,6 +347,30 @@ public class LeadRelayTools
             new Repositories.SetCheckMayCancel(repository, check, mayCancel, relayFor.Trim(), agent.Trim()), cancellationToken));
     }
 
+    [McpServerTool(Name = "set_check_may_fail")]
+    [Description(
+        "Say a repository's CI check may FAIL without blocking a merge, or take that back: a continue-on-error job that is expected to end " +
+        "red. Any ending counts, a failure too (set_check_may_cancel covers only cancelled and timed out). With every failed check on a PR " +
+        "one of these (or may-cancel ones), its CI reads passed: checks-passed on the event stream, merge-on-green and the card agree, and " +
+        "get_node still lists the check under mayFail. Nor does such a check turn the default branch red. The repository must be one the " +
+        "plan works in." + LeadOnly)]
+    public static async Task<string> SetCheckMayFail(
+        IMessageBus bus, IPlanReader plans, IObservationReader observations,
+        [Description("Plan slug: the plan you lead.")] string plan,
+        [Description("The repository, owner/name.")] string repository,
+        [Description("The check's name as GitHub reports it (the failedChecks name); * is a wildcard, e.g. 'ready-to-run (*)'.")] string check,
+        [Description("True to let it fail, false to take that back.")] bool mayFail,
+        [Description(AgentDescription)] string agent,
+        [Description(SessionDescription)] string session,
+        [Description(RelayForDescription)] string relayFor,
+        CancellationToken cancellationToken = default)
+    {
+        if (await repositoryGate(plans, observations, plan, agent, session, relayFor, repository, cancellationToken) is { } why) return refused(why);
+
+        return repositoryAnswer(await bus.InvokeAsync<RepositoryCommandResult>(
+            new Repositories.SetCheckMayFail(repository, check, mayFail, relayFor.Trim(), agent.Trim()), cancellationToken));
+    }
+
     private static string repositoryAnswer(RepositoryCommandResult result)
         => result.Succeeded && !result.NotFound ? toJson(new { changed = result.EventsAppended > 0 }) : refused(result.Errors);
 }

@@ -28,6 +28,14 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.RepositoryEndpoints").SetTag("http.route", "/api/repositories/{owner}/{name}/may-cancel").SetTag("http.request.method", "DELETE");
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
+            var result1 = CritterStack.Security.PersonAtThisMachine.Before(httpContext);
+            // Evaluate whether or not the execution should be stopped based on the IResult value
+            if (result1 != null && !(result1 is Wolverine.Http.WolverineContinue))
+            {
+                await result1.ExecuteAsync(httpContext).ConfigureAwait(false);
+                return;
+            }
+
             var owner = (string?)httpContext.GetRouteValue("owner");
             if(owner == null)
             {
@@ -44,35 +52,28 @@ namespace Internal.Generated.WolverineHandlers
 
             
             // The actual HTTP request handler execution
-            var personChangeOutcome = await CritterStack.Coordination.RepositoryEndpoints.MayNotCancel(owner, name, httpContext.Request, messageContext).ConfigureAwait(false);
+            var changeOutcome = await CritterStack.Coordination.RepositoryEndpoints.MayNotCancel(owner, name, httpContext.Request, messageContext).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
-            switch (personChangeOutcome.Value)
+            switch (changeOutcome.Value)
             {
-                case CritterStack.Coordination.ChangedView personChangeOutcome_case1:
+                case CritterStack.Coordination.ChangedView changeOutcome_case1:
                 {
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case1, 404);
+                    await WriteJsonAsync(httpContext, changeOutcome_case1, 404);
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors personChangeOutcome_case2:
+                case CritterStack.Coordination.NotFoundErrors changeOutcome_case2:
                 {
                     httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case2, 404);
+                    await WriteJsonAsync(httpContext, changeOutcome_case2, 404);
                     break;
                 }
 
-                case CritterStack.Coordination.BadRequestErrors personChangeOutcome_case3:
+                case CritterStack.Coordination.BadRequestErrors changeOutcome_case3:
                 {
                     httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case3, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.ForbiddenErrors personChangeOutcome_case4:
-                {
-                    httpContext.Response.StatusCode = 403;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case4, 404);
+                    await WriteJsonAsync(httpContext, changeOutcome_case3, 404);
                     break;
                 }
 

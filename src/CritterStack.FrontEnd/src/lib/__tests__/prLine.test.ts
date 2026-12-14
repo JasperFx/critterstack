@@ -39,6 +39,24 @@ describe('the PR line', () => {
     expect(line[1].text).toContain('(CIRabbitMQ cancelled, may cancel)')
   })
 
+  it('reads passed when every failed check is one the repository lets fail, and still names it (critterstack#88)', () => {
+    const line = prLine(pr({ checks: 'success', observedChecks: 'failure', failingChecks: ['ready-to-run (runtime-async watch)'],
+      failedChecks: [{ name: 'ready-to-run (runtime-async watch)', conclusion: 'failure' }],
+      mayFail: [{ name: 'ready-to-run (runtime-async watch)', conclusion: 'failure' }],
+      checkCounts: { running: 0, passed: 5, failed: 1, total: 6 } }))
+    expect(line[1].tone).toBe('passed')
+    expect(line[1].text).toContain('CI ✓')
+    expect(line[1].text).toContain('(ready-to-run (runtime-async watch) failure, may fail)')
+  })
+
+  it('says both lists when a PR passes on a check that may cancel and one that may fail', () => {
+    const line = prLine(pr({ checks: 'success', observedChecks: 'failure', failingChecks: ['CIRabbitMQ', 'watch'],
+      failedChecks: [{ name: 'CIRabbitMQ', conclusion: 'cancelled' }, { name: 'watch', conclusion: 'failure' }],
+      mayCancel: [{ name: 'CIRabbitMQ', conclusion: 'cancelled' }], mayFail: [{ name: 'watch', conclusion: 'failure' }],
+      checkCounts: { running: 0, passed: 4, failed: 2, total: 6 } }))
+    expect(line[1].text).toContain('(CIRabbitMQ cancelled, may cancel; watch failure, may fail)')
+  })
+
   it('still fails a PR with a failed check beside one that may cancel', () => {
     const line = prLine(pr({ checks: 'failure', failingChecks: ['test', 'CIRabbitMQ'],
       failedChecks: [{ name: 'test', conclusion: 'failure' }, { name: 'CIRabbitMQ', conclusion: 'cancelled' }],

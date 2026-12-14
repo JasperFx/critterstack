@@ -237,7 +237,7 @@ public class LeadRelayTests : IAsyncLifetime
     {
         var relays = RelayedControls.Tools().Where(x => x.Type == typeof(LeadRelayTools)).Select(x => x.Name).ToList();
 
-        relays.Count.ShouldBe(12);
+        relays.Count.ShouldBe(13);
         RelayedControls.OnlyTheLeadRelays(relays.Contains).Count.ShouldBe(relays.Count);
     }
 

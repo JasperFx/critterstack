@@ -42,12 +42,13 @@ describe('plan questions', () => {
   })
 
   it('clears the lead as the person at the page', async () => {
-    const calls: { url: string; method?: string }[] = []
+    const calls: { url: string; method?: string; person?: string }[] = []
     const send = async (url: string, init?: RequestInit) => {
-      calls.push({ url, method: init?.method })
+      calls.push({ url, method: init?.method, person: (init?.headers as Record<string, string> | undefined)?.['X-CritterStack-Person'] })
       return new Response('{}', { status: 200 })
     }
     expect(await clearLead('outbox', 'jeremy', send as typeof fetch)).toEqual({ ok: true })
-    expect(calls).toEqual([{ url: '/api/plans/outbox/lead?by=jeremy', method: 'DELETE' }])
+    // A person's decision, so it carries the page's person header (critterstack#91).
+    expect(calls).toEqual([{ url: '/api/plans/outbox/lead?by=jeremy', method: 'DELETE', person: 'critterstack' }])
   })
 })
