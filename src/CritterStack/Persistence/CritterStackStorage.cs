@@ -210,6 +210,14 @@ public static class CritterStackStorage
         // The one memory read that needs a store feature; the Fisher half lives in this folder.
         opts.Services.AddSingleton<IMemorySearch, FisherMemorySearch>();
 
+        // The machine lock (critterstack#94) and its ~/.critter-gate/LOCK mirror. Registered with the store so every host has them (a heavy
+        // gate start reads the lock); the mirror touches a file only for a server that binds with Kestrel, or one told a folder, so an
+        // in-process test host never reads or writes this machine's own LOCK.
+        opts.Services.AddSingleton(sp => CritterStack.Coordination.MachineLocks.MachineLockMirror.From(
+            sp.GetRequiredService<IConfiguration>(), CritterStack.Hosting.DefaultAddress.BindsSockets(sp),
+            sp.GetService<ILoggerFactory>()?.CreateLogger<CritterStack.Coordination.MachineLocks.MachineLockMirror>()));
+        opts.Services.AddSingleton<CritterStack.Coordination.MachineLocks.MachineLockService>();
+
         // Hard archive: the seam has no stream delete, so the purge's store half is here.
         opts.Services.AddSingleton<IStreamPurger, FisherStreamPurger>();
         opts.Services.AddSingleton<PlanPurger>();
@@ -242,6 +250,8 @@ public static class CritterStackStorage
         store.Projections.Snapshot<RepositoryRecord>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<NodeClaim>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<MachineSlots>(SnapshotLifecycle.Inline);
+        // The machine lock (critterstack#94): one stream, machine/lock.
+        store.Projections.Snapshot<CritterStack.Coordination.MachineLocks.MachineLock>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<GitHubIssueState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<PackageFeedState>(SnapshotLifecycle.Inline);
         store.Projections.Snapshot<PackagePinState>(SnapshotLifecycle.Inline);

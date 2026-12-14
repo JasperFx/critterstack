@@ -1108,6 +1108,25 @@ resource it records nothing, says who holds it every 5 minutes, and asks again e
 fails the command. Every claim and start on a machine resource appends to `slots/machine`, the #197/#221 race guard
 (`MachineResourceRaceTests.two_heavy_gates_never_run_at_once_across_plans_and_repositories`).
 
+**The machine lock** (critterstack#94, `Coordination/MachineLocks/`): one lock per instance for heavy work on the box, gate or not,
+replacing the `~/.critter-gate/LOCK` convention. ASSERTED events on `machine/lock` (`MachineLockAcquired` / `Renewed` / `Released` /
+`Expired`, `MachineLockWaiterQueued` / `WaiterLeft`), folded into the inline `MachineLock`; the rules are pure in `MachineLockRules`
+(`MachineLockRulesTests`), the handler appends what they decide. A holder is an agent or session id; a lease (default 30 minutes,
+max 4h), live while `ExpiresAt > now` at read time, and the next command or `MachineLockSweep` (15s, Kestrel only) records
+`MachineLockExpired`. Waiters are a FIFO queue whose places are leased too (5 minutes, renewed by asking again), so only the first
+live waiter takes a free lock. `reservedFor` (repositories and tags) lets matching work run heavy while it is held
+(`MachineLockRules.Blocks`); it never lets them take the lock. Everything goes through `MachineLockService` (MCP
+`MachineLockTools`, REST `MachineLockEndpoints`, `critterstack lock` in `Hosting/LockCommand.cs`, the holder's `report_activity`):
+it reads the hand-written LOCK before an acquire, retries a lost race (`GateAppendRetry`), mirrors the result and pulses the change
+signal. `MachineLockMirror` writes ONE line `critterstack machine lock {id:N}: …` while held and deletes it on release or expiry;
+⚠️ it deletes only a line naming an acquisition this store knows (`MachineLock.LockId` or `Ended`), so a hand-written LOCK, or another
+critterstack's, is never touched and holds the machine as `external`. ⚠️ The mirror is on only for a server that binds with Kestrel
+(`MachineLockMirror.From`) or one told `CritterStack:MachineLockPath`; a test host names a temp folder or touches no file, never
+this box's `~/.critter-gate`. A heavy gate start (`RecordGateRunStarted` with `Wait`) honours critterstack's lock, not a hand-written
+one (its writer would wait on itself): it waits unless the start is the holder's session (`CLAUDE_CODE_SESSION_ID`, sent by
+`gate exec`), runs under the acquisition (`CRITTERSTACK_MACHINE_LOCK`, set by `lock acquire -- <command>`), or the reservation names
+its repository, plan or `plan/node`. The roster (`GET /api/agents`, `agent_roster`) carries it as `machineLock`.
+
 **Verifying a gate again**. The card's **⟲ re-verify** on a done gate (a person's, MCP only as the lead's relay, `POST .../nodes/{id}/reverify`,
 `GateReverifyRequested` on the plan stream, never exported) makes a pass from before the request stop counting: the gate reads `stale`, ready again, and its dependents wait.
 On a gate with steps every step reads `pending` until a run that STARTED after the request decides it (`GateEvidence.Since`; the gate keeps its

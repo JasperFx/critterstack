@@ -28,12 +28,15 @@ public class AgentToolsTests : IAsyncLifetime
 
     private static JsonElement parse(string json) => JsonDocument.Parse(json).RootElement;
 
+    private CritterStack.Coordination.MachineLocks.MachineLockService locks
+        => _host.Services.GetRequiredService<CritterStack.Coordination.MachineLocks.MachineLockService>();
+
     private async Task declare(string agent = "codex", string? activity = "writing tests", double? leaseMinutes = null)
         => parse(await AgentTools.DeclareAgent(_host.Bus, Session, agent, "buildbox", "/code/critterstack", "JasperFx/critterstack", "main",
             "build ", activity, leaseMinutes, ct)).GetProperty("recorded").GetBoolean().ShouldBeTrue();
 
     private async Task<JsonElement> report(string agent = "codex", string? activity = null, double? leaseMinutes = null, string session = Session)
-        => parse(await AgentTools.ReportActivity(_host.Bus, session, agent, activity, leaseMinutes, ct));
+        => parse(await AgentTools.ReportActivity(_host.Bus, locks, session, agent, activity, leaseMinutes, ct));
 
     private async Task<JsonElement> depart(string agent = "codex", string? reason = "done", string session = Session)
         => parse(await AgentTools.DepartAgent(_host.Bus, session, agent, reason, ct));
@@ -230,17 +233,17 @@ public class AgentToolsTests : IAsyncLifetime
     {
         await declare();
 
-        var board = parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, null, ct));
+        var board = parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, locks, null, ct));
         board.GetProperty("sessions").EnumerateArray().Select(x => x.GetProperty("sessionId").GetString()).ShouldContain(Session);
 
-        var one = parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, Session, ct));
+        var one = parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, locks, Session, ct));
         one.GetProperty("sessionId").GetString().ShouldBe(Session);
     }
 
     [Fact]
     public async Task agent_roster_says_so_for_a_session_nobody_has_seen()
     {
-        parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, "never-seen", ct))
+        parse(await PlanTools.AgentRosterFor(_host.Plans, _host.Reader, locks, "never-seen", ct))
             .GetProperty("error").GetString()!.ShouldContain("no session 'never-seen' has been observed");
     }
 

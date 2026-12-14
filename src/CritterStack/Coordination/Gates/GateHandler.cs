@@ -10,8 +10,10 @@ namespace CritterStack.Coordination.Gates;
 /// <summary><c>critterstack gate exec</c> started a command against a gate.</summary>
 /// <param name="Wait">The caller waits for room on a machine resource the node uses: when another node holds it, nothing is recorded
 /// and the answer says who holds it. False (an older <c>gate exec</c>, or <c>--no-wait</c>) records the start whatever holds it.</param>
+/// <param name="Session">The session that ran <c>gate exec</c> (<c>CLAUDE_CODE_SESSION_ID</c>): the machine lock's holder runs its own heavy gates.</param>
+/// <param name="MachineLock">The machine lock acquisition the command runs under (<c>CRITTERSTACK_MACHINE_LOCK</c>, set by <c>critterstack lock acquire -- …</c>).</param>
 public record RecordGateRunStarted(string Plan, string NodeId, Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
-    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool Wait = false)
+    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool Wait = false, string? Session = null, Guid? MachineLock = null)
 {
     public string GateEvidenceId => GateEvidence.KeyFor(Plan, NodeId);
 
@@ -51,7 +53,7 @@ public static class GateHandler
     public static async Task<GateCommandResult> Handle(
         RecordGateRunStarted command, [WriteModel(Required = false)] IEventStream<GateEvidence> stream,
         [WriteModel(Required = false)] IEventStream<Claims.MachineSlots> machine,
-        IPlanReader plans, IObservationReader observations, DateTimeOffset now, CancellationToken ct)
+        IPlanReader plans, IObservationReader observations, MachineLocks.MachineLockService locks, DateTimeOffset now, CancellationToken ct)
     {
         if (await refusalFor(command.Plan, command.NodeId, plans, ct, runOf: command.Step ?? "") is { } refusal) return refusal;
         if (string.IsNullOrWhiteSpace(command.Command)) return GateCommandResult.Refused("'command' (what is being run) is required");
@@ -72,6 +74,19 @@ public static class GateHandler
                 var status = PlanStatus.ForAll(registry, await observations.LoadAsync(ct)).GetValueOrDefault(command.Plan);
                 if (Claims.MachineResources.Blocking(status?.MachineResources ?? [], used, command.Plan, command.NodeId) is { Count: > 0 } blocking)
                     return new GateCommandResult([], false, WaitFor: Claims.MachineResources.Waiting(blocking, now));
+
+                // A heavy gate honours the machine lock (critterstack#94): it waits while someone else holds it, unless the lock is its own
+                // (the session that took it, or a command run under `critterstack lock acquire --`) or reserved for the gate's repository,
+                // its plan or the gate itself. Only critterstack's own lock: a hand-written ~/.critter-gate/LOCK cannot say who wrote it,
+                // and a session that wrote one by hand would wait on itself.
+                if (used.Contains(Claims.MachineResources.Heavy))
+                {
+                    var node = document.FindNode(command.NodeId)!;
+                    var ask = new MachineLocks.MachineLockAsk(command.Session, command.MachineLock, node.Repo,
+                        [command.Plan, $"{command.Plan}/{command.NodeId}"]);
+                    if (MachineLocks.MachineLockRules.Blocks(await locks.LoadAsync(ct), null, ask, now) is { } held)
+                        return new GateCommandResult([], false, WaitFor: held);
+                }
             }
 
             machine.AppendOne(new Claims.PlanAgentSlotTaken(command.NodeId, command.Step ?? "gate exec", now));
