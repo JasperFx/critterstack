@@ -7,14 +7,7 @@ What changed in each release that a person or an agent using critterstack would 
 (the "What it does" and "The surface" blocks below are most of it), keep one dependency line, the current set, and move the
 per-issue history of builds nobody outside received into the GitHub release body or drop it. -->
 
-## critterstack 1.0.0
-
-**critterstack 1.0, the first stable release.** The package and the command are `critterstack`
-(`dotnet tool install -g critterstack`, with no `--prerelease`), and it needs the .NET 11 runtime. 1.0.0-alpha.1
-(2026-12-10) was the first version on nuget.org; it was to be 0.5.0, which never shipped. The list just below is what changed
-since 1.0.0-alpha.1; the rest of this section is what 1.0.0-alpha.1 brought, and all of it holds for 1.0.0.
-
-**Since 1.0.0-alpha.1:**
+## Unreleased
 
 - **The wire format of every refusal changed: one error body** (critterstack#90). Every 4xx is now a ProblemDetails
   (`application/problem+json`) with the reasons in an `errors` member, where there were six shapes before (`{ errors }`,
@@ -29,6 +22,15 @@ since 1.0.0-alpha.1; the rest of this section is what 1.0.0-alpha.1 brought, and
   used to run with a default. A person's controls take `by` and `reason` from the query string or a JSON body as before, but
   a body that is not JSON is now a 400 rather than ignored. `POST /api/agents/hooks` answers `{ appended }` every time.
   WolverineFx 7.1.1.
+
+## critterstack 1.0.0
+
+**critterstack 1.0, the first stable release.** The package and the command are `critterstack`
+(`dotnet tool install -g critterstack`, with no `--prerelease`), and it needs the .NET 11 runtime. 1.0.0-alpha.1
+(2026-12-10) was the first version on nuget.org; it was to be 0.5.0, which never shipped. The list just below is what changed
+since 1.0.0-alpha.1; the rest of this section is what 1.0.0-alpha.1 brought, and all of it holds for 1.0.0.
+
+**Since 1.0.0-alpha.1:**
 
 - **A package README on nuget.org.** The package page shows `README.nuget.md`: what critterstack is, its requirements,
   installing, updating and uninstalling the tool, the first commands, and links to the docs.
