@@ -59,7 +59,7 @@ public class MachineResourceTests : IAsyncLifetime
     }
 
     private Task<ClaimResult> claim(string plan, string node, string agent = "worker")
-        => ClaimSender.SendAsync(_host.Bus, new ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(30)), ct);
+        => _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(30)), ct);
 
     private Task<ReleaseResult> release(string plan, string node, string agent = "worker")
         => _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor(plan, node), agent), ct);
@@ -351,8 +351,7 @@ public class MachineResourceRaceTests : IAsyncLifetime
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("wolverine", MachineResourceTests.Wolverine, "seed"), ct)).Succeeded.ShouldBeTrue();
 
         _observations.Arm();
-        var result = await ClaimSender.SendAsync(_host.Bus,
-            new ClaimNode(NodeClaim.KeyFor("wolverine", "wv-gate"), "wolverine", "wv-gate", "wolverine-worker", TimeSpan.FromMinutes(30)), ct);
+        var result = await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor("wolverine", "wv-gate"), "wolverine", "wv-gate", "wolverine-worker", TimeSpan.FromMinutes(30)), ct);
 
         _observations.Interfered.ShouldBe(1);
         result.Succeeded.ShouldBeFalse();

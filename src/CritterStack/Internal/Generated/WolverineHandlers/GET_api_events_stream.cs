@@ -24,9 +24,13 @@ namespace Internal.Generated.WolverineHandlers
         public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Supervisor.SupervisorEndpoints").SetTag("http.route", "/api/events/stream").SetTag("http.request.method", "GET");
+            var lastEventId = ReadSingleHeaderValue(httpContext, "Last-Event-ID");
+            var since = httpContext.Request.Query["since"];
+            var plan = httpContext.Request.Query["plan"];
+            var type_ = httpContext.Request.Query["type"];
             
             // The actual HTTP request handler execution
-            var result = CritterStack.Coordination.Supervisor.SupervisorEndpoints.Stream(httpContext.Request, _supervisorLog);
+            var result = CritterStack.Coordination.Supervisor.SupervisorEndpoints.Stream(lastEventId, since, plan, type_, _supervisorLog);
 
             return result.ExecuteAsync(httpContext);
         }

@@ -24,12 +24,25 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.MemoryEndpoints").SetTag("http.route", "/api/memories/facets").SetTag("http.request.method", "GET");
+            string archived_rawValue = httpContext.Request.Query["archived"];
+            System.Nullable<bool> archived = default;
+
+            if (bool.TryParse(archived_rawValue, out var archived_parsed))
+            {
+                archived = archived_parsed;
+            }
+            else if (!string.IsNullOrEmpty(archived_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "archived", archived_rawValue, "bool").ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
-            var memoryFacets_response = await CritterStack.Coordination.MemoryEndpoints.Facets(httpContext.Request, _memoryReader).ConfigureAwait(false);
+            var memoryFacets_response = await CritterStack.Coordination.MemoryEndpoints.Facets(archived, _memoryReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, memoryFacets_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, memoryFacets_response, "Required MemoryFacets was not found");
         }
     }
 

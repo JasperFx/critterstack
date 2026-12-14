@@ -85,7 +85,8 @@ public static class ModelPlan
             PlanFromModelResult? result = null;
             try
             {
-                result = JsonSerializer.Deserialize<PlanFromModelResult>(body, Json);
+                // A refusal is the one error body (critterstack#90): a ProblemDetails with `errors`, and the plan's slug and model beside them.
+                result = response.IsSuccessStatusCode ? JsonSerializer.Deserialize<PlanFromModelResult>(body, Json) : refusalOf(body);
             }
             catch (JsonException)
             {
@@ -209,4 +210,17 @@ public static class ModelPlan
     }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The 400's ProblemDetails read back as a failed run, so it is said like one; null when it carries no <c>errors</c>.</summary>
+    private static PlanFromModelResult? refusalOf(string body)
+    {
+        var problem = System.Text.Json.Nodes.JsonNode.Parse(body);
+        if (problem?["errors"] is not System.Text.Json.Nodes.JsonArray errors) return null;
+
+        static string[] strings(System.Text.Json.Nodes.JsonNode? node)
+            => node is System.Text.Json.Nodes.JsonArray list ? list.Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToArray() : [];
+
+        return PlanFromModelResult.Failed(problem["slug"]?.GetValue<string>(), problem["model"]?.GetValue<string>(), strings(errors))
+            with { Notes = strings(problem["notes"]) };
+    }
 }

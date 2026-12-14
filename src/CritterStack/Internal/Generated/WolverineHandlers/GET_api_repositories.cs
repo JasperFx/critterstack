@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var repositoryViewArray_response = await CritterStack.Coordination.RepositoryEndpoints.All(_repositoryReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, repositoryViewArray_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, repositoryViewArray_response, "Required RepositoryView[] was not found");
         }
     }
 

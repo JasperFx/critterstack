@@ -69,7 +69,7 @@ namespace Internal.Generated.WolverineHandlers
             var ejectedRuns_response = Bobcat.Ui.RunEndpoints.EjectMany(_monitorRunRegistry, olderThan, exceptRunId, repository, unattributed);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, ejectedRuns_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, ejectedRuns_response, "Required EjectedRuns was not found");
         }
     }
 

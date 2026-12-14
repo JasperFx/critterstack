@@ -35,7 +35,7 @@ namespace Internal.Generated.WolverineHandlers
             // The actual HTTP request handler execution
             var result_of_Export = await CritterStack.Coordination.PlanEndpoints.Export(slug, _planReader, httpContext.RequestAborted).ConfigureAwait(false);
 
-            await WriteString(httpContext, result_of_Export, 404);
+            await WriteStringOrMissingProblem(httpContext, result_of_Export, "Required string was not found");
         }
     }
 

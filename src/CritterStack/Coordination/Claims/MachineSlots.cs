@@ -13,7 +13,7 @@ public record PlanAgentSlotTaken(string NodeId, string Agent, DateTimeOffset At)
 /// <remarks>
 /// A claim is a stream per node, so two agents claiming two nodes share no stream: each could look at the machine, see room, and
 /// append. Here both also append to <c>slots/machine</c>, so the store refuses the second, and its retry
-/// (<see cref="ClaimSender"/>) looks again and sees the first. Nothing is read back from this stream: what holds the machine is
+/// (<see cref="ClaimHandler"/>'s retry policy, <see cref="Gates.StreamConflicts"/>) looks again and sees the first. Nothing is read back from this stream: what holds the machine is
 /// always the live claims and the running gates, so a slot frees itself.
 /// </remarks>
 public class MachineSlots
@@ -29,11 +29,4 @@ public class MachineSlots
         Id = e.StreamKey!;
         Taken++;
     }
-}
-
-/// <summary>Sends a claim, retrying one that lost the race for the machine's slots.</summary>
-public static class ClaimSender
-{
-    public static Task<ClaimResult> SendAsync(IMessageBus bus, ClaimNode command, CancellationToken ct)
-        => Gates.GateAppendRetry.RunAsync(() => bus.InvokeAsync<ClaimResult>(command, ct), ct);
 }

@@ -65,17 +65,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors reviewOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails reviewOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, reviewOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.BadRequestErrors reviewOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, reviewOutcome_case3, 404);
+                    await WriteProblems(reviewOutcome_case2, httpContext);
                     break;
                 }
 

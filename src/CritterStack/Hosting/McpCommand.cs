@@ -191,7 +191,7 @@ public static class McpCommand
         using var response = await http.SendAsync(message, token);
         var body = await response.Content.ReadAsStringAsync(token);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"POST /api/mcp answered {(int)response.StatusCode}: {body}");
+            throw new HttpRequestException($"POST /api/mcp answered {(int)response.StatusCode}: {Coordination.Refusals.ReasonIn(body)}");
 
         return JsonNode.Parse(AnswerOf(body)) ?? throw new InvalidOperationException("POST /api/mcp answered nothing");
     }

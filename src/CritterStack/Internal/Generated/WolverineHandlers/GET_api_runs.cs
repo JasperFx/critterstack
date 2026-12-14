@@ -31,7 +31,7 @@ namespace Internal.Generated.WolverineHandlers
             var runSummaryArray_response = Bobcat.Ui.RunEndpoints.All(_monitorRunRegistry, tag, session);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, runSummaryArray_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, runSummaryArray_response, "Required RunSummary[] was not found");
         }
     }
 

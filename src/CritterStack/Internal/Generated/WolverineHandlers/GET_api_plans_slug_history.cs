@@ -36,7 +36,7 @@ namespace Internal.Generated.WolverineHandlers
             var planHistoryEntryIReadOnlyList_response = await CritterStack.Coordination.PlanEndpoints.History(slug, _documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, planHistoryEntryIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, planHistoryEntryIReadOnlyList_response, "Required IReadOnlyList<CritterStack.Coordination.Plans.PlanHistoryEntry> was not found");
         }
     }
 

@@ -39,7 +39,7 @@ namespace Internal.Generated.WolverineHandlers
             var memoryDetailView_response = await CritterStack.Coordination.MemoryEndpoints.Find(id, _memoryReader, _documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, memoryDetailView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, memoryDetailView_response, "Required MemoryDetailView was not found");
         }
     }
 

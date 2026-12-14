@@ -59,7 +59,7 @@ namespace Internal.Generated.WolverineHandlers
             var nodeGitHubView_response = await CritterStack.Coordination.NodeDetailEndpoints.GitHub(slug, id, refresh, _planReader, _nodeGitHubReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, nodeGitHubView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, nodeGitHubView_response, "Required NodeGitHubView was not found");
         }
     }
 

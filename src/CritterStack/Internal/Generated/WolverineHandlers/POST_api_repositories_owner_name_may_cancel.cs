@@ -42,37 +42,27 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            var check = httpContext.Request.Query["check"];
+            var by = httpContext.Request.Query["by"];
+            // Reading the request body via JSON deserialization
+            var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
+            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var personChangeOutcome = await CritterStack.Coordination.RepositoryEndpoints.MayCancel(owner, name, httpContext.Request, messageContext).ConfigureAwait(false);
+            var changeOutcome = await CritterStack.Coordination.RepositoryEndpoints.MayCancel(owner, name, check, by, body, httpContext, messageContext).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
-            switch (personChangeOutcome.Value)
+            switch (changeOutcome.Value)
             {
-                case CritterStack.Coordination.ChangedView personChangeOutcome_case1:
+                case CritterStack.Coordination.ChangedView changeOutcome_case1:
                 {
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case1, 404);
+                    await WriteJsonAsync(httpContext, changeOutcome_case1, 404);
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors personChangeOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails changeOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.BadRequestErrors personChangeOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case3, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.ForbiddenErrors personChangeOutcome_case4:
-                {
-                    httpContext.Response.StatusCode = 403;
-                    await WriteJsonAsync(httpContext, personChangeOutcome_case4, 404);
+                    await WriteProblems(changeOutcome_case2, httpContext);
                     break;
                 }
 

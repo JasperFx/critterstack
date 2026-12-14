@@ -33,7 +33,7 @@ namespace Internal.Generated.WolverineHandlers
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var assertOutcome = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Assert(command, messageContext, httpContext).ConfigureAwait(false);
+            var assertOutcome = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Assert(command, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (assertOutcome.Value)
@@ -44,10 +44,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.Supervisor.AssertionRefused assertOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails assertOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, assertOutcome_case2, 404);
+                    await WriteProblems(assertOutcome_case2, httpContext);
                     break;
                 }
 

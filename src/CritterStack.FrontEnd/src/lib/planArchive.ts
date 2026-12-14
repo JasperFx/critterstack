@@ -1,4 +1,5 @@
 import type { PlanStatus } from '@/stores/plans-store'
+import { refusalOf } from '@/lib/refusal'
 
 /**
  * What archiving one plan leaves behind (critterstack#76), for the confirmation: the active plans that depend on one of its nodes
@@ -27,14 +28,7 @@ export async function archivePlan(slug: string, by: string, fetchImpl: typeof fe
   try {
     const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}?by=${encodeURIComponent(by)}`, { method: 'DELETE' })
     if (response.ok) return { ok: true }
-    let reason = `the server answered ${response.status}`
-    try {
-      const body = (await response.json()) as { errors?: string[]; error?: string }
-      reason = body.errors?.join('; ') ?? body.error ?? reason
-    } catch {
-      // Keep the status.
-    }
-    return { ok: false, reason }
+    return { ok: false, reason: await refusalOf(response, '; ') }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'the request failed' }
   }

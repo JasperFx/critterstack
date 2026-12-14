@@ -48,6 +48,9 @@ public record GateCommandResult(IReadOnlyList<string> Errors, bool Appended, boo
 /// </summary>
 public static class GateHandler
 {
+    /// <summary>Parallel steps of one gate race on its one stream: an append that lost is retried (<see cref="StreamConflicts"/>).</summary>
+    public static void Configure(Wolverine.Runtime.Handlers.HandlerChain chain) => StreamConflicts.Retry(chain);
+
     public static async Task<GateCommandResult> Handle(
         RecordGateRunStarted command, [WriteModel(Required = false)] IEventStream<GateEvidence> stream,
         [WriteModel(Required = false)] IEventStream<Claims.MachineSlots> machine,

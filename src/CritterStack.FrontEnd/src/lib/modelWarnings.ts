@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 /**
  * What the Event Model's own tools could not decide: `wolverine scaffold --json` notices and
  * `critterstack import-event-model --json` callouts, pushed with `critterstack warnings push`. A warning is cleared by fixing it and
@@ -70,8 +71,7 @@ export async function dismissWarning(key: string, by: string, reason: string | n
       body: JSON.stringify({ key, by, reason }),
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

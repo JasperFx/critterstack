@@ -309,7 +309,7 @@ public static class GateRunCommand
             {
                 if (response.StatusCode == HttpStatusCode.NotFound) return (null, $"no active plan '{options.Plan}' at {http.BaseAddress}");
                 if (!response.IsSuccessStatusCode)
-                    return (null, $"critterstack refused to read plan '{options.Plan}' ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                    return (null, $"critterstack refused to read plan '{options.Plan}' ({(int)response.StatusCode}): {Refusals.ReasonIn(await response.Content.ReadAsStringAsync())}");
                 yaml = await response.Content.ReadAsStringAsync();
             }
             catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
@@ -8,8 +9,8 @@ using Wolverine.Http;
 namespace CritterStack.Coordination.Gates;
 
 /// <summary>What <c>critterstack gate exec</c> posts when it starts a command. <c>RunId</c> is the
-/// caller's, so a retried POST is recognised as the same run.</summary>
-/// <c>Wait</c>: hold the start while another node holds a machine resource this node uses, answering <c>wait</c> with who holds it.
+/// caller's, so a retried POST is recognised as the same run. <c>Wait</c>: hold the start while another node holds a machine
+/// resource this node uses, answering <c>wait</c> with who holds it.</summary>
 public record GateRunStartRequest(Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
     int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null);
 
@@ -31,10 +32,10 @@ public record GateRunRecorded(Guid RunId, bool Recorded,
 public record GateResultRecorded(bool Recorded, bool Counts);
 
 /// <summary>200 with what was recorded, 404 for no such plan or node, 400 refused, 409 when the gate's stream kept moving.</summary>
-public union GateRunOutcome(GateRunRecorded, NotFoundErrors, BadRequestErrors, ConflictErrors);
+public union GateRunOutcome(GateRunRecorded, ProblemDetails);
 
 /// <summary>200 with the asserted result, 404 for no such plan or node, 400 refused, 409 when the gate's stream kept moving.</summary>
-public union GateResultOutcome(GateResultRecorded, NotFoundErrors, BadRequestErrors, ConflictErrors);
+public union GateResultOutcome(GateResultRecorded, ProblemDetails);
 
 /// <summary>
 /// A test-run gate's own evidence over REST, every route under
@@ -48,18 +49,20 @@ public static class GateEndpoints
     public static async Task<GateRunOutcome> StartRun(string slug, string id, GateRunStartRequest request, IMessageBus bus,
         IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
-        GateCommandResult? appended = null;
-        var started = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(
+        var appended = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(
             new RecordGateRunStarted(slug, id, request.RunId, request.Step, request.Command, request.Commit, request.Dirty, request.Host,
-                request.Pid, request.ProcessStartedAt, request.Wait == true), ct), result => new GateRunRecorded(request.RunId, (appended = result).Appended), ct);
+                request.Pid, request.ProcessStartedAt, request.Wait == true), ct));
+        if (appended.Value is ProblemDetails refused) return refused;
+        var result = (GateCommandResult)appended.Value!;
 
         // Held for a machine resource: nothing recorded, and `gate exec` asks again until it has room.
-        if (appended is { Succeeded: true, WaitFor: { } waitFor }) return new GateRunRecorded(request.RunId, false, Wait: waitFor);
+        if (result.WaitFor is { } waitFor) return new GateRunRecorded(request.RunId, false, Wait: waitFor);
 
         // A gate run is never refused, even while an exclusive node keeps the machine: `gate exec` never fails the command. It is told,
         // after the append, so the start is on record whatever the reservation read finds.
-        if (appended is not { Succeeded: true } || await reservedFor(slug, id, plans, observations, ct) is not { } reserved) return started;
-        return new GateRunRecorded(request.RunId, appended.Appended, Reserved: reserved);
+        return await reservedFor(slug, id, plans, observations, ct) is { } reserved
+            ? new GateRunRecorded(request.RunId, result.Appended, Reserved: reserved)
+            : new GateRunRecorded(request.RunId, result.Appended);
     }
 
     /// <summary>What a gate run starting on this node should hear about an exclusive node's reservation, or null.</summary>
@@ -75,9 +78,10 @@ public static class GateEndpoints
     [WolverinePost("/api/plans/{slug}/nodes/{id}/gate-runs/{runId}/finish")]
     public static async Task<GateRunOutcome> FinishRun(string slug, string id, Guid runId, GateRunFinishRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return await appendAsync(() => bus.InvokeAsync<GateCommandResult>(new RecordGateRunFinished(slug, id, runId, request.ExitCode,
+        var appended = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(new RecordGateRunFinished(slug, id, runId, request.ExitCode,
             request.DurationSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null, request.OutputTail,
-            request.TimeoutSeconds is { } limit ? TimeSpan.FromSeconds(limit) : null), ct), result => new GateRunRecorded(runId, result.Appended), ct);
+            request.TimeoutSeconds is { } limit ? TimeSpan.FromSeconds(limit) : null), ct));
+        return appended.Value is GateCommandResult result ? new GateRunRecorded(runId, result.Appended) : (ProblemDetails)appended.Value!;
     }
 
     /// <summary>An asserted result. 200 says whether it was recorded and whether it COUNTS: it decides
@@ -85,100 +89,74 @@ public static class GateEndpoints
     [WolverinePost("/api/plans/{slug}/nodes/{id}/gate-result")]
     public static async Task<GateResultOutcome> AssertResult(string slug, string id, GateResultRequest request, IMessageBus bus, CancellationToken ct)
     {
-        return await appendAsync(() => bus.InvokeAsync<GateCommandResult>(new AssertGateResult(slug, id, request.Passed, request.By ?? "", request.Note), ct),
-            result => (object)new GateResultRecorded(result.Appended, result.Counts), ct) switch
-        {
-            GateResultRecorded recorded => recorded,
-            NotFoundErrors notFound => notFound,
-            BadRequestErrors refused => refused,
-            ConflictErrors conflict => conflict,
-            _ => default
-        };
+        var appended = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(new AssertGateResult(slug, id, request.Passed, request.By ?? "", request.Note), ct));
+        return appended.Value is GateCommandResult result ? new GateResultRecorded(result.Appended, result.Counts) : (ProblemDetails)appended.Value!;
     }
 
     /// <summary>A person allows this gate to be decided by an agent's asserted result. A person's; over MCP only the plan's live lead
     /// relays it (<c>allow_asserted_results</c>). <c>by</c> as <c>?by=</c> or a JSON body (gotcha 17).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/allow-asserted")]
-    public static async Task<ChangeOutcome> AllowAsserted(string slug, string id, HttpRequest request, IMessageBus bus)
-    {
-        var said = await PersonWord.ReadAsync(request);
-        return plan(await bus.InvokeAsync<PlanCommandResult>(new AllowGateAssertions(slug, id, said.By!), request.HttpContext.RequestAborted));
-    }
+    public static async Task<ChangeOutcome> AllowAsserted(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
+        => plan(await bus.InvokeAsync<PlanCommandResult>(new AllowGateAssertions(slug, id, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>A person asks for a done gate to be verified again: a pass from before now stops counting.
     /// A person's; over MCP only the plan's live lead relays it (<c>reverify_gate</c>). <c>by</c> as <c>?by=</c> or a JSON
     /// body (gotcha 17: a body's <c>by</c> used to be dropped, and the re-verify recorded as the anonymous actor).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/reverify")]
-    public static async Task<ChangeOutcome> Reverify(string slug, string id, HttpRequest request, IMessageBus bus)
-    {
-        var said = await PersonWord.ReadAsync(request);
-        return plan(await bus.InvokeAsync<PlanCommandResult>(new RequestGateReverify(slug, id, said.By!), request.HttpContext.RequestAborted));
-    }
+    public static async Task<ChangeOutcome> Reverify(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
+        => plan(await bus.InvokeAsync<PlanCommandResult>(new RequestGateReverify(slug, id, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>A person accepts a gate's stale pass as it stands: one on a dirty tree, or behind its release branch, which
     /// otherwise reads stale. Refused for a gate with no stale pass. A person's; over MCP only the plan's live lead relays it
     /// (<c>accept_stale_gate_pass</c>). <c>by</c> as <c>?by=</c> or a JSON body.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-stale")]
-    public static async Task<ChangeOutcome> AcceptStale(string slug, string id, HttpRequest request, IMessageBus bus,
-        IPlanReader plans, IObservationReader observations)
+    public static async Task<ChangeOutcome> AcceptStale(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus,
+        IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
-        var said = await PersonWord.ReadAsync(request);
-        var ct = request.HttpContext.RequestAborted;
         var (commit, refusal) = await StalePasses.ForAsync(plans, observations, slug, id, ct);
-        if (refusal is not null) return new BadRequestErrors(refusal);
-        return plan(await bus.InvokeAsync<PlanCommandResult>(new AcceptStaleGatePass(slug, id, said.By!, Commit: commit), ct));
+        if (refusal is not null) return Refusals.BadRequest(refusal);
+        return plan(await bus.InvokeAsync<PlanCommandResult>(new AcceptStaleGatePass(slug, id, PersonWord.Of(by, null, body).By!, Commit: commit), ct));
     }
 
     /// <summary>A person takes an acceptance of a stale pass back: the gate reads stale again.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-stale")]
-    public static async Task<ChangeOutcome> WithdrawStaleAcceptance(string slug, string id, HttpRequest request, IMessageBus bus)
-    {
-        var said = await PersonWord.ReadAsync(request);
-        return plan(await bus.InvokeAsync<PlanCommandResult>(new AcceptStaleGatePass(slug, id, said.By!, Accept: false), request.HttpContext.RequestAborted));
-    }
+    public static async Task<ChangeOutcome> WithdrawStaleAcceptance(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => plan(await bus.InvokeAsync<PlanCommandResult>(new AcceptStaleGatePass(slug, id, PersonWord.Of(by, null, body).By!, Accept: false), ct));
 
+    /// <summary>A person takes back allowing asserted results on this gate.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/allow-asserted")]
-    public static async Task<ChangeOutcome> WithdrawAsserted(string slug, string id, HttpRequest request, IMessageBus bus)
-    {
-        return plan(await bus.InvokeAsync<PlanCommandResult>(
-            new WithdrawGateAssertions(slug, id, request.Query["by"].FirstOrDefault() ?? "critterstack-ui"), request.HttpContext.RequestAborted));
-    }
+    public static async Task<ChangeOutcome> WithdrawAsserted(string slug, string id, string? by, IMessageBus bus, CancellationToken ct)
+        => plan(await bus.InvokeAsync<PlanCommandResult>(new WithdrawGateAssertions(slug, id, PersonWord.Of(by)), ct));
 
     /// <summary>
-    /// One append to the gate's stream, retried when it lost a race with another (parallel steps of one gate
-    /// finishing together). A conflict still standing after every attempt is a 409, which says what happened, never a 500.
+    /// One append to the gate's stream. A lost race with another append (parallel steps of one gate finishing together) is retried
+    /// by the gate handlers' own error policy (<see cref="StreamConflicts.Retry"/>), each attempt a whole new handler invocation that
+    /// re-reads the stream; a conflict still standing after every attempt is a 409, which says what happened, never a 500.
     /// </summary>
-    private static async Task<GateRunOutcome> appendAsync(Func<Task<GateCommandResult>> append, Func<GateCommandResult, GateRunRecorded> ok,
-        CancellationToken ct)
-        => await appendAsync(append, result => (object)ok(result), ct) switch
-        {
-            GateRunRecorded recorded => recorded,
-            NotFoundErrors notFound => notFound,
-            BadRequestErrors refused => refused,
-            ConflictErrors conflict => conflict,
-            _ => default
-        };
-
-    /// <summary>The 200's case (from <paramref name="ok"/>), or the refusal's: a NotFoundErrors, BadRequestErrors or ConflictErrors.</summary>
-    private static async Task<object> appendAsync(Func<Task<GateCommandResult>> append, Func<GateCommandResult, object> ok, CancellationToken ct)
+    /// <returns>The handler's result, or the refusal: 404, 400, or that 409.</returns>
+    private static async Task<GateAppend> appendAsync(Func<Task<GateCommandResult>> append)
     {
         try
         {
-            var result = await GateAppendRetry.RunAsync(append, ct);
-            if (result.NotFound) return new NotFoundErrors(result.Errors);
-            if (!result.Succeeded) return new BadRequestErrors(result.Errors);
-            return ok(result);
+            var result = await append();
+            if (result.NotFound) return Refusals.NotFound(result.Errors);
+            if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
+            return result;
         }
-        catch (Exception e) when (GateAppendRetry.IsConflict(e))
+        catch (Exception e) when (StreamConflicts.IsConflict(e))
         {
-            return new ConflictErrors($"the gate's evidence stream kept moving under this append ({GateAppendRetry.MaxAttempts} attempts): try again");
+            return Refusals.Conflict($"the gate's evidence stream kept moving under this append ({StreamConflicts.Attempts} attempts): try again");
         }
     }
 
     private static ChangeOutcome plan(PlanCommandResult result)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
         return new ChangedView(result.EventsAppended > 0);
     }
 }
+
+/// <summary>A gate append's answer: the handler's result, or the refusal to write instead.</summary>
+internal union GateAppend(GateCommandResult, ProblemDetails);

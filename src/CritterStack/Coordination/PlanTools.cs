@@ -542,8 +542,7 @@ public class PlanTools
         if (status!.Status == "done") return error($"node '{node}' is already done — nothing to claim");
         if (status.ForPerson) return error(Plans.PersonNode.ClaimRefusal);
 
-        var result = await ClaimSender.SendAsync(bus,
-            new Claims.ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(leaseMinutes), session, where, link),
+        var result = await bus.InvokeAsync<ClaimResult>(new Claims.ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(leaseMinutes), session, where, link),
             cancellationToken);
 
         if (result.Held is { } held)

@@ -76,6 +76,7 @@ public class MergeRequestHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var withdrawn = await Host.Scenario(x =>
         {
             x.Delete.Url("/api/plans/green/nodes/fix/merge-request?by=jeremy");
+            NoBody(x);
             x.StatusCodeShouldBe(200);
         });
         withdrawn.ReadAsJson<Answer>()!.MergeRequest!.State.ShouldBe(MergeRequestStates.Withdrawn);

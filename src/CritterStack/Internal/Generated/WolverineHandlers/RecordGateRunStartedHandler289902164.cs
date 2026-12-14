@@ -31,12 +31,21 @@ namespace Internal.Generated.WolverineHandlers
 
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "CritterStack.Coordination.Gates.GateHandler");
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "CritterStack.Coordination.Gates.GateHandler");
+            var batchedQuery = documentSession.Events.CreateBatchQuery();
+
+            var stream_stream_BatchItem = batchedQuery.Events.FetchForWriting<CritterStack.Coordination.Gates.GateEvidence>(((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).GateEvidenceId);
+
+            var stream_machine_BatchItem = batchedQuery.Events.FetchForWriting<CritterStack.Coordination.Claims.MachineSlots>(((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).MachineSlotsId);
+
+            await batchedQuery.Execute(cancellation);
+
             // Loading Fisher aggregate as part of the aggregate handler workflow
-            var stream_stream = await documentSession.Events.FetchForWriting<CritterStack.Coordination.Gates.GateEvidence>(((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).GateEvidenceId, cancellation);
+            var stream_stream = await stream_stream_BatchItem.ConfigureAwait(false);
+            // Loading Fisher aggregate as part of the aggregate handler workflow
+            var stream_machine = await stream_machine_BatchItem.ConfigureAwait(false);
+
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).GateEvidenceId);
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "CritterStack.Coordination.Gates.GateEvidence");
-            // Loading Fisher aggregate as part of the aggregate handler workflow
-            var stream_machine = await documentSession.Events.FetchForWriting<CritterStack.Coordination.Claims.MachineSlots>(((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).MachineSlotsId, cancellation);
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((CritterStack.Coordination.Gates.RecordGateRunStarted)context.Envelope.Message).MachineSlotsId);
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "CritterStack.Coordination.Claims.MachineSlots");
             

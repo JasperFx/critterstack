@@ -1,6 +1,7 @@
 import type { CiOff } from '@/lib/ciMode'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { refusalReasons } from '@/lib/refusal'
 
 /**
  * The coordination context's read side. Status arrives two ways that land in the same place:
@@ -484,8 +485,8 @@ export const usePlansStore = defineStore('plans', () => {
       const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}/status`)
 
       if (response.status === 409) {
-        const body = (await response.json()) as { errors?: string[] }
-        invalid.value = { ...invalid.value, [slug]: body.errors ?? ['invalid plan document'] }
+        const reasons = await refusalReasons(response)
+        invalid.value = { ...invalid.value, [slug]: reasons.length ? reasons : ['invalid plan document'] }
         return
       }
 

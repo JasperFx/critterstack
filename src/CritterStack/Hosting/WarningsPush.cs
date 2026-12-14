@@ -79,7 +79,7 @@ public static class WarningsPush
             if (!response.IsSuccessStatusCode)
             {
                 await log.WriteLineAsync(
-                    $"critterstack warnings push: NOT recorded — critterstack refused it ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                    $"critterstack warnings push: NOT recorded — critterstack refused it ({(int)response.StatusCode}): {Coordination.Refusals.ReasonIn(await response.Content.ReadAsStringAsync())}");
                 return 1;
             }
         }

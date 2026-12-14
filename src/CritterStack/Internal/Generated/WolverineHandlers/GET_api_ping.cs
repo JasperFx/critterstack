@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             var pingResponse_response = Bobcat.Ui.IngestionEndpoint.Ping();
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, pingResponse_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, pingResponse_response, "Required PingResponse was not found");
         }
     }
 

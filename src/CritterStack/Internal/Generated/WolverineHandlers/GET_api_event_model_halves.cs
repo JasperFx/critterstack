@@ -2,8 +2,8 @@
 #pragma warning disable
 using Bobcat.Ui.EventModel;
 using Bobcat.Ui.Repositories;
+using CritterStack.Coordination.EventModel;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
 using System;
 using System.Linq;
 using Wolverine.Http;
@@ -17,14 +17,14 @@ namespace Internal.Generated.WolverineHandlers
         private readonly Wolverine.Http.WolverineHttpOptions _wolverineHttpOptions;
         private readonly Bobcat.Ui.EventModel.EventModelStore _eventModelStore;
         private readonly Bobcat.Ui.Repositories.IRepositoryIdentity _repositoryIdentity;
-        private readonly Microsoft.Extensions.Configuration.IConfiguration _configuration;
+        private readonly CritterStack.Coordination.EventModel.EventModelStaleness _eventModelStaleness;
 
-        public GET_api_event_model_halves(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, Bobcat.Ui.EventModel.EventModelStore eventModelStore, Bobcat.Ui.Repositories.IRepositoryIdentity repositoryIdentity, Microsoft.Extensions.Configuration.IConfiguration configuration) : base(wolverineHttpOptions)
+        public GET_api_event_model_halves(Wolverine.Http.WolverineHttpOptions wolverineHttpOptions, Bobcat.Ui.EventModel.EventModelStore eventModelStore, Bobcat.Ui.Repositories.IRepositoryIdentity repositoryIdentity, CritterStack.Coordination.EventModel.EventModelStaleness eventModelStaleness) : base(wolverineHttpOptions)
         {
             _wolverineHttpOptions = wolverineHttpOptions;
             _eventModelStore = eventModelStore;
             _repositoryIdentity = repositoryIdentity;
-            _configuration = configuration;
+            _eventModelStaleness = eventModelStaleness;
         }
 
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
@@ -32,10 +32,10 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.EventModel.EventModelHalves").SetTag("http.route", "/api/event-model/halves").SetTag("http.request.method", "GET");
             
             // The actual HTTP request handler execution
-            var eventModelHalfIReadOnlyList_response = CritterStack.Coordination.EventModel.EventModelHalves.Get(_eventModelStore, _repositoryIdentity, _configuration);
+            var eventModelHalfIReadOnlyList_response = CritterStack.Coordination.EventModel.EventModelHalves.Get(_eventModelStore, _repositoryIdentity, _eventModelStaleness);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, eventModelHalfIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, eventModelHalfIReadOnlyList_response, "Required IReadOnlyList<CritterStack.Coordination.EventModel.EventModelHalf> was not found");
         }
     }
 

@@ -48,9 +48,13 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            var by = httpContext.Request.Query["by"];
+            // Reading the request body via JSON deserialization
+            var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
+            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var changeOutcome = await CritterStack.Coordination.Gates.GateEndpoints.AcceptStale(slug, id, httpContext.Request, messageContext, _planReader, _observationReader).ConfigureAwait(false);
+            var changeOutcome = await CritterStack.Coordination.Gates.GateEndpoints.AcceptStale(slug, id, by, body, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (changeOutcome.Value)
@@ -61,17 +65,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors changeOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails changeOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, changeOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.BadRequestErrors changeOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, changeOutcome_case3, 404);
+                    await WriteProblems(changeOutcome_case2, httpContext);
                     break;
                 }
 

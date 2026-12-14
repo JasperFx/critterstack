@@ -123,6 +123,9 @@ public record ClaimStepsResult(NodeClaim? Claim, IReadOnlyList<string> Errors, b
 /// </summary>
 public static class ClaimHandler
 {
+    /// <summary>A claim that lost the race for the machine's slots, or for its own stream, is retried (<see cref="Gates.StreamConflicts"/>).</summary>
+    public static void Configure(Wolverine.Runtime.Handlers.HandlerChain chain) => Gates.StreamConflicts.Retry(chain);
+
     /// <summary>Claim or renew. Refused when another agent holds an unexpired lease — the
     /// conflict is returned so the caller can say WHO to the agent.</summary>
     /// <remarks>A fresh claim on a test-run gate that declares steps starts with those steps as its own, each
@@ -159,7 +162,7 @@ public static class ClaimHandler
         var registry = await plans.LoadAsync(ct);
 
         // What the machine says, read AFTER the slots stream was fetched, so a claim that landed since then is either in this
-        // reading or makes the append below a conflict: the store refuses it, and ClaimSender reads again.
+        // reading or makes the append below a conflict: the store refuses it, and the retry policy (Configure) reads again.
         var document = registry.Find(command.Plan)?.Document;
         var active = registry.All().Where(x => x.IsValid).ToList();
         var exclusive = MachineReservation.Any(active);

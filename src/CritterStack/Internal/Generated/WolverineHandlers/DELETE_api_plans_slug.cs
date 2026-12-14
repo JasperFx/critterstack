@@ -35,9 +35,10 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            var by = httpContext.Request.Query["by"];
             
             // The actual HTTP request handler execution
-            var planCommandOutcome = await CritterStack.Coordination.PlanEndpoints.Archive(slug, httpContext.Request, messageContext).ConfigureAwait(false);
+            var planCommandOutcome = await CritterStack.Coordination.PlanEndpoints.Archive(slug, by, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (planCommandOutcome.Value)
@@ -48,17 +49,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors planCommandOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails planCommandOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, planCommandOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.BadRequestErrors planCommandOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, planCommandOutcome_case3, 404);
+                    await WriteProblems(planCommandOutcome_case2, httpContext);
                     break;
                 }
 

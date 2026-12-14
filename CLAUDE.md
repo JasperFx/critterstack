@@ -254,19 +254,33 @@ assemblies say `[assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMod
 helper project that references the platform or xunit core without being a test host needs
 `IsTestingPlatformApplication=false`, or `dotnet test` collects it (critterstack has none today).
 
-## HTTP endpoints return C# unions (critterstack#77)
+## HTTP endpoints return C# unions (critterstack#77), and every refusal is one ProblemDetails (critterstack#90)
 
-An endpoint that only turned a result into 200 / 400 / 404 / 409 returns a C# 15 union of its outcome records, and Wolverine
-(7.0.0-rc.9+, wolverine#6266) writes each case as its own response: an unmarked case is a 200 written as JSON, a case type marked
-`[ProducesResponseType(n)]` is written with status n, a `ProblemDetails` case writes itself, an `IResult` case (`Created<T>`,
-`Accepted`, `BadRequest<T>`) executes itself, and `default(TUnion)` is a 404. The shared cases are in
-`Coordination/HttpOutcomes.cs`: `BadRequestErrors`, `NotFoundErrors`, `ConflictErrors`, `ForbiddenErrors` (each
-`{ "errors": [...] }`, the body every refusal had), `ChangedView`, and the `ChangeOutcome` / `PersonChangeOutcome` unions.
-⚠️ Two plain cases with one status code are refused at start-up (and by `codegen write`), so a route whose 409 had two shapes
-has one record with `JsonIgnore(WhenWritingNull)` fields (`ClaimConflict`). A case that is itself a union is refused. Files,
-redirects and streams stay `IResult` (`RepositoryEndpoints.Icon`, `SupervisorEndpoints.Stream`). A test that calls an endpoint
-directly reads the case from `.Value`. No `[NotBody]` is needed on a service parameter (Wolverine 7 infers no body from an
-interface or a registered concrete type), and none is left.
+An endpoint that only turned a result into 200 / 400 / 403 / 404 / 409 returns a C# 15 union of its 200 record and ONE
+`ProblemDetails` case, and Wolverine (7.0.0-rc.9+, wolverine#6266) writes each case as its own response: an unmarked case is a
+200 written as JSON, a `ProblemDetails` case writes itself as `application/problem+json` with its own status, an `IResult` case
+(`Created<T>`, `NoContent`) executes itself, and `default(TUnion)` is a 404. Since WolverineFx 7.1 several JSON cases may share a
+status code (GH-6406), but nothing here needs it any more: every refusal is the one ProblemDetails.
+
+**One error body** (Jeremy, critterstack#90): every refusal is built by `Refusals` (`Coordination/HttpOutcomes.cs`): `BadRequest`,
+`NotFound`, `Conflict`, `Forbidden` (or `Of(status, errors)`), a ProblemDetails whose `errors` extension lists the reasons, `detail`
+the reasons joined. A refusal that says more adds members with `.With(name, value)`: a claim's 409s (`ClaimRefusals.ClaimHeld` /
+`SlotsHeld` / `PlanInvalid`, the old `ClaimConflict` split three ways, keeping `claimed`, `heldBy`, `heldUntil`, `held`, `reason`), the
+progress routes' `v` (`ProgressRefusals`), a declaration's holder, plan-from-model's `slug` / `model` / `notes`. `Program.cs` registers
+`AddProblemDetails(o => o.CustomizeProblemDetails = Refusals.AddErrors)`, so Wolverine's own problems (a body that is not JSON, a
+query value that does not parse, a missing resource under `MissingResourceBody.ProblemDetails`) carry `errors` too, and
+`LocalPersonRequest.Refused` (the local-request guard's 403 and the person routes') is the same shape. Readers take one shape:
+`lib/refusal.ts` in the SPA (`refusalOf`, `refusalReasons`), `Refusals.ReasonIn(body)` on the command line, `Refusals.ErrorsOf`
+in a test that reads a union's case. ⚠️ MCP tool answers are not HTTP refusals and keep their `{ error, errors }` JSON.
+
+**Query values, headers and bodies are bound, never read by hand** (critterstack#89): a query value is a typed endpoint parameter
+(`int? wait`, `bool? archived`, `string[]? tag`), so one that does not parse is Wolverine's 400 (the 7.0 default) rather than a
+silent `TryParse` default; a header is `[FromHeader(Name = "Last-Event-ID")]`; a raw body (a plan's YAML, a hook payload, a tool's
+`--json`) is `[RawBody] string`; a person's word is `string? by, string? reason, PersonWordRequest? body`, the body optional, through
+`PersonWord.Of` (query first, then body). Files, redirects and streams stay `IResult` (`RepositoryEndpoints.Icon`,
+`SupervisorEndpoints.Stream`, whose SSE writer waits for Wolverine's `[StreamResponse]` keep-alive, wolverine#6548). A test that
+calls an endpoint directly reads the case from `.Value`. No `[NotBody]` is needed on a service parameter (Wolverine 7 infers no
+body from an interface or a registered concrete type), and none is left.
 
 ## Security — no authentication, so this machine only
 
@@ -1125,8 +1139,9 @@ import reads) and runs each through `GateExec.RunAsync` itself, at most N at onc
 selected step runs, the exit code is the worst, a summary line per step closes it, and parallel output is `[step]`-prefixed a whole
 line at a time. Steps run from the checkout ROOT (`GitRemotes.FindRoot`), and a gate naming a `repo:` other than this checkout's remote
 is refused (`GateRunCommand.NotThisCheckout`). ⚠️ Parallel steps race on the ONE `gate/{plan}/{node}`
-stream: `GateEndpoints` wraps every gate append in `GateAppendRetry` (a whole new handler invocation per attempt, bounded, jittered;
-409 only when every attempt lost), and `GateAppendRetryTests` forces a real store conflict by landing another step's start from inside
+stream: the gate and claim handlers carry Wolverine's own retry policy (`StreamConflicts.Retry`, from each handler's `Configure`:
+`RetryWithCooldown` under full jitter, a whole new handler invocation per attempt that fetches the stream again, bounded; critterstack#89
+retired the hand-rolled `GateAppendRetry`), `GateEndpoints` answers 409 only when every attempt lost, and `StreamConflictRetryTests` forces a real store conflict by landing another step's start from inside
 the handler's `IPlanReader.LoadAsync`, between its fetch and its append.
 
 **Gate steps and live progress**. A gate's `steps:` (`GateStep(Id, Title?, Run?, Cwd?, Env?, Timeout?)` on

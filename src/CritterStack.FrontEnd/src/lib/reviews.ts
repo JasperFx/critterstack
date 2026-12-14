@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 /**
  * A review node's findings, and a person's decisions on them. A finding is the review agent's proposal; it
  * becomes plan work only when a person accepts it here, and the review is done only once every finding is decided (a
@@ -66,8 +67,7 @@ async function post(url: string, body: unknown, fetchImpl: typeof fetch): Promis
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

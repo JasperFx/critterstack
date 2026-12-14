@@ -42,7 +42,7 @@ namespace Internal.Generated.WolverineHandlers
             var agentRunViewIReadOnlyList_response = await CritterStack.Coordination.Sessions.AgentEndpoints.Runs(sessionId, _planReader, _observationReader, _monitorRunRegistry, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, agentRunViewIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, agentRunViewIReadOnlyList_response, "Required IReadOnlyList<CritterStack.Coordination.Sessions.AgentRunView> was not found");
         }
     }
 

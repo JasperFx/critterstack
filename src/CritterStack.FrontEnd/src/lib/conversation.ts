@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 /**
  * One node's conversation with its agents: what they asked, who answered, and what is waiting on an answer
  * now. A reply goes to the agent parked in ask_person, on its claim.
@@ -67,9 +68,8 @@ export async function sendReply(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, by }),
     })
-    const body = (await response.json().catch(() => ({}))) as { errors?: string[] }
     if (response.ok) return { ok: true }
-    return { ok: false, reason: body.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

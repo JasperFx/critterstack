@@ -47,10 +47,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.ConflictErrors modelWarningDismissOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails modelWarningDismissOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 409;
-                    await WriteJsonAsync(httpContext, modelWarningDismissOutcome_case2, 404);
+                    await WriteProblems(modelWarningDismissOutcome_case2, httpContext);
                     break;
                 }
 

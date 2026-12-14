@@ -31,9 +31,11 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.EventModel.ModelWarningEndpoints").SetTag("http.route", "/api/event-model-warnings").SetTag("http.request.method", "PUT");
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
+            // GH-6274: read the raw request body
+            var body = await Wolverine.Http.HttpHandler.ReadRawBodyTextAsync(httpContext, false).ConfigureAwait(false);
             
             // The actual HTTP request handler execution
-            var modelWarningsPushOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Put(httpContext.Request, _modelWarningStore, messageContext).ConfigureAwait(false);
+            var modelWarningsPushOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.Put(body, _modelWarningStore, messageContext).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (modelWarningsPushOutcome.Value)

@@ -35,7 +35,7 @@ namespace Internal.Generated.WolverineHandlers
             var voiceStatus_response = CritterStack.Coordination.Voice.VoiceEndpoints.Status(_voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, voiceStatus_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, voiceStatus_response, "Required VoiceStatus was not found");
         }
     }
 

@@ -331,7 +331,7 @@ Asserting a contradicted fact again records it again, and the next sweep judges 
 | | `POST /api/observations/asserted` |
 |---|---|
 | **200** | `{ recorded, id, assertion }`: `recorded` is false when nothing new was recorded. |
-| **400** | `{ error, errors }`: an unknown kind, a subject that is not `owner/name#n`, a version that is not a version, no `by`. |
+| **400** | A [refusal](/reference/rest-api#refusals), the reasons in `errors`: an unknown kind, a subject that is not `owner/name#n`, a version that is not a version, no `by`. |
 
 ## See also
 

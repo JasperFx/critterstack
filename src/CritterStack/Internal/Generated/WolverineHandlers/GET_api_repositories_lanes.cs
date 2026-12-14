@@ -38,7 +38,7 @@ namespace Internal.Generated.WolverineHandlers
             var repositoryLanesView_response = await CritterStack.Coordination.RepositoryEndpoints.Lanes(_planReader, _observationReader, _repositoryReader, _monitorRunRegistry, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, repositoryLanesView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, repositoryLanesView_response, "Required RepositoryLanesView was not found");
         }
     }
 

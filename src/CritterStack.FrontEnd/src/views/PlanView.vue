@@ -62,6 +62,7 @@ import { doneParam, foldedDone, foldedWords, loadShowDone, saveShowDone, showsDo
 import { boardRoom } from '@/lib/boardRoom'
 import { loadProgress, type Progress } from '@/lib/progress'
 import { PROGRESS_POLL_QUIET_MS, PROGRESS_POLL_RUNNING_MS, progressByNode } from '@/lib/nodeProgress'
+import { refusalOf } from '@/lib/refusal'
 
 /** `nodeId` is the zoomed-in node, from the `/plans/{slug}/nodes/{id}` deep link. */
 const props = defineProps<{ slug: string; nodeId?: string }>()
@@ -871,8 +872,7 @@ async function setApproval(
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) {
-    const refusal = (await response.json().catch(() => null)) as { errors?: string[]; message?: string } | null
-    ElMessage.error(refusal?.errors?.join(' ') ?? refusal?.message ?? `failed (${response.status})`)
+    ElMessage.error(await refusalOf(response))
   }
   // The push re-derives the status; the backstop fetch makes it immediate for this tab.
   await plans.fetchStatus(props.slug)

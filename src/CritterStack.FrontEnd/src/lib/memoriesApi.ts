@@ -1,3 +1,4 @@
+import { refusalReasons } from '@/lib/refusal'
 /**
  * The memories screen's wire: GET /api/memories, /search, /facets, /{id}, and the
  * writes. Types mirror MemoryEndpoints.cs by hand, as plans-store does for plans.
@@ -120,8 +121,7 @@ export async function writeMemory(
     body: JSON.stringify(body),
   })
   if (response.ok) return null
-  const refusal = (await response.json().catch(() => null)) as { errors?: string[]; message?: string } | null
-  return refusal?.errors ?? (refusal?.message ? [refusal.message] : [`${verb} failed (${response.status})`])
+  return refusalReasons(response)
 }
 
 /** Every memory has a kind, so the kinds' counts (archived included) say whether there is one. */

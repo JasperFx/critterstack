@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var buildStatusReportedIReadOnlyList_response = Bobcat.Ui.Builds.BuildStatusEndpoints.All(_buildStatusRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, buildStatusReportedIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, buildStatusReportedIReadOnlyList_response, "Required IReadOnlyList<Bobcat.Ui.Builds.BuildStatusReported> was not found");
         }
     }
 

@@ -16,6 +16,20 @@ since 1.0.0-alpha.1; the rest of this section is what 1.0.0-alpha.1 brought, and
 
 **Since 1.0.0-alpha.1:**
 
+- **The wire format of every refusal changed: one error body** (critterstack#90). Every 4xx is now a ProblemDetails
+  (`application/problem+json`) with the reasons in an `errors` member, where there were six shapes before (`{ errors }`,
+  `{ error }`, `{ error, errors }`, the progress routes' `{ v, error, errors }`, a bare ProblemDetails, an empty 404). A client
+  that read `errors` keeps working; one that read `error` reads `errors` (or `detail`). A claim's 409 keeps `claimed`, `heldBy`,
+  `heldUntil`, `held` and `reason` beside `errors`, a progress refusal keeps `v`, a declaration's 409 keeps `heldBy` and
+  `heldUntil`, and `POST /api/plans/from-model`'s 400 is a refusal with `slug`, `model` and `notes` where it was the full
+  result. Wolverine's own 400s (a body that is not JSON, a query value that does not parse) and every 404 carry `errors` too.
+  The web UI, the command line and `critterstack mcp` read the one shape. See [Refusals](/reference/rest-api#refusals).
+- **Bad query values are a 400, not a silent default** (critterstack#89). Query values are bound as typed parameters, so
+  `?wait=abc` on `/api/events`, `?archived=maybe` on the memories or `?minutes=x` on the voice's mute answer 400 where they
+  used to run with a default. A person's controls take `by` and `reason` from the query string or a JSON body as before, but
+  a body that is not JSON is now a 400 rather than ignored. `POST /api/agents/hooks` answers `{ appended }` every time.
+  WolverineFx 7.1.1.
+
 - **A package README on nuget.org.** The package page shows `README.nuget.md`: what critterstack is, its requirements,
   installing, updating and uninstalling the tool, the first commands, and links to the docs.
 - **Screenshots in the docs.** The guide shows the ready board, a plan's graph, a gate zoomed in, the ⚑ queue and its

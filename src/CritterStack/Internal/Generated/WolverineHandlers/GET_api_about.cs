@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             var aboutStatus_response = CritterStack.Hosting.AboutEndpoints.About();
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, aboutStatus_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, aboutStatus_response, "Required AboutStatus was not found");
         }
     }
 

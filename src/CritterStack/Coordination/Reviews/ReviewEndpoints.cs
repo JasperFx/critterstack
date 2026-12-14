@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
@@ -33,10 +34,10 @@ public static class ReviewEndpoints
     public record FindingAccepted(string Accepted, string? Node);
 
     /// <summary>200 with the review, 404 for no such plan or node, 400 refused.</summary>
-    public union ReviewOutcome(ReviewAnswer, NotFoundErrors, BadRequestErrors);
+    public union ReviewOutcome(ReviewAnswer, ProblemDetails);
 
     /// <summary>200 with the fix node, 404 for no such finding or node, 400 refused.</summary>
-    public union FindingAcceptOutcome(FindingAccepted, NotFoundErrors, BadRequestErrors);
+    public union FindingAcceptOutcome(FindingAccepted, ProblemDetails);
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review")]
     public static async Task<ReviewOutcome> Submit(string slug, string id, SubmitReviewRequest request, IMessageBus bus, CancellationToken ct)
@@ -57,8 +58,8 @@ public static class ReviewEndpoints
         var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var accepted = await AcceptFindingAsync(bus, plans, observations, slug, id, findingId, request.Node, by, null, ct);
-        if (accepted.NotFound) return new NotFoundErrors(accepted.Errors);
-        if (accepted.Errors.Count > 0) return new BadRequestErrors(accepted.Errors);
+        if (accepted.NotFound) return Refusals.NotFound(accepted.Errors);
+        if (accepted.Errors.Count > 0) return Refusals.BadRequest(accepted.Errors);
         return new FindingAccepted(findingId, accepted.Node);
     }
 
@@ -97,10 +98,9 @@ public static class ReviewEndpoints
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review/sign-off")]
-    public static async Task<ReviewOutcome> SignOff(string slug, string id, HttpRequest request, IMessageBus bus)
+    public static async Task<ReviewOutcome> SignOff(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
     {
-        return respond(await bus.InvokeAsync<ReviewCommandResult>(
-            new SignOffReview(slug, id, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
+        return respond(await bus.InvokeAsync<ReviewCommandResult>(new SignOffReview(slug, id, PersonWord.Of(by, null, body).By!), ct));
     }
 
     /// <summary>
@@ -174,8 +174,8 @@ public static class ReviewEndpoints
 
     private static ReviewOutcome respond(ReviewCommandResult result)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
         return new ReviewAnswer(result.Appended, result.Review?.Findings);
     }
 }

@@ -28,32 +28,13 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Sessions.AgentEndpoints").SetTag("http.route", "/api/agents/hooks").SetTag("http.request.method", "POST");
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
+            // GH-6274: read the raw request body
+            var body = await Wolverine.Http.HttpHandler.ReadRawBodyTextAsync(httpContext, false).ConfigureAwait(false);
             
             // The actual HTTP request handler execution
-            var hookOutcome = await CritterStack.Coordination.Sessions.AgentEndpoints.CaptureHook(httpContext.Request, messageContext).ConfigureAwait(false);
+            var acceptedOfSessionHookRecorded = await CritterStack.Coordination.Sessions.AgentEndpoints.CaptureHook(body, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
 
-            // The response is a union: each case is written as its own kind of HTTP response
-            switch (hookOutcome.Value)
-            {
-                case Microsoft.AspNetCore.Http.HttpResults.Accepted hookOutcome_case1:
-                {
-                    await ((Microsoft.AspNetCore.Http.IResult)hookOutcome_case1).ExecuteAsync(httpContext);
-                    break;
-                }
-
-                case Microsoft.AspNetCore.Http.HttpResults.Accepted<CritterStack.Coordination.Sessions.SessionHookRecorded> hookOutcome_case2:
-                {
-                    await ((Microsoft.AspNetCore.Http.IResult)hookOutcome_case2).ExecuteAsync(httpContext);
-                    break;
-                }
-
-                default:
-                {
-                    httpContext.Response.StatusCode = 404;
-                    break;
-                }
-            }
-
+            await acceptedOfSessionHookRecorded.ExecuteAsync(httpContext).ConfigureAwait(false);
             
             // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
             await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);

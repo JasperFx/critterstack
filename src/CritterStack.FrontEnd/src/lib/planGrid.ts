@@ -1,5 +1,6 @@
 import { ANONYMOUS } from '@/lib/actor'
 import type { PlanStatus, PlanSummary } from '@/stores/plans-store'
+import { refusalOf } from '@/lib/refusal'
 
 /**
  * The plans page's table mode: one row per plan, for reviewing many plans at once and acting on
@@ -92,13 +93,7 @@ export interface BulkAction {
 }
 
 async function failure(slug: string, response: Response): Promise<BulkOutcome> {
-  let reason = `HTTP ${response.status}`
-  try {
-    const body = (await response.json()) as { errors?: string[] }
-    if (body.errors?.length) reason = body.errors.join(' ')
-  } catch {
-    // No body worth reading — the status says enough.
-  }
+  const reason = await refusalOf(response)
   return { slug, ok: false, reason }
 }
 

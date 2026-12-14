@@ -1,4 +1,5 @@
 import type { BrokeBase } from '@/stores/plans-store'
+import { refusalOf } from '@/lib/refusal'
 
 /**
  * A node whose own merge turned its repository's default branch red (design #248 case 3.2): bobcat#819 moved Bobcat to
@@ -62,7 +63,7 @@ export async function addBaseFix(plan: string, node: string, by: string, fetchIm
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ by }),
   })
-  const body = (await response.json().catch(() => null)) as { node?: string; added?: boolean; errors?: string[] } | null
-  if (!response.ok) return { ok: false, reason: body?.errors?.join(' ') ?? `failed (${response.status})` }
+  if (!response.ok) return { ok: false, reason: await refusalOf(response) }
+  const body = (await response.json().catch(() => null)) as { node?: string; added?: boolean } | null
   return { ok: true, node: body?.node ?? '', added: body?.added ?? false }
 }

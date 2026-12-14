@@ -47,10 +47,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.Progress.ProgressNotFound progressReadOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails progressReadOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, progressReadOutcome_case2, 404);
+                    await WriteProblems(progressReadOutcome_case2, httpContext);
                     break;
                 }
 

@@ -5,6 +5,24 @@ same commands and the same rules. One naming difference: where an MCP tool takes
 asserting), a route takes **`by`**, in the body or as `?by=`, because the person behind a button and
 an agent both write through it.
 
+## Refusals: one error body {#refusals}
+
+Every refusal, from every route, is a [ProblemDetails](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`)
+whose **`errors`** member lists the reasons, one string each (critterstack#90):
+
+```json
+{ "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10", "title": "Conflict", "status": 409,
+  "detail": "held by 'agent-a' until 2026-12-14T15:00:00+00:00",
+  "errors": ["held by 'agent-a' until 2026-12-14T15:00:00+00:00"],
+  "claimed": false, "heldBy": "agent-a", "heldUntil": "2026-12-14T15:00:00+00:00" }
+```
+
+`detail` is the reasons joined; a refusal that says more (a claim's holder, a progress route's contract version `v`) carries
+it as further members beside `errors`. The same shape comes from Wolverine itself: a body that is not JSON, a query value
+that does not parse (`?limit=abc`, `?archived=maybe`), and a missing resource (a route that answers 404 for a name it does
+not know) are each a ProblemDetails with `errors`. Read `errors`; `detail` is there for a client that knows only
+ProblemDetails.
+
 For the run console's routes on the same port (Bobcat's: ingestion, runs, exports, runners, the Event Model wire) and
 what critterstack adds beside them (the Event Model's halves and the tools' warnings), see
 [Ports and wire contracts](/reference/ports).
@@ -13,7 +31,7 @@ what critterstack adds beside them (the Event Model's halves and the tools' warn
 
 No route has authentication. By default every route answers **this machine only**: a request that is
 not local (an address that is not loopback, or one a proxy forwarded) gets **403** with
-`{ "errors": ["…"] }` naming the setting that serves other machines. See
+a [refusal](#refusals) naming the setting that serves other machines. See
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
 ## Version
@@ -119,7 +137,7 @@ what holds it (`machine-resource`, `exclusive`). A node kept for a person is lef
 | | |
 |---|---|
 | **200** | `{ claimed: true, expiresAt, node, readyWarning }` — `readyWarning` is set when the node is not ready, rather than refusing: its dependencies may not be done, and that is worth saying but not worth blocking. |
-| **409** | `{ claimed: false, heldBy, heldUntil }` — another agent holds a live lease. Or `{ claimed: false, held: true, reason }`: a machine resource the node uses is full, the machine is reserved for an exclusive node, or this exclusive node is waiting for the machine to drain; `reason` is the sentence. |
+| **409** | A [refusal](#refusals) with `claimed: false, heldBy, heldUntil` beside `errors` — another agent holds a live lease. Or with `claimed: false, held: true, reason`: a machine resource the node uses is full, the machine is reserved for an exclusive node, or this exclusive node is waiting for the machine to drain; `reason` is the sentence. Or with `errors` alone: the plan is registered with errors. |
 | **400** | The node is already `done` — there is nothing to claim. Or `agent` is missing. |
 | **404** | No such plan or node. |
 
@@ -246,7 +264,8 @@ A gate whose suite reports to no Bobcat monitor is proven by [`critterstack gate
 Each is **400** for a node that is not a test-run gate and **404** for no such plan or node. Every
 start, finish and assertion is an append to the gate's one evidence stream, so steps run side by side
 (`critterstack gate run --parallel`) race on it; an append that loses the race is retried a few times
-after a short random pause, and only a conflict still standing after every attempt is answered **409**. A gate's
+after a short random pause (Wolverine's own retry policy on the gate handlers, each attempt reading the stream again), and only a
+conflict still standing after every attempt is answered **409**. A gate's
 status says what decided it in `evidence`: `run` (a Bobcat run under its tag) outranks `exec`
 (`critterstack gate exec`), which outranks `asserted`. A weaker level is heard only when no stronger one has
 spoken, so a green `exec` run never outvotes a red Bobcat run. That order is a gate with no steps. A
@@ -318,7 +337,7 @@ Authoring — the same commands the MCP tools send, with `by` (in the body, or `
 | `POST` / `DELETE /api/plans/{slug}/nodes/{id}/depends-on` | Link or unlink: `{ dependsOn, by }`. |
 | `POST /api/plans/{slug}/nodes/{id}/bind` | `{ repo?, issue?, pr?, by }`. |
 | `PUT /api/plans/{slug}/resources` | The plan's shared resources, replaced whole: `{ resources: { "postgres": 1 }, machine?: [...], by }`; the names in `machine` are the whole machine's, which the server holds. |
-| `POST /api/plans/from-model` | Create or update a plan from the merged Event Model: `{ slug?, title?, branch?, gates?, model?, repository?, descriptor?, dryRun?, includeDerived?, by }`, where `descriptor` is a model to use in place of the one the server holds and `includeDerived` makes a node for slices only derived from code that bind no specification. Answers `{ slug, model, dryRun, creates, groupedBy, yaml, added, changed, removed, kept, leftOut, needsStep, notes, eventsAppended, errors }`, with `leftOut` naming the slices that got no node and `needsStep` the gates left with no test step (`{ id, why }`), a 400 with `errors` when nothing is imported. See [A plan from the model](/guide/event-model#a-plan-from-the-model). |
+| `POST /api/plans/from-model` | Create or update a plan from the merged Event Model: `{ slug?, title?, branch?, gates?, model?, repository?, descriptor?, dryRun?, includeDerived?, by }`, where `descriptor` is a model to use in place of the one the server holds and `includeDerived` makes a node for slices only derived from code that bind no specification. Answers `{ slug, model, dryRun, creates, groupedBy, yaml, added, changed, removed, kept, leftOut, needsStep, notes, eventsAppended, errors }`, with `leftOut` naming the slices that got no node and `needsStep` the gates left with no test step (`{ id, why }`), a 400 [refusal](#refusals) when nothing is imported, its `slug`, `model` and any `notes` beside `errors`. See [A plan from the model](/guide/event-model#a-plan-from-the-model). |
 
 A `merge-on-green` in a person's import is honoured; the MCP tools refuse it. With `checkout` (or
 `?checkout=` on the import) naming a local clone, each `dotnet test` gate step is checked against it
@@ -448,7 +467,7 @@ The events, their fields and the cursor are on [Supervisor event stream](/refere
 |---|---|
 | `GET /api/events/stream` | Server-Sent Events. Resumes after the `Last-Event-ID` header, else after `?since=`, else starts now with a snapshot of the present. `?plan=` and `?type=` filter. A `: keep-alive` comment every 15 seconds. **400** for a cursor it cannot read. |
 | `GET /api/events` | `?since=&wait=&max=&plan=&type=`: `{ events, cursor, timedOut }`, the events after `since`, waiting up to `wait` seconds (default 0, at most 240) for one. The twin of `await_events`. **400** for a cursor it cannot read. |
-| `POST /api/observations/asserted` | `{ kind, subject?, package?, version?, feed?, by, at?, note?, session? }`: an [asserted observation](/reference/events#asserted), the twin of `assert_observation`. **200** `{ recorded, id, assertion }`; **400** `{ error, errors }`. |
+| `POST /api/observations/asserted` | `{ kind, subject?, package?, version?, feed?, by, at?, note?, session? }`: an [asserted observation](/reference/events#asserted), the twin of `assert_observation`. **200** `{ recorded, id, assertion }`; **400** a [refusal](#refusals). |
 
 ## The run console's ingest and run detail
 
