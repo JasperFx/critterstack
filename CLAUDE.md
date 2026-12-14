@@ -33,8 +33,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   By record, an entry setup wrote under another name (`RepositoryRecord.Name`) is replaced; an edited or hand-written one is
   left and said. The MCP `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change**
   (an agent-facing contract; the skills that name them are renamed in JasperFx/ai-skills#506).
-- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on the voice switch
-  (`lib/voice.ts`, critterstack#53) and on the may-cancel switch (`lib/repositoryLanes.ts`, critterstack#79), the routes that ask.
+- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on every person-only
+  route (`PERSON_HEADER` in `lib/voice.ts`; the voice switch, critterstack#53, then may-cancel, #79, then every person's control, #91).
 - **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
   (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
@@ -289,8 +289,11 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
   process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (a cross-origin
   page cannot send it without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
-  the server's own. The voice switch (`/api/voice/on|off|mute`, critterstack#53) is the first route that asks, the may-cancel routes
-  (`/api/repositories/{owner}/{name}/may-cancel`, critterstack#79) the second; `LocalPersonRequestTests` pins the check.
+  the server's own. Every person-only route asks (critterstack#91) through `[Middleware(typeof(PersonAtThisMachine))]`, whose `Before`
+  answers `LocalPersonRequest.Refused`'s 403 ahead of any binding, the body included: the voice's switches (#53), may-cancel (#79),
+  may-fail (#88), and every REST twin of a control the lead relays (allow-asserted, merge policy, accept-partial, done, re-verify,
+  accept-stale, CI off, stand-in, a review's accept/reject/sign-off, clear-lead). `LocalPersonRequestTests` pins the check, and
+  `PersonOnlyRouteHttpSpecs` pins the list (read off the attributes) and the 403 before a 400 on every route in it.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
 a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`). A wider address
@@ -298,8 +301,8 @@ alone serves nobody new, and startup says so (`ListenAddresses.Notice`); with bo
 is open with no authentication. ⚠️ Opting in never reaches `LocalPersonRequest`: a request from another machine is
 never a person here (`a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here`).
 
-A new route that starts a process, or does anything else only a person at this machine should, calls
-`LocalPersonRequest.Refusal(context)` first and gets a test named for each refusal. Everything else is covered by
+A new route that starts a process, or does anything else only a person at this machine should, carries
+`[Middleware(typeof(PersonAtThisMachine))]` and goes into `PersonOnlyRouteHttpSpecs.PersonOnly`, whose first spec fails until it does. Everything else is covered by
 the guard with no per-route code.
 
 `GET /api/about` (`Hosting/AboutEndpoints.cs`: version, docs, release notes) is what the SPA's About dialog
@@ -923,6 +926,10 @@ the lead's relay `set_check_may_cancel`) that a check may end `cancelled` / `tim
 GitHub's word kept in `ObservedChecks`, the tolerated ones in `MayCancel`, and the node's `Checks` re-ranked. `SupervisorFacts.checksOf` reads the
 same rule, so `checks-passed` means it too. ⚠️ A check that FAILED never passes (`a_check_that_failed_never_passes_because_it_may_be_cancelled`),
 and failed checks are the sweep's memory: until the first sweep after a restart, GitHub's word stands (a second `checks-passed` can follow).
+**Checks that may fail** (critterstack#88, `MayFailChecks`, `CheckMayFailSet`, `RepositoryRecord.MayFailChecks`, `POST|DELETE .../may-fail?check=`,
+the lead's `set_check_may_fail`): the same, for a check that may end any way at all (a `continue-on-error` job, Marten's runtime-async watch).
+`PullRequestView.WithTolerated` reads both lists (`MayFail` beside `MayCancel`; a check on both counts as may-fail), and `GitHubPoller` sets the
+may-fail checks aside (`MayFailChecks.Read`) BEFORE `RecordBase`, so the default branch is not red on one, and no merge is named for breaking it.
 **Local gates stand in for CI** (`Gates/LocalGates.cs`): a repository gate declared with a `role` (`commit` / `push`), optionally `checkout: primary` and a `timeout`, is run on a node's work
 through `critterstack gate run <plan>/<node>` (`--step` for one step), landing on the node's `gate/{plan}/{node}` stream as an exec run under the gate's name. `NodeStatusView.LocalGates` is pure over that evidence and the open PR's
 head. ⚠️ A pass proves a commit, never a node: it is `passed` only on the head it ran on, on a clean tree, under the declared command, else `stale` or `mismatch`, so nobody's word moves it.

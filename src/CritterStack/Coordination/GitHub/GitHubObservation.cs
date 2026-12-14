@@ -171,8 +171,10 @@ public static class FailedCheckWords
 /// A repository's default branch and the CI on its latest commit, from the sweep that already reads the PRs. Memory
 /// only. When it is red, a PR whose failing checks are the same checks is red because of main, not because of itself.
 /// </summary>
+/// <param name="MayFail">Its failing checks that the repository lets fail (critterstack#88), set aside by <see cref="MayFailChecks.Read"/>:
+/// they are no longer in <paramref name="FailingChecks"/> and make it red no longer. Null when none.</param>
 public record DefaultBranchHealth(string Repo, string Branch, string? Sha, string? Headline, string? State,
-    IReadOnlyList<string> FailingChecks, IReadOnlyList<string> FailingTests)
+    IReadOnlyList<string> FailingChecks, IReadOnlyList<string> FailingTests, IReadOnlyList<string>? MayFail = null)
 {
     public bool Red => State is "failure" or "error";
 }

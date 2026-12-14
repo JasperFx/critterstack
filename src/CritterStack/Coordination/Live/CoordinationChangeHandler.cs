@@ -54,6 +54,7 @@ public static class CoordinationEvents
         typeof(Repositories.RepositoryGateRetracted),
         typeof(Repositories.RepositoryGateStandIn),
         typeof(Repositories.CheckMayCancelSet),
+        typeof(Repositories.CheckMayFailSet),
         // A merge-when-green request and what came of it (critterstack#39): the card, its need and the service's next pass read them.
         typeof(Merging.MergeRequested),
         typeof(Merging.MergeRequestWithdrawn),
@@ -157,6 +158,7 @@ public static class CoordinationChangeHandler
     public static void Handle(IEvent<Repositories.RepositoryGateRetracted> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.RepositoryGateStandIn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Repositories.CheckMayCancelSet> e, CoordinationChangeSignal signal) => signal.Pulse();
+    public static void Handle(IEvent<Repositories.CheckMayFailSet> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Merging.MergeRequested> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Merging.MergeRequestWithdrawn> e, CoordinationChangeSignal signal) => signal.Pulse();
     public static void Handle(IEvent<Merging.MergeAttempted> e, CoordinationChangeSignal signal) => signal.Pulse();

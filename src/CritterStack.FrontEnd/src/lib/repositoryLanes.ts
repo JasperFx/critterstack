@@ -82,6 +82,8 @@ export interface RepositoryLane {
   gates?: RepositoryGate[] | null
   /** The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44); `*` is a wildcard. */
   mayCancelChecks?: string[]
+  /** The checks a person said may fail, with any ending, without blocking a merge or turning a branch red (critterstack#88). */
+  mayFailChecks?: string[]
 }
 
 /** A gate the repository declares. */
@@ -104,10 +106,11 @@ export async function loadLanes(fetchImpl: typeof fetch = fetch): Promise<Reposi
   return response.ok ? ((await response.json()) as RepositoryLanes) : null
 }
 
-/** A person lets a gate stand in for CI, or takes that back. */
+/** A person lets a gate stand in for CI, or takes that back. A person's decision, so it carries the page's person header (critterstack#91). */
 export async function setGateStandIn(slug: string, gate: string, standsIn: boolean, by: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   const response = await fetchImpl(`/api/repositories/${slug}/gates/${encodeURIComponent(gate)}/stand-in?by=${encodeURIComponent(by)}`, {
     method: standsIn ? 'POST' : 'DELETE',
+    headers: { [PERSON_HEADER]: 'critterstack' },
   })
   return response.ok
 }
@@ -120,6 +123,19 @@ export async function setCheckMayCancel(slug: string, check: string, mayCancel: 
   const query = new URLSearchParams({ check, by })
   const response = await fetchImpl(`/api/repositories/${slug}/may-cancel?${query}`, {
     method: mayCancel ? 'POST' : 'DELETE',
+    headers: { [PERSON_HEADER]: 'critterstack' },
+  })
+  return response.ok
+}
+
+/**
+ * A person says a check may FAIL, with any ending, without blocking a merge or turning a branch red, or takes that back (critterstack#88):
+ * a continue-on-error job expected to end red. Like may-cancel, the check rides the query string and the request the person header.
+ */
+export async function setCheckMayFail(slug: string, check: string, mayFail: boolean, by: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const query = new URLSearchParams({ check, by })
+  const response = await fetchImpl(`/api/repositories/${slug}/may-fail?${query}`, {
+    method: mayFail ? 'POST' : 'DELETE',
     headers: { [PERSON_HEADER]: 'critterstack' },
   })
   return response.ok

@@ -40,8 +40,10 @@ describe('nodeDetail', () => {
 
   it('sends a control as the card does: a body on POST, ?by= on DELETE, and the refusal in words', async () => {
     const sent: { url: string; method: string; body?: string }[] = []
-    const fetchImpl = ((url: string, init: { method: string; body?: string }) => {
+    const people: (string | undefined)[] = []
+    const fetchImpl = ((url: string, init: { method: string; body?: string; headers?: Record<string, string> }) => {
       sent.push({ url, method: init.method, body: init.body })
+      people.push(init.headers?.['X-CritterStack-Person'])
       return url.includes('reverify') ? respond(400, { errors: ['not done'] }) : respond(200, {})
     }) as unknown as typeof fetch
 
@@ -54,6 +56,8 @@ describe('nodeDetail', () => {
       { url: '/api/plans/outbox/nodes/fix/allow-asserted?by=jeremy', method: 'DELETE', body: undefined },
       { url: '/api/plans/outbox/nodes/green/reverify?by=jeremy', method: 'POST', body: undefined },
     ])
+    // Every control is a person's decision, so each carries the page's person header (critterstack#91).
+    expect(people).toEqual(['critterstack', 'critterstack', 'critterstack'])
   })
 
   it('finds the live card in its home plan only, never a borrowed copy', () => {

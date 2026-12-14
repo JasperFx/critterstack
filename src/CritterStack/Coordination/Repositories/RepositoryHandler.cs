@@ -74,6 +74,13 @@ public record SetCheckMayCancel(string Slug, string Check, bool MayCancel, strin
     public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
 }
 
+/// <summary>A person says a check may fail, with any ending, without blocking a merge, or takes that back (critterstack#88). A person's;
+/// over MCP only a plan's live lead relays it.</summary>
+public record SetCheckMayFail(string Slug, string Check, bool MayFail, string By, string? RelayedBy = null)
+{
+    public string RepositoryRecordId => RepositoryRecord.KeyFor(Slug);
+}
+
 /// <summary>A person lets a gate stand in for CI, or takes that back. A person's; over MCP only a plan's live lead relays it.</summary>
 public record SetRepositoryGateStandIn(string Slug, string Name, bool StandsIn, string By, string? RelayedBy = null)
 {
@@ -324,6 +331,22 @@ public static class RepositoryHandler
     }
 
     public static RepositoryCommandResult Handle(
+        SetCheckMayFail command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
+        DateTimeOffset now)
+    {
+        if (stream.Aggregate is not { Archived: false } repo)
+            return RepositoryCommandResult.NoSuchRepository(command.Slug);
+
+        var check = command.Check?.Trim() ?? "";
+        if (check.Length == 0) return RepositoryCommandResult.Refused("name the check, as GitHub reports it");
+        if (check.Trim('*').Length == 0) return RepositoryCommandResult.Refused($"'{check}' would let every check fail: name the check");
+
+        return repo.MayFailChecks.Contains(check, StringComparer.Ordinal) == command.MayFail
+            ? new RepositoryCommandResult(repo, [], 0)
+            : commit(stream, [new CheckMayFailSet(check, command.MayFail, command.By, now, command.RelayedBy)], repo);
+    }
+
+    public static RepositoryCommandResult Handle(
         SetRepositoryGateStandIn command, [WriteModel(Required = false)] IEventStream<RepositoryRecord> stream,
         DateTimeOffset now)
     {
@@ -502,6 +525,7 @@ public static class RepositoryHandler
             case RepositoryGateRetracted x: record.Apply(x); break;
             case RepositoryGateStandIn x: record.Apply(x); break;
             case CheckMayCancelSet x: record.Apply(x); break;
+            case CheckMayFailSet x: record.Apply(x); break;
             case RepositoryCiModeSet x: record.Apply(x); break;
             case RepositoryRunnerLaunchSet x: record.Apply(x); break;
             case RepositoryPackDeclared x: record.Apply(x); break;
