@@ -45,6 +45,7 @@ public static class CliHelp
             new("gate exec", "Run one command as a gate step and record its result on the plan", GateExec.Usage),
             new("gate run", "Run a gate's declared steps", GateRunCommand.Usage),
             new("progress", "Report a script's named steps (never fails the script)", ProgressCommand.Usage),
+            new("lock", "Take, release, renew, read or wait on the machine lock; hold it while a command runs", LockCommand.Usage),
             new("events", "Read the supervisor event stream, or wait on it", EventsCommand.Usage),
             new("mcp", "List the MCP tools, or call one", McpCommand.Usage),
             new("voice", "Switch the machine's spoken updates on, off or mute", VoiceCommand.Usage),

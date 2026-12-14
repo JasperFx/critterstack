@@ -429,6 +429,24 @@ and is a 403 otherwise. `by` as a query string or a JSON body.
 `GET /api/voice` also carries `events`, `inBrowser`, `voices`, `quietHours` and `quiet`.
 <!-- /Jeremy to review -->
 
+## The machine lock {#machine-lock}
+
+One lock for the machine's heavy work ([The machine lock](/guide/gates#the-machine-lock)), the routes `critterstack lock` calls
+and the twins of the [machine lock tools](/reference/mcp-tools#machine-lock). Every answer carries `machineLock`, the lock as it
+stands: `state` (`free`, `held`, or `external` for a hand-written `~/.critter-gate/LOCK`), `sentence`, `holder`, `reason`,
+`reservedFor`, `since`, `expiresAt`, `lockId`, `external` (the hand-written line), `waiters` (in order) and `mirrorPath`.
+
+| Route | |
+|---|---|
+| `GET /api/machine-lock` | The lock as it stands. |
+| `GET /api/machine-lock/allowed?repository=&tag=&session=&holder=` | `{ allowed, blockedBy, machineLock }`: may heavy work run now for that repository, tag, session (its declared repository) or holder? |
+| `POST /api/machine-lock/acquire` | `{ holder, reason?, reservedFor?, leaseMinutes?, wait? }`. 200 `{ outcome, recorded, position?, said, machineLock }`: `acquired`, or `queued` (with `wait`; it answers at once and does not park, so ask again to keep the place). 409 `{ errors, outcome: "held", machineLock }` when someone else holds it (or a hand-written LOCK does, or others wait ahead) and `wait` is not set. |
+| `POST /api/machine-lock/release` | `{ holder }`: `released`, `left-queue` for a waiter, `free` when nothing held it; 409 `not-holder`. |
+| `POST /api/machine-lock/renew` | `{ holder, leaseMinutes? }`: `renewed`; 409 `not-holder`. |
+
+A 400 is a command that could not be read (no holder, a reservation that is neither `owner/name` nor a tag). `GET /api/agents` carries
+the lock as `machineLock` too. `POST /api/agents/{sessionId}/activity` renews it for a holder that is that session or agent.
+
 ## Memories
 
 What agents have learned, the REST twins of the memory MCP tools.

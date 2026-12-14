@@ -81,6 +81,62 @@ critterstack: step http for my-plan/providers has not started: waiting on heavy,
 [exclusive node](/guide/plans#a-node-that-runs-alone), exec says so and goes ahead: a gate run by hand is
 never refused, and the exclusive node waits for it to finish.
 
+## The machine lock
+
+`heavy` keeps two heavy gates from running at once. The machine lock keeps the whole box for one piece of heavy work,
+gate or not: a release, a whole-solution build, a suite run outside any plan. One lock per critterstack, leased (30 minutes by default,
+renewed by `renew_machine_lock`, by the holder's `report_activity`, or by `critterstack lock acquire -- <command>` while the command
+runs), so a holder that dies frees the machine on its own.
+
+```bash
+# Hold the machine for one command, waiting your turn; released when it exits.
+critterstack lock acquire --reason "Marten 10.2 release" --reserved-for JasperFx/marten -- ./build.sh LocalGate
+
+# Or take it and give it back yourself.
+critterstack lock acquire --wait --reason "PushGate"
+critterstack lock release
+
+# Who holds it, and who waits.
+critterstack lock status
+```
+
+- **Waiters queue, first come first served.** `acquire_machine_lock` with `wait: true` (or `--wait`) takes a place and parks until the
+  lock is yours. A place lapses five minutes after its waiter last asked, so one that went away never holds up the rest.
+- **A reservation** names repositories and tags whose agents may still run heavy work while the lock is held. `await_machine_lock`
+  (or `critterstack lock wait --repository JasperFx/marten`) answers at once for them, and waits for everyone else.
+- **A heavy gate honours it.** While someone else holds the lock, `gate exec` of a node that uses `heavy` waits, as it waits for
+  `heavy` itself, and says who holds it. It goes ahead for the holder's own session, for a command run under `lock acquire -- …`
+  (`CRITTERSTACK_MACHINE_LOCK`), and for a gate whose repository, plan or `plan/node` the reservation names.
+
+### `~/.critter-gate/LOCK`
+
+Before the lock, the convention was a file: a session wrote one line to `~/.critter-gate/LOCK` and deleted it when done, and every other
+session checked for it before heavy work. critterstack keeps that file in step: while the lock is held the file carries one line,
+`critterstack machine lock <id>: held by …`, and the line is deleted on release or expiry, so a session that only knows the file still
+waits. A LOCK critterstack did not write is never deleted. While one is there, the machine is held outside critterstack:
+`acquire_machine_lock` waits for the file to go and `machine_lock_status` says `external`. A heavy `gate exec` does not wait on a
+hand-written LOCK: the file cannot say who wrote it, and the session that wrote it would wait on itself.
+
+`CritterStack:MachineLockPath` moves the file's folder, and `CritterStack:MachineLockMirror=false` turns the file off. Only the server
+mirrors it; a test host touches no file unless it names a folder.
+
+The README that sat beside the file can now read:
+
+```text
+# Machine gate lock
+
+The machine lock is critterstack's: `critterstack lock status` says who holds it.
+Hold it for a command:     critterstack lock acquire --reason "<what>" -- <command>
+Or by hand:                critterstack lock acquire --wait --reason "<what>"; … ; critterstack lock release
+Wait until you may:        critterstack lock wait --repository <owner/name>
+Agents use the MCP tools: acquire_machine_lock, release_machine_lock, renew_machine_lock,
+machine_lock_status, await_machine_lock.
+
+While it is held, LOCK carries one line saying so. Check for LOCK before heavy work; never
+delete someone else's. A LOCK written by hand still holds the machine until it is deleted.
+Light work (editing, git, gh, reading logs, a single small project build) is fine meanwhile.
+```
+
 ## `critterstack gate run`: every step
 
 A gate that declares several steps can be run whole:

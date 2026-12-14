@@ -12,8 +12,9 @@ namespace CritterStack.Coordination.Gates;
 /// <summary>What <c>critterstack gate exec</c> posts when it starts a command. <c>RunId</c> is the
 /// caller's, so a retried POST is recognised as the same run.</summary>
 /// <c>Wait</c>: hold the start while another node holds a machine resource this node uses, answering <c>wait</c> with who holds it.
+/// <c>Session</c> and <c>MachineLock</c>: who is running it, so the machine lock's own holder is never held up by it (critterstack#94).
 public record GateRunStartRequest(Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
-    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null);
+    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null, string? Session = null, Guid? MachineLock = null);
 
 /// <summary>What <c>critterstack gate exec</c> posts when the command exits: its exit code, how long it ran, and
 /// the last lines it printed, which say why a failure failed and decide nothing. <c>TimeoutSeconds</c>
@@ -53,7 +54,7 @@ public static class GateEndpoints
         GateCommandResult? appended = null;
         var started = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(
             new RecordGateRunStarted(slug, id, request.RunId, request.Step, request.Command, request.Commit, request.Dirty, request.Host,
-                request.Pid, request.ProcessStartedAt, request.Wait == true), ct), result => new GateRunRecorded(request.RunId, (appended = result).Appended), ct);
+                request.Pid, request.ProcessStartedAt, request.Wait == true, request.Session, request.MachineLock), ct), result => new GateRunRecorded(request.RunId, (appended = result).Appended), ct);
 
         // Held for a machine resource: nothing recorded, and `gate exec` asks again until it has room.
         if (appended is { Succeeded: true, WaitFor: { } waitFor }) return new GateRunRecorded(request.RunId, false, Wait: waitFor);

@@ -33,10 +33,10 @@ public static class AgentEndpoints
     /// <summary>The roster, with each session's latest runs and their live progress (critterstack#17).</summary>
     [WolverineGet("/api/agents")]
     public static async Task<AgentRosterView> Roster(
-        IPlanReader plans, IObservationReader observations, MonitorRunRegistry runs, CancellationToken ct)
+        IPlanReader plans, IObservationReader observations, MonitorRunRegistry runs, MachineLocks.MachineLockService locks, CancellationToken ct)
     {
         var roster = AgentRoster.For(await plans.LoadAsync(ct), await observations.LoadAsync(ct));
-        return roster with { Runs = AgentRuns.ForBoard(roster.Sessions, Sightings(runs)) };
+        return roster with { Runs = AgentRuns.ForBoard(roster.Sessions, Sightings(runs)), MachineLock = await locks.StatusAsync(ct) };
     }
 
     [WolverineGet("/api/agents/{sessionId}")]

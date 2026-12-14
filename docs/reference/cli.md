@@ -16,6 +16,7 @@ Every `critterstack` command, with its usage as the command itself prints it. `c
 | [`critterstack gate exec`](#critterstack-gate-exec) | Run one command as a gate step, and record it |
 | [`critterstack gate run`](#critterstack-gate-run) | Run a gate's declared steps |
 | [`critterstack progress`](#critterstack-progress) | Report a script's named steps |
+| [`critterstack lock`](#critterstack-lock) | Take, release, renew, read or wait on the machine lock |
 | [`critterstack events`](#critterstack-events) | Read the supervisor event stream, or wait on it |
 | [`critterstack mcp`](#critterstack-mcp) | List the MCP tools, or call one |
 | [`critterstack voice`](#critterstack-voice) | Switch the machine's spoken updates |
@@ -24,7 +25,7 @@ Every `critterstack` command, with its usage as the command itself prints it. `c
 | [`critterstack model import`](#critterstack-model-import) | Import a board, then run write-specs and scaffold |
 | [`critterstack model plan`](#critterstack-model-plan) | Make or update a plan from the Event Model |
 
-**Finding the server.** `plan`, `gate exec`, `gate run`, `progress`, `events`, `mcp`, `voice`, `warnings push` and
+**Finding the server.** `plan`, `gate exec`, `gate run`, `progress`, `lock`, `events`, `mcp`, `voice`, `warnings push` and
 `model plan` are clients of a running critterstack. Each talks to `--url` when given, else `CRITTERSTACK_URL`, else
 `http://localhost:5525`. None of them starts a server, and none builds the host, so they answer at once.
 
@@ -149,6 +150,37 @@ usage: critterstack progress start <name> [--id <id>] [--plan <slug> --node <id>
 `start` prints the progress id; every later call reads it from `--id`, else `CRITTERSTACK_PROGRESS`. A start inside a
 Claude Code session carries `CLAUDE_CODE_SESSION_ID`. It **always exits 0**: with no server answering it says so on
 standard error, and `start` still prints an id. See [Reporting progress](/guide/progress#from-a-shell-script).
+
+### `critterstack lock` {#critterstack-lock}
+
+```text
+usage: critterstack lock acquire [--holder <id>] [--reason <text>] [--reserved-for <owner/name|tag>]... [--lease <duration>] [--wait]
+                                 [--no-wait] [--url <critterstack url>] [-- <command> [args...]]
+       critterstack lock release [--holder <id>] [--url <critterstack url>]
+       critterstack lock renew   [--holder <id>] [--lease <duration>] [--url <critterstack url>]
+       critterstack lock status  [--json] [--url <critterstack url>]
+       critterstack lock wait    [--repository <owner/name>] [--tag <tag>] [--holder <id>] [--timeout <duration>] [--url <critterstack url>]
+```
+
+The machine lock from a script: one lock for the box's heavy work, the same one the
+[machine lock tools](/reference/mcp-tools#machine-lock) take. The holder is `--holder`, else `CLAUDE_CODE_SESSION_ID`, else
+`user@machine`, so a session's `acquire` and `release` match without naming it.
+
+- `acquire` takes it and prints the acquisition id on standard output (`export CRITTERSTACK_MACHINE_LOCK=$(critterstack lock acquire …)`).
+  Held by someone else, it exits 1 and says who; with `--wait` it queues, first come first served, and waits its turn.
+  `--reserved-for` (repeatable) names repositories (`owner/name`) and tags whose agents may still run heavy work while it is held;
+  `--lease` defaults to 30 minutes.
+- `acquire … -- <command>` holds the lock while the command runs: it waits its turn (`--no-wait` exits 1 instead), runs the command with
+  `CRITTERSTACK_MACHINE_LOCK` set (a `critterstack gate exec` inside it is never held up by its own lock), renews the lease as it runs,
+  and releases it when the command exits. The exit code is the command's. Like `gate exec`, it never stops the command because no
+  critterstack answered: it says so and runs it without the lock.
+- `release` and `renew` exit 1 when this holder does not hold it.
+- `status` prints the holder, reason, reservation, lease and waiters (`--json` for the whole answer).
+- `wait` waits until heavy work is allowed for `--repository` or `--tag` (free, or reserved for it, or held by `--holder`), and exits 1
+  at `--timeout`.
+
+While the lock is held, `~/.critter-gate/LOCK` carries one line saying so, and it is deleted on release or expiry. A LOCK written by
+hand is never deleted, and holds the machine until it is gone. See [The machine lock](/guide/gates#the-machine-lock).
 
 ### `critterstack events` {#critterstack-events}
 
