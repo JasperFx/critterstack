@@ -56,9 +56,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case Microsoft.AspNetCore.Http.HttpResults.BadRequest<CritterStack.Coordination.Plans.PlanFromModelResult> outcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails outcome_case2:
                 {
-                    await ((Microsoft.AspNetCore.Http.IResult)outcome_case2).ExecuteAsync(httpContext);
+                    await WriteProblems(outcome_case2, httpContext);
                     break;
                 }
 

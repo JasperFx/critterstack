@@ -86,7 +86,7 @@ public static class VoiceCommand
             using var response = await http.SendAsync(message);
             if (!response.IsSuccessStatusCode)
             {
-                await log.WriteLineAsync($"critterstack voice {verb}: refused ({(int)response.StatusCode}): {await response.Content.ReadAsStringAsync()}");
+                await log.WriteLineAsync($"critterstack voice {verb}: refused ({(int)response.StatusCode}): {Coordination.Refusals.ReasonIn(await response.Content.ReadAsStringAsync())}");
                 return 1;
             }
 

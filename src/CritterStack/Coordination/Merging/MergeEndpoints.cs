@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
 using Wolverine;
@@ -12,7 +13,7 @@ public record MergeRequestBody(string? By = null, string? Session = null, int? P
 public record MergeRequestAnswer(bool Recorded, MergeRequestView? MergeRequest);
 
 /// <summary>200 with the merge request, 404 for no such plan or node, 400 refused.</summary>
-public union MergeRequestOutcome(MergeRequestAnswer, NotFoundErrors, BadRequestErrors);
+public union MergeRequestOutcome(MergeRequestAnswer, ProblemDetails);
 
 /// <summary>
 /// Merge-when-green over REST (critterstack#39), twins of <c>request_merge</c> and <c>withdraw_merge_request</c>: a supervisor or a script
@@ -29,19 +30,18 @@ public static class MergeEndpoints
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/merge-request")]
-    public static async Task<MergeRequestOutcome> Withdraw(string slug, string id, HttpRequest request, IMessageBus bus, IPlanReader plans,
-        IObservationReader observations)
+    public static async Task<MergeRequestOutcome> Withdraw(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus,
+        IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
-        var by = (await PersonWord.ReadAsync(request)).By!;
-        var result = await bus.InvokeAsync<MergeRequestResult>(new WithdrawMergeRequest(slug, id, by), request.HttpContext.RequestAborted);
-        return await answerAsync(result, slug, id, plans, observations, request.HttpContext.RequestAborted);
+        var result = await bus.InvokeAsync<MergeRequestResult>(new WithdrawMergeRequest(slug, id, PersonWord.Of(by, null, body).By!), ct);
+        return await answerAsync(result, slug, id, plans, observations, ct);
     }
 
     private static async Task<MergeRequestOutcome> answerAsync(MergeRequestResult result, string slug, string id, IPlanReader plans,
         IObservationReader observations, CancellationToken ct)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
 
         var view = await MergeRequestViews.ForAsync(slug, id, plans, observations, ct);
         return new MergeRequestAnswer(result.Recorded, view ?? (result.Record is { } r ? MergeRequestView.Of(r) : null));

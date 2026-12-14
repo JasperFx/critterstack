@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 /**
  * A person's note on a plan or a node: a fact no poll can see, put on the record as a person's word. It
  * moves no status, so the page shows it beside what critterstack observed, never instead of it. People only: there is no
@@ -29,8 +30,7 @@ export async function postNote(
       body: JSON.stringify({ text, links: linksIn(text), by }),
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

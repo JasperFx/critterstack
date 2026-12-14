@@ -43,13 +43,13 @@ public record LinkNodesRequest(string DependsOn, string? By);
 public record PlanPurged(string Slug, string? ExportPath, int StreamsDeleted, string? Yaml);
 
 /// <summary>200 with the purge, 404 for no such plan, 400 when the confirmation is not the slug, 409 when the plan cannot go.</summary>
-public union PurgeOutcome(PlanPurged, NotFoundErrors, BadRequestErrors, ConflictErrors);
+public union PurgeOutcome(PlanPurged, ProblemDetails);
 
 /// <summary>A plan command's answer: 200 with the plan as it now stands, 404 for no such plan, 400 with the handler's own reasons.</summary>
-public union PlanCommandOutcome(PlanDetail, NotFoundErrors, BadRequestErrors);
+public union PlanCommandOutcome(PlanDetail, ProblemDetails);
 
 /// <summary><see cref="PlanCommandOutcome"/> for a create (a plan, a node): 201 with its location when it made something.</summary>
-public union PlanCreateOutcome(PlanDetail, Created<PlanDetail>, NotFoundErrors, BadRequestErrors);
+public union PlanCreateOutcome(PlanDetail, Created<PlanDetail>, ProblemDetails);
 
 /// <summary>
 /// The live DAG read, in its own class because its 409 guard is class-scoped middleware —
@@ -69,11 +69,12 @@ public static class PlanStatusEndpoint
     {
         var plan = (await plans.LoadAsync(ct)).Find(slug);
         if (plan is { IsValid: false })
-            return new ProblemDetails
-            {
-                Detail = $"Plan '{slug}' registered with errors: {string.Join("; ", plan.Errors)}",
-                Status = 409,
-            };
+        {
+            // The document's own errors are the `errors` the page lists; the detail says what they are.
+            var conflict = Refusals.Conflict(plan.Errors);
+            conflict.Detail = $"Plan '{slug}' registered with errors: {string.Join("; ", plan.Errors)}";
+            return conflict;
+        }
 
         return WolverineContinue.NoProblems;
     }
@@ -129,12 +130,12 @@ public static class PlanEndpoints
     public static async Task<PurgeOutcome> Purge(string slug, PurgePlanRequest request, PlanPurger purger, CancellationToken ct)
     {
         var result = await purger.PurgeAsync(slug, request.Confirm, request.By ?? DefaultBy, DateTimeOffset.UtcNow, ct);
-        if (result.NotFound) return new NotFoundErrors($"no plan '{slug}'");
+        if (result.NotFound) return Refusals.NotFound($"no plan '{slug}'");
         if (result.Errors.Count > 0)
         {
             return request.Confirm != slug
-                ? new BadRequestErrors(result.Errors)
-                : new ConflictErrors(result.Errors);
+                ? Refusals.BadRequest(result.Errors)
+                : Refusals.Conflict(result.Errors);
         }
 
         return new PlanPurged(slug, result.ExportPath, result.StreamsDeleted, result.Yaml);
@@ -147,15 +148,15 @@ public static class PlanEndpoints
         return plan is null ? null : PlanViews.Detail(plan);
     }
 
+    /// <summary>The folder feeds this server watches, by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
+    [WolverineGet("/api/plans/feeds")]
+    public static IReadOnlyDictionary<string, string> Feeds(NuGet.NuGetFeeds feeds) => feeds.FolderFeeds();
+
     /// <summary>
     /// The plan as a schema-1 YAML document, as plain text. Importing it back into the
     /// plan appends nothing. Null (a 404) for a plan that is not here, or one with no readable
     /// document to export.
     /// </summary>
-    /// <summary>The folder feeds this server watches, by name: what <c>critterstack setup</c> registers as NuGet sources on this machine.</summary>
-    [WolverineGet("/api/plans/feeds")]
-    public static IReadOnlyDictionary<string, string> Feeds(NuGet.NuGetFeeds feeds) => feeds.FolderFeeds();
-
     [WolverineGet("/api/plans/{slug}/export")]
     public static async Task<string?> Export(string slug, IPlanReader plans, CancellationToken ct)
         => (await plans.LoadAsync(ct)).Find(slug)?.Document is { } document ? PlanParser.Export(document) : null;
@@ -200,21 +201,17 @@ public static class PlanEndpoints
     /// there to hear them. <c>?by=</c> names who is importing.
     /// </summary>
     [WolverinePut("/api/plans/{slug}")]
-    public static async Task<PlanCommandOutcome> Import(string slug, HttpRequest request, IMessageBus bus)
+    public static async Task<PlanCommandOutcome> Import(string slug, [RawBody] string yaml, string? by, string? checkout, IMessageBus bus,
+        CancellationToken ct)
     {
-        using var reader = new StreamReader(request.Body);
-        var yaml = await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
-        var by = request.Query["by"].FirstOrDefault() ?? DefaultBy;
-
-        var result = await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(slug, yaml, by), request.HttpContext.RequestAborted);
-        return respond(result, warnings: PlanCheckouts.Warnings(result, null, PlanCheckouts.For(request.Query["checkout"].FirstOrDefault())));
+        var result = await bus.InvokeAsync<PlanCommandResult>(new ImportPlan(slug, yaml, by ?? DefaultBy), ct);
+        return respond(result, warnings: PlanCheckouts.Warnings(result, null, PlanCheckouts.For(checkout)));
     }
 
     /// <summary>Archive — out of the active set; the history stays. <c>?by=</c> names who.</summary>
     [WolverineDelete("/api/plans/{slug}")]
-    public static async Task<PlanCommandOutcome> Archive(string slug, HttpRequest request, IMessageBus bus)
-        => respond(await bus.InvokeAsync<PlanCommandResult>(
-            new ArchivePlan(slug, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
+    public static async Task<PlanCommandOutcome> Archive(string slug, string? by, IMessageBus bus, CancellationToken ct)
+        => respond(await bus.InvokeAsync<PlanCommandResult>(new ArchivePlan(slug, by ?? DefaultBy), ct));
 
     [WolverinePost("/api/plans/{slug}/nodes")]
     public static async Task<PlanCreateOutcome> AddNode(string slug, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
@@ -227,7 +224,7 @@ public static class PlanEndpoints
     public static async Task<PlanCommandOutcome> ChangeNode(string slug, string id, PlanNodeRequest request, IMessageBus bus, CancellationToken ct)
     {
         request.Node.Id ??= id;
-        if (request.Node.Id != id) return new BadRequestErrors($"the body names node '{request.Node.Id}' but the route names '{id}'");
+        if (request.Node.Id != id) return Refusals.BadRequest($"the body names node '{request.Node.Id}' but the route names '{id}'");
 
         var result = await bus.InvokeAsync<PlanCommandResult>(new ChangePlanNode(slug, request.Node, request.By ?? DefaultBy), ct);
         return respond(result, warnings: PlanCheckouts.Warnings(result, id, PlanCheckouts.For(request.Checkout)));
@@ -257,17 +254,14 @@ public static class PlanEndpoints
     /// <summary>A person clears the plan's lead: <c>?by=…&amp;reason=…</c>. The lead takes it over MCP
     /// (<c>lead_plan</c>), and a person can always take it away, alive or not.</summary>
     [WolverineDelete("/api/plans/{slug}/lead")]
-    public static async Task<PlanCommandOutcome> ClearLead(string slug, HttpRequest request, IMessageBus bus)
+    public static async Task<PlanCommandOutcome> ClearLead(string slug, string? by, string? reason, IMessageBus bus, CancellationToken ct)
     {
-        return respond(await bus.InvokeAsync<PlanCommandResult>(
-            new ClearPlanLead(slug, request.Query["by"].FirstOrDefault() ?? DefaultBy, Reason: request.Query["reason"].FirstOrDefault()),
-            request.HttpContext.RequestAborted));
+        return respond(await bus.InvokeAsync<PlanCommandResult>(new ClearPlanLead(slug, by ?? DefaultBy, Reason: reason), ct));
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}")]
-    public static async Task<PlanCommandOutcome> RemoveNode(string slug, string id, HttpRequest request, IMessageBus bus)
-        => respond(await bus.InvokeAsync<PlanCommandResult>(
-            new RemovePlanNode(slug, id, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
+    public static async Task<PlanCommandOutcome> RemoveNode(string slug, string id, string? by, IMessageBus bus, CancellationToken ct)
+        => respond(await bus.InvokeAsync<PlanCommandResult>(new RemovePlanNode(slug, id, by ?? DefaultBy), ct));
 
     /// <summary>Add a dependency edge; the dependency may be <c>plan/node</c> in another plan.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/depends-on")]
@@ -277,14 +271,12 @@ public static class PlanEndpoints
 
     /// <summary>Remove a dependency edge: <c>?dependsOn=plan/node&amp;by=…</c>.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/depends-on")]
-    public static async Task<PlanCommandOutcome> Unlink(string slug, string id, HttpRequest request, IMessageBus bus)
+    public static async Task<PlanCommandOutcome> Unlink(string slug, string id, string? dependsOn, string? by, IMessageBus bus, CancellationToken ct)
     {
-        var dependsOn = request.Query["dependsOn"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(dependsOn))
-            return new BadRequestErrors("'dependsOn' query parameter is required");
+            return Refusals.BadRequest("'dependsOn' query parameter is required");
 
-        return respond(await bus.InvokeAsync<PlanCommandResult>(
-            new UnlinkPlanNodes(slug, id, dependsOn, request.Query["by"].FirstOrDefault() ?? DefaultBy), request.HttpContext.RequestAborted));
+        return respond(await bus.InvokeAsync<PlanCommandResult>(new UnlinkPlanNodes(slug, id, dependsOn, by ?? DefaultBy), ct));
     }
 
     /// <summary>Bind an unrealized issue/pr node to the real GitHub thing.</summary>
@@ -295,16 +287,16 @@ public static class PlanEndpoints
 
     private static PlanCommandOutcome respond(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
         return detailOf(result, warnings);
     }
 
     /// <summary><see cref="respond"/>, but 201 with the plan's location when the create appended anything.</summary>
     private static PlanCreateOutcome created(PlanCommandResult result, IReadOnlyList<string>? warnings = null)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
         var detail = detailOf(result, warnings);
         return result.EventsAppended > 0 ? TypedResults.Created($"/api/plans/{result.Plan!.Slug}", detail) : detail;
     }

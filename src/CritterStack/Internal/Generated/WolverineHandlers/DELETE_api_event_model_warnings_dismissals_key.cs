@@ -51,9 +51,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case Microsoft.AspNetCore.Http.HttpResults.NotFound modelWarningRestoreOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails modelWarningRestoreOutcome_case2:
                 {
-                    await ((Microsoft.AspNetCore.Http.IResult)modelWarningRestoreOutcome_case2).ExecuteAsync(httpContext);
+                    await WriteProblems(modelWarningRestoreOutcome_case2, httpContext);
                     break;
                 }
 

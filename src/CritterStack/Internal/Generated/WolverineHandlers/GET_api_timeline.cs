@@ -48,7 +48,7 @@ namespace Internal.Generated.WolverineHandlers
             var agentTimelineLineIReadOnlyList_response = await CritterStack.Coordination.Timeline.AgentTimelineEndpoints.Get(limit, _planReader, _observationReader, _documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, agentTimelineLineIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, agentTimelineLineIReadOnlyList_response, "Required IReadOnlyList<CritterStack.Coordination.Timeline.AgentTimelineLine> was not found");
         }
     }
 

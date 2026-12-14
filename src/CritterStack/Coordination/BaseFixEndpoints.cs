@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
@@ -13,7 +14,7 @@ public record BaseFixRequest(string? By = null);
 public record BaseFixAnswer(string Node, bool Added, IReadOnlyList<string> Held);
 
 /// <summary>200 with the fix node, 404 for no such plan, 400 when there is no red to fix.</summary>
-public union BaseFixOutcome(BaseFixAnswer, NotFoundErrors, BadRequestErrors);
+public union BaseFixOutcome(BaseFixAnswer, ProblemDetails);
 
 /// <summary>
 /// The fix node for a red default branch. The <c>fix-base</c> need's button adds it as a person; over MCP only the plan's live
@@ -29,7 +30,7 @@ public static class BaseFixEndpoints
         var (answer, errors, notFound) = await ProposeAsync(bus, plans, observations, slug, id,
             string.IsNullOrWhiteSpace(request.By) ? PersonWord.Anonymous : request.By.Trim(), false, null, ct);
         if (answer is not null) return answer;
-        return notFound ? new NotFoundErrors(errors) : new BadRequestErrors(errors);
+        return notFound ? Refusals.NotFound(errors) : Refusals.BadRequest(errors);
     }
 
     /// <summary>The proposal, from the plan's status as it stands: what the endpoint and the lead's relay both send.</summary>

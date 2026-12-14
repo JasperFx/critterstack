@@ -15,10 +15,10 @@ public record ModelWarningsStored(string Source, string Tool, string? Model, int
 public union ModelWarningsPushOutcome(ModelWarningsStored, ProblemDetails);
 
 /// <summary>200 with the dismissal, 409 when there is no such warning to dismiss.</summary>
-public union ModelWarningDismissOutcome(ModelWarningDismissal, ConflictErrors);
+public union ModelWarningDismissOutcome(ModelWarningDismissal, ProblemDetails);
 
 /// <summary>204 when the dismissal was taken back, 404 when there was none.</summary>
-public union ModelWarningRestoreOutcome(NoContent, NotFound);
+public union ModelWarningRestoreOutcome(NoContent, ProblemDetails);
 
 /// <summary>
 /// The Event Model's tool warnings, on the same open wire as the model itself: a person pipes a tool's
@@ -34,21 +34,18 @@ public static class ModelWarningEndpoints
 
     /// <summary>A tool's report under the tool's own name: <c>wolverine-scaffold</c> or <c>bobcat-import</c>.</summary>
     [WolverinePut("/api/event-model-warnings")]
-    public static Task<ModelWarningsPushOutcome> Put(HttpRequest request, ModelWarningStore store, IMessageBus bus)
-        => PutSource(null, request, store, bus);
+    public static Task<ModelWarningsPushOutcome> Put([RawBody] string body, ModelWarningStore store, IMessageBus bus)
+        => PutSource(null, body, store, bus);
 
     /// <summary>
     /// A tool's report under a source name of the pusher's choosing, for two applications' scaffolds on one console.
     /// Replaces that source's last report. 400 with the reason when the body is neither tool's <c>--json</c>.
     /// </summary>
     [WolverinePut("/api/event-model-warnings/{source}")]
-    public static async Task<ModelWarningsPushOutcome> PutSource(string? source, HttpRequest request, ModelWarningStore store, IMessageBus bus)
+    public static async Task<ModelWarningsPushOutcome> PutSource(string? source, [RawBody] string body, ModelWarningStore store, IMessageBus bus)
     {
-        using var reader = new StreamReader(request.Body);
-        var body = await reader.ReadToEndAsync(request.HttpContext.RequestAborted);
-
         var report = store.Store(body, source, DateTimeOffset.UtcNow, out var error);
-        if (report is null) return new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = error };
+        if (report is null) return Refusals.BadRequest(error ?? "the body is neither tool's --json");
 
         await bus.PublishAsync(new ModelWarningsChanged(report.Source));
         return new ModelWarningsStored(report.Source, report.Tool, report.Model, report.Warnings.Count);
@@ -59,7 +56,7 @@ public static class ModelWarningEndpoints
     public static async Task<ModelWarningDismissOutcome> Dismiss(DismissModelWarningRequest request, ModelWarningStore store, IMessageBus bus)
     {
         var dismissal = store.Dismiss(request.Key, request.By ?? "critterstack-ui", request.Reason, DateTimeOffset.UtcNow, out var error);
-        if (dismissal is null) return new ConflictErrors(error!);
+        if (dismissal is null) return Refusals.Conflict(error!);
 
         await bus.PublishAsync(new ModelWarningsChanged(dismissal.Source));
         return dismissal;
@@ -69,7 +66,7 @@ public static class ModelWarningEndpoints
     [WolverineDelete("/api/event-model-warnings/dismissals/{key}")]
     public static async Task<ModelWarningRestoreOutcome> Restore(string key, ModelWarningStore store, IMessageBus bus)
     {
-        if (!store.Restore(key)) return TypedResults.NotFound();
+        if (!store.Restore(key)) return Refusals.NotFound($"no dismissal '{key}'");
 
         await bus.PublishAsync(new ModelWarningsChanged(""));
         return TypedResults.NoContent();

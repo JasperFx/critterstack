@@ -48,9 +48,13 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            var by = httpContext.Request.Query["by"];
+            // Reading the request body via JSON deserialization
+            var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
+            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var mergeRequestOutcome = await CritterStack.Coordination.Merging.MergeEndpoints.Withdraw(slug, id, httpContext.Request, messageContext, _planReader, _observationReader).ConfigureAwait(false);
+            var mergeRequestOutcome = await CritterStack.Coordination.Merging.MergeEndpoints.Withdraw(slug, id, by, body, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (mergeRequestOutcome.Value)
@@ -61,17 +65,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.NotFoundErrors mergeRequestOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails mergeRequestOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 404;
-                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case2, 404);
-                    break;
-                }
-
-                case CritterStack.Coordination.BadRequestErrors mergeRequestOutcome_case3:
-                {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case3, 404);
+                    await WriteProblems(mergeRequestOutcome_case2, httpContext);
                     break;
                 }
 

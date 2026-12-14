@@ -39,7 +39,7 @@ namespace Internal.Generated.WolverineHandlers
             var agentSessionView_response = await CritterStack.Coordination.Sessions.AgentEndpoints.Find(sessionId, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, agentSessionView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, agentSessionView_response, "Required AgentSessionView was not found");
         }
     }
 

@@ -17,6 +17,13 @@ public abstract class HostedSpec(SpecHost spec) : IAsyncLifetime
     /// </summary>
     protected static string OutsideAnyCheckout { get; } = Directory.CreateTempSubdirectory("critterstack-gate-spec").FullName;
 
+    /// <summary>
+    /// A POST or DELETE that sends no body says so with <c>Content-Length: 0</c>, as a browser's <c>fetch</c> and <c>HttpClient</c> do. A
+    /// person's control binds an optional JSON body (<c>PersonWordRequest? body</c>, critterstack#89), and Wolverine binds null only for a
+    /// request that says it has none: the test server's request, with no length at all, would be read and refused as empty JSON.
+    /// </summary>
+    protected static void NoBody(Alba.Scenario x) => x.ConfigureHttpContext(c => c.Request.ContentLength = 0);
+
     public virtual async ValueTask InitializeAsync() => await spec.ResetAsync();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

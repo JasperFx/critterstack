@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 // Renaming a plan from its page: the title only, through the header change every author already uses
 // (PATCH /api/plans/{slug}, PlanHeaderChanged with by and at). The slug is the plan's stream and every
 // claim's, gate's and cross-plan reference's key, so it is never renamed.
@@ -25,8 +26,7 @@ export async function renamePlan(
       body: JSON.stringify({ title: title.trim(), by }),
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

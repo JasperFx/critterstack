@@ -22,6 +22,7 @@ public class MemoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
     private record Detail(Summary Summary, string Body, List<Link> Links, List<Link> LinkedFrom, List<HistoryEntry> History);
     private record Facet(string Value, int Count);
     private record Facets(List<Facet> Scopes, List<Facet> Kinds, List<Facet> Tags);
+    private record Refusal(int Status, List<string> Errors);
 
     private Task remember(string id, string title, string body, string? kind = null, string[]? tags = null,
         string? scope = null, string? scopeKey = null, bool immutable = false)
@@ -91,11 +92,11 @@ public class MemoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await remember("incident-0917", "The 6.34 / 6.38 Wolverine split", "SqliteNodePersistence failed to load.", immutable: true);
 
         // When someone tries to revise it
-        var refused = await post<Dictionary<string, List<string>>>("/api/memories/incident-0917/revise",
+        var refused = await post<Refusal>("/api/memories/incident-0917/revise",
             new ReviseMemoryRequest("jeremy", Title: "rewritten"), 400);
 
-        // Then it is refused with the handler's own reason
-        refused["errors"].ShouldNotBeEmpty();
+        // Then it is refused with the handler's own reason, in the one error body's `errors` (critterstack#90)
+        refused.Errors.ShouldNotBeEmpty();
     }
 
     [Fact]

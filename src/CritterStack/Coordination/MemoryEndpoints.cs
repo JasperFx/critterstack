@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Text.RegularExpressions;
 using CritterStack.Coordination.Memories;
 using Wolverine;
@@ -91,13 +92,13 @@ public record MemoryDetailView(
 public record MemoryChangedView(bool Changed, MemorySummaryView Memory);
 
 /// <summary>200 with the memory, 404 for no such memory, 400 with the handler's reasons.</summary>
-public union MemoryChangeOutcome(MemoryChangedView, NotFoundErrors, BadRequestErrors);
+public union MemoryChangeOutcome(MemoryChangedView, ProblemDetails);
 
 /// <summary>200 with the page of memories, 400 for a scope or kind that does not parse.</summary>
-public union MemoryListOutcome(MemorySummaryView[], BadRequestErrors);
+public union MemoryListOutcome(MemorySummaryView[], ProblemDetails);
 
 /// <summary>200 with the hits, best first; 400 for no query or a scope that does not parse.</summary>
-public union MemorySearchOutcome(MemoryHitView[], BadRequestErrors);
+public union MemorySearchOutcome(MemoryHitView[], ProblemDetails);
 
 /// <summary>
 /// Memories over REST — the twins of <see cref="MemoryTools"/> for the memories screen,
@@ -118,17 +119,16 @@ public static class MemoryEndpoints
     /// newest change first. Tags are AND-ed. 400 for a scope or kind that does not parse.
     /// </summary>
     [WolverineGet("/api/memories")]
-    public static async Task<MemoryListOutcome> List(HttpRequest request, IMemoryReader memories)
+    public static async Task<MemoryListOutcome> List(string? scope, string? kind, string[]? tag, bool? archived, int? page, int? pageSize,
+        IMemoryReader memories, CancellationToken ct)
     {
-        var query = request.Query;
-        if (!MemoryScope.TryParsePath(query["scope"].FirstOrDefault(), out var scope, out var scopeError))
-            return new BadRequestErrors(scopeError!);
-        if (!tryParseKind(query["kind"].FirstOrDefault(), out var kind, out var kindError))
-            return new BadRequestErrors(kindError!);
+        if (!MemoryScope.TryParsePath(scope, out var parsedScope, out var scopeError))
+            return Refusals.BadRequest(scopeError!);
+        if (!tryParseKind(kind, out var parsedKind, out var kindError))
+            return Refusals.BadRequest(kindError!);
 
         var found = await memories.ListAsync(new MemoryFilter(
-            scope, kind, tags(request), flag(request, "archived"),
-            number(request, "page") ?? 1, number(request, "pageSize") ?? 50), request.HttpContext.RequestAborted);
+            parsedScope, parsedKind, tags(tag), archived ?? false, page ?? 1, pageSize ?? 50), ct);
 
         return found.Select(MemorySummaryView.From).ToArray();
     }
@@ -138,24 +138,23 @@ public static class MemoryEndpoints
     /// best match first, each hit naming the legs (lexical, vector) that found it.
     /// </summary>
     [WolverineGet("/api/memories/search")]
-    public static async Task<MemorySearchOutcome> Search(HttpRequest request, IMemorySearch search)
+    public static async Task<MemorySearchOutcome> Search(string? q, string? scope, string[]? tag, int? limit, bool? archived, IMemorySearch search,
+        CancellationToken ct)
     {
-        var text = request.Query["q"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(text)) return new BadRequestErrors("'q' is required");
-        if (!MemoryScope.TryParsePath(request.Query["scope"].FirstOrDefault(), out var scope, out var scopeError))
-            return new BadRequestErrors(scopeError!);
+        if (string.IsNullOrWhiteSpace(q)) return Refusals.BadRequest("'q' is required");
+        if (!MemoryScope.TryParsePath(scope, out var parsedScope, out var scopeError))
+            return Refusals.BadRequest(scopeError!);
 
         var hits = await search.SearchAsync(
-            new MemoryQuery(text, scope, tags(request), Math.Clamp(number(request, "limit") ?? 20, 1, 100), flag(request, "archived")),
-            request.HttpContext.RequestAborted);
+            new MemoryQuery(q, parsedScope, tags(tag), Math.Clamp(limit ?? 20, 1, 100), archived ?? false), ct);
 
         return hits.Select(h => new MemoryHitView(MemorySummaryView.From(h.Memory), h.Rank, h.MatchedBy)).ToArray();
     }
 
     /// <summary>The scopes, kinds and tags in use — the screen's filter choices. <c>?archived=true</c> counts archived ones too.</summary>
     [WolverineGet("/api/memories/facets")]
-    public static Task<MemoryFacets> Facets(HttpRequest request, IMemoryReader memories)
-        => memories.FacetsAsync(flag(request, "archived"), request.HttpContext.RequestAborted);
+    public static Task<MemoryFacets> Facets(bool? archived, IMemoryReader memories, CancellationToken ct)
+        => memories.FacetsAsync(archived ?? false, ct);
 
     /// <summary>One memory in full, with its links both ways and its whole history. Null (a 404) for a memory that is not here.</summary>
     [WolverineGet("/api/memories/{id}")]
@@ -222,8 +221,8 @@ public static class MemoryEndpoints
     /// memory; 400 with the handler's own reasons for a refusal (an immutable memory revised, say).</summary>
     private static MemoryChangeOutcome relay(MemoryCommandResult result)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
 
         return new MemoryChangedView(result.EventsAppended > 0, MemorySummaryView.From(result.Memory!));
     }
@@ -244,12 +243,6 @@ public static class MemoryEndpoints
         return false;
     }
 
-    private static string[]? tags(HttpRequest request)
-        => request.Query["tag"].Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).ToArray() is { Length: > 0 } t ? t : null;
-
-    private static bool flag(HttpRequest request, string name)
-        => bool.TryParse(request.Query[name].FirstOrDefault(), out var value) && value;
-
-    private static int? number(HttpRequest request, string name)
-        => int.TryParse(request.Query[name].FirstOrDefault(), out var value) ? value : null;
+    private static string[]? tags(string[]? given)
+        => given?.Where(t => !string.IsNullOrWhiteSpace(t)).ToArray() is { Length: > 0 } t ? t : null;
 }

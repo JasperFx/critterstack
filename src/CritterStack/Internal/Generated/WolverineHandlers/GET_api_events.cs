@@ -26,9 +26,38 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Supervisor.SupervisorEndpoints").SetTag("http.route", "/api/events").SetTag("http.request.method", "GET");
+            var since = httpContext.Request.Query["since"];
+            string wait_rawValue = httpContext.Request.Query["wait"];
+            System.Nullable<int> wait = default;
+
+            if (wait_rawValue != null && int.TryParse(wait_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var wait_parsed))
+            {
+                wait = wait_parsed;
+            }
+            else if (!string.IsNullOrEmpty(wait_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "wait", wait_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
+            string max_rawValue = httpContext.Request.Query["max"];
+            System.Nullable<int> max = default;
+
+            if (max_rawValue != null && int.TryParse(max_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var max_parsed))
+            {
+                max = max_parsed;
+            }
+            else if (!string.IsNullOrEmpty(max_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "max", max_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
+            var plan = httpContext.Request.Query["plan"];
+            var type_ = httpContext.Request.Query["type"];
             
             // The actual HTTP request handler execution
-            var eventsReadOutcome = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Read(httpContext.Request, _supervisorLog, _supervisorWait).ConfigureAwait(false);
+            var eventsReadOutcome = await CritterStack.Coordination.Supervisor.SupervisorEndpoints.Read(since, wait, max, plan, type_, _supervisorLog, _supervisorWait, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (eventsReadOutcome.Value)
@@ -39,10 +68,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.Supervisor.CursorRefused eventsReadOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails eventsReadOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, eventsReadOutcome_case2, 404);
+                    await WriteProblems(eventsReadOutcome_case2, httpContext);
                     break;
                 }
 

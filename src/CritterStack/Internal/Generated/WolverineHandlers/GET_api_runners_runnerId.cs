@@ -39,7 +39,7 @@ namespace Internal.Generated.WolverineHandlers
             var runnerView_response = Bobcat.Ui.Runners.RunnerEndpoints.Find(runnerId, _runnerRegistry, _monitorRunRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, runnerView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, runnerView_response, "Required RunnerView was not found");
         }
     }
 

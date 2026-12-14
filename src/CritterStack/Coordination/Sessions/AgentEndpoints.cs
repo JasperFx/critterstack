@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using CritterStack.Coordination.Memories;
 using CritterStack.Coordination.Plans;
 using Wolverine;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.Sessions;
@@ -27,9 +28,6 @@ namespace CritterStack.Coordination.Sessions;
 /// </summary>
 public static class AgentEndpoints
 {
-    /// <summary>202 for every hook payload, with what was recorded when the payload named a session.</summary>
-    public union HookOutcome(Microsoft.AspNetCore.Http.HttpResults.Accepted, Microsoft.AspNetCore.Http.HttpResults.Accepted<SessionHookRecorded>);
-
     /// <summary>The roster, with each session's latest runs and their live progress (critterstack#17).</summary>
     [WolverineGet("/api/agents")]
     public static async Task<AgentRosterView> Roster(
@@ -48,13 +46,12 @@ public static class AgentEndpoints
     /// Session-memory capture: a Claude Code hook posts its own payload here, verbatim —
     /// <c>curl --data-binary @-</c> from the hook command, with no parsing on the agent's side. Most
     /// payloads carry nothing for the journal and record nothing; that is the ordinary answer, and
-    /// the hook never waits on it (202 either way, and nothing a hook can send is an error to it).
+    /// the hook never waits on it (202 either way, and nothing a hook can send is an error to it). One shape for every answer:
+    /// <c>{ "appended": n }</c>, 0 for a payload that names no session or is not JSON at all.
     /// </summary>
     [WolverinePost("/api/agents/hooks")]
-    public static async Task<HookOutcome> CaptureHook(HttpRequest request, IMessageBus bus)
+    public static async Task<Accepted<SessionHookRecorded>> CaptureHook([RawBody] string body, IMessageBus bus, CancellationToken ct)
     {
-        var body = await new StreamReader(request.Body).ReadToEndAsync(request.HttpContext.RequestAborted);
-
         string? session;
         try
         {
@@ -62,13 +59,13 @@ public static class AgentEndpoints
         }
         catch (System.Text.Json.JsonException)
         {
-            return TypedResults.Accepted((string?)null);
+            session = null;
         }
 
-        if (session is null || session.Length > 128 || session.Any(c => char.IsWhiteSpace(c) || c == '/')) return TypedResults.Accepted((string?)null);
+        if (session is null || session.Length > 128 || session.Any(c => char.IsWhiteSpace(c) || c == '/'))
+            return TypedResults.Accepted((string?)null, new SessionHookRecorded(0));
 
-        var recorded = await bus.InvokeAsync<SessionHookRecorded>(new RecordSessionHook(session, body), request.HttpContext.RequestAborted);
-        return TypedResults.Accepted((string?)null, recorded);
+        return TypedResults.Accepted((string?)null, await bus.InvokeAsync<SessionHookRecorded>(new RecordSessionHook(session, body), ct));
     }
 
     /// <summary>

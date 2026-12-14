@@ -36,7 +36,7 @@ namespace Internal.Generated.WolverineHandlers
             var planDetail_response = await CritterStack.Coordination.PlanEndpoints.Find(slug, _planReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, planDetail_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, planDetail_response, "Required PlanDetail was not found");
         }
     }
 

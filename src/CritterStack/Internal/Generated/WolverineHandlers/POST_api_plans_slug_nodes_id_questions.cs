@@ -58,10 +58,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.ConflictErrors questionOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails questionOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 409;
-                    await WriteJsonAsync(httpContext, questionOutcome_case2, 404);
+                    await WriteProblems(questionOutcome_case2, httpContext);
                     break;
                 }
 

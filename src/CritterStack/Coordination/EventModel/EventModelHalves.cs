@@ -48,15 +48,13 @@ public static class EventModelHalves
 
     /// <summary>Every half the console holds, newest first.</summary>
     [WolverineGet("/api/event-model/halves")]
-    public static IReadOnlyList<EventModelHalf> Get(EventModelStore store, IRepositoryIdentity identity,
-        IConfiguration configuration)
-        => For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere);
+    public static IReadOnlyList<EventModelHalf> Get(EventModelStore store, IRepositoryIdentity identity, EventModelStaleness staleness)
+        => For(store.Models(), store.Name, staleness.After, identity.SlugFor, RootIsHere);
 
     /// <summary>Every model the console holds, for the page's picker (critterstack#58): newest push first.</summary>
     [WolverineGet("/api/event-model/models")]
-    public static IReadOnlyList<EventModelChoice> GetModels(EventModelStore store, IRepositoryIdentity identity,
-        IConfiguration configuration)
-        => Choices(store.Models(), store.Name, For(store.Models(), store.Name, staleAfterOf(configuration), identity.SlugFor, RootIsHere));
+    public static IReadOnlyList<EventModelChoice> GetModels(EventModelStore store, IRepositoryIdentity identity, EventModelStaleness staleness)
+        => Choices(store.Models(), store.Name, For(store.Models(), store.Name, staleness.After, identity.SlugFor, RootIsHere));
 
     /// <summary>The models, each with its slices, its halves, its newest push, where its halves came from and how many are stale.</summary>
     public static IReadOnlyList<EventModelChoice> Choices(IReadOnlyList<EventModelSummary> models, string? current, IReadOnlyList<EventModelHalf> halves)
@@ -76,9 +74,6 @@ public static class EventModelHalves
     /// a path this one cannot judge, and a root that is not rooted is no path at all.
     /// </summary>
     public static bool RootIsHere(string root) => !Path.IsPathRooted(root) || Directory.Exists(root);
-
-    private static TimeSpan staleAfterOf(IConfiguration configuration)
-        => configuration.GetValue<double?>(StaleAfterSetting) is { } days ? TimeSpan.FromDays(days) : DefaultStaleAfter;
 
     /// <summary>
     /// The halves of <paramref name="models"/>, each judged against the newest half of its own model: older than
@@ -149,4 +144,17 @@ public static class EventModelHalves
 
     private static string wholeDays(TimeSpan span)
         => span.TotalDays >= 2 ? $"{(int)span.TotalDays} days" : $"{(int)span.TotalHours} hours";
+}
+
+/// <summary>
+/// How far behind its model's newest half a half reads stale (<see cref="EventModelHalves.StaleAfterSetting"/>, default
+/// <see cref="EventModelHalves.DefaultStaleAfter"/>): read from configuration once at start-up and registered as a singleton
+/// (critterstack#89), where the halves routes re-read <c>IConfiguration</c> on every request before.
+/// </summary>
+public record EventModelStaleness(TimeSpan After)
+{
+    public static EventModelStaleness Default { get; } = new(EventModelHalves.DefaultStaleAfter);
+
+    public static EventModelStaleness From(IConfiguration configuration)
+        => configuration.GetValue<double?>(EventModelHalves.StaleAfterSetting) is { } days ? new(TimeSpan.FromDays(days)) : Default;
 }

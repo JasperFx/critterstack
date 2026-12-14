@@ -112,7 +112,7 @@ public class PersonAnswerTests : IAsyncLifetime
         var refused = await ConversationEndpoints.Reply("bobcat", "dogfood", new ConversationReplyRequest("v2", "jeremy"), _host.Plans, _host.Reader,
             _host.Bus, ct);
 
-        refused.Value.ShouldBeOfType<ConflictErrors>();
+        refused.Value.ShouldBeOfType<Microsoft.AspNetCore.Mvc.ProblemDetails>().Status.ShouldBe(409);
         (await stream(Key)).ShouldBeEmpty();
     }
 }

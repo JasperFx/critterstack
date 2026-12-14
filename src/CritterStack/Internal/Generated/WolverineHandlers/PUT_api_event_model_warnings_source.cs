@@ -38,9 +38,11 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            // GH-6274: read the raw request body
+            var body = await Wolverine.Http.HttpHandler.ReadRawBodyTextAsync(httpContext, false).ConfigureAwait(false);
             
             // The actual HTTP request handler execution
-            var modelWarningsPushOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.PutSource(source, httpContext.Request, _modelWarningStore, messageContext).ConfigureAwait(false);
+            var modelWarningsPushOutcome = await CritterStack.Coordination.EventModel.ModelWarningEndpoints.PutSource(source, body, _modelWarningStore, messageContext).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (modelWarningsPushOutcome.Value)

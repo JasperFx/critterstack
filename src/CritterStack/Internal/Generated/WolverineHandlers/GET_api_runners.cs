@@ -32,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             var runnerViewIReadOnlyList_response = Bobcat.Ui.Runners.RunnerEndpoints.All(_runnerRegistry, _monitorRunRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, runnerViewIReadOnlyList_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, runnerViewIReadOnlyList_response, "Required IReadOnlyList<Bobcat.Ui.Runners.RunnerView> was not found");
         }
     }
 

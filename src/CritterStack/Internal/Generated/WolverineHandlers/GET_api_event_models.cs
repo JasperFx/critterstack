@@ -32,7 +32,7 @@ namespace Internal.Generated.WolverineHandlers
             var eventModelListing_response = Bobcat.Ui.EventModel.EventModelEndpoints.List(_eventModelStore, _monitorRunRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, eventModelListing_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, eventModelListing_response, "Required EventModelListing was not found");
         }
     }
 

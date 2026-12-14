@@ -52,7 +52,7 @@ namespace Internal.Generated.WolverineHandlers
             var nodeDetailView_response = await CritterStack.Coordination.NodeDetailEndpoints.Detail(slug, id, _planReader, _observationReader, _documentSessionFactory, _memoryReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, nodeDetailView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, nodeDetailView_response, "Required NodeDetailView was not found");
         }
     }
 

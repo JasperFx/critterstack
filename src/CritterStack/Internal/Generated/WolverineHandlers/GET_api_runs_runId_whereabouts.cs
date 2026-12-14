@@ -41,7 +41,7 @@ namespace Internal.Generated.WolverineHandlers
             var runWhereabouts_response = Bobcat.Ui.RunEndpoints.Whereabouts(runId, _monitorRunRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, runWhereabouts_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, runWhereabouts_response, "Required RunWhereabouts was not found");
         }
     }
 

@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var archivedPlanViewArray_response = await CritterStack.Coordination.PlanEndpoints.Archived(_documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, archivedPlanViewArray_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, archivedPlanViewArray_response, "Required ArchivedPlanView[] was not found");
         }
     }
 

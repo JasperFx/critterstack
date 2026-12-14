@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 /** A repository's CI off on purpose: who, when and why, and the commit gate a change is proved with instead. */
 export interface CiOff {
   reason?: string | null
@@ -22,8 +23,7 @@ export async function setCiMode(
   try {
     const response = await fetchImpl(`/api/repositories/${repository}/ci-off?${query}`, { method: off ? 'POST' : 'DELETE' })
     if (response.ok) return { ok: true }
-    const body = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: body.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

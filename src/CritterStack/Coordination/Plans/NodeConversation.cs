@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Claims;
 using CritterStack.Coordination.Observations;
@@ -76,10 +77,10 @@ public static class NodeConversation
 public record ConversationReplySent(string Sent, string QuestionId);
 
 /// <summary>The node's conversation, or 404 for no such node.</summary>
-public union NodeConversationOutcome(NodeConversationView, NotFoundErrors);
+public union NodeConversationOutcome(NodeConversationView, ProblemDetails);
 
 /// <summary>200 when the reply reached the agent; 400 for no text, 404 for no such node, 409 when nothing is waiting.</summary>
-public union ConversationReplyOutcome(ConversationReplySent, BadRequestErrors, NotFoundErrors, ConflictErrors);
+public union ConversationReplyOutcome(ConversationReplySent, ProblemDetails);
 
 /// <summary>
 /// The chat's endpoints, under <c>/api/plans</c>.
@@ -92,7 +93,7 @@ public static class ConversationEndpoints
         string slug, string id, IPlanReader plans, IObservationReader observations, IDocumentSessionFactory store, CancellationToken ct)
     {
         var registered = (await plans.LoadAsync(ct)).Find(slug);
-        if (registered?.Document?.FindNode(id) is not { } node) return new NotFoundErrors($"plan '{slug}' has no node '{id}'");
+        if (registered?.Document?.FindNode(id) is not { } node) return Refusals.NotFound($"plan '{slug}' has no node '{id}'");
 
         var status = PlanStatus.For(registered, await observations.LoadAsync(ct)).Nodes.FirstOrDefault(x => x.Id == id);
         await using var session = store.QuerySession();
@@ -107,19 +108,19 @@ public static class ConversationEndpoints
         string slug, string id, ConversationReplyRequest request, IPlanReader plans, IObservationReader observations, IMessageBus bus,
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.Text)) return new BadRequestErrors("a reply needs some text");
+        if (string.IsNullOrWhiteSpace(request.Text)) return Refusals.BadRequest("a reply needs some text");
         var by = string.IsNullOrWhiteSpace(request.By) ? "critterstack-ui" : request.By.Trim();
 
         var registered = (await plans.LoadAsync(ct)).Find(slug);
-        if (registered?.Document?.FindNode(id) is null) return new NotFoundErrors($"plan '{slug}' has no node '{id}'");
+        if (registered?.Document?.FindNode(id) is null) return Refusals.NotFound($"plan '{slug}' has no node '{id}'");
 
         // An agent parked in ask_person: a person answers whichever way it is routed.
         if ((await observations.LoadAsync(ct)).Claims.Find(slug, id)?.OpenQuestionAt(DateTimeOffset.UtcNow) is not { } open)
-            return new ConflictErrors($"nothing on '{slug}/{id}' is waiting for an answer: no agent is parked on a question");
+            return Refusals.Conflict($"nothing on '{slug}/{id}' is waiting for an answer: no agent is parked on a question");
 
         var answered = await bus.InvokeAsync<ClaimQuestionResult>(new Claims.AnswerQuestion(NodeClaim.KeyFor(slug, id), open.Id, request.Text, by), ct);
         return answered.Succeeded
             ? new ConversationReplySent("claim", open.Id)
-            : new ConflictErrors(answered.Errors);
+            : Refusals.Conflict(answered.Errors);
     }
 }
