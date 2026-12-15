@@ -167,7 +167,9 @@ The machine lock from a script: one lock for the box's heavy work, the same one 
 `user@machine`, so a session's `acquire` and `release` match without naming it.
 
 - `acquire` takes it and prints the acquisition id on standard output (`export CRITTERSTACK_MACHINE_LOCK=$(critterstack lock acquire …)`).
-  Held by someone else, it exits 1 and says who; with `--wait` it queues, first come first served, and waits its turn.
+  Held by someone else, it exits 1 and says who; with `--wait` it queues, first come first served, and waits its turn. A waiting
+  `acquire` keeps a 30-second place by asking every five seconds; interrupted or terminated while it waits (SIGINT, SIGTERM, SIGHUP,
+  SIGQUIT), it leaves the queue and exits 128 plus the signal, and killed outright its place lapses within 30 seconds.
   `--reserved-for` (repeatable) names repositories (`owner/name`) and tags whose agents may still run heavy work while it is held;
   `--lease` defaults to 30 minutes.
 - `acquire … -- <command>` holds the lock while the command runs: it waits its turn (`--no-wait` exits 1 instead), runs the command with

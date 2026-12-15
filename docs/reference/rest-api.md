@@ -440,7 +440,7 @@ stands: `state` (`free`, `held`, or `external` for a hand-written `~/.critter-ga
 |---|---|
 | `GET /api/machine-lock` | The lock as it stands. |
 | `GET /api/machine-lock/allowed?repository=&tag=&session=&holder=` | `{ allowed, blockedBy, machineLock }`: may heavy work run now for that repository, tag, session (its declared repository) or holder? |
-| `POST /api/machine-lock/acquire` | `{ holder, reason?, reservedFor?, leaseMinutes?, wait? }`. 200 `{ outcome, recorded, position?, said, machineLock }`: `acquired`, or `queued` (with `wait`; it answers at once and does not park, so ask again to keep the place). 409 `{ errors, outcome: "held", machineLock }` when someone else holds it (or a hand-written LOCK does, or others wait ahead) and `wait` is not set. |
+| `POST /api/machine-lock/acquire` | `{ holder, reason?, reservedFor?, leaseMinutes?, wait?, waiterLeaseSeconds? }`. 200 `{ outcome, recorded, position?, said, machineLock }`: `acquired`, or `queued` (with `wait`; it answers at once and does not park, so ask again to keep the place, which lapses `waiterLeaseSeconds` after the last ask: 15 to 300, default 300; `critterstack lock` asks for 30). 409 `{ errors, outcome: "held", machineLock }` when someone else holds it (or a hand-written LOCK does, or others wait ahead) and `wait` is not set. |
 | `POST /api/machine-lock/release` | `{ holder }`: `released`, `left-queue` for a waiter, `free` when nothing held it; 409 `not-holder`. |
 | `POST /api/machine-lock/renew` | `{ holder, leaseMinutes? }`: `renewed`; 409 `not-holder`. |
 

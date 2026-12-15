@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -136,17 +138,19 @@ public class LockCommandTests : IAsyncLifetime
 
     private Task<(int Exit, string Output, string Log)> run(string commandLine) => run(commandLine.Split(' '));
 
-    private async Task<(int Exit, string Output, string Log)> run(string[] args)
+    private async Task<(int Exit, string Output, string Log)> run(string[] args, Func<TimeSpan, Task>? delay = null,
+        LockCommand.Interrupt? interrupt = null)
     {
         var errors = new List<string>();
         var options = LockCommand.Parse(args, env(), errors).ShouldNotBeNull();
-        using var http = new HttpClient(new Routes(locks, _host.Services.GetRequiredService<IDocumentSessionFactory>()))
-            { BaseAddress = new Uri("http://localhost:5525/") };
+        using var http = new HttpClient(routes()) { BaseAddress = new Uri("http://localhost:5525/") };
         var output = new StringWriter();
         var log = new StringWriter();
-        var exit = await LockCommand.RunAsync(options, http, output, log, _ => Task.Delay(10));
+        var exit = await LockCommand.RunAsync(options, http, output, log, delay ?? (_ => Task.Delay(10)), interrupt);
         return (exit, output.ToString(), log.ToString());
     }
+
+    private Routes routes() => new(locks, _host.Services.GetRequiredService<IDocumentSessionFactory>());
 
     [Fact]
     public async Task acquire_prints_the_acquisition_id_and_release_frees_it()
@@ -213,5 +217,203 @@ public class LockCommandTests : IAsyncLifetime
         var other = await run("lock wait --repository JasperFx/wolverine --timeout 1s");
         other.Exit.ShouldBe(1);
         other.Log.ShouldContain("held by marten-release");
+    }
+
+    // ------------------------------------------------------------------- a waiter that goes away (critterstack#96)
+
+    [Fact]
+    public async Task a_waiting_acquire_asks_for_a_short_place_and_leaves_the_queue_when_it_is_stopped()
+    {
+        await run("lock acquire --holder first");
+        using var interrupt = new LockCommand.Interrupt();
+        MachineLockWaiter? place = null;
+
+        // Stopped (as SIGTERM would) while it waits its turn, after its first ask.
+        var (exit, output, log) = await run("lock acquire --holder second --wait".Split(' '), async _ =>
+        {
+            place ??= (await locks.LoadAsync(ct))!.Waiters.Single(x => x.Waiter == "second");
+            interrupt.Stop(15);
+            await Task.Delay(10);
+        }, interrupt);
+
+        place.ShouldNotBeNull().Lease.ShouldBe(LockCommand.WaiterLease);
+        exit.ShouldBe(143, "128 + SIGTERM, as a shell reports a process the signal ended");
+        output.ShouldBeEmpty();
+        log.ShouldContain("stopped while waiting: you left the queue");
+        (await locks.StatusAsync(ct)).Waiters.ShouldBeEmpty();
+        (await locks.StatusAsync(ct)).Holder.ShouldBe("first");
+    }
+
+    [Fact]
+    public async Task a_command_waiting_for_the_lock_never_runs_once_it_is_stopped()
+    {
+        await run("lock acquire --holder first");
+        using var interrupt = new LockCommand.Interrupt();
+        var ran = Path.Combine(Path.GetTempPath(), "critterstack-tests", $"lock-ran-{Guid.NewGuid():N}.txt");
+
+        var (exit, _, _) = await run(["lock", "acquire", "--holder", "second", "--", "/bin/sh", "-c", $"touch '{ran}'"], _ =>
+        {
+            interrupt.Stop(2);
+            return Task.Delay(10);
+        }, interrupt);
+
+        exit.ShouldBe(130, "128 + SIGINT");
+        File.Exists(ran).ShouldBeFalse();
+        (await locks.StatusAsync(ct)).Waiters.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task a_waiting_acquire_process_that_is_terminated_leaves_the_queue_before_it_exits()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("POSIX signals");
+        await run("lock acquire --holder first");
+        await using var server = await Served.StartAsync(routes());
+
+        using var waiter = startLockProcess(server, "victim");
+        await queuedAsync("victim", waiter);
+
+        // What TaskStop, `kill` or a closing terminal sends.
+        using (var kill = Process.Start(new ProcessStartInfo("/bin/kill", $"-TERM {waiter.Id}") { UseShellExecute = false })!)
+            await kill.WaitForExitAsync(ct);
+        await waiter.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+        waiter.ExitCode.ShouldBe(143);
+        (await waiter.StandardError.ReadToEndAsync(ct)).ShouldContain("stopped while waiting: you left the queue");
+        (await locks.StatusAsync(ct)).Waiters.ShouldBeEmpty("gone at once, not when its place lapses");
+    }
+
+    [Fact]
+    public async Task a_waiting_acquire_process_that_is_killed_outright_loses_its_place_within_its_short_lease()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("POSIX signals");
+        await run("lock acquire --holder first");
+        await using var server = await Served.StartAsync(routes());
+
+        using var waiter = startLockProcess(server, "victim");
+        await queuedAsync("victim", waiter);
+        (await locks.AcquireAsync(new AcquireMachineLock("next", null, null, null, Wait: true), ct)).Outcome.ShouldBe(MachineLockOutcomes.Queued);
+
+        // SIGKILL: nothing in the process runs, so only the short place it asked for frees the queue.
+        waiter.Kill();
+        await waiter.WaitForExitAsync(ct);
+        var killedAt = DateTimeOffset.UtcNow;
+
+        var state = (await locks.LoadAsync(ct))!;
+        state.LiveWaiters(killedAt).Select(x => x.Waiter).ShouldBe(["victim", "next"], "still queued until its place lapses");
+        var place = state.Waiters.Single(x => x.Waiter == "victim");
+        place.Lease.ShouldBe(LockCommand.WaiterLease);
+        place.ExpiresAt.ShouldBeLessThanOrEqualTo(killedAt + LockCommand.WaiterLease);
+
+        // The holder lets go, and once the dead waiter's place lapsed the next live waiter takes the lock: it is never kept for the dead.
+        MachineLockRules.Release(state, "first", place.ExpiresAt);
+        MachineLockRules.Acquire(state, "next", null, null, null, wait: true, external: null, place.ExpiresAt, Guid.NewGuid())
+            .Outcome.ShouldBe(MachineLockOutcomes.Acquired);
+    }
+
+    /// <summary>`critterstack lock acquire --holder {holder} --wait` as its own process, against <paramref name="server"/>.</summary>
+    private static Process startLockProcess(Served server, string holder)
+    {
+        var dll = Path.Combine(AppContext.BaseDirectory, "CritterStack.dll");
+        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet")
+        {
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true
+        };
+        foreach (var argument in new[] { dll, "lock", "acquire", "--holder", holder, "--wait", "--url", server.Url }) start.ArgumentList.Add(argument);
+        start.Environment.Remove("CLAUDE_CODE_SESSION_ID");
+        return Process.Start(start).ShouldNotBeNull();
+    }
+
+    private async Task queuedAsync(string holder, Process process)
+    {
+        var waited = Stopwatch.StartNew();
+        while ((await locks.StatusAsync(ct)).Waiters.All(x => x.Waiter != holder))
+        {
+            if (process.HasExited) throw new ShouldAssertException($"the lock process exited {process.ExitCode}: {await process.StandardError.ReadToEndAsync(ct)}");
+            if (waited.Elapsed > TimeSpan.FromSeconds(60)) throw new ShouldAssertException($"{holder} never queued");
+            await Task.Delay(100, ct);
+        }
+    }
+
+    /// <summary>The routes on a real loopback port, so a separate `critterstack lock` process can reach them.</summary>
+    private sealed class Served : IAsyncDisposable
+    {
+        private readonly HttpListener _listener = new();
+        private readonly HttpMessageInvoker _routes;
+        private Task _loop = Task.CompletedTask;
+
+        private Served(HttpMessageHandler routes) => _routes = new HttpMessageInvoker(routes);
+
+        public string Url { get; private set; } = "";
+
+        public static Task<Served> StartAsync(HttpMessageHandler routes)
+        {
+            var served = new Served(routes);
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+
+            served.Url = $"http://127.0.0.1:{port}/";
+            served._listener.Prefixes.Add(served.Url);
+            served._listener.Start();
+            served._loop = served.serveAsync();
+            return Task.FromResult(served);
+        }
+
+        private async Task serveAsync()
+        {
+            while (_listener.IsListening)
+            {
+                HttpListenerContext context;
+                try
+                {
+                    context = await _listener.GetContextAsync();
+                }
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+                {
+                    return;
+                }
+
+                _ = answerAsync(context);
+            }
+        }
+
+        private async Task answerAsync(HttpListenerContext context)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(new HttpMethod(context.Request.HttpMethod), new Uri(new Uri(Url), context.Request.RawUrl));
+                if (context.Request.HasEntityBody)
+                {
+                    using var reader = new StreamReader(context.Request.InputStream);
+                    request.Content = new StringContent(await reader.ReadToEndAsync(), Encoding.UTF8, "application/json");
+                }
+
+                using var response = await _routes.SendAsync(request, CancellationToken.None);
+                context.Response.StatusCode = (int)response.StatusCode;
+                context.Response.ContentType = "application/json";
+                var body = await response.Content.ReadAsByteArrayAsync();
+                await context.Response.OutputStream.WriteAsync(body);
+            }
+            catch (Exception e)
+            {
+                context.Response.StatusCode = 500;
+                await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(e.Message));
+            }
+            finally
+            {
+                context.Response.Close();
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            _listener.Stop();
+            _listener.Close();
+            await _loop;
+            _routes.Dispose();
+        }
     }
 }

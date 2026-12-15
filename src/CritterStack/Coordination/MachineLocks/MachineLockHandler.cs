@@ -7,7 +7,10 @@ namespace CritterStack.Coordination.MachineLocks;
 // MachineLockService, which reads the hand-written LOCK first, retries a lost race and mirrors the result to the file.
 
 /// <param name="External">The hand-written LOCK's line at the time of asking, or null (filled in by <see cref="MachineLockService"/>).</param>
-public record AcquireMachineLock(string Holder, string? Reason, IReadOnlyList<string>? ReservedFor, TimeSpan? Lease, bool Wait, string? External = null)
+/// <param name="WaiterLease">With <paramref name="Wait"/>: how long a place in the queue lasts after this ask; null for
+/// <see cref="MachineLock.WaiterLease"/> (critterstack#96).</param>
+public record AcquireMachineLock(string Holder, string? Reason, IReadOnlyList<string>? ReservedFor, TimeSpan? Lease, bool Wait, string? External = null,
+    TimeSpan? WaiterLease = null)
 {
     public string MachineLockId => MachineLock.Key;
 }
@@ -49,7 +52,7 @@ public static class MachineLockHandler
     {
         var state = stream.Aggregate ?? new MachineLock();
         var decision = MachineLockRules.Acquire(state, command.Holder, command.Reason, command.ReservedFor, command.Lease, command.Wait,
-            command.External, now, Guid.NewGuid());
+            command.External, now, Guid.NewGuid(), command.WaiterLease);
         return append(stream, state, decision, command.External);
     }
 

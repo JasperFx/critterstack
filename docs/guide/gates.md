@@ -102,6 +102,9 @@ critterstack lock status
 
 - **Waiters queue, first come first served.** `acquire_machine_lock` with `wait: true` (or `--wait`) takes a place and parks until the
   lock is yours. A place lapses five minutes after its waiter last asked, so one that went away never holds up the rest.
+  `critterstack lock acquire` asks every five seconds for a 30-second place, and gives it up when it is interrupted or terminated
+  while it waits, so a killed waiter stops holding up the queue at once, or within 30 seconds when it was killed outright. A place
+  that lapsed is never counted ahead of anyone: the next live waiter takes the lock.
 - **A reservation** names repositories and tags whose agents may still run heavy work while the lock is held. `await_machine_lock`
   (or `critterstack lock wait --repository JasperFx/marten`) answers at once for them, and waits for everyone else.
 - **A heavy gate honours it.** While someone else holds the lock, `gate exec` of a node that uses `heavy` waits, as it waits for

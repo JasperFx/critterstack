@@ -6,8 +6,11 @@ namespace CritterStack.Coordination.MachineLocks;
 
 // REST bodies (critterstack#94). `holder` is who is speaking: an agent or session id.
 
+/// <param name="WaiterLeaseSeconds">With <c>wait</c>: how long the place in the queue lasts after this ask (15 to 300 seconds; left out,
+/// 300). A caller that asks every few seconds, as <c>critterstack lock acquire</c> does, takes a short one, so a caller that dies while
+/// it waits stops holding up the queue within seconds (critterstack#96).</param>
 public record AcquireMachineLockRequest(string? Holder, string? Reason = null, IReadOnlyList<string>? ReservedFor = null, double? LeaseMinutes = null,
-    bool? Wait = null);
+    bool? Wait = null, double? WaiterLeaseSeconds = null);
 
 public record ReleaseMachineLockRequest(string? Holder);
 
@@ -59,7 +62,7 @@ public static class MachineLockEndpoints
     [WolverinePost("/api/machine-lock/acquire")]
     public static async Task<MachineLockOutcome> Acquire(AcquireMachineLockRequest request, MachineLockService locks, CancellationToken ct)
         => relay(await locks.AcquireAsync(new AcquireMachineLock(request.Holder ?? "", request.Reason, request.ReservedFor, Lease(request.LeaseMinutes),
-            request.Wait == true), ct), locks);
+            request.Wait == true, WaiterLease: request.WaiterLeaseSeconds is > 0 ? TimeSpan.FromSeconds(request.WaiterLeaseSeconds.Value) : null), ct), locks);
 
     [WolverinePost("/api/machine-lock/release")]
     public static async Task<MachineLockOutcome> Release(ReleaseMachineLockRequest request, MachineLockService locks, CancellationToken ct)
