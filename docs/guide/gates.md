@@ -105,6 +105,10 @@ critterstack lock status
   `critterstack lock acquire` asks every five seconds for a 30-second place, and gives it up when it is interrupted or terminated
   while it waits, so a killed waiter stops holding up the queue at once, or within 30 seconds when it was killed outright. A place
   that lapsed is never counted ahead of anyone: the next live waiter takes the lock.
+- **A stopped holder gives the lock back.** `critterstack lock acquire … -- <command>` stopped while its command runs (SIGINT,
+  SIGTERM, SIGHUP or SIGQUIT: a stopped background task, `kill`, a closing terminal) passes the signal on to the command, waits for it
+  to exit, releases the lock and exits with the command's exit code. Only a holder killed outright (SIGKILL) keeps the lock until its
+  lease runs out (`critterstack lock release --holder …` frees it sooner).
 - **A reservation** names repositories and tags whose agents may still run heavy work while the lock is held. `await_machine_lock`
   (or `critterstack lock wait --repository JasperFx/marten`) answers at once for them, and waits for everyone else.
 - **A heavy gate honours it.** While someone else holds the lock, `gate exec` of a node that uses `heavy` waits, as it waits for

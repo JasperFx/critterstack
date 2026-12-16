@@ -310,8 +310,108 @@ public class LockCommandTests : IAsyncLifetime
             .Outcome.ShouldBe(MachineLockOutcomes.Acquired);
     }
 
+    // ------------------------------------------------------------------- a holder that is stopped while its command runs (critterstack#98)
+
+    /// <summary>A command that says it started, and, when <paramref name="trap"/>, answers SIGTERM by writing it down and exiting 7.</summary>
+    private static string[] command(string started, string? trapped, bool trap)
+        => ["/bin/sh", "-c", (trap ? $"trap \"echo TERM > '{trapped}'; exit 7\" TERM; " : "") + $"touch '{started}'; while :; do sleep 0.1; done"];
+
+    private static async Task startedAsync(string started, Task running)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!File.Exists(started))
+        {
+            if (running.IsCompleted) await running;
+            if (waited.Elapsed > TimeSpan.FromSeconds(60)) throw new ShouldAssertException("the command never started");
+            await Task.Delay(50, ct);
+        }
+    }
+
+    private static string scratch(string what) => Path.Combine(Path.GetTempPath(), "critterstack-tests", $"{what}-{Guid.NewGuid():N}.txt");
+
+    [Fact]
+    public async Task a_holder_stopped_while_its_command_runs_passes_the_signal_on_and_releases_the_lock_when_the_command_exits()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("POSIX signals");
+        Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "critterstack-tests"));
+        string started = scratch("lock-started"), trapped = scratch("lock-trapped");
+        using var interrupt = new LockCommand.Interrupt();
+        try
+        {
+            var running = run(["lock", "acquire", "--holder", "runner", "--", .. command(started, trapped, trap: true)], interrupt: interrupt);
+            await startedAsync(started, running);
+            (await locks.StatusAsync(ct)).Holder.ShouldBe("runner");
+
+            // As SIGTERM would, while the command runs.
+            interrupt.Stop(15);
+            var (exit, _, log) = await running.WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+            File.ReadAllText(trapped).Trim().ShouldBe("TERM", "the signal was passed on to the command");
+            exit.ShouldBe(7, "the command's exit code is still this one's");
+            log.ShouldContain("passing it to the command");
+            (await locks.StatusAsync(ct)).State.ShouldBe(MachineLockView.Free, "released once the command exited, not when its lease ran out");
+        }
+        finally
+        {
+            foreach (var file in new[] { started, trapped }) if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task a_command_the_passed_on_signal_ends_exits_as_the_signal_would_and_the_lock_is_released()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("POSIX signals");
+        Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "critterstack-tests"));
+        var started = scratch("lock-started");
+        using var interrupt = new LockCommand.Interrupt();
+        try
+        {
+            var running = run(["lock", "acquire", "--holder", "runner", "--", .. command(started, null, trap: false)], interrupt: interrupt);
+            await startedAsync(started, running);
+
+            interrupt.Stop(1);
+            var (exit, _, _) = await running.WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+            exit.ShouldBe(129, "128 + SIGHUP: the command ended by the signal, as a shell reports it");
+            (await locks.StatusAsync(ct)).State.ShouldBe(MachineLockView.Free);
+        }
+        finally
+        {
+            if (File.Exists(started)) File.Delete(started);
+        }
+    }
+
+    [Fact]
+    public async Task a_holder_process_that_is_terminated_while_its_command_runs_releases_the_lock_before_it_exits()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("POSIX signals");
+        Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "critterstack-tests"));
+        string started = scratch("lock-started"), trapped = scratch("lock-trapped");
+        await using var server = await Served.StartAsync(routes());
+        try
+        {
+            // The rehearsal's `critterstack lock acquire --holder rehearsal-2-r2 … -- dotnet run`, as a background task that is stopped.
+            using var holder = startLockProcess(server, "rehearsal", ["--", .. command(started, trapped, trap: true)]);
+            await startedAsync(started, holder.WaitForExitAsync(ct));
+            (await locks.StatusAsync(ct)).Holder.ShouldBe("rehearsal");
+
+            using (var kill = Process.Start(new ProcessStartInfo("/bin/kill", $"-TERM {holder.Id}") { UseShellExecute = false })!)
+                await kill.WaitForExitAsync(ct);
+            await holder.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+            holder.ExitCode.ShouldBe(7, "the command's exit code passes through");
+            File.ReadAllText(trapped).Trim().ShouldBe("TERM");
+            (await holder.StandardError.ReadToEndAsync(ct)).ShouldContain("critterstack lock: released");
+            (await locks.StatusAsync(ct)).State.ShouldBe(MachineLockView.Free, "free at once, not when its lease runs out");
+        }
+        finally
+        {
+            foreach (var file in new[] { started, trapped }) if (File.Exists(file)) File.Delete(file);
+        }
+    }
+
     /// <summary>`critterstack lock acquire --holder {holder} --wait` as its own process, against <paramref name="server"/>.</summary>
-    private static Process startLockProcess(Served server, string holder)
+    private static Process startLockProcess(Served server, string holder, string[]? command = null)
     {
         var dll = Path.Combine(AppContext.BaseDirectory, "CritterStack.dll");
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet")
@@ -320,7 +420,8 @@ public class LockCommandTests : IAsyncLifetime
             RedirectStandardError = true,
             RedirectStandardOutput = true
         };
-        foreach (var argument in new[] { dll, "lock", "acquire", "--holder", holder, "--wait", "--url", server.Url }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { dll, "lock", "acquire", "--holder", holder, "--wait", "--url", server.Url }.Concat(command ?? []))
+            start.ArgumentList.Add(argument);
         start.Environment.Remove("CLAUDE_CODE_SESSION_ID");
         return Process.Start(start).ShouldNotBeNull();
     }
