@@ -13,8 +13,10 @@ public class MachineLockRulesTests
     private static readonly DateTimeOffset T0 = new(2026, 12, 14, 15, 0, 0, TimeSpan.Zero);
 
     private static MachineLockDecision acquire(MachineLock state, string holder, DateTimeOffset at, bool wait = false, string? external = null,
-        string? reason = null, IReadOnlyList<string>? reservedFor = null, TimeSpan? lease = null)
-        => MachineLockRules.Acquire(state, holder, reason, reservedFor, lease, wait, external, at, Guid.NewGuid());
+        string? reason = null, IReadOnlyList<string>? reservedFor = null, TimeSpan? lease = null, TimeSpan? waiterLease = null)
+        => MachineLockRules.Acquire(state, holder, reason, reservedFor, lease, wait, external, at, Guid.NewGuid(), waiterLease);
+
+    private static readonly TimeSpan Short = TimeSpan.FromSeconds(30);
 
     [Fact]
     public void a_free_lock_is_taken_with_a_thirty_minute_lease()
@@ -194,6 +196,89 @@ public class MachineLockRulesTests
     }
 
     [Fact]
+    public void a_waiter_with_a_short_place_that_dies_stops_holding_up_the_queue_within_its_place()
+    {
+        // critterstack#96: `lock acquire --wait` asks every few seconds for a 30-second place. Killed while it waits, it stops asking.
+        var state = new MachineLock();
+        acquire(state, "a", T0);
+        acquire(state, "dead", T0, wait: true, waiterLease: Short).Position.ShouldBe(1);
+        acquire(state, "c", T0.AddSeconds(1), wait: true).Position.ShouldBe(2);
+        acquire(state, "dead", T0.AddSeconds(20), wait: true, waiterLease: Short); // its last ask: the place now runs to T0+50s
+        MachineLockRules.Release(state, "a", T0.AddSeconds(30));
+
+        // Free, and the dead waiter is still first while its place lasts: the lock waits for it, and nobody else takes it.
+        acquire(state, "c", T0.AddSeconds(40), wait: true).ShouldSatisfyAllConditions(
+            x => x.Outcome.ShouldBe(MachineLockOutcomes.Queued),
+            x => x.Position.ShouldBe(2));
+        acquire(state, "d", T0.AddSeconds(40)).Outcome.ShouldBe(MachineLockOutcomes.Held);
+
+        // Its place lapsed: it is never counted ahead of anyone again, and the next live waiter takes the lock.
+        state.LiveWaiters(T0.AddSeconds(50)).Select(x => x.Waiter).ShouldBe(["c"]);
+        MachineLockRules.PositionOf(state, "c", T0.AddSeconds(50)).ShouldBe(1);
+        acquire(state, "c", T0.AddSeconds(50), wait: true).Outcome.ShouldBe(MachineLockOutcomes.Acquired);
+        state.Holder.ShouldBe("c");
+        state.Waiters.ShouldBeEmpty("the lapsed place is dropped at the next event");
+    }
+
+    [Fact]
+    public void a_dead_waiter_is_never_given_the_lock()
+    {
+        // A dead waiter cannot ask, so the lock is only ever taken by a caller that asks: once its place lapsed, even a dead waiter's
+        // own late ask starts again at the back.
+        var state = new MachineLock();
+        acquire(state, "a", T0);
+        acquire(state, "dead", T0, wait: true, waiterLease: Short);
+        acquire(state, "c", T0.AddSeconds(25), wait: true, waiterLease: Short);
+        MachineLockRules.Release(state, "a", T0.AddSeconds(30));
+
+        acquire(state, "c", T0.AddSeconds(31), wait: true, waiterLease: Short).Outcome.ShouldBe(MachineLockOutcomes.Acquired);
+        acquire(state, "dead", T0.AddSeconds(32), wait: true, waiterLease: Short).ShouldSatisfyAllConditions(
+            x => x.Outcome.ShouldBe(MachineLockOutcomes.Queued),
+            x => x.Position.ShouldBe(1));
+    }
+
+    [Fact]
+    public void a_short_place_is_renewed_by_asking_and_records_an_event_only_once_half_of_it_is_gone()
+    {
+        var state = new MachineLock();
+        acquire(state, "a", T0);
+
+        var queued = acquire(state, "b", T0, wait: true, waiterLease: Short).Events.ShouldHaveSingleItem().ShouldBeOfType<MachineLockWaiterQueued>();
+        queued.LeaseSeconds.ShouldBe(30);
+        queued.ExpiresAt.ShouldBe(T0 + Short);
+        state.Waiters.Single().Lease.ShouldBe(Short);
+
+        // Asking every five seconds: the first two asks record nothing, the one past half the place renews it in place.
+        acquire(state, "b", T0.AddSeconds(5), wait: true, waiterLease: Short).Events.ShouldBeEmpty();
+        acquire(state, "b", T0.AddSeconds(10), wait: true, waiterLease: Short).Events.ShouldBeEmpty();
+        var renewed = acquire(state, "b", T0.AddSeconds(16), wait: true, waiterLease: Short);
+        renewed.Events.ShouldHaveSingleItem().ShouldBeOfType<MachineLockWaiterQueued>().ExpiresAt.ShouldBe(T0.AddSeconds(46));
+        renewed.Position.ShouldBe(1);
+    }
+
+    [Fact]
+    public void a_place_is_five_minutes_unless_a_shorter_one_is_asked_for_and_never_shorter_than_fifteen_seconds()
+    {
+        MachineLock.ClampWaiterLease(null).ShouldBe(MachineLock.WaiterLease);
+        MachineLock.ClampWaiterLease(TimeSpan.Zero).ShouldBe(MachineLock.WaiterLease);
+        MachineLock.ClampWaiterLease(TimeSpan.FromSeconds(1)).ShouldBe(MachineLock.MinWaiterLease);
+        MachineLock.ClampWaiterLease(TimeSpan.FromHours(1)).ShouldBe(MachineLock.WaiterLease);
+        MachineLock.ClampWaiterLease(Short).ShouldBe(Short);
+
+        // The default place is written as it was before a waiter could choose (no lease on the event), so the fold reads it the same.
+        var state = new MachineLock();
+        acquire(state, "a", T0);
+        acquire(state, "b", T0, wait: true).Events.ShouldHaveSingleItem().ShouldBeOfType<MachineLockWaiterQueued>().LeaseSeconds.ShouldBeNull();
+        state.Waiters.Single().Lease.ShouldBe(MachineLock.WaiterLease);
+
+        // Asking for a different place renews it without moving it.
+        acquire(state, "c", T0, wait: true);
+        var shorter = acquire(state, "b", T0.AddSeconds(1), wait: true, waiterLease: Short);
+        shorter.Events.ShouldHaveSingleItem().ShouldBeOfType<MachineLockWaiterQueued>().ExpiresAt.ShouldBe(T0.AddSeconds(31));
+        shorter.Position.ShouldBe(1);
+    }
+
+    [Fact]
     public void a_waiter_that_releases_gives_up_its_place()
     {
         var state = new MachineLock();
@@ -275,6 +360,7 @@ public class MachineLockRulesTests
         var events = new List<object>();
         events.AddRange(acquire(state, "a", T0).Events);
         events.AddRange(acquire(state, "b", T0, wait: true).Events);
+        events.AddRange(acquire(state, "c", T0, wait: true, waiterLease: Short).Events);
         events.AddRange(MachineLockRules.Release(state, "a", T0.AddMinutes(1)).Events);
 
         var twice = new MachineLock();
@@ -287,6 +373,7 @@ public class MachineLockRulesTests
         twice.LockId.ShouldBe(state.LockId);
         twice.Ended.ShouldBe(state.Ended);
         twice.Waiters.Select(x => x.Waiter).ShouldBe(state.Waiters.Select(x => x.Waiter));
+        twice.Waiters.Select(x => x.Lease).ShouldBe(state.Waiters.Select(x => x.Lease));
     }
 
     private static void apply(MachineLock state, object e)

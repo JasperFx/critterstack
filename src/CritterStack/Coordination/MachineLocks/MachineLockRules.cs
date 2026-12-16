@@ -60,7 +60,8 @@ public record MachineLockAsk(string? Holder = null, Guid? LockId = null, string?
 /// <item>A lease (default 30 minutes): a holder that stops renewing frees the machine by construction, and the next command or the
 /// sweep records <see cref="MachineLockExpired"/>.</item>
 /// <item>Waiters form a FIFO queue, and only the first live waiter may take a free lock; a waiter keeps its place while it keeps
-/// asking (<see cref="MachineLock.WaiterLease"/>), so one that went away never holds up the rest for long.</item>
+/// asking (<see cref="MachineLock.WaiterLease"/>, or the shorter place it asked for), so one that went away never holds up the rest
+/// for long. A place that lapsed is never counted ahead of anyone: the next live waiter goes first (critterstack#96).</item>
 /// <item>A hand-written <c>~/.critter-gate/LOCK</c> (any line that is not this store's own) holds the machine for someone outside
 /// critterstack until the file is gone. Nothing here deletes it.</item>
 /// <item>A reservation names repositories and tags whose agents may still run heavy work while the lock is held
@@ -82,8 +83,10 @@ public static class MachineLockRules
 
     /// <param name="external">The hand-written LOCK's line, or null when there is none (<see cref="MachineLockMirror.ExternalHolder"/>).</param>
     /// <param name="newLockId">The id a fresh acquisition takes.</param>
+    /// <param name="waiterLease">With <paramref name="wait"/>: how long the place lasts after this ask (critterstack#96); null for
+    /// <see cref="MachineLock.WaiterLease"/>. A caller that asks again every few seconds takes a short one.</param>
     public static MachineLockDecision Acquire(MachineLock state, string holder, string? reason, IReadOnlyList<string>? reservedFor, TimeSpan? lease,
-        bool wait, string? external, DateTimeOffset now, Guid newLockId)
+        bool wait, string? external, DateTimeOffset now, Guid newLockId, TimeSpan? waiterLease = null)
     {
         var errors = validateHolder(holder);
         var reserved = Reservation(reservedFor, errors);
@@ -123,10 +126,13 @@ public static class MachineLockRules
 
         if (!wait) return new MachineLockDecision(events, MachineLockOutcomes.Held, []);
 
+        var placeLease = MachineLock.ClampWaiterLease(waiterLease);
         var place = state.LiveWaiters(now).FirstOrDefault(x => x.Waiter == holder);
-        if (place is null || place.ExpiresAt - now < MachineLock.WaiterLease / 2 || reason is not null && reason != place.Reason)
+        if (place is null || place.ExpiresAt - now < placeLease / 2 || place.Lease != placeLease || reason is not null && reason != place.Reason)
         {
-            var queued = new MachineLockWaiterQueued(holder, reason, now, now + MachineLock.WaiterLease);
+            // The default place is written as it always was (no lease on the event), so a store read by the code before #96 folds the same.
+            var queued = new MachineLockWaiterQueued(holder, reason, now, now + placeLease,
+                placeLease == MachineLock.WaiterLease ? null : placeLease.TotalSeconds);
             state.Apply(queued);
             events.Add(queued);
         }

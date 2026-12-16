@@ -26,7 +26,9 @@ public record MachineLockReleased(Guid LockId, string Holder, DateTimeOffset At)
 public record MachineLockExpired(Guid LockId, string Holder, DateTimeOffset At, DateTimeOffset ExpiredAt);
 
 /// <summary>Someone asked for the lock while it was held, and waits its turn; a repeat keeps its place and renews it.</summary>
-public record MachineLockWaiterQueued(string Waiter, string? Reason, DateTimeOffset At, DateTimeOffset ExpiresAt);
+/// <param name="LeaseSeconds">How long the place lasts after each ask (critterstack#96): what the waiter asked for, or null for
+/// <see cref="MachineLock.WaiterLease"/>. Null on every event written before it existed.</param>
+public record MachineLockWaiterQueued(string Waiter, string? Reason, DateTimeOffset At, DateTimeOffset ExpiresAt, double? LeaseSeconds = null);
 
 /// <summary>A waiter gave up its place.</summary>
 public record MachineLockWaiterLeft(string Waiter, DateTimeOffset At);
@@ -38,6 +40,11 @@ public class MachineLockWaiter
     public string? Reason { get; set; }
     public DateTimeOffset QueuedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
+
+    /// <summary>The place's own lease (critterstack#96); 0 (a snapshot from before it) is <see cref="MachineLock.WaiterLease"/>.</summary>
+    public double LeaseSeconds { get; set; }
+
+    public TimeSpan Lease => LeaseSeconds > 0 ? TimeSpan.FromSeconds(LeaseSeconds) : MachineLock.WaiterLease;
 }
 
 /// <summary>
@@ -56,9 +63,18 @@ public class MachineLock
     /// <summary>The longest one renewal may hold it: a holder that dies never keeps the machine for a day.</summary>
     public static readonly TimeSpan MaxLease = TimeSpan.FromHours(4);
 
-    /// <summary>A waiter keeps its place this long after it last asked. <c>acquire_machine_lock</c> parks at most 240 seconds, so a
-    /// waiter that calls again keeps it, and one that went away gives it up.</summary>
+    /// <summary>A waiter keeps its place this long after it last asked, unless it asked for less. <c>acquire_machine_lock</c> parks at
+    /// most 240 seconds, so a waiter that calls again keeps it, and one that went away gives it up.</summary>
     public static readonly TimeSpan WaiterLease = TimeSpan.FromMinutes(5);
+
+    /// <summary>The shortest place a waiter may ask for (critterstack#96): a caller that asks every few seconds, as
+    /// <c>critterstack lock acquire</c> does, takes a short one, so a waiter killed while it waits loses its place within seconds
+    /// instead of holding up the queue for <see cref="WaiterLease"/>.</summary>
+    public static readonly TimeSpan MinWaiterLease = TimeSpan.FromSeconds(15);
+
+    /// <summary>A waiter's place as asked for: left out, <see cref="WaiterLease"/>; otherwise between <see cref="MinWaiterLease"/> and it.</summary>
+    public static TimeSpan ClampWaiterLease(TimeSpan? lease)
+        => lease is not { } given || given <= TimeSpan.Zero ? WaiterLease : given < MinWaiterLease ? MinWaiterLease : given > WaiterLease ? WaiterLease : given;
 
     /// <summary>How many ended acquisitions are remembered, so a LOCK line left by one is known as this store's own.</summary>
     public const int EndedKept = 20;
@@ -142,10 +158,12 @@ public class MachineLock
             // A repeat keeps its place in the queue.
             place.Reason = e.Reason ?? place.Reason;
             place.ExpiresAt = e.ExpiresAt;
+            place.LeaseSeconds = e.LeaseSeconds ?? 0;
             return;
         }
 
-        Waiters.Add(new MachineLockWaiter { Waiter = e.Waiter, Reason = e.Reason, QueuedAt = e.At, ExpiresAt = e.ExpiresAt });
+        Waiters.Add(new MachineLockWaiter
+            { Waiter = e.Waiter, Reason = e.Reason, QueuedAt = e.At, ExpiresAt = e.ExpiresAt, LeaseSeconds = e.LeaseSeconds ?? 0 });
     }
 
     public void Apply(MachineLockWaiterLeft e)

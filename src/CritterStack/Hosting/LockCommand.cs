@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CritterStack.Coordination.Gates;
@@ -21,6 +22,11 @@ namespace CritterStack.Hosting;
 /// <para>
 /// The holder is <c>--holder</c>, else <c>CLAUDE_CODE_SESSION_ID</c>, else <c>{user}@{machine}</c>, so a session's <c>acquire</c> and
 /// <c>release</c> name the same holder without saying it.
+/// </para>
+/// <para>
+/// A waiting <c>acquire</c> is never left in the queue by a process that is gone (critterstack#96): it asks for a short place
+/// (<see cref="WaiterLease"/>, renewed by each ask every <see cref="PollEvery"/>), so one killed outright loses its place within
+/// seconds, and one interrupted or terminated while it waits (SIGINT, SIGTERM, SIGHUP, SIGQUIT) leaves the queue before it exits.
 /// </para>
 /// </remarks>
 public static class LockCommand
@@ -48,6 +54,73 @@ public static class LockCommand
 
     /// <summary>How often a waiting one says again who it waits for.</summary>
     public static readonly TimeSpan SayEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>The place a waiting <c>acquire</c> asks for (critterstack#96): six asks long, so a slow answer never costs it its place,
+    /// and a process killed while it waits stops holding up the queue within half a minute.</summary>
+    public static readonly TimeSpan WaiterLease = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// A stop asked of a waiting <c>acquire</c> (critterstack#96). The entry point listens for SIGINT, SIGTERM, SIGHUP and SIGQUIT
+    /// (<see cref="ListenToSignals"/>) while it waits, so the process gives up its place before it exits instead of being ended with
+    /// the place still queued; a test calls <see cref="Stop"/>. Once the lock is taken the signals are left alone again
+    /// (<see cref="StopListening"/>): what happens to a running command is unchanged.
+    /// </summary>
+    public sealed class Interrupt : IDisposable
+    {
+        private readonly CancellationTokenSource _stop = new();
+        private readonly List<PosixSignalRegistration> _registrations = [];
+        private int _signal;
+
+        public CancellationToken Token => _stop.Token;
+
+        /// <summary>The signal's number (2 for SIGINT, 15 for SIGTERM), or 0 while nothing asked it to stop.</summary>
+        public int Signal => _signal;
+
+        /// <summary>What the process exits with when it stopped while waiting: 128 plus the signal, as a shell reports it.</summary>
+        public int ExitCode => 128 + _signal;
+
+        public void Stop(int signal)
+        {
+            Interlocked.CompareExchange(ref _signal, signal, 0);
+            _stop.Cancel();
+        }
+
+        public static Interrupt ListenToSignals()
+        {
+            var interrupt = new Interrupt();
+            foreach (var (signal, number) in new[] { (PosixSignal.SIGINT, 2), (PosixSignal.SIGTERM, 15), (PosixSignal.SIGHUP, 1), (PosixSignal.SIGQUIT, 3) })
+            {
+                try
+                {
+                    interrupt._registrations.Add(PosixSignalRegistration.Create(signal, context =>
+                    {
+                        // Ours to handle while waiting: the wait leaves the queue, then returns the exit code.
+                        context.Cancel = true;
+                        interrupt.Stop(number);
+                    }));
+                }
+                catch (PlatformNotSupportedException)
+                {
+                    // Not every platform has every signal (Windows has no SIGHUP or SIGQUIT handling): the short place still frees it.
+                }
+            }
+
+            return interrupt;
+        }
+
+        /// <summary>Hand the signals back to the runtime's own handling.</summary>
+        public void StopListening()
+        {
+            foreach (var registration in _registrations) registration.Dispose();
+            _registrations.Clear();
+        }
+
+        public void Dispose()
+        {
+            StopListening();
+            _stop.Dispose();
+        }
+    }
 
     public static bool Matches(string[] args) => args.Length >= 1 && args[0] == "lock";
 
@@ -134,22 +207,26 @@ public static class LockCommand
         }
 
         using var http = new HttpClient { BaseAddress = new Uri(options.Url.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(10) };
-        return await RunAsync(options, http, Console.Out, Console.Error);
+        // Only a waiting acquire has a place to give up; every other verb keeps the runtime's own handling of a signal.
+        using var interrupt = options is { Verb: "acquire", Wait: true } ? Interrupt.ListenToSignals() : null;
+        return await RunAsync(options, http, Console.Out, Console.Error, interrupt: interrupt);
     }
 
     /// <summary>Run one verb. Separate from the entry point so a test can hand it a client for an in-process server and its own clock.</summary>
     /// <param name="output">What a script reads: the acquisition id after <c>acquire</c>, the status after <c>status</c>.</param>
     /// <param name="log">What a person reads: standard error.</param>
     /// <param name="delay">How a wait waits; a test's own makes it instant.</param>
-    public static async Task<int> RunAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task>? delay = null)
+    /// <param name="interrupt">A stop asked while <c>acquire</c> waits: it leaves the queue and exits 128 plus the signal.</param>
+    public static async Task<int> RunAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task>? delay = null,
+        Interrupt? interrupt = null)
     {
         delay ??= span => Task.Delay(span);
         try
         {
             return options.Verb switch
             {
-                "acquire" when options.Command is not null => await holdAsync(options, http, output, log, delay),
-                "acquire" => (await acquireAsync(options, http, output, log, delay)).Exit,
+                "acquire" when options.Command is not null => await holdAsync(options, http, output, log, delay, interrupt),
+                "acquire" => await acquireOnlyAsync(options, http, output, log, delay, interrupt),
                 "release" => await simpleAsync("api/machine-lock/release", new { holder = options.Holder }, http, log, "release"),
                 "renew" => await simpleAsync("api/machine-lock/renew", new { holder = options.Holder, leaseMinutes = options.Lease?.TotalMinutes }, http, log, "renew"),
                 "status" => await statusAsync(options, http, output),
@@ -165,18 +242,32 @@ public static class LockCommand
 
     private record Acquired(int Exit, Guid? LockId, bool Reached);
 
+    private static async Task<int> acquireOnlyAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task> delay,
+        Interrupt? interrupt)
+    {
+        var acquired = await acquireAsync(options, http, output, log, delay, interrupt);
+        // Taken, the lock outlives this process by design (`lock release` gives it back): the signals are the runtime's again.
+        interrupt?.StopListening();
+        return acquired.Exit;
+    }
+
     /// <summary>Take the lock, waiting in the queue when asked to. Prints the acquisition id on success.</summary>
     private static async Task<Acquired> acquireAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task> delay,
-        bool printId = true)
+        Interrupt? interrupt, bool printId = true)
     {
         var said = DateTimeOffset.MinValue;
         var waited = Stopwatch.StartNew();
+        var stop = interrupt?.Token ?? CancellationToken.None;
+        // One task for the whole wait, so a stop wakes it at once rather than at the next ask.
+        var stopped = interrupt is null ? null : Task.Delay(Timeout.Infinite, stop);
         while (true)
         {
+            if (stop.IsCancellationRequested) return await leaveQueueAsync(options, http, log, interrupt!);
+
             using var response = await http.PostAsJsonAsync("api/machine-lock/acquire", new
             {
                 holder = options.Holder, reason = options.Reason, reservedFor = options.ReservedFor, leaseMinutes = options.Lease?.TotalMinutes,
-                wait = options.Wait
+                wait = options.Wait, waiterLeaseSeconds = options.Wait ? WaiterLease.TotalSeconds : (double?)null
             });
             var body = await read(response);
             var outcome = text(body, "outcome");
@@ -196,6 +287,8 @@ public static class LockCommand
             if (outcome == "acquired")
             {
                 var id = Guid.TryParse(body?["machineLock"]?["lockId"]?.GetValue<string>(), out var parsed) ? parsed : (Guid?)null;
+                // Stopped while the last ask was on its way and it came back holding the lock: give it back, nobody will use it.
+                if (stop.IsCancellationRequested) return await leaveQueueAsync(options, http, log, interrupt!);
                 await log.WriteLineAsync($"critterstack lock: {text(body, "said")}");
                 if (printId && id is not null) await output.WriteLineAsync(id.Value.ToString("N"));
                 return new Acquired(0, id, true);
@@ -208,17 +301,36 @@ public static class LockCommand
                 await log.WriteLineAsync($"critterstack lock: waiting (for {GateOutput.Duration(waited.Elapsed)}): {text(body, "said")}");
             }
 
-            await delay(PollEvery);
+            await (stopped is null ? delay(PollEvery) : Task.WhenAny(delay(PollEvery), stopped));
         }
     }
 
+    /// <summary>Stopped while waiting (critterstack#96): give up the place (or the lock, if the last ask took it) as this holder, so
+    /// the next waiter is not held up by a process that is gone, and exit as the signal would have.</summary>
+    private static async Task<Acquired> leaveQueueAsync(Options options, HttpClient http, TextWriter log, Interrupt interrupt)
+    {
+        try
+        {
+            using var response = await http.PostAsJsonAsync("api/machine-lock/release", new { holder = options.Holder });
+            var answer = await read(response);
+            await log.WriteLineAsync($"critterstack lock: stopped while waiting: {(response.IsSuccessStatusCode ? text(answer, "said") : errors(answer))}");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            await log.WriteLineAsync($"critterstack lock: stopped while waiting, and could not leave the queue ({e.Message}) — its place lapses in {GateOutput.Duration(WaiterLease)}");
+        }
+
+        return new Acquired(interrupt.ExitCode, null, true);
+    }
+
     /// <summary>Hold the lock while the command runs: acquire (waiting), run it under the lock's id, renew as it runs, release on exit.</summary>
-    private static async Task<int> holdAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task> delay)
+    private static async Task<int> holdAsync(Options options, HttpClient http, TextWriter output, TextWriter log, Func<TimeSpan, Task> delay,
+        Interrupt? interrupt)
     {
         Acquired acquired;
         try
         {
-            acquired = await acquireAsync(options, http, output, log, delay, printId: false);
+            acquired = await acquireAsync(options, http, output, log, delay, interrupt, printId: false);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -227,6 +339,9 @@ public static class LockCommand
             acquired = new Acquired(0, null, false);
         }
 
+        // The wait is over: a signal from here on is handled as it always was (the command and this process share it).
+        interrupt?.StopListening();
+        if (acquired.Exit == 0 && interrupt is { Token.IsCancellationRequested: true }) acquired = await leaveQueueAsync(options, http, log, interrupt);
         if (acquired.Exit != 0) return acquired.Exit;
 
         var start = new ProcessStartInfo(options.Command![0]) { UseShellExecute = false };
