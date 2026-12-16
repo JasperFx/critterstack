@@ -174,8 +174,10 @@ The machine lock from a script: one lock for the box's heavy work, the same one 
   `--lease` defaults to 30 minutes.
 - `acquire … -- <command>` holds the lock while the command runs: it waits its turn (`--no-wait` exits 1 instead), runs the command with
   `CRITTERSTACK_MACHINE_LOCK` set (a `critterstack gate exec` inside it is never held up by its own lock), renews the lease as it runs,
-  and releases it when the command exits. The exit code is the command's. Like `gate exec`, it never stops the command because no
-  critterstack answered: it says so and runs it without the lock.
+  and releases it when the command exits. The exit code is the command's. Interrupted or terminated while the command runs (SIGINT,
+  SIGTERM, SIGHUP, SIGQUIT), it passes the signal on to the command and releases the lock once the command exits, so a stopped holder
+  never leaves the lock held until its lease runs out; the exit code is still the command's (128 plus the signal when the signal ended
+  it). Like `gate exec`, it never stops the command because no critterstack answered: it says so and runs it without the lock.
 - `release` and `renew` exit 1 when this holder does not hold it.
 - `status` prints the holder, reason, reservation, lease and waiters (`--json` for the whole answer).
 - `wait` waits until heavy work is allowed for `--repository` or `--tag` (free, or reserved for it, or held by `--holder`), and exits 1

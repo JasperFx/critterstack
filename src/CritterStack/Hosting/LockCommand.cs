@@ -28,6 +28,10 @@ namespace CritterStack.Hosting;
 /// (<see cref="WaiterLease"/>, renewed by each ask every <see cref="PollEvery"/>), so one killed outright loses its place within
 /// seconds, and one interrupted or terminated while it waits (SIGINT, SIGTERM, SIGHUP, SIGQUIT) leaves the queue before it exits.
 /// </para>
+/// <para>
+/// Nor is the lock left held by a holder that is stopped while its command runs (critterstack#98): the signal is passed on to the
+/// command, and once the command exits the lock is released and its exit code is this one's, as after any other exit.
+/// </para>
 /// </remarks>
 public static class LockCommand
 {
@@ -60,29 +64,70 @@ public static class LockCommand
     public static readonly TimeSpan WaiterLease = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// A stop asked of a waiting <c>acquire</c> (critterstack#96). The entry point listens for SIGINT, SIGTERM, SIGHUP and SIGQUIT
-    /// (<see cref="ListenToSignals"/>) while it waits, so the process gives up its place before it exits instead of being ended with
-    /// the place still queued; a test calls <see cref="Stop"/>. Once the lock is taken the signals are left alone again
-    /// (<see cref="StopListening"/>): what happens to a running command is unchanged.
+    /// A stop asked of a waiting <c>acquire</c> (critterstack#96), or of a holder whose command runs (critterstack#98). The entry
+    /// point listens for SIGINT, SIGTERM, SIGHUP and SIGQUIT (<see cref="ListenToSignals"/>) while it waits, so the process gives up its
+    /// place before it exits instead of being ended with the place still queued, and while its command runs, so each signal is passed
+    /// on to the command (<see cref="ForwardTo"/>) and the lock is released once the command exits instead of this process being ended
+    /// with the lock still held; a test calls <see cref="Stop"/>. A plain <c>acquire</c>, whose lock outlives it by design, leaves the
+    /// signals alone once it holds the lock (<see cref="StopListening"/>).
     /// </summary>
     public sealed class Interrupt : IDisposable
     {
         private readonly CancellationTokenSource _stop = new();
         private readonly List<PosixSignalRegistration> _registrations = [];
+        private readonly Lock _gate = new();
+        private Action<int>? _forward;
         private int _signal;
 
         public CancellationToken Token => _stop.Token;
 
         /// <summary>The signal's number (2 for SIGINT, 15 for SIGTERM), or 0 while nothing asked it to stop.</summary>
-        public int Signal => _signal;
+        public int Signal
+        {
+            get
+            {
+                lock (_gate) return _signal;
+            }
+        }
 
         /// <summary>What the process exits with when it stopped while waiting: 128 plus the signal, as a shell reports it.</summary>
-        public int ExitCode => 128 + _signal;
+        public int ExitCode => 128 + Signal;
 
         public void Stop(int signal)
         {
-            Interlocked.CompareExchange(ref _signal, signal, 0);
-            _stop.Cancel();
+            Action<int>? forward;
+            lock (_gate)
+            {
+                if (_signal == 0) _signal = signal;
+                forward = _forward;
+            }
+
+            try
+            {
+                _stop.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // A signal on the way out: nothing waits on the token any more.
+            }
+
+            forward?.Invoke(signal);
+        }
+
+        /// <summary>
+        /// Pass every signal from here on to <paramref name="forward"/> (the running command, critterstack#98), and the one that came
+        /// before it was set, if any, at once: a stop between the lock being taken and the command starting is never lost.
+        /// </summary>
+        public void ForwardTo(Action<int> forward)
+        {
+            int missed;
+            lock (_gate)
+            {
+                _forward = forward;
+                missed = _signal;
+            }
+
+            if (missed != 0) forward(missed);
         }
 
         public static Interrupt ListenToSignals()
@@ -108,9 +153,16 @@ public static class LockCommand
             return interrupt;
         }
 
+        /// <summary>Stop passing signals on; one that comes now is only remembered.</summary>
+        public void StopForwarding()
+        {
+            lock (_gate) _forward = null;
+        }
+
         /// <summary>Hand the signals back to the runtime's own handling.</summary>
         public void StopListening()
         {
+            lock (_gate) _forward = null;
             foreach (var registration in _registrations) registration.Dispose();
             _registrations.Clear();
         }
@@ -207,8 +259,9 @@ public static class LockCommand
         }
 
         using var http = new HttpClient { BaseAddress = new Uri(options.Url.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(10) };
-        // Only a waiting acquire has a place to give up; every other verb keeps the runtime's own handling of a signal.
-        using var interrupt = options is { Verb: "acquire", Wait: true } ? Interrupt.ListenToSignals() : null;
+        // Only a waiting acquire has a place to give up, and only a command's holder has a lock to give back when it is stopped
+        // (critterstack#98); every other verb keeps the runtime's own handling of a signal.
+        using var interrupt = options is { Verb: "acquire" } && (options.Wait || options.Command is not null) ? Interrupt.ListenToSignals() : null;
         return await RunAsync(options, http, Console.Out, Console.Error, interrupt: interrupt);
     }
 
@@ -339,10 +392,13 @@ public static class LockCommand
             acquired = new Acquired(0, null, false);
         }
 
-        // The wait is over: a signal from here on is handled as it always was (the command and this process share it).
-        interrupt?.StopListening();
+        // Stopped between the lock being taken and the command starting: give it back, and never run the command.
         if (acquired.Exit == 0 && interrupt is { Token.IsCancellationRequested: true }) acquired = await leaveQueueAsync(options, http, log, interrupt);
-        if (acquired.Exit != 0) return acquired.Exit;
+        if (acquired.Exit != 0)
+        {
+            interrupt?.StopListening();
+            return acquired.Exit;
+        }
 
         var start = new ProcessStartInfo(options.Command![0]) { UseShellExecute = false };
         foreach (var argument in options.Command.Skip(1)) start.ArgumentList.Add(argument);
@@ -354,6 +410,14 @@ public static class LockCommand
         try
         {
             using var process = Process.Start(start) ?? throw new InvalidOperationException("the process did not start");
+            // Stopped while the command runs (critterstack#98: a stopped background task, `kill`, a closing terminal): the signal is
+            // the command's to answer, so it is passed on, and this process waits for the command to exit and releases the lock below
+            // rather than ending with the lock held until its lease runs out. The command's exit code is still this one's.
+            interrupt?.ForwardTo(signal =>
+            {
+                log.WriteLine($"critterstack lock: got signal {signal}; passing it to the command, then releasing the lock when it exits");
+                Signals.Send(process, signal);
+            });
             await process.WaitForExitAsync();
             exit = process.ExitCode;
         }
@@ -364,6 +428,9 @@ public static class LockCommand
         }
         finally
         {
+            // The command is gone: nothing to pass a signal to (its pid may be someone else's by now), but a signal still waits for
+            // the release below instead of ending this process before it.
+            interrupt?.StopForwarding();
             await renewing.CancelAsync();
             await renewals;
         }
@@ -380,6 +447,7 @@ public static class LockCommand
             }
         }
 
+        interrupt?.StopListening();
         return exit;
     }
 
@@ -474,6 +542,30 @@ public static class LockCommand
             }
 
             await delay(PollEvery);
+        }
+    }
+
+    /// <summary>Passing a signal on to the command a holder runs (critterstack#98).</summary>
+    internal static class Signals
+    {
+        // A DllImport, not a LibraryImport: two ints marshal as they are, and the project compiles no unsafe code.
+        [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+        private static extern int kill(int pid, int signal);
+
+        /// <summary>Send <paramref name="signal"/> to <paramref name="process"/> if it still runs. Windows has no signals to pass on:
+        /// there the command is left to the console's own Ctrl+C, and the lock is released when it exits.</summary>
+        public static void Send(Process process, int signal)
+        {
+            if (OperatingSystem.IsWindows()) return;
+            try
+            {
+                if (process.HasExited) return;
+                kill(process.Id, signal);
+            }
+            catch (Exception e) when (e is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                // Gone already, or no libc to call: the command runs on, and the lock is released when it exits.
+            }
         }
     }
 
