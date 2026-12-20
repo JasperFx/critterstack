@@ -68,6 +68,15 @@ public record RepositoryGateStandIn(string Name, bool StandsIn, string By, DateT
 public record CheckMayCancelSet(string Check, bool MayCancel, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
 
 /// <summary>
+/// A person says a check may FAIL without blocking a merge, or takes that back (critterstack#88): a <c>continue-on-error</c> job expected to end
+/// red, such as Marten's <c>ready-to-run (runtime-async watch)</c>. Wider than <see cref="CheckMayCancelSet"/>: any ending, a failure too. Such a
+/// check never makes a PR or the default branch red and never holds up merge-on-green, and it is still shown wherever failed checks are. A
+/// person's, like a stand-in: an agent able to set it could have its own PR read green on any failure. <paramref name="Check"/> is the check's
+/// name as GitHub reports it, and may hold <c>*</c> as a wildcard.
+/// </summary>
+public record CheckMayFailSet(string Check, bool MayFail, string By, DateTimeOffset At, string? RelayedBy = null) : Plans.IRelayedDecision;
+
+/// <summary>
 /// A person turned the repository's CI off on purpose, or back on: with it off, nothing waits for checks that will never run.
 /// Whoever works a node there proves the change with the repository's commit gate instead. A person's: an agent able to set it
 /// could have its own PR merged with nothing run.
@@ -176,6 +185,9 @@ public class RepositoryRecord
     /// <summary>The checks a person said may end cancelled or timed out without blocking a merge (critterstack#44); <c>*</c> is a wildcard.</summary>
     public List<string> MayCancelChecks { get; set; } = new();
 
+    /// <summary>The checks a person said may fail, with any ending, without blocking a merge or turning a branch red (critterstack#88); <c>*</c> is a wildcard.</summary>
+    public List<string> MayFailChecks { get; set; } = new();
+
     /// <summary>How merge-when-green merges its pull requests (critterstack#39); null for a merge commit.</summary>
     public string? MergeMethod { get; set; }
 
@@ -279,6 +291,13 @@ public class RepositoryRecord
         touch(e.By, e.At);
     }
 
+    public void Apply(CheckMayFailSet e)
+    {
+        MayFailChecks.RemoveAll(x => string.Equals(x, e.Check, StringComparison.Ordinal));
+        if (e.MayFail) MayFailChecks.Add(e.Check);
+        touch(e.By, e.At);
+    }
+
     public void Apply(RepositoryCiModeSet e)
     {
         CiOff = e.Off ? new RepositoryCiOff(e.Reason, e.By, e.At, e.RelayedBy) : null;
@@ -346,6 +365,7 @@ public class RepositoryRecord
         Consumes = new List<string>(Consumes),
         CiWorkflows = new List<string>(CiWorkflows),
         MayCancelChecks = new List<string>(MayCancelChecks),
+        MayFailChecks = new List<string>(MayFailChecks),
         MergeMethod = MergeMethod,
         Gates = new List<RepositoryGate>(Gates),
         Pack = Pack,

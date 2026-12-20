@@ -33,53 +33,105 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.UserNameMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Merging.MergeEndpoints").SetTag("http.route", "/api/plans/{slug}/nodes/{id}/merge-request").SetTag("http.request.method", "POST");
-            Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
-            var slug = (string?)httpContext.GetRouteValue("slug");
-            if(slug == null)
+            try
             {
-                httpContext.Response.StatusCode = 404;
-                return;
-            }
-
-            var id = (string?)httpContext.GetRouteValue("id");
-            if(id == null)
-            {
-                httpContext.Response.StatusCode = 404;
-                return;
-            }
-
-            // Reading the request body via JSON deserialization
-            var (body, jsonContinue) = await ReadNonNullJsonAsync<CritterStack.Coordination.Merging.MergeRequestBody>(httpContext);
-            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
-            
-            // The actual HTTP request handler execution
-            var mergeRequestOutcome = await CritterStack.Coordination.Merging.MergeEndpoints.Request(slug, id, body, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
-
-            // The response is a union: each case is written as its own kind of HTTP response
-            switch (mergeRequestOutcome.Value)
-            {
-                case CritterStack.Coordination.Merging.MergeRequestAnswer mergeRequestOutcome_case1:
-                {
-                    await WriteJsonAsync(httpContext, mergeRequestOutcome_case1, 404);
-                    break;
-                }
-
-                case Microsoft.AspNetCore.Mvc.ProblemDetails mergeRequestOutcome_case2:
-                {
-                    await WriteProblems(mergeRequestOutcome_case2, httpContext);
-                    break;
-                }
-
-                default:
+                var slug = (string?)httpContext.GetRouteValue("slug");
+                if(slug == null)
                 {
                     httpContext.Response.StatusCode = 404;
-                    break;
+                    return;
+                }
+
+                var id = (string?)httpContext.GetRouteValue("id");
+                if(id == null)
+                {
+                    httpContext.Response.StatusCode = 404;
+                    return;
+                }
+
+                // Reading the request body via JSON deserialization
+                var (body, jsonContinue) = await ReadNonNullJsonAsync<CritterStack.Coordination.Merging.MergeRequestBody>(httpContext);
+                if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
+                
+                // The actual HTTP request handler execution
+                var mergeRequestOutcome = await CritterStack.Coordination.Merging.MergeEndpoints.Request(slug, id, body, messageContext, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+
+                // The response is a union: each case is written as its own kind of HTTP response
+                switch (mergeRequestOutcome.Value)
+                {
+                    case CritterStack.Coordination.Merging.MergeRequestAnswer mergeRequestOutcome_case1:
+                    {
+                        await WriteJsonAsync(httpContext, mergeRequestOutcome_case1, 404);
+                        break;
+                    }
+
+                    case Microsoft.AspNetCore.Mvc.ProblemDetails mergeRequestOutcome_case2:
+                    {
+                        await WriteProblems(mergeRequestOutcome_case2, httpContext);
+                        break;
+                    }
+
+                    default:
+                    {
+                        httpContext.Response.StatusCode = 404;
+                        break;
+                    }
+                }
+
+                
+                // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
+                await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);
+            }
+            catch (JasperFx.Events.StreamLockedException streamLockedException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(streamLockedException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
                 }
             }
-
-            
-            // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);
+            catch (System.AggregateException aggregateException) when (Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnExceptionFilter(aggregateException))
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(aggregateException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.ConcurrencyException concurrencyException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(concurrencyException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.Events.ExistingStreamIdCollisionException existingStreamIdCollisionException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(existingStreamIdCollisionException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.Events.DuplicateNaturalKeyException duplicateNaturalKeyException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(duplicateNaturalKeyException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
         }
     }
 

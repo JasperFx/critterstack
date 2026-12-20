@@ -33,7 +33,11 @@ namespace CritterStack.Coordination.GitHub;
 /// restart. A merge line leads with it, since a PR closing six issues is not any one of them.</param>
 /// <param name="MayCancel">The failed checks its repository lets end cancelled or timed out without blocking a merge (critterstack#44), each
 /// with how it ended; null when none. When every failed check is one of them, <see cref="Checks"/> reads as if they had passed.</param>
-/// <param name="ObservedChecks">GitHub's own roll-up when <see cref="MayCancel"/> changed what <see cref="Checks"/> says; null otherwise.</param>
+/// <param name="ObservedChecks">GitHub's own roll-up when <see cref="MayCancel"/> or <see cref="MayFail"/> changed what <see cref="Checks"/>
+/// says; null otherwise.</param>
+/// <param name="MayFail">The failed checks its repository lets fail, with any ending, without blocking a merge (critterstack#88): a
+/// <c>continue-on-error</c> job expected to end red. Null when none. Like <see cref="MayCancel"/>, they still show here and in
+/// <see cref="FailedChecks"/>, but when every failed check is one of the two, <see cref="Checks"/> reads as if they had passed.</param>
 public record PullRequestView(
     int Number,
     string Url,
@@ -55,7 +59,8 @@ public record PullRequestView(
     IReadOnlyList<FailedCheck>? FailedChecks = null,
     string? Title = null,
     IReadOnlyList<FailedCheck>? MayCancel = null,
-    string? ObservedChecks = null)
+    string? ObservedChecks = null,
+    IReadOnlyList<FailedCheck>? MayFail = null)
 {
     public bool IsOpen => State is "open" or "draft";
 
@@ -111,12 +116,25 @@ public record PullRequestView(
     /// <see cref="ObservedChecks"/>. A check that FAILED, a failed check that is not on the list, or failed checks not yet read (after a
     /// restart, before the first sweep) leave it as GitHub says.
     /// </summary>
-    public PullRequestView WithMayCancel(IReadOnlyCollection<string>? patterns)
+    public PullRequestView WithMayCancel(IReadOnlyCollection<string>? patterns) => WithTolerated(patterns, null);
+
+    /// <summary>
+    /// Read against both of its repository's lists: the checks it lets end cancelled or timed out (critterstack#44) and the checks it lets
+    /// fail with any ending (critterstack#88). When every failed check is on one of them, its CI reads <c>success</c> (or <c>pending</c> while
+    /// anything still runs), GitHub's own word kept in <see cref="ObservedChecks"/>; each list's failed checks are kept, so they still show.
+    /// </summary>
+    public PullRequestView WithTolerated(IReadOnlyCollection<string>? mayCancel, IReadOnlyCollection<string>? mayFail)
     {
-        var (checks, tolerated) = MayCancelChecks.Effective(Checks, FailedChecks, CheckCounts, patterns);
-        return tolerated.Count == 0
+        var read = MayCancelChecks.Effective(Checks, FailedChecks, CheckCounts, mayCancel, mayFail);
+        return read.MayCancel.Count == 0 && read.MayFail.Count == 0
             ? this
-            : this with { MayCancel = tolerated, Checks = checks, ObservedChecks = checks != Checks ? Checks : null };
+            : this with
+            {
+                MayCancel = read.MayCancel.Count > 0 ? read.MayCancel : null,
+                MayFail = read.MayFail.Count > 0 ? read.MayFail : null,
+                Checks = read.Checks,
+                ObservedChecks = read.Checks != Checks ? Checks : null
+            };
     }
 
     /// <summary>"resolved at 1a2b3c4, not tested": what the card's PR line says.</summary>
@@ -144,9 +162,23 @@ public static class MayCancelChecks
     public static (string? Checks, IReadOnlyList<FailedCheck> Tolerated) Effective(string? checks, IReadOnlyList<FailedCheck>? failed,
         CheckCounts? counts, IReadOnlyCollection<string>? patterns)
     {
-        var tolerated = Tolerated(failed, patterns);
-        if (tolerated.Count == 0 || checks is not ("failure" or "error") || tolerated.Count != failed!.Count) return (checks, tolerated);
-        return (counts is { Running: > 0 } ? "pending" : "success", tolerated);
+        var read = Effective(checks, failed, counts, patterns, null);
+        return (read.Checks, read.MayCancel);
+    }
+
+    /// <summary>
+    /// The CI verdict read against both of a repository's lists: <paramref name="mayFail"/> lets a check end any way at all (critterstack#88),
+    /// <paramref name="mayCancel"/> only cancelled or timed out. A failed check on the may-fail list counts there, never twice. GitHub's
+    /// <paramref name="checks"/> stand while any failed check is on neither list, or while the failed checks are unknown (null).
+    /// </summary>
+    public static ToleratedChecks Effective(string? checks, IReadOnlyList<FailedCheck>? failed, CheckCounts? counts,
+        IReadOnlyCollection<string>? mayCancel, IReadOnlyCollection<string>? mayFail)
+    {
+        var mayFailed = MayFailChecks.Tolerated(failed, mayFail);
+        var cancelled = Tolerated(failed?.Where(x => !mayFailed.Contains(x)).ToArray(), mayCancel);
+        var tolerated = mayFailed.Count + cancelled.Count;
+        if (tolerated == 0 || checks is not ("failure" or "error") || tolerated != failed!.Count) return new ToleratedChecks(checks, cancelled, mayFailed);
+        return new ToleratedChecks(counts is { Running: > 0 } ? "pending" : "success", cancelled, mayFailed);
     }
 
     /// <summary>The failed checks the patterns let pass, in the order given; empty when none.</summary>
@@ -181,5 +213,45 @@ public static class MayCancelChecks
         }
 
         return true;
+    }
+}
+
+/// <summary>A PR's CI read against its repository's lists: the verdict, and the failed checks each list let pass.</summary>
+public record ToleratedChecks(string? Checks, IReadOnlyList<FailedCheck> MayCancel, IReadOnlyList<FailedCheck> MayFail);
+
+/// <summary>
+/// The checks a repository lets FAIL without blocking a merge or turning a branch red (critterstack#88): a <c>continue-on-error</c> job
+/// that is expected to end red, matched by name as <see cref="MayCancelChecks.Matches"/> does (<c>*</c> a wildcard). Any ending counts.
+/// </summary>
+public static class MayFailChecks
+{
+    /// <summary>The failed checks the patterns let fail, in the order given; empty when none.</summary>
+    public static IReadOnlyList<FailedCheck> Tolerated(IReadOnlyList<FailedCheck>? failed, IReadOnlyCollection<string>? patterns)
+        => failed is not { Count: > 0 } || patterns is not { Count: > 0 }
+            ? []
+            : failed.Where(x => Matches(patterns, x.Name)).ToArray();
+
+    /// <summary>The check's name matches one of the patterns.</summary>
+    public static bool Matches(IReadOnlyCollection<string>? patterns, string name)
+        => patterns is { Count: > 0 } && patterns.Any(p => MayCancelChecks.Matches(p, name));
+
+    /// <summary>
+    /// The default branch's CI read against the patterns: its failing checks that may fail are set aside (kept in
+    /// <see cref="DefaultBranchHealth.MayFail"/>), and when they were all it had, the branch reads <c>success</c>, so it is not red.
+    /// </summary>
+    public static DefaultBranchHealth Read(DefaultBranchHealth health, IReadOnlyCollection<string>? patterns)
+    {
+        if (patterns is not { Count: > 0 } || health.FailingChecks.Count == 0) return health;
+
+        var mayFail = health.FailingChecks.Where(x => Matches(patterns, x)).ToArray();
+        if (mayFail.Length == 0) return health;
+
+        var failing = health.FailingChecks.Where(x => !Matches(patterns, x)).ToArray();
+        return health with
+        {
+            FailingChecks = failing,
+            MayFail = mayFail,
+            State = failing.Length == 0 && health.Red ? "success" : health.State
+        };
     }
 }

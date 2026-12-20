@@ -74,11 +74,12 @@ public static class SupervisorFacts
 
         IReadOnlyList<SupervisorNode> nodesOf(string reference) => byRef.TryGetValue(reference, out var list) ? list : [];
 
-        // A PR's CI as its repository reads it: checks it lets end cancelled or timed out pass (critterstack#44), so checks-passed means
-        // what merge-on-green means. The failed checks are the sweep's memory: until it has read them, GitHub's word stands.
+        // A PR's CI as its repository reads it: checks it lets end cancelled or timed out (critterstack#44) or fail (critterstack#88) pass, so
+        // checks-passed means what merge-on-green means. The failed checks are the sweep's memory: until it has read them, GitHub's word stands.
         string? checksOf(string repo, string reference, string? checks)
-            => stores.Repositories.Find(repo)?.MayCancelChecks is { Count: > 0 } patterns && stores.CheckCounts.LiveFor(reference) is { } live
-                ? GitHub.MayCancelChecks.Effective(checks, live.FailedChecks, live.Counts, patterns).Checks
+            => stores.Repositories.Find(repo) is { } record && (record.MayCancelChecks.Count > 0 || record.MayFailChecks.Count > 0)
+               && stores.CheckCounts.LiveFor(reference) is { } live
+                ? GitHub.MayCancelChecks.Effective(checks, live.FailedChecks, live.Counts, record.MayCancelChecks, record.MayFailChecks).Checks
                 : checks;
 
         // GitHub, as observed.

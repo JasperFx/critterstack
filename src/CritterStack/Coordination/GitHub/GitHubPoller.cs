@@ -32,6 +32,7 @@ public class GitHubPoller
     private readonly CheckCountsCache? _checkCounts;
     private readonly GitHubSweepHealth? _health;
     private readonly TimeProvider _time;
+    private readonly Repositories.IRepositoryReader? _repositories;
 
     // A failing check run's annotations, by its id. A completed run never changes, so each is asked for once;
     // what one sweep did not see again is dropped at the next, which keeps this to the runs failing now.
@@ -56,6 +57,8 @@ public class GitHubPoller
     /// Absent, the counts are simply not kept.</param>
     /// <param name="health">Where a spent rate limit is kept: the sweep asks nothing until it resets, and a
     /// never-observed node says why. Absent, a rate-limited sweep is only logged.</param>
+    /// <param name="repositories">Each repository's checks that may fail (critterstack#88), set aside before the default branch's CI is
+    /// recorded, so a <c>continue-on-error</c> job never turns the branch red. Absent, the branch reads as GitHub says.</param>
     public GitHubPoller(
         IPlanReader plans,
         IObservationRecorder recorder,
@@ -63,8 +66,10 @@ public class GitHubPoller
         ILogger<GitHubPoller> logger,
         CheckCountsCache? checkCounts = null,
         GitHubSweepHealth? health = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Repositories.IRepositoryReader? repositories = null)
     {
+        _repositories = repositories;
         _health = health;
         _time = time ?? TimeProvider.System;
         _plans = plans;
@@ -247,6 +252,7 @@ public class GitHubPoller
         _health?.Referenced(references.Keys);
         var full = now - _lastFullSweep >= SettledEvery;
         if (full) _lastFullSweep = now;
+        var known = _checkCounts is not null && _repositories is not null ? await _repositories.LoadAsync(ct) : null;
 
         foreach (var (repo, all) in references)
         {
@@ -285,7 +291,9 @@ public class GitHubPoller
                         _checkCounts.Record(pullRequest, live);
 
                     // The default branch's CI, memory only like the rest: red there is red in every PR cut from it.
-                    if (GitHubGraph.ParseDefaultBranch(owner, name, response) is { } health) _checkCounts.RecordBase(health, DateTimeOffset.UtcNow);
+                    // A check the repository lets fail (critterstack#88) is set aside first, so it never turns the branch red nor names a break.
+                    if (GitHubGraph.ParseDefaultBranch(owner, name, response) is { } health)
+                        _checkCounts.RecordBase(MayFailChecks.Read(health, known?.Find(repo)?.MayFailChecks), DateTimeOffset.UtcNow);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

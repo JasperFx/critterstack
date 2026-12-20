@@ -53,17 +53,21 @@ public class AgentTools
         "Say what you are doing now and renew your declaration's lease. Call it as your work moves " +
         "on, or as a heartbeat: an unchanged report inside the first half of the lease records " +
         "nothing, so calling it often is cheap. Refused when you have no live declaration — " +
-        "declare_agent first.")]
+        "declare_agent first. It renews the machine lock too, when this session or agent holds it.")]
     public static async Task<string> ReportActivity(
         IMessageBus bus,
+        MachineLocks.MachineLockService locks,
         [Description("Your session id.")] string session,
         [Description("Your agent identity.")] string agent,
         [Description("What you are doing right now; omit to just renew.")] string? activity = null,
         [Description("Lease minutes (default 10, max 60).")] double? leaseMinutes = null,
         CancellationToken cancellationToken = default)
     {
-        return relay(await bus.InvokeAsync<DeclarationResult>(
-            new ReportAgentActivity(session, agent, activity, AgentDeclarationEndpoints.lease(leaseMinutes)), cancellationToken));
+        var result = await bus.InvokeAsync<DeclarationResult>(
+            new ReportAgentActivity(session, agent, activity, AgentDeclarationEndpoints.lease(leaseMinutes)), cancellationToken);
+        // The holder's activity is a sign of life for its machine lock too (critterstack#94).
+        if (result.Succeeded) await locks.RenewForActivityAsync(session, agent, cancellationToken);
+        return relay(result);
     }
 
     [McpServerTool(Name = "depart_agent")]

@@ -5,15 +5,17 @@ import { acceptFinding, proposedFixId, rejectFinding, reviewLabel, signOffReview
 describe('reviews', () => {
   const capture = () => {
     const calls: { url: string; body: unknown }[] = []
+    const people: (string | undefined)[] = []
     const send = async (url: string, init?: RequestInit) => {
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+      people.push((init?.headers as Record<string, string> | undefined)?.['X-CritterStack-Person'])
       return new Response('{}', { status: 200 })
     }
-    return { calls, send: send as typeof fetch }
+    return { calls, people, send: send as typeof fetch }
   }
 
   it('accepts with only the edits a person made, rejects with a reason, and signs off as the person', async () => {
-    const { calls, send } = capture()
+    const { calls, people, send } = capture()
 
     await acceptFinding('outbox', 'review', 'f1', { id: 'inline-send', title: '', brief: '  ' }, 'jeremy', send)
     await acceptFinding('outbox', 'review', 'f2', { id: '', title: '', brief: '' }, 'jeremy', send)
@@ -26,6 +28,8 @@ describe('reviews', () => {
       { url: '/api/plans/outbox/nodes/review/findings/f3/reject', body: { reason: 'taste', by: 'jeremy' } },
       { url: '/api/plans/outbox/nodes/review/review/sign-off?by=jeremy', body: undefined },
     ])
+    // Every review decision is a person's, so each carries the page's person header (critterstack#91).
+    expect(people).toEqual(['critterstack', 'critterstack', 'critterstack', 'critterstack'])
     expect(proposedFixId('review', 'f1')).toBe('review-f1')
   })
 

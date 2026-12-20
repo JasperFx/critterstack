@@ -34,6 +34,12 @@ not local (an address that is not loopback, or one a proxy forwarded) gets **403
 a [refusal](#refusals) naming the setting that serves other machines. See
 [Who can reach the server](/guide/configuration#who-can-reach-the-server).
 
+**A person's routes ask for a person at this machine** (critterstack#91). Every route that makes a decision only a person may
+make (the ones a plan's lead relays over MCP: allow-asserted, the merge policy, accept-partial, done, re-verify, accept-stale,
+CI off, a stand-in, may-cancel, may-fail, a review's accept, reject and sign-off, clearing a lead; and the voice's switches) also
+needs the `X-CritterStack-Person` header critterstack's own page sends, from this machine, with no foreign `Origin`. Anything
+else gets **403** with `{ "errors": ["…"] }` saying why, before the route reads its body. An agent goes through the plan's lead.
+
 ## Version
 
 | Route | |
@@ -413,14 +419,15 @@ agent is free to take; an issue whose pull request is open is in `merging`, with
 Each item carries the node's `needs` and the card's `why`, and each run its `framework` and `tag` when it has them. A session
 idle for more than a day and holding nothing is left out, and so is a lane only such a session made.
 
-Three repository facts are a person's, each with `by` (and `reason`) as a query string or a JSON body,
-relayed over MCP only by a plan's live lead:
+Four repository facts are a person's, each with `by` (and `reason`) as a query string or a JSON body,
+relayed over MCP only by a plan's live lead, and each needs the person header (see [Who is served](#who-is-served)):
 
 | Route | |
 |---|---|
 | `POST` / `DELETE /api/repositories/{owner}/{name}/ci-off` | Turn the repository's CI off on purpose, with a `reason`, or back on. See [CI off](/guide/plans#when-a-repository-s-ci-is-off-on-purpose). |
 | `POST` / `DELETE /api/repositories/{owner}/{name}/gates/{gate}/stand-in` | Let a declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. See [A repository's own gates](/guide/gates#local-gates). |
 | `POST` / `DELETE /api/repositories/{owner}/{name}/may-cancel?check=` | <!-- Jeremy to review --> Let a CI check end cancelled or timed out without blocking a merge, or take that back; `check` is the check's name as GitHub reports it, `*` a wildcard, in the query because a name can hold a slash. `GET /api/repositories` and the lanes carry `mayCancelChecks`. A person's at this machine: it needs the `X-CritterStack-Person` header critterstack's own page sends, from this machine, with no foreign `Origin`, and is a **403** otherwise (critterstack#79); an agent goes through the plan's lead (`set_check_may_cancel`). See [Checks that may be cancelled](/guide/plans#checks-that-may-be-cancelled). <!-- /Jeremy to review --> |
+| `POST` / `DELETE /api/repositories/{owner}/{name}/may-fail?check=` | Let a CI check FAIL, with any ending, without blocking a merge or turning the default branch red, or take that back: a `continue-on-error` job expected to end red (critterstack#88). `check` as for may-cancel. `GET /api/repositories` and the lanes carry `mayFailChecks`, and a PR lists the failed ones under `mayFail`. An agent goes through the plan's lead (`set_check_may_fail`). See [Checks that may fail](/guide/plans#checks-that-may-fail). |
 
 <!-- Jeremy to review -->
 ## Spoken updates
@@ -440,6 +447,24 @@ and is a 403 otherwise. `by` as a query string or a JSON body.
 
 `GET /api/voice` also carries `events`, `inBrowser`, `voices`, `quietHours` and `quiet`.
 <!-- /Jeremy to review -->
+
+## The machine lock {#machine-lock}
+
+One lock for the machine's heavy work ([The machine lock](/guide/gates#the-machine-lock)), the routes `critterstack lock` calls
+and the twins of the [machine lock tools](/reference/mcp-tools#machine-lock). Every answer carries `machineLock`, the lock as it
+stands: `state` (`free`, `held`, or `external` for a hand-written `~/.critter-gate/LOCK`), `sentence`, `holder`, `reason`,
+`reservedFor`, `since`, `expiresAt`, `lockId`, `external` (the hand-written line), `waiters` (in order) and `mirrorPath`.
+
+| Route | |
+|---|---|
+| `GET /api/machine-lock` | The lock as it stands. |
+| `GET /api/machine-lock/allowed?repository=&tag=&session=&holder=` | `{ allowed, blockedBy, machineLock }`: may heavy work run now for that repository, tag, session (its declared repository) or holder? |
+| `POST /api/machine-lock/acquire` | `{ holder, reason?, reservedFor?, leaseMinutes?, wait?, waiterLeaseSeconds? }`. 200 `{ outcome, recorded, position?, said, machineLock }`: `acquired`, or `queued` (with `wait`; it answers at once and does not park, so ask again to keep the place, which lapses `waiterLeaseSeconds` after the last ask: 15 to 300, default 300; `critterstack lock` asks for 30). 409, a [refusal](#refusals) with `outcome: "held"` and `machineLock` beside `errors`, when someone else holds it (or a hand-written LOCK does, or others wait ahead) and `wait` is not set. |
+| `POST /api/machine-lock/release` | `{ holder }`: `released`, `left-queue` for a waiter, `free` when nothing held it; 409 `not-holder`. |
+| `POST /api/machine-lock/renew` | `{ holder, leaseMinutes? }`: `renewed`; 409 `not-holder`. |
+
+A 400 [refusal](#refusals) is a command that could not be read (no holder, a reservation that is neither `owner/name` nor a tag). `GET /api/agents` carries
+the lock as `machineLock` too. `POST /api/agents/{sessionId}/activity` renews it for a holder that is that session or agent.
 
 ## Memories
 
@@ -465,7 +490,7 @@ The events, their fields and the cursor are on [Supervisor event stream](/refere
 
 | Route | |
 |---|---|
-| `GET /api/events/stream` | Server-Sent Events. Resumes after the `Last-Event-ID` header, else after `?since=`, else starts now with a snapshot of the present. `?plan=` and `?type=` filter. A `: keep-alive` comment every 15 seconds. **400** for a cursor it cannot read. |
+| `GET /api/events/stream` | Server-Sent Events. Resumes after the `Last-Event-ID` header, else after `?since=`, else starts now with a snapshot of the present. `?plan=` and `?type=` filter. A `: keep-alive` comment after 15 seconds with nothing to send. **400** [refusal](#refusals) for a cursor it cannot read. |
 | `GET /api/events` | `?since=&wait=&max=&plan=&type=`: `{ events, cursor, timedOut }`, the events after `since`, waiting up to `wait` seconds (default 0, at most 240) for one. The twin of `await_events`. **400** for a cursor it cannot read. |
 | `POST /api/observations/asserted` | `{ kind, subject?, package?, version?, feed?, by, at?, note?, session? }`: an [asserted observation](/reference/events#asserted), the twin of `assert_observation`. **200** `{ recorded, id, assertion }`; **400** a [refusal](#refusals). |
 

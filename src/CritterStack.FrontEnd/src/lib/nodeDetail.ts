@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from '@/lib/voice'
 import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
 import type { ClaimQuestion } from '@/lib/planQuestions'
 import type { PersonNote } from '@/lib/planNotes'
@@ -233,7 +234,8 @@ export async function nodeControl(
   try {
     const response = await fetchImpl(url, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      // A person's decision, so it carries the page's person header (critterstack#91).
+      headers: body ? { [PERSON_HEADER]: 'critterstack', 'Content-Type': 'application/json' } : { [PERSON_HEADER]: 'critterstack' },
       body: body ? JSON.stringify(body) : undefined,
     })
     if (response.ok) return { ok: true }

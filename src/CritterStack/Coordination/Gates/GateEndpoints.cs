@@ -3,16 +3,19 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.Gates;
 
 /// <summary>What <c>critterstack gate exec</c> posts when it starts a command. <c>RunId</c> is the
 /// caller's, so a retried POST is recognised as the same run. <c>Wait</c>: hold the start while another node holds a machine
-/// resource this node uses, answering <c>wait</c> with who holds it.</summary>
+/// resource this node uses, answering <c>wait</c> with who holds it. <c>Session</c> and <c>MachineLock</c>: who is running it, so the
+/// machine lock's own holder is never held up by it (critterstack#94).</summary>
 public record GateRunStartRequest(Guid RunId, string? Step, string Command, string? Commit, bool Dirty, string? Host,
-    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null);
+    int? Pid = null, DateTimeOffset? ProcessStartedAt = null, bool? Wait = null, string? Session = null, Guid? MachineLock = null);
 
 /// <summary>What <c>critterstack gate exec</c> posts when the command exits: its exit code, how long it ran, and
 /// the last lines it printed, which say why a failure failed and decide nothing. <c>TimeoutSeconds</c>
@@ -51,7 +54,7 @@ public static class GateEndpoints
     {
         var appended = await appendAsync(() => bus.InvokeAsync<GateCommandResult>(
             new RecordGateRunStarted(slug, id, request.RunId, request.Step, request.Command, request.Commit, request.Dirty, request.Host,
-                request.Pid, request.ProcessStartedAt, request.Wait == true), ct));
+                request.Pid, request.ProcessStartedAt, request.Wait == true, request.Session, request.MachineLock), ct));
         if (appended.Value is ProblemDetails refused) return refused;
         var result = (GateCommandResult)appended.Value!;
 
@@ -96,6 +99,7 @@ public static class GateEndpoints
     /// <summary>A person allows this gate to be decided by an agent's asserted result. A person's; over MCP only the plan's live lead
     /// relays it (<c>allow_asserted_results</c>). <c>by</c> as <c>?by=</c> or a JSON body (gotcha 17).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/allow-asserted")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> AllowAsserted(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
         => plan(await bus.InvokeAsync<PlanCommandResult>(new AllowGateAssertions(slug, id, PersonWord.Of(by, null, body).By!), ct));
 
@@ -103,6 +107,7 @@ public static class GateEndpoints
     /// A person's; over MCP only the plan's live lead relays it (<c>reverify_gate</c>). <c>by</c> as <c>?by=</c> or a JSON
     /// body (gotcha 17: a body's <c>by</c> used to be dropped, and the re-verify recorded as the anonymous actor).</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/reverify")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> Reverify(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
         => plan(await bus.InvokeAsync<PlanCommandResult>(new RequestGateReverify(slug, id, PersonWord.Of(by, null, body).By!), ct));
 
@@ -110,6 +115,7 @@ public static class GateEndpoints
     /// otherwise reads stale. Refused for a gate with no stale pass. A person's; over MCP only the plan's live lead relays it
     /// (<c>accept_stale_gate_pass</c>). <c>by</c> as <c>?by=</c> or a JSON body.</summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-stale")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> AcceptStale(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus,
         IPlanReader plans, IObservationReader observations, CancellationToken ct)
     {
@@ -120,12 +126,14 @@ public static class GateEndpoints
 
     /// <summary>A person takes an acceptance of a stale pass back: the gate reads stale again.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-stale")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawStaleAcceptance(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus,
         CancellationToken ct)
         => plan(await bus.InvokeAsync<PlanCommandResult>(new AcceptStaleGatePass(slug, id, PersonWord.Of(by, null, body).By!, Accept: false), ct));
 
     /// <summary>A person takes back allowing asserted results on this gate.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/allow-asserted")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawAsserted(string slug, string id, string? by, IMessageBus bus, CancellationToken ct)
         => plan(await bus.InvokeAsync<PlanCommandResult>(new WithdrawGateAssertions(slug, id, PersonWord.Of(by)), ct));
 

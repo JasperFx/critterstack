@@ -1,4 +1,6 @@
 import { refusalOf } from '@/lib/refusal'
+import { PERSON_HEADER } from '@/lib/voice'
+
 /** A repository's CI off on purpose: who, when and why, and the commit gate a change is proved with instead. */
 export interface CiOff {
   reason?: string | null
@@ -10,7 +12,7 @@ export interface CiOff {
   sentence: string
 }
 
-/** Turn a repository's CI off on purpose, or back on. A person's control. */
+/** Turn a repository's CI off on purpose, or back on. A person's control, so it carries the page's person header (critterstack#91). */
 export async function setCiMode(
   repository: string,
   off: boolean,
@@ -21,7 +23,10 @@ export async function setCiMode(
   const query = new URLSearchParams({ by })
   if (off && reason.trim()) query.set('reason', reason.trim())
   try {
-    const response = await fetchImpl(`/api/repositories/${repository}/ci-off?${query}`, { method: off ? 'POST' : 'DELETE' })
+    const response = await fetchImpl(`/api/repositories/${repository}/ci-off?${query}`, {
+      method: off ? 'POST' : 'DELETE',
+      headers: { [PERSON_HEADER]: 'critterstack' },
+    })
     if (response.ok) return { ok: true }
     return { ok: false, reason: await refusalOf(response) }
   } catch (e) {

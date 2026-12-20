@@ -48,6 +48,8 @@ if (CritterStack.Hosting.EventsCommand.Matches(args)) return await CritterStack.
 // `critterstack plan <verb>` (critterstack#43): a plan is edited only through MCP or this command, over the running server's REST
 // routes. There is no plans folder.
 if (CritterStack.Hosting.PlanCommand.Matches(args)) return await CritterStack.Hosting.PlanCommand.RunAsync(args);
+// critterstack#94: the machine lock from a script, over the REST routes; `lock acquire -- <command>` holds it while the command runs.
+if (CritterStack.Hosting.LockCommand.Matches(args)) return await CritterStack.Hosting.LockCommand.RunAsync(args);
 // critterstack#51: a script reports its steps, one HTTP call, and never fails because of it.
 if (CritterStack.Hosting.ProgressCommand.Matches(args)) return await CritterStack.Hosting.ProgressCommand.RunAsync(args);
 
@@ -375,6 +377,8 @@ if (DefaultAddress.StartServes(args))
 // machine's user does it. Only a start that serves runs it: codegen, describe and the tests never merge anything.
 builder.Services.AddSingleton<CritterStack.Coordination.Merging.IPullRequestMerger, CritterStack.Coordination.Merging.GhPullRequestMerger>();
 if (DefaultAddress.StartServes(args) && pollersEnabled) builder.Services.AddHostedService<CritterStack.Coordination.Merging.MergeWhenGreenService>();
+// The machine lock's lease sweep and LOCK file mirror (critterstack#94): it stands down unless Kestrel binds, so a test host drives it itself.
+if (DefaultAddress.StartServes(args)) builder.Services.AddHostedService<CritterStack.Coordination.MachineLocks.MachineLockSweep>();
 builder.Services.AddSingleton(CritterStack.Coordination.Supervisor.AssertionGrace.From(builder.Configuration));
 builder.Services.AddSingleton<CritterStack.Coordination.Supervisor.AssertedObservationJudge>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CritterStack.Coordination.Supervisor.AssertedObservationJudge>());
@@ -405,6 +409,8 @@ builder.Services.AddMcpServer(o => o.ServerInfo = new ModelContextProtocol.Proto
     .WithTools<CritterStack.Coordination.Progress.ProgressTools>()
     // Merge-when-green, at an agent's request (critterstack#39).
     .WithTools<CritterStack.Coordination.Merging.MergeTools>()
+    // The machine lock (critterstack#94).
+    .WithTools<CritterStack.Coordination.MachineLocks.MachineLockTools>()
     // A call with a missing or misnamed argument is told which, and what the tool takes, instead of the SDK's
     // "An error occurred invoking …" (McpArguments).
     .WithRequestFilters(filters => filters.AddCallToolFilter(CritterStack.Coordination.McpArguments.Filter));
@@ -453,7 +459,13 @@ app.UseCritterStackSpa();
 
 // Query values are bound as typed endpoint parameters (critterstack#89), so one that does not parse is Wolverine's 400 (the 7.0
 // default), never a silent default. A missing resource is a 404 with a ProblemDetails body, the one error shape (critterstack#90).
-app.MapWolverineEndpoints(opts => opts.MissingResourceBody = MissingResourceBody.ProblemDetails);
+// A body that is not JSON stays a 400 too: Wolverine 7.2 answers it 422 by default (wolverine GH-6619), and critterstack keeps one
+// status for every request it cannot read, whether the query or the body is what it cannot read.
+app.MapWolverineEndpoints(opts =>
+{
+    opts.MissingResourceBody = MissingResourceBody.ProblemDetails;
+    opts.InvalidRequestBodyStatusCode = StatusCodes.Status400BadRequest;
+});
 app.MapWolverineSignalRHub(BobcatUiHost.HubRoute);
 app.MapMcp("/api/mcp");
 

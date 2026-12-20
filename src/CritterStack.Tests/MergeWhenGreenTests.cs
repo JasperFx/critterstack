@@ -293,6 +293,26 @@ public class MergeWhenGreenTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task a_pr_whose_only_red_check_may_fail_merges_on_green()
+    {
+        // Marten's case (critterstack#88): a continue-on-error job that ends red on every PR, a plain failure, not a cancellation.
+        await seed();
+        await pr("failure");
+        _counts.Record($"{Repo}#5070", new PullRequestLive(new CheckCounts(0, 9, 1, 10), ["ready-to-run (runtime-async watch)"], "unstable",
+            FailedChecks: [new FailedCheck("ready-to-run (runtime-async watch)", "failure")]));
+        await request();
+        (await pass()).ShouldBeEmpty();
+
+        // May-cancel does not cover a failure.
+        (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new SetCheckMayCancel(Repo, "ready-to-run (*)", true, "jeremy"), ct)).Succeeded.ShouldBeTrue();
+        (await pass()).ShouldBeEmpty();
+
+        (await _host.Bus.InvokeAsync<RepositoryCommandResult>(new SetCheckMayFail(Repo, "ready-to-run (*)", true, "jeremy"), ct)).Succeeded.ShouldBeTrue();
+        await pass();
+        _merger.Merges.Single().Pr.ShouldBe(5070);
+    }
+
+    [Fact]
     public async Task the_event_stream_says_a_merge_was_requested_and_merged()
     {
         await seed();

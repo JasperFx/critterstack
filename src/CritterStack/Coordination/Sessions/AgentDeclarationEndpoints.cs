@@ -46,10 +46,12 @@ public static class AgentDeclarationEndpoints
 
     [WolverinePost("/api/agents/{sessionId}/activity")]
     public static async Task<Outcome> Activity(
-        string sessionId, ReportActivityRequest request, IMessageBus bus, CancellationToken ct)
+        string sessionId, ReportActivityRequest request, IMessageBus bus, MachineLocks.MachineLockService locks, CancellationToken ct)
     {
         var result = await bus.InvokeAsync<DeclarationResult>(
             new ReportAgentActivity(sessionId, request.Agent, request.Activity, lease(request.LeaseMinutes)), ct);
+        // The holder's activity renews its machine lock too (critterstack#94).
+        if (result.Succeeded) await locks.RenewForActivityAsync(sessionId, request.Agent, ct);
         return relay(result);
     }
 

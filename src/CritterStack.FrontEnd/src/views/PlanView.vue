@@ -28,6 +28,7 @@ import PlanNeedsPanel from '@/components/PlanNeedsPanel.vue'
 import { mergePolicyIcon } from '@/lib/cardIcons'
 import { launchHold } from '@/lib/launchHold'
 import { setCiMode } from '@/lib/ciMode'
+import { PERSON_HEADER } from '@/lib/voice'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useScrolledPast } from '@/composables/useScrolledPast'
 import { currentActor } from '@/lib/actor'
@@ -868,7 +869,8 @@ async function setApproval(
     + (method === 'DELETE' || !body ? `?by=${encodeURIComponent(currentActor())}` : '')
   const response = await fetch(url, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    // A person's decision, so it carries the page's person header (critterstack#91).
+    headers: body ? { [PERSON_HEADER]: 'critterstack', 'Content-Type': 'application/json' } : { [PERSON_HEADER]: 'critterstack' },
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) {

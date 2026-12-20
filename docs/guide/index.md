@@ -76,6 +76,6 @@ It gets in among work already in flight, keeps track of it, and helps without re
 - [The Event Model](/guide/event-model) — a board into C#, specs and a plan<!-- /Jeremy to review -->
 - [Working a plan with a supervising agent](/guide/lead-work-queue) — a lead session working the plan with you
 - [Gates](/guide/gates) — running a test-run gate, and what it records
-- [MCP tool reference](/reference/mcp-tools) — all 95
+- [MCP tool reference](/reference/mcp-tools) — all 101
 - <!-- Jeremy to review -->[Command-line reference](/reference/cli) — every `critterstack` command<!-- /Jeremy to review -->
 - [Release notes](/guide/release-notes) — what changed in each release

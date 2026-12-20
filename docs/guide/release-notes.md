@@ -14,14 +14,28 @@ per-issue history of builds nobody outside received into the GitHub release body
   `{ error }`, `{ error, errors }`, the progress routes' `{ v, error, errors }`, a bare ProblemDetails, an empty 404). A client
   that read `errors` keeps working; one that read `error` reads `errors` (or `detail`). A claim's 409 keeps `claimed`, `heldBy`,
   `heldUntil`, `held` and `reason` beside `errors`, a progress refusal keeps `v`, a declaration's 409 keeps `heldBy` and
-  `heldUntil`, and `POST /api/plans/from-model`'s 400 is a refusal with `slug`, `model` and `notes` where it was the full
-  result. Wolverine's own 400s (a body that is not JSON, a query value that does not parse) and every 404 carry `errors` too.
+  `heldUntil`, the machine lock's 409 keeps `outcome` and `machineLock`, and `POST /api/plans/from-model`'s 400 is a refusal
+  with `slug`, `model` and `notes` where it was the full result. Wolverine's own 400s (a body that is not JSON, a query value that does not parse) and every 404 carry `errors` too.
   The web UI, the command line and `critterstack mcp` read the one shape. See [Refusals](/reference/rest-api#refusals).
 - **Bad query values are a 400, not a silent default** (critterstack#89). Query values are bound as typed parameters, so
   `?wait=abc` on `/api/events`, `?archived=maybe` on the memories or `?minutes=x` on the voice's mute answer 400 where they
   used to run with a default. A person's controls take `by` and `reason` from the query string or a JSON body as before, but
   a body that is not JSON is now a 400 rather than ignored. `POST /api/agents/hooks` answers `{ appended }` every time.
-  WolverineFx 7.1.1.
+  `GET /api/events/stream` is written by Wolverine's own Server-Sent Events writer with its keep-alive: the same frames, with
+  `retry: 3000` on the first one rather than ahead of it. WolverineFx 7.2.0, Bobcat 1.5.2, Fisher 2.1.0 and JasperFx 3.32.1.
+- **Every person-only route asks for a person at this machine** (critterstack#91). The REST twins of the controls a plan's lead
+  relays over MCP now need what the voice and may-cancel switches already did: critterstack's own page's `X-CritterStack-Person`
+  header, from this machine, with no foreign `Origin`. That is allow-asserted, the merge policy, accept-partial, done,
+  re-verify, accept-stale, CI off, a gate standing in for CI, a review's decisions (accept, reject, sign-off), clearing a plan's lead,
+  may-cancel, may-fail and the voice's switches. Anything else gets a **403** before the route reads its body, so an agent with
+  `curl` can no longer make a person's decision under a `by` it chose itself. Agents go through the plan's lead, as before. A
+  script that called one of these routes must send the header (or ask the lead).
+- **Checks that may fail** (critterstack#88). A person (the Repositories page's **may fail:**, or
+  `POST /api/repositories/{owner}/{name}/may-fail?check=`) or the plan's lead (`set_check_may_fail`) says a check may end red, any
+  way at all, without blocking a merge: a `continue-on-error` job such as Marten's `ready-to-run (runtime-async watch)`. When
+  every failed check on a PR is one of these (or one that may be cancelled), its CI reads passed, so `request_merge` merges it
+  on green, and the PR still lists the check under `mayFail`. Nor does such a check turn the default branch red or name a
+  merge as the one that broke it. `GET /api/repositories` and the lanes carry `mayFailChecks`.
 
 ## critterstack 1.0.0
 
@@ -440,7 +454,7 @@ package feeds, test runs and the sessions on the machine to say what is done.
   `critterstack gate exec`, `critterstack gate run`, `critterstack warnings push`, `critterstack import-event-model`,
   `critterstack model import`, `critterstack model plan` and `critterstack db-compact`; see the
   <!-- Jeremy to review -->[command-line reference](/reference/cli)<!-- /Jeremy to review -->.
-- **95 MCP tools** on one endpoint, the same list for every client. Twelve of them relay a person's
+- **The MCP tools on one endpoint** (95 at 1.0.0), the same list for every client. Twelve of them relay a person's
   decision and are the plan's live lead's alone.
 - **Merge-on-green** says a pull request may be merged with no review once its checks are green. <!-- Jeremy to review -->critterstack
   merges one only when an agent asks it to (`request_merge`); otherwise a person does, or a session they told to.<!-- /Jeremy to review -->

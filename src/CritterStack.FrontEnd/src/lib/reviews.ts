@@ -1,4 +1,5 @@
 import { refusalOf } from '@/lib/refusal'
+import { PERSON_HEADER } from '@/lib/voice'
 /**
  * A review node's findings, and a person's decisions on them. A finding is the review agent's proposal; it
  * becomes plan work only when a person accepts it here, and the review is done only once every finding is decided (a
@@ -63,7 +64,8 @@ async function post(url: string, body: unknown, fetchImpl: typeof fetch): Promis
   try {
     const response = await fetchImpl(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // Every review decision is a person's (accept, reject, sign-off), so each carries the page's person header (critterstack#91).
+      headers: { [PERSON_HEADER]: 'critterstack', 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     if (response.ok) return { ok: true }

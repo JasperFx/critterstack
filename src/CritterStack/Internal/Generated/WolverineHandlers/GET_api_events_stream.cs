@@ -21,18 +21,27 @@ namespace Internal.Generated.WolverineHandlers
             _supervisorLog = supervisorLog;
         }
 
-        public override System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
+        public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
-            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Supervisor.SupervisorEndpoints").SetTag("http.route", "/api/events/stream").SetTag("http.request.method", "GET");
+            Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Supervisor.SupervisorStreamEndpoint").SetTag("http.route", "/api/events/stream").SetTag("http.request.method", "GET");
             var lastEventId = ReadSingleHeaderValue(httpContext, "Last-Event-ID");
             var since = httpContext.Request.Query["since"];
             var plan = httpContext.Request.Query["plan"];
             var type_ = httpContext.Request.Query["type"];
+            var problemDetails1 = CritterStack.Coordination.Supervisor.SupervisorStreamEndpoint.Validate(lastEventId, since);
+            // Evaluate whether the processing should stop if there are any problems
+            if (!(ReferenceEquals(problemDetails1, Wolverine.Http.WolverineContinue.NoProblems)))
+            {
+                await WriteProblems(problemDetails1, httpContext).ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
-            var result = CritterStack.Coordination.Supervisor.SupervisorEndpoints.Stream(lastEventId, since, plan, type_, _supervisorLog);
+            var asyncEnumerableOfSseItemOfStringValue = CritterStack.Coordination.Supervisor.SupervisorStreamEndpoint.Stream(lastEventId, since, plan, type_, _supervisorLog, httpContext.RequestAborted);
 
-            return result.ExecuteAsync(httpContext);
+            // GH-6272: stream the response as text/event-stream
+            await Wolverine.Http.HttpHandler.WriteServerSentEventsAsync(httpContext, asyncEnumerableOfSseItemOfStringValue, System.TimeSpan.FromSeconds(15.0)).ConfigureAwait(false);
         }
     }
 

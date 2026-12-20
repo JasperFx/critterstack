@@ -487,17 +487,18 @@ public class PlanTools
         "which is when it matters; each entry's 'provenance' says whether its liveness was " +
         "observed or only declared. Use it to find work that LOOKS taken but is not: a claim on " +
         "an idle session is stalled, one on a stopped session is orphaned and will free on its " +
-        "lease.")]
+        "lease. The whole board carries the machine lock too: who holds the box for heavy work, and who waits.")]
     public static async Task<string> AgentRosterFor(
         IPlanReader plans,
         IObservationReader observations,
+        MachineLocks.MachineLockService locks,
         [Description("Only this session — omit for the whole board.")] string? session = null,
         CancellationToken cancellationToken = default)
     {
         var registry = await plans.LoadAsync(cancellationToken);
         var stores = await observations.LoadAsync(cancellationToken);
 
-        if (session is not { Length: > 0 }) return toJson(AgentRoster.For(registry, stores));
+        if (session is not { Length: > 0 }) return toJson(AgentRoster.For(registry, stores) with { MachineLock = await locks.StatusAsync(cancellationToken) });
 
         var view = AgentRoster.Find(registry, stores, session);
         return view is null ? error($"no session '{session}' has been observed") : toJson(view);

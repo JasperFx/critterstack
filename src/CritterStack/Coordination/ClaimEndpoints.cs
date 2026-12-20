@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using CritterStack.Coordination.Claims;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination;
@@ -267,6 +269,7 @@ public static class ClaimEndpoints
     /// said. A person's, relayed over MCP only by the plan's live lead: a worker able to accept its own partial is no check at all.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/accept-partial")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> AcceptPartial(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new AcceptPartialNode(slug, id, request.By ?? "critterstack-ui"), ct));
@@ -274,6 +277,7 @@ public static class ClaimEndpoints
 
     /// <summary>A person sends accepted partial work back: the node reads partial again and its dependents wait. People only.</summary>
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/accept-partial")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawPartialAccept(string slug, string id, string? by, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
@@ -285,12 +289,14 @@ public static class ClaimEndpoints
     /// every other node is done by what was observed, and an asserted done there would break that.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/done")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> MarkDone(string slug, string id, PersonRequest request, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(new MarkNodeDone(slug, id, request.By ?? "critterstack-ui"), ct));
     }
 
     [WolverineDelete("/api/plans/{slug}/nodes/{id}/done")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> WithdrawDone(string slug, string id, string? by, IMessageBus bus, CancellationToken ct)
     {
         return approval(await bus.InvokeAsync<PlanCommandResult>(
@@ -303,6 +309,7 @@ public static class ClaimEndpoints
     /// Plan authoring (<c>change_plan_node</c>) can still set it when a plan is written.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/merge")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ChangeOutcome> SetMergePolicy(
         string slug, string id, NodeMergePolicyRequest request, IMessageBus bus, CancellationToken ct)
     {

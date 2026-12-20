@@ -82,5 +82,9 @@ public class RefusalHttpSpecs(SpecHost spec) : HostedSpec(spec)
     {
         var problem = await refused(x => x.Get.Url("/api/events?since=not-a-cursor"), 400);
         problem.Errors.ShouldHaveSingleItem().ShouldContain("is not a cursor");
+
+        // The Server-Sent Events stream refuses it the same way, before the stream starts
+        var streamed = await refused(x => x.Get.Url("/api/events/stream?since=not-a-cursor"), 400);
+        streamed.Errors.ShouldHaveSingleItem().ShouldContain("is not a cursor");
     }
 }

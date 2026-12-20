@@ -47,8 +47,19 @@ public static class GateExec
     /// <param name="Timeout">How long the command may run before it is killed and recorded as timed out.</param>
     /// <param name="NoWait">Start at once even while another node holds a machine resource this one uses; the run still takes it.</param>
     /// <param name="WaitPoll">How often a waiting start asks again; null for <see cref="WaitEvery"/>.</param>
+    /// <param name="Session">The session running it (<c>CLAUDE_CODE_SESSION_ID</c>), and <paramref name="MachineLock"/> the machine lock
+    /// acquisition it runs under (<c>CRITTERSTACK_MACHINE_LOCK</c>): the machine lock's holder is never held up by its own heavy gate.</param>
     public record Options(string Plan, string NodeId, string? Step, string Url, IReadOnlyList<string> Command,
-        string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null, bool NoWait = false, TimeSpan? WaitPoll = null);
+        string? Cwd = null, IReadOnlyDictionary<string, string>? Env = null, TimeSpan? Timeout = null, bool NoWait = false, TimeSpan? WaitPoll = null,
+        string? Session = null, Guid? MachineLock = null);
+
+    /// <summary>The session a command runs in, as Claude Code sets it for every command it runs.</summary>
+    public const string SessionVariable = "CLAUDE_CODE_SESSION_ID";
+
+    /// <summary>Who is running a gate, for the machine lock: the session and the lock acquisition it runs under, from the environment.</summary>
+    public static (string? Session, Guid? MachineLock) Holding(Func<string, string?> environment)
+        => (environment(SessionVariable) is { Length: > 0 } session ? session : null,
+            Guid.TryParse(environment(LockCommand.LockVariable), out var id) ? id : null);
 
     public static bool Matches(string[] args) => args.Length >= 2 && args[0] == "gate" && args[1] == "exec";
 
@@ -118,9 +129,10 @@ public static class GateExec
 
         if (errors.Count > 0) return null;
 
+        var (session, machineLock) = Holding(environment);
         return new Options(target[..slash], target[(slash + 1)..], step,
             url ?? ProductSettings.Variable(environment, UrlVariable) ?? CritterStackHostUrls.Coordination, args.Skip(separator + 1).ToList(),
-            string.IsNullOrWhiteSpace(cwd) ? null : cwd, env.Count > 0 ? env : null, timeout, noWait);
+            string.IsNullOrWhiteSpace(cwd) ? null : cwd, env.Count > 0 ? env : null, timeout, noWait, Session: session, MachineLock: machineLock);
     }
 
     /// <summary>
@@ -183,7 +195,7 @@ public static class GateExec
             string? waitFor = null;
             reporting = await postAsync(http, route,
                 new GateRunStartRequest(runId, options.Step, string.Join(' ', options.Command), commit, dirty, Environment.MachineName,
-                    Environment.ProcessId, ProcessStartedAt(), Wait: !options.NoWait),
+                    Environment.ProcessId, ProcessStartedAt(), Wait: !options.NoWait, options.Session, options.MachineLock),
                 gate, log, body => (reserved, waitFor) = (Reserved(body), WaitFor(body)));
             if (!reporting || waitFor is null) break;
 

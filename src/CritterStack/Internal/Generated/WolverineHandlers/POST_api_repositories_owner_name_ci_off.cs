@@ -27,55 +27,115 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Http.Runtime.UserNameMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.RepositoryEndpoints").SetTag("http.route", "/api/repositories/{owner}/{name}/ci-off").SetTag("http.request.method", "POST");
-            Wolverine.Http.Runtime.RequestIdMiddleware.Apply(httpContext, messageContext);
-            var owner = (string?)httpContext.GetRouteValue("owner");
-            if(owner == null)
+            try
             {
-                httpContext.Response.StatusCode = 404;
-                return;
-            }
-
-            var name = (string?)httpContext.GetRouteValue("name");
-            if(name == null)
-            {
-                httpContext.Response.StatusCode = 404;
-                return;
-            }
-
-            var by = httpContext.Request.Query["by"];
-            var reason = httpContext.Request.Query["reason"];
-            // Reading the request body via JSON deserialization
-            var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
-            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
-            
-            // The actual HTTP request handler execution
-            var changeOutcome = await CritterStack.Coordination.RepositoryEndpoints.CiOff(owner, name, by, reason, body, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
-
-            // The response is a union: each case is written as its own kind of HTTP response
-            switch (changeOutcome.Value)
-            {
-                case CritterStack.Coordination.ChangedView changeOutcome_case1:
+                var result1 = CritterStack.Security.PersonAtThisMachine.Before(httpContext);
+                // Evaluate whether or not the execution should be stopped based on the IResult value
+                if (result1 != null && !(result1 is Wolverine.Http.WolverineContinue))
                 {
-                    await WriteJsonAsync(httpContext, changeOutcome_case1, 404);
-                    break;
+                    await result1.ExecuteAsync(httpContext).ConfigureAwait(false);
+                    return;
                 }
 
-                case Microsoft.AspNetCore.Mvc.ProblemDetails changeOutcome_case2:
-                {
-                    await WriteProblems(changeOutcome_case2, httpContext);
-                    break;
-                }
-
-                default:
+                var owner = (string?)httpContext.GetRouteValue("owner");
+                if(owner == null)
                 {
                     httpContext.Response.StatusCode = 404;
-                    break;
+                    return;
+                }
+
+                var name = (string?)httpContext.GetRouteValue("name");
+                if(name == null)
+                {
+                    httpContext.Response.StatusCode = 404;
+                    return;
+                }
+
+                var by = httpContext.Request.Query["by"];
+                var reason = httpContext.Request.Query["reason"];
+                // Reading the request body via JSON deserialization
+                var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
+                if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
+                
+                // The actual HTTP request handler execution
+                var changeOutcome = await CritterStack.Coordination.RepositoryEndpoints.CiOff(owner, name, by, reason, body, messageContext, httpContext.RequestAborted).ConfigureAwait(false);
+
+                // The response is a union: each case is written as its own kind of HTTP response
+                switch (changeOutcome.Value)
+                {
+                    case CritterStack.Coordination.ChangedView changeOutcome_case1:
+                    {
+                        await WriteJsonAsync(httpContext, changeOutcome_case1, 404);
+                        break;
+                    }
+
+                    case Microsoft.AspNetCore.Mvc.ProblemDetails changeOutcome_case2:
+                    {
+                        await WriteProblems(changeOutcome_case2, httpContext);
+                        break;
+                    }
+
+                    default:
+                    {
+                        httpContext.Response.StatusCode = 404;
+                        break;
+                    }
+                }
+
+                
+                // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
+                await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);
+            }
+            catch (JasperFx.Events.StreamLockedException streamLockedException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(streamLockedException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
                 }
             }
-
-            
-            // Have to flush outgoing messages just in case Marten did nothing because of https://github.com/JasperFx/wolverine/issues/536
-            await Wolverine.Persistence.FlushOutgoingMessages.FlushOutgoingMessagesAsync(messageContext).ConfigureAwait(false);
+            catch (System.AggregateException aggregateException) when (Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnExceptionFilter(aggregateException))
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(aggregateException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.ConcurrencyException concurrencyException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(concurrencyException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.Events.ExistingStreamIdCollisionException existingStreamIdCollisionException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(existingStreamIdCollisionException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
+            catch (JasperFx.Events.DuplicateNaturalKeyException duplicateNaturalKeyException)
+            {
+                var onExceptionProblemDetails = Wolverine.Http.Runtime.ConcurrencyExceptionMiddleware.OnException(duplicateNaturalKeyException, _wolverineHttpOptions);
+                // Evaluate whether the processing should stop if there are any problems
+                if (!(ReferenceEquals(onExceptionProblemDetails, Wolverine.Http.WolverineContinue.NoProblems)))
+                {
+                    await WriteProblems(onExceptionProblemDetails, httpContext).ConfigureAwait(false);
+                    return;
+                }
+            }
         }
     }
 

@@ -3,13 +3,15 @@ using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Progress;
 using CritterStack.Coordination.Sessions;
 using CritterStack.Security;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.Voice;
 
 /// <summary>
 /// The voice's routes (critterstack#53). Reading is open; switching it is a person's at this machine, the first routes behind
-/// <see cref="LocalPersonRequest"/>: the page's toggle sends its header, and so does <c>critterstack voice</c>. No MCP tool switches it.
+/// <see cref="LocalPersonRequest"/> (through <see cref="PersonAtThisMachine"/> since critterstack#91): the page's toggle sends its header,
+/// and so does <c>critterstack voice</c>. No MCP tool switches it.
 /// </summary>
 public static class VoiceEndpoints
 {
@@ -20,21 +22,23 @@ public static class VoiceEndpoints
     public static VoiceStatus Status(VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser) => voiceSwitch.Status(sink, queue.Count, browser, queue.Settings);
 
     [WolverinePost("/api/voice/on")]
-    public static VoiceOutcome On(string? by, PersonWordRequest? body, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome On(string? by, PersonWordRequest? body, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
         BrowserVoice browser)
-        => turn(context, PersonWord.Of(by, null, body).By!, voiceSwitch, queue, sink, browser, true);
+        => turn(PersonWord.Of(by, null, body).By!, voiceSwitch, queue, sink, browser, true);
 
     [WolverinePost("/api/voice/off")]
-    public static VoiceOutcome Off(string? by, PersonWordRequest? body, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome Off(string? by, PersonWordRequest? body, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
         BrowserVoice browser)
-        => turn(context, PersonWord.Of(by, null, body).By!, voiceSwitch, queue, sink, browser, false);
+        => turn(PersonWord.Of(by, null, body).By!, voiceSwitch, queue, sink, browser, false);
 
     /// <summary>Mute for <c>?minutes=</c> (default 60), while it stays on. A value that is not a whole number is Wolverine's 400.</summary>
     [WolverinePost("/api/voice/mute")]
-    public static VoiceOutcome Mute(int? minutes, string? by, PersonWordRequest? body, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue,
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome Mute(int? minutes, string? by, PersonWordRequest? body, VoiceSwitch voiceSwitch, VoiceQueue queue,
         ISpeechSink sink, BrowserVoice browser)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
         if (minutes is not (null or (> 0 and <= 24 * 60))) return Refusals.BadRequest("'minutes' is a whole number of minutes, 1 to 1440");
 
         voiceSwitch.Mute(minutes is { } count ? TimeSpan.FromMinutes(count) : DefaultMute, PersonWord.Of(by, null, body).By!);
@@ -42,10 +46,10 @@ public static class VoiceEndpoints
     }
 
     [WolverineDelete("/api/voice/mute")]
-    public static VoiceOutcome Unmute(string? by, PersonWordRequest? body, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue,
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome Unmute(string? by, PersonWordRequest? body, VoiceSwitch voiceSwitch, VoiceQueue queue,
         ISpeechSink sink, BrowserVoice browser)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
         voiceSwitch.Mute(TimeSpan.Zero, PersonWord.Of(by, null, body).By!);
         return voiceSwitch.Status(sink, queue.Count, browser, queue.Settings);
     }
@@ -53,11 +57,10 @@ public static class VoiceEndpoints
     /// <summary>A person picks which supervisor events are said aloud (critterstack#54): <c>{ "events": ["question", "failure"] }</c>. A body
     /// that is not JSON is Wolverine's 400; one with no <c>events</c> is this route's.</summary>
     [WolverinePut("/api/voice/events")]
-    public static VoiceOutcome Events(VoiceEventsRequest? body, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome Events(VoiceEventsRequest? body, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink,
         BrowserVoice browser)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
-
         if (body?.Events is not { } kinds) return Refusals.BadRequest("send { \"events\": [...] }, each one of " + string.Join(", ", VoiceEvents.Kinds));
         if (kinds.FirstOrDefault(x => !VoiceEvents.Kinds.Contains(x)) is { } unknown)
             return Refusals.BadRequest($"'{unknown}' is not one of {string.Join(", ", VoiceEvents.Kinds)}");
@@ -68,9 +71,9 @@ public static class VoiceEndpoints
 
     /// <summary>A page a person opted in claims the voice, or renews its claim, and speaks in the browser (critterstack#54).</summary>
     [WolverinePost("/api/voice/browser")]
-    public static VoiceOutcome ClaimBrowser(string? tab, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome ClaimBrowser(string? tab, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
         if (tab is not { Length: > 0 and <= 100 }) return Refusals.BadRequest("name the page: ?tab=");
 
         browser.Claim(tab);
@@ -78,9 +81,9 @@ public static class VoiceEndpoints
     }
 
     [WolverineDelete("/api/voice/browser")]
-    public static VoiceOutcome ReleaseBrowser(string? tab, HttpContext context, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
+    [Middleware(typeof(PersonAtThisMachine))]
+    public static VoiceOutcome ReleaseBrowser(string? tab, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
         browser.Release(tab);
         return voiceSwitch.Status(sink, queue.Count, browser, queue.Settings);
     }
@@ -93,15 +96,15 @@ public static class VoiceEndpoints
         return new BrowserVoiceMessages(messages, last, browser.Holder);
     }
 
-    private static VoiceOutcome turn(HttpContext context, string by, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser, bool on)
+    private static VoiceOutcome turn(string by, VoiceSwitch voiceSwitch, VoiceQueue queue, ISpeechSink sink, BrowserVoice browser, bool on)
     {
-        if (LocalPersonRequest.Refusal(context) is { } refusal) return Refusals.Forbidden(refusal);
         voiceSwitch.Turn(on, by);
         return voiceSwitch.Status(sink, queue.Count, browser, queue.Settings);
     }
 }
 
-/// <summary>A switch's answer: the voice as it now stands, or the refusal: 400 for a request it cannot read, 403 for anything but a person at this machine.</summary>
+/// <summary>A switch's answer: the voice as it now stands, or the refusal: 400 for a request it cannot read. Anything but a person at
+/// this machine never gets here: <see cref="PersonAtThisMachine"/> answers it with its 403 first.</summary>
 public union VoiceOutcome(VoiceStatus, ProblemDetails);
 
 /// <summary>Which supervisor events the voice says (critterstack#54).</summary>

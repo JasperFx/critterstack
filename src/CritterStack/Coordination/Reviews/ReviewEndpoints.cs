@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using CritterStack.Coordination.Observations;
 using CritterStack.Coordination.Plans;
+using CritterStack.Security;
 using Wolverine;
+using Wolverine.Attributes;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.Reviews;
@@ -51,6 +53,7 @@ public static class ReviewEndpoints
     /// review then depends on it — so the PR beyond the review waits for the fix too — and the acceptance is recorded.
     /// </summary>
     [WolverinePost("/api/plans/{slug}/nodes/{id}/findings/{findingId}/accept")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<FindingAcceptOutcome> Accept(
         string slug, string id, string findingId, AcceptFindingRequest request, IMessageBus bus, IPlanReader plans, IObservationReader observations,
         CancellationToken ct)
@@ -91,6 +94,7 @@ public static class ReviewEndpoints
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/findings/{findingId}/reject")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ReviewOutcome> Reject(string slug, string id, string findingId, RejectFindingRequest request, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(
@@ -98,6 +102,7 @@ public static class ReviewEndpoints
     }
 
     [WolverinePost("/api/plans/{slug}/nodes/{id}/review/sign-off")]
+    [Middleware(typeof(PersonAtThisMachine))]
     public static async Task<ReviewOutcome> SignOff(string slug, string id, string? by, PersonWordRequest? body, IMessageBus bus, CancellationToken ct)
     {
         return respond(await bus.InvokeAsync<ReviewCommandResult>(new SignOffReview(slug, id, PersonWord.Of(by, null, body).By!), ct));

@@ -3,6 +3,7 @@ using Bobcat;
 using Bobcat.Xunit;
 using CritterStack.Coordination;
 using CritterStack.Coordination.Merging;
+using CritterStack.Security;
 
 namespace CritterStack.ProjectedSpecs;
 
@@ -55,6 +56,7 @@ public class MergeRequestHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Json(new NodeMergePolicyRequest("merge-on-green", "jeremy")).ToUrl("/api/plans/green/nodes/fix/merge");
+            x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
 

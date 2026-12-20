@@ -33,8 +33,8 @@ namespaces, projects and assemblies are `CritterStack.*` (`CritterStack.dll`), t
   By record, an entry setup wrote under another name (`RepositoryRecord.Name`) is replaced; an edited or hand-written one is
   left and said. The MCP `serverInfo` name is `critterstack` (`McpServerInfoHttpSpecs`). **MCP tool names do not change**
   (an agent-facing contract; the skills that name them are renamed in JasperFx/ai-skills#506).
-- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on the voice switch
-  (`lib/voice.ts`, critterstack#53) and on the may-cancel switch (`lib/repositoryLanes.ts`, critterstack#79), the routes that ask.
+- **The page's person header** is `X-CritterStack-Person` (`LocalPersonRequest.Header`). The SPA sends it on every person-only
+  route (`PERSON_HEADER` in `lib/voice.ts`; the voice switch, critterstack#53, then may-cancel, #79, then every person's control, #91).
 - **The docs** are published inside the JasperFx website at `https://jasperfx.net/critterstack`
   (`AboutEndpoints.Docs`, and the SPA's `lib/docs.ts` `DOCS_URL`). `docs/` here is the SOURCE, and two tests read it
   (`McpToolReferenceTests`, `DocsExampleTests`); `~/code/jasperfx-net`'s `sync-critterstack-docs.mjs` copies
@@ -277,8 +277,9 @@ in a test that reads a union's case. ⚠️ MCP tool answers are not HTTP refusa
 (`int? wait`, `bool? archived`, `string[]? tag`), so one that does not parse is Wolverine's 400 (the 7.0 default) rather than a
 silent `TryParse` default; a header is `[FromHeader(Name = "Last-Event-ID")]`; a raw body (a plan's YAML, a hook payload, a tool's
 `--json`) is `[RawBody] string`; a person's word is `string? by, string? reason, PersonWordRequest? body`, the body optional, through
-`PersonWord.Of` (query first, then body). Files, redirects and streams stay `IResult` (`RepositoryEndpoints.Icon`,
-`SupervisorEndpoints.Stream`, whose SSE writer waits for Wolverine's `[StreamResponse]` keep-alive, wolverine#6548). A test that
+`PersonWord.Of` (query first, then body). Files and redirects stay `IResult` (`RepositoryEndpoints.Icon`). The SSE stream is
+`[StreamResponse(KeepAliveSeconds = 15)] IAsyncEnumerable<SseItem<string>>` (`SupervisorStreamEndpoint`, Wolverine 7.2's keep-alive,
+wolverine#6548), in a class of its own so its `Validate` (the 400 for a cursor that is not one) runs for that route alone. A test that
 calls an endpoint directly reads the case from `.Value`. No `[NotBody]` is needed on a service parameter (Wolverine 7 infers no
 body from an interface or a registered concrete type), and none is left.
 
@@ -303,8 +304,11 @@ critterstack is MIT and free: there is no licence gate, and nothing checks a key
 - **A person on this machine, on critterstack's own page** (`LocalPersonRequest`), for a route that starts or shapes a
   process here: `LocalRequestGuard.IsLocal`, a loopback `Host` (DNS rebinding), the page's `X-CritterStack-Person` header (a cross-origin
   page cannot send it without a CORS preflight, and critterstack configures no CORS) and, when the browser sends `Origin`,
-  the server's own. The voice switch (`/api/voice/on|off|mute`, critterstack#53) is the first route that asks, the may-cancel routes
-  (`/api/repositories/{owner}/{name}/may-cancel`, critterstack#79) the second; `LocalPersonRequestTests` pins the check.
+  the server's own. Every person-only route asks (critterstack#91) through `[Middleware(typeof(PersonAtThisMachine))]`, whose `Before`
+  answers `LocalPersonRequest.Refused`'s 403 ahead of any binding, the body included: the voice's switches (#53), may-cancel (#79),
+  may-fail (#88), and every REST twin of a control the lead relays (allow-asserted, merge policy, accept-partial, done, re-verify,
+  accept-stale, CI off, stand-in, a review's accept/reject/sign-off, clear-lead). `LocalPersonRequestTests` pins the check, and
+  `PersonOnlyRouteHttpSpecs` pins the list (read off the attributes) and the 403 before a 400 on every route in it.
 
 **Serving other machines is an explicit opt-in, in two steps**: an address they can reach (`ASPNETCORE_URLS`, or
 a reverse proxy on the box) AND `CritterStack:AllowRemoteRequests=true` (`CritterStack__AllowRemoteRequests`). A wider address
@@ -312,8 +316,8 @@ alone serves nobody new, and startup says so (`ListenAddresses.Notice`); with bo
 is open with no authentication. ⚠️ Opting in never reaches `LocalPersonRequest`: a request from another machine is
 never a person here (`a_server_told_to_serve_other_machines_never_takes_one_for_a_person_here`).
 
-A new route that starts a process, or does anything else only a person at this machine should, calls
-`LocalPersonRequest.Refusal(context)` first and gets a test named for each refusal. Everything else is covered by
+A new route that starts a process, or does anything else only a person at this machine should, carries
+`[Middleware(typeof(PersonAtThisMachine))]` and goes into `PersonOnlyRouteHttpSpecs.PersonOnly`, whose first spec fails until it does. Everything else is covered by
 the guard with no per-route code.
 
 `GET /api/about` (`Hosting/AboutEndpoints.cs`: version, docs, release notes) is what the SPA's About dialog
@@ -937,6 +941,10 @@ the lead's relay `set_check_may_cancel`) that a check may end `cancelled` / `tim
 GitHub's word kept in `ObservedChecks`, the tolerated ones in `MayCancel`, and the node's `Checks` re-ranked. `SupervisorFacts.checksOf` reads the
 same rule, so `checks-passed` means it too. ⚠️ A check that FAILED never passes (`a_check_that_failed_never_passes_because_it_may_be_cancelled`),
 and failed checks are the sweep's memory: until the first sweep after a restart, GitHub's word stands (a second `checks-passed` can follow).
+**Checks that may fail** (critterstack#88, `MayFailChecks`, `CheckMayFailSet`, `RepositoryRecord.MayFailChecks`, `POST|DELETE .../may-fail?check=`,
+the lead's `set_check_may_fail`): the same, for a check that may end any way at all (a `continue-on-error` job, Marten's runtime-async watch).
+`PullRequestView.WithTolerated` reads both lists (`MayFail` beside `MayCancel`; a check on both counts as may-fail), and `GitHubPoller` sets the
+may-fail checks aside (`MayFailChecks.Read`) BEFORE `RecordBase`, so the default branch is not red on one, and no merge is named for breaking it.
 **Local gates stand in for CI** (`Gates/LocalGates.cs`): a repository gate declared with a `role` (`commit` / `push`), optionally `checkout: primary` and a `timeout`, is run on a node's work
 through `critterstack gate run <plan>/<node>` (`--step` for one step), landing on the node's `gate/{plan}/{node}` stream as an exec run under the gate's name. `NodeStatusView.LocalGates` is pure over that evidence and the open PR's
 head. ⚠️ A pass proves a commit, never a node: it is `passed` only on the head it ran on, on a clean tree, under the declared command, else `stale` or `mismatch`, so nobody's word moves it.
@@ -1114,6 +1122,26 @@ Two plans declaring different capacities share the smaller. ⚠️ A `gate exec`
 resource it records nothing, says who holds it every 5 minutes, and asks again every 15s; `--no-wait` (and an older exec) records at once, since gate exec never
 fails the command. Every claim and start on a machine resource appends to `slots/machine`, the #197/#221 race guard
 (`MachineResourceRaceTests.two_heavy_gates_never_run_at_once_across_plans_and_repositories`).
+
+**The machine lock** (critterstack#94, `Coordination/MachineLocks/`): one lock per instance for heavy work on the box, gate or not,
+replacing the `~/.critter-gate/LOCK` convention. ASSERTED events on `machine/lock` (`MachineLockAcquired` / `Renewed` / `Released` /
+`Expired`, `MachineLockWaiterQueued` / `WaiterLeft`), folded into the inline `MachineLock`; the rules are pure in `MachineLockRules`
+(`MachineLockRulesTests`), the handler appends what they decide. A holder is an agent or session id; a lease (default 30 minutes,
+max 4h), live while `ExpiresAt > now` at read time, and the next command or `MachineLockSweep` (15s, Kestrel only) records
+`MachineLockExpired`. Waiters are a FIFO queue whose places are leased too (5 minutes, renewed by asking again), so only the first
+live waiter takes a free lock. `reservedFor` (repositories and tags) lets matching work run heavy while it is held
+(`MachineLockRules.Blocks`); it never lets them take the lock. Everything goes through `MachineLockService` (MCP
+`MachineLockTools`, REST `MachineLockEndpoints`, `critterstack lock` in `Hosting/LockCommand.cs`, the holder's `report_activity`):
+it reads the hand-written LOCK before an acquire, retries a lost race around the whole send (`StreamConflicts`' cooldowns, not a
+handler policy, so each attempt reads the LOCK again), mirrors the result and pulses the change
+signal. `MachineLockMirror` writes ONE line `critterstack machine lock {id:N}: …` while held and deletes it on release or expiry;
+⚠️ it deletes only a line naming an acquisition this store knows (`MachineLock.LockId` or `Ended`), so a hand-written LOCK, or another
+critterstack's, is never touched and holds the machine as `external`. ⚠️ The mirror is on only for a server that binds with Kestrel
+(`MachineLockMirror.From`) or one told `CritterStack:MachineLockPath`; a test host names a temp folder or touches no file, never
+this box's `~/.critter-gate`. A heavy gate start (`RecordGateRunStarted` with `Wait`) honours critterstack's lock, not a hand-written
+one (its writer would wait on itself): it waits unless the start is the holder's session (`CLAUDE_CODE_SESSION_ID`, sent by
+`gate exec`), runs under the acquisition (`CRITTERSTACK_MACHINE_LOCK`, set by `lock acquire -- <command>`), or the reservation names
+its repository, plan or `plan/node`. The roster (`GET /api/agents`, `agent_roster`) carries it as `machineLock`.
 
 **Verifying a gate again**. The card's **⟲ re-verify** on a done gate (a person's, MCP only as the lead's relay, `POST .../nodes/{id}/reverify`,
 `GateReverifyRequested` on the plan stream, never exported) makes a pass from before the request stop counting: the gate reads `stale`, ready again, and its dependents wait.

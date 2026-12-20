@@ -1,4 +1,5 @@
 import { refusalOf } from '@/lib/refusal'
+import { PERSON_HEADER } from '@/lib/voice'
 /**
  * What an agent asked from inside its run, and the answer. The agent parks in `ask_person` until it is
  * answered. A person answers any question here. The plan's lead agent answers only one marked `agent`, over
@@ -52,14 +53,17 @@ export function leadLabel(lead: PlanLead): string {
   return lead.live ? `lead: ${lead.agent}` : `lead: ${lead.agent} (gone)`
 }
 
-/** A person clears the plan's lead; its questions are theirs from then on. */
+/** A person clears the plan's lead; its questions are theirs from then on. A person's, so it carries the page's person header (critterstack#91). */
 export async function clearLead(
   slug: string,
   by: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   try {
-    const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}/lead?by=${encodeURIComponent(by)}`, { method: 'DELETE' })
+    const response = await fetchImpl(`/api/plans/${encodeURIComponent(slug)}/lead?by=${encodeURIComponent(by)}`, {
+      method: 'DELETE',
+      headers: { [PERSON_HEADER]: 'critterstack' },
+    })
     if (response.ok) return { ok: true }
     return { ok: false, reason: await refusalOf(response) }
   } catch (e) {

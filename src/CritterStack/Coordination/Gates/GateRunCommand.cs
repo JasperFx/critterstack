@@ -35,7 +35,10 @@ public static class GateRunCommand
 {
     /// <param name="Steps">The steps to run, by id; empty for every declared step.</param>
     /// <param name="NoWait">Start each step at once even while another node holds a machine resource this one uses.</param>
-    public record Options(string Plan, string NodeId, int Parallel, IReadOnlyList<string> Steps, string Url, bool NoWait = false);
+    /// <param name="Session">The session running it and <paramref name="MachineLock"/> the machine lock acquisition it runs under
+    /// (<see cref="GateExec.Holding"/>), handed to every step.</param>
+    public record Options(string Plan, string NodeId, int Parallel, IReadOnlyList<string> Steps, string Url, bool NoWait = false,
+        string? Session = null, Guid? MachineLock = null);
 
     /// <summary>How one step ended. <see cref="ExitCode"/> is null for a step that ran nothing.</summary>
     public record StepOutcome(string Step, string Verdict, int? ExitCode, TimeSpan Duration);
@@ -93,8 +96,9 @@ public static class GateRunCommand
 
         if (errors.Count > 0) return null;
 
+        var (session, machineLock) = GateExec.Holding(environment);
         return new Options(parts[0], parts[1], parallel, steps.Distinct(StringComparer.Ordinal).ToList(),
-            url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? CritterStackHostUrls.Coordination, noWait);
+            url ?? ProductSettings.Variable(environment, GateExec.UrlVariable) ?? CritterStackHostUrls.Coordination, noWait, session, machineLock);
     }
 
     /// <summary>The entry point <c>Program.cs</c> calls.</summary>
@@ -216,7 +220,8 @@ public static class GateRunCommand
 
         var clock = Stopwatch.StartNew();
         var exit = await GateExec.RunAsync(
-            new GateExec.Options(options.Plan, options.NodeId, step.Id, options.Url, command, step.Cwd, step.Env, step.Timeout, options.NoWait),
+            new GateExec.Options(options.Plan, options.NodeId, step.Id, options.Url, command, step.Cwd, step.Env, step.Timeout, options.NoWait,
+                Session: options.Session, MachineLock: options.MachineLock),
             http, root, stepLog, stepOutput);
         (stepLog as PrefixedWriter)?.Finish();
         (stepOutput as PrefixedWriter)?.Finish();

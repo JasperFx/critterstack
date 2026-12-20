@@ -115,3 +115,7 @@ public record ChangedView(bool Changed);
 
 /// <summary>A command that changes something named in the route: 200 with whether it changed, or the refusal (400, 403, 404).</summary>
 public union ChangeOutcome(ChangedView, ProblemDetails);
+
+// A route only a person at this machine may use carries [Middleware(typeof(Security.PersonAtThisMachine))] (critterstack#91): its 403
+// is written by the middleware before anything binds, as the same ProblemDetails (LocalPersonRequest.Refused), so no union carries a
+// Forbidden case of its own.

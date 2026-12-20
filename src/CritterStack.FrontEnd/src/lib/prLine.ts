@@ -145,9 +145,11 @@ function ciPart(pr: PullRequest, brief = false): PrPart | null {
   // at its time cap, which a person reads apart from a test failure.
   const checks = failedCheckLabels(pr)
   const allowed = mayCancelLabels(pr)
+  const mayFail = mayFailLabels(pr)
+  const tolerated = [allowed.length ? `${names(allowed)}, may cancel` : '', mayFail.length ? `${names(mayFail)}, may fail` : ''].filter(Boolean)
   const text = failing
     ? `CI ✕ ${counts ? `${counts.failed} failed` : 'failing'}${checks.length ? ` (${names(checks)}${tests})` : tests ? ` (${tests.slice(2)})` : ''}`
-    : `CI ${glyph}${counts ? ` ${ciShort(counts)}` : ''}${allowed.length ? ` (${names(allowed)}, may cancel)` : ''}`
+    : `CI ${glyph}${counts ? ` ${ciShort(counts)}` : ''}${tolerated.length ? ` (${tolerated.join('; ')})` : ''}`
 
   return {
     text,
@@ -161,6 +163,11 @@ function ciPart(pr: PullRequest, brief = false): PrPart | null {
 /** The failed checks the repository lets end cancelled or timed out, with how each ended: `CIRabbitMQ cancelled` (critterstack#44). */
 export function mayCancelLabels(pr: Pick<PullRequest, 'mayCancel'>): string[] {
   return (pr.mayCancel ?? []).map((x) => `${x.name} ${x.conclusion.replace(/_/g, ' ')}`)
+}
+
+/** The failed checks the repository lets fail with any ending, with how each ended: `ready-to-run (runtime-async watch) failure` (critterstack#88). */
+export function mayFailLabels(pr: Pick<PullRequest, 'mayFail'>): string[] {
+  return (pr.mayFail ?? []).map((x) => `${x.name} ${x.conclusion.replace(/_/g, ' ')}`)
 }
 
 /** Each failing check's name, with how it ended when that was not a plain failure: `long-suite cancelled`. */

@@ -149,7 +149,10 @@ export interface PullRequest {
   failedChecks?: { name: string; conclusion: string }[] | null
   /** The failed checks its repository lets end cancelled or timed out (critterstack#44); with every failed check one of them, `checks` reads passed. */
   mayCancel?: { name: string; conclusion: string }[] | null
-  /** GitHub's own roll-up when `mayCancel` changed what `checks` says. */
+  /** The failed checks its repository lets fail with any ending (critterstack#88), still shown here; with every failed check on one of
+   *  the two lists, `checks` reads passed. */
+  mayFail?: { name: string; conclusion: string }[] | null
+  /** GitHub's own roll-up when `mayCancel` or `mayFail` changed what `checks` says. */
   observedChecks?: string | null
   /** approved | changes_requested | review_required, or null with no review policy. */
   review: string | null

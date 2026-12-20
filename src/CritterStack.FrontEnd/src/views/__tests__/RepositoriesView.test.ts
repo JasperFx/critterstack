@@ -162,6 +162,32 @@ describe('RepositoriesView', () => {
     expect(calls.some((x) => x.method === 'DELETE' && x.person === 'critterstack' && new URLSearchParams(x.url.split('?')[1]).get('check') === 'CIRabbitMQ')).toBe(true)
   })
 
+  it('lists the checks that may fail and lets a person add and take one back (critterstack#88)', async () => {
+    ;(lanes.lanes as Record<string, unknown>[])[0]!.mayFailChecks = ['ready-to-run (*)']
+    const calls: { url: string; method: string; person?: string }[] = []
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', person: (init?.headers as Record<string, string> | undefined)?.['X-CritterStack-Person'] })
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(lanes) } as Response)
+    })
+    const page = await render()
+
+    expect(page.findAll('[data-test="may-fail-check"]').map((x) => x.text())).toEqual(['ready-to-run (*) ✕'])
+
+    await page.find('[data-test="may-fail-input"]').setValue('docs / build')
+    await page.find('.bm-lane-may-fail-add').trigger('submit')
+    await flushPromises()
+    const added = calls.find((x) => x.method === 'POST')!
+    expect(added.url).toContain('/api/repositories/JasperFx/critterstack/may-fail?')
+    expect(new URLSearchParams(added.url.split('?')[1]).get('check')).toBe('docs / build')
+    // A person's decision, so the page says it is one (critterstack#91).
+    expect(added.person).toBe('critterstack')
+
+    await page.find('[data-test="may-fail-remove"]').trigger('click')
+    await flushPromises()
+    expect(calls.some((x) => x.method === 'DELETE' && x.person === 'critterstack' && x.url.includes('/may-fail?')
+      && new URLSearchParams(x.url.split('?')[1]).get('check') === 'ready-to-run (*)')).toBe(true)
+  })
+
   it('gives every status indicator a tip (critterstack#68)', async () => {
     const page = await render()
     const indicators = ['.bm-state-dot', '.bm-lane-registered', '[data-testid="lane-item-status"]']

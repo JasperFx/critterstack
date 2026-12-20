@@ -683,12 +683,14 @@ public static class PlanStatus
             var ciOff = node.Kind is PlanNodeKind.Issue or PlanNodeKind.PullRequest && repositoryOf[plan.Slug][node.Id] is { } ciRepository
                 ? Repositories.CiOffView.Of(stores.Repositories.Find(ciRepository))
                 : null;
-            // The checks the node's repository lets end cancelled or timed out (critterstack#44), read before anything asks whether CI fails.
-            var mayCancelChecks = repositoryOf[plan.Slug][node.Id] is { } checksRepository
-                ? stores.Repositories.Find(checksRepository)?.MayCancelChecks
-                : null;
+            // The checks the node's repository lets end cancelled or timed out (critterstack#44) or fail outright (critterstack#88), read before
+            // anything asks whether CI fails.
+            var checksRecord = repositoryOf[plan.Slug][node.Id] is { } checksRepository ? stores.Repositories.Find(checksRepository) : null;
+            var (mayCancelChecks, mayFailChecks) = (checksRecord?.MayCancelChecks, checksRecord?.MayFailChecks);
             IReadOnlyList<GitHub.PullRequestView>? mayCancel(IReadOnlyList<GitHub.PullRequestView>? prs)
-                => mayCancelChecks is { Count: > 0 } ? prs?.Select(pr => pr.WithMayCancel(mayCancelChecks)).ToList() : prs;
+                => mayCancelChecks is { Count: > 0 } || mayFailChecks is { Count: > 0 }
+                    ? prs?.Select(pr => pr.WithTolerated(mayCancelChecks, mayFailChecks)).ToList()
+                    : prs;
             var stamped = view with
             {
                 Heavy = node.Uses.Contains(Claims.MachineResources.Heavy),
@@ -716,7 +718,8 @@ public static class PlanStatus
             // for is stamped at the end, once the merge order is known.
             if (mergeRequests.TryGetValue(entry.Key, out var mergeRequest) && Merging.MergeWhenGreen.Shows(mergeRequest, stores.Gates.AsOf))
                 stamped = stamped with { MergeRequest = Merging.MergeRequestView.Of(mergeRequest) };
-            // A PR whose only failed checks may be cancelled reads as its CI says now, and so does the node's own verdict (critterstack#44).
+            // A PR whose only failed checks may be cancelled or may fail reads as its CI says now, and so does the node's own verdict
+            // (critterstack#44, #88).
             if (stamped.Prs?.Any(x => x.ObservedChecks is not null) == true)
                 stamped = stamped with { Checks = stamped.Prs.Where(x => x.IsOpen && x.Checks is not null).OrderBy(x => checksRank(x.Checks!)).FirstOrDefault()?.Checks ?? stamped.Checks };
             // Read last, over everything stamped above: the claim.

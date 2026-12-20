@@ -1,6 +1,6 @@
 # MCP tool reference
 
-critterstack serves **95 tools** over one streamable-HTTP MCP endpoint:
+critterstack serves **101 tools** over one streamable-HTTP MCP endpoint:
 
 ```
 http://localhost:5525/api/mcp
@@ -94,7 +94,7 @@ as `get_plan` answers it. A refusal is unchanged: `{ error, errors }`. The REST 
 
 | Tool | What it does |
 |---|---|
-| `agent_roster` | Every Claude Code session on the box, and every agent that [declared itself](#agents) on any box: running / idle / stopped (with cause), what each holds, and whether anyone is actually working. Each entry's `provenance` says whether its liveness was observed or only declared, and `activeAt` when it last did anything (its latest tool call, from memory). Same derivation as [`GET /api/agents`](/reference/rest-api#the-agent-roster). |
+| `agent_roster` | Every Claude Code session on the box, and every agent that [declared itself](#agents) on any box: running / idle / stopped (with cause), what each holds, and whether anyone is actually working. Each entry's `provenance` says whether its liveness was observed or only declared, and `activeAt` when it last did anything (its latest tool call, from memory). Same derivation as [`GET /api/agents`](/reference/rest-api#the-agent-roster). The whole board carries the [machine lock](#machine-lock) as `machineLock`. |
 | `claim_node` | Claim or renew. A **lease** (default 30 minutes), so a dead session does not hold a node forever. Refused with the holder's name when taken, outright for a done node or a person's, and with the reason while a machine resource it uses is full or the machine is reserved for an exclusive node. A cloud agent passes `where: cloud` and its session's `link`. |
 | `report_node` | Attach or replace your note and renew the lease. For decisions worth surfacing, not a transcript. A cloud agent says its session's `link` here once it knows it. On an issue node, `pr` (a number in the node's repository) links the pull request you opened, however its description is worded: GitHub attaches a PR to its issue only through a closing keyword, so a `Part of #n` PR is otherwise invisible to the plan. A linked PR is observed and shown on the card like a closing PR, and never closes the node (the issue does). The scope report (`leftOut`, `scopeDone`, `scopeTotal`) says what an issue asks for that you did not do: the node reads `partial` until a person accepts it. The answer says `prLinked`, or `prErrors` when it was refused. The REST twin takes `pr` in the same body. |
 | `ask_person` | Ask a question about the node you hold, with optional short `options` and `needs` (`agent`: the plan's lead agent may answer; `person`: only a person may; left out, the lead while one is alive, else a person), and **park** until it is answered, at most about four minutes per call (`CritterStack:AskPersonParkSeconds`, default 240, under a client's tool timeout; your lease is renewed). `recommended` says what you go with if nobody answers, shown as your default. Returns `answered` with the answer, who gave it and `byLead`, or `pending` (`pending: true` with its `questionId`) when nobody has answered yet: call again with that `questionId` to keep waiting, and do not carry on with your recommendation meanwhile unless your question said you would. `unanswered` (recorded on the question, which stays open) only when you passed a `timeoutSeconds` shorter than the park limit. If you cannot wait, report where you stopped with `report_node` and end your run: the question stays open while your claim's lease holds. One open question at a time; it never changes the node's status. |
@@ -133,7 +133,7 @@ an agent that stops declaring ages off the roster as `lapsed` rather than linger
 | Tool | What it does |
 |---|---|
 | `declare_agent` | Put yourself on the roster: session id (`$CLAUDE_CODE_SESSION_ID` for Claude Code, so it joins the session and its claims), host, cwd, repository, intent and activity. Lease default 10 minutes, max 60. A live session id another agent declared is refused with the holder's name. |
-| `report_activity` | Say what you are doing now, and renew. An unchanged report in the first half of the lease records nothing, so heartbeating is cheap. |
+| `report_activity` | Say what you are doing now, and renew. An unchanged report in the first half of the lease records nothing, so heartbeating is cheap. It renews the [machine lock](#machine-lock) too, when you hold it. |
 | `depart_agent` | Leave in an orderly way: reads as `departed`, not `lapsed`. Does not release your claims. |
 | `session_journal` | What a session did, oldest first: starts and ends (and why), commits and pull requests (from hooks), the nodes it claimed with its notes, the decisions it recorded, its runs — each saying where it came from. Read it before picking up a node another session held. |
 
@@ -183,7 +183,7 @@ lead that is not alive never leaves a question unrouted, since every question it
 relay is accepted from it.
 :::
 
-## Relaying a person's decision — 12 tools {#relay}
+## Relaying a person's decision — 13 tools {#relay}
 
 Every control the plan page keeps for a person has an MCP twin that **only the plan's live lead** may call:
 the session that took `lead_plan`, while it is alive: the session probe sees it running, idle or awaiting input, or,
@@ -214,6 +214,7 @@ the plan works in.
 | `set_repository_ci` | Turn a repository's CI off on purpose, with a reason, or back on. It removes the wait, never the review. |
 | `set_gate_stand_in` | Let a repository's declared commit or push gate stand in for CI for a merge-on-green PR, or take that back. A new command or checkout on the gate clears it. |
 | `set_check_may_cancel` | <!-- Jeremy to review --> Say a repository's CI `check` may end cancelled or timed out without blocking a merge, or take that back (`mayCancel: false`): a job cancelled at its workflow's time cap on a suite the change does not touch. `*` is a wildcard (`test (*)`). With every failed check on a PR one of these, its CI reads passed: on the card, for merge-on-green and as `checks-passed` on the event stream. A check that failed still fails. <!-- /Jeremy to review --> |
+| `set_check_may_fail` | Say a repository's CI `check` may FAIL, with any ending, without blocking a merge, or take that back (`mayFail: false`): a `continue-on-error` job expected to end red, such as Marten's `ready-to-run (runtime-async watch)`. `*` is a wildcard. With every failed check on a PR one of these (or one that may be cancelled), its CI reads passed: on the card, for merge-on-green and as `checks-passed` on the event stream; the PR still lists the check under `mayFail`. Such a check never turns the default branch red either. |
 
 ## Repositories — 16 tools {#repositories}
 
@@ -269,6 +270,26 @@ critterstack merges a pull request only when an agent asks it to, and only for a
 | `request_merge` | Ask critterstack to merge a node's PR once it is green: `plan`, `node`, `agent`, your `session`, and `pr` when the node has more than one open PR. Refused for a node not set to merge-on-green. It merges when every check on the head is green (a check its repository lets be cancelled counts), the PR is mergeable and not a draft, nobody asked for changes, every dependency is done and no upstream PR in the merge order is open; then it merges exactly that head with the repository's method through `gh pr merge`, as this machine's user. A new push does not cancel the request. Anything it cannot get past stops the request (`refused`, with the reason, and a `merge-refused` need for a person); it never retries. Answers `{ recorded, mergeRequest }`: `state` (`waiting`, `merging`, `merged`, `refused`, `withdrawn`), `why` (what a waiting request waits for), `reason`, `pr`, `head`, `method`. Asking again for an open request records nothing. |
 | `withdraw_merge_request` | Take a request back before it merges. Refused while the merge is running. |
 <!-- /Jeremy to review -->
+
+## The machine lock — 5 tools {#machine-lock}
+
+One lock for the whole machine, for heavy work: a whole-solution build, a long suite, a release. It replaces the
+`~/.critter-gate/LOCK` file convention and keeps that file working: while the lock is held the file carries one line
+saying who holds it, and it is deleted on release or expiry. A LOCK someone wrote by hand is never deleted, and holds
+the machine until it is gone. The same lock is `critterstack lock` from a script ([CLI](/reference/cli#critterstack-lock))
+and `/api/machine-lock` over REST.
+
+| Tool | What it does |
+|---|---|
+| `acquire_machine_lock` | Take it: `holder` (your session id or agent name), `reason`, `reservedFor` (repositories `owner/name` and free tags whose agents may still run heavy work while you hold it), `leaseMinutes` (default 30, max 240). Held by someone else: answers `held` with who, or with `wait: true` joins a first-come queue and parks until it is yours (at most 240 seconds a call; `queued` with your `position`, so call again to keep your place, which lapses 5 minutes after your last call). Taking it again as its holder updates the reason, reservation and lease. |
+| `release_machine_lock` | Release it, as its holder; the first waiter takes it next. A waiter calling it gives up its place. Releasing a lock nobody holds records nothing. |
+| `renew_machine_lock` | Renew the lease, as its holder (by the lease it was taken with, or `leaseMinutes`). A renewal in the first half of the lease records nothing. `report_activity` renews it too, for a holder that is that session or agent. A lease that runs out frees the lock on its own, and records `MachineLockExpired`. |
+| `machine_lock_status` | `state` (`free`, `held`, or `external` for a hand-written LOCK), holder, reason, reservation, since, lease expiry, the LOCK file's path, and who waits, in order. |
+| `await_machine_lock` | Block until heavy work is allowed for you, without taking the lock: free, yours, or reserved for your `repository` or `tag` (answers at once). `session` reads the repository your `declare_agent` declared. At most 240 seconds a call; `allowed`, or `timeout` with `blockedBy`. |
+
+A test-run gate that uses `heavy` honours the lock: `critterstack gate exec` waits while someone else holds it, and goes
+ahead for the holder's own session, for a command run under `critterstack lock acquire -- …`, and for a gate whose
+repository, plan or `plan/node` the reservation names.
 
 ## The supervisor event stream — 2 tools {#events}
 

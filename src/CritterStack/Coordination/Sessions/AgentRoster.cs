@@ -151,11 +151,14 @@ public record TreeOwnershipView(
 /// <summary>The whole board: every session, every tree, and the claims nothing could be linked to.</summary>
 /// <param name="Runs">Each session's latest Bobcat runs (at most <see cref="AgentRuns.OnTheBoard"/>), by session id, with live progress
 /// for a run in flight (critterstack#17): what the Agents page shows under a session. Absent where nothing ran.</param>
+/// <param name="MachineLock">The machine lock (critterstack#94): who holds the box for heavy work, and who waits. Absent where the read
+/// did not ask for it.</param>
 public record AgentRosterView(
     IReadOnlyList<AgentSessionView> Sessions,
     IReadOnlyList<TreeOwnershipView> Trees,
     IReadOnlyList<SessionClaimView> UnlinkedClaims,
-    IReadOnlyDictionary<string, IReadOnlyList<AgentRunView>>? Runs = null);
+    IReadOnlyDictionary<string, IReadOnlyList<AgentRunView>>? Runs = null,
+    MachineLocks.MachineLockView? MachineLock = null);
 
 /// <summary>
 /// Folds sessions, claims and plans into the agent roster — a pure function over an

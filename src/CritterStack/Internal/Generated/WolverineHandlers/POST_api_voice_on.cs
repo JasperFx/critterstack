@@ -30,13 +30,21 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice/on").SetTag("http.request.method", "POST");
+            var result1 = CritterStack.Security.PersonAtThisMachine.Before(httpContext);
+            // Evaluate whether or not the execution should be stopped based on the IResult value
+            if (result1 != null && !(result1 is Wolverine.Http.WolverineContinue))
+            {
+                await result1.ExecuteAsync(httpContext).ConfigureAwait(false);
+                return;
+            }
+
             var by = httpContext.Request.Query["by"];
             // Reading the request body via JSON deserialization
             var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
             if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.On(by, body, httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
+            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.On(by, body, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (voiceOutcome.Value)
