@@ -61,13 +61,6 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
     private async Task<NodeStatusView> gate()
         => PlanStatus.For((await _host.Plans.LoadAsync(ct)).Find(Plan)!, await _host.Reader.LoadAsync(ct)).Nodes.Single(x => x.Id == "jfx-gate");
 
-    private static HttpRequest asPerson()
-    {
-        var context = new DefaultHttpContext();
-        context.Request.QueryString = new QueryString($"?by={Uri.EscapeDataString(Person)}");
-        return context.Request;
-    }
-
     private Task<string> relay(string session = Lead, bool withdraw = false)
         => LeadRelayTools.AcceptStaleGatePass(_host.Bus, _host.Plans, _host.Reader, Plan, "jfx-gate", LeadAgent, session, Person, withdraw, ct);
 
@@ -77,8 +70,7 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
     private static int? status(ChangeOutcome result) => result.Value switch
     {
         ChangedView => 200,
-        BadRequestErrors => 400,
-        NotFoundErrors => 404,
+        Microsoft.AspNetCore.Mvc.ProblemDetails problem => problem.Status,
         _ => null
     };
 
@@ -88,7 +80,7 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
         await pass(dirty: true);
         (await gate()).Status.ShouldBe("stale");
 
-        status(await GateEndpoints.AcceptStale(Plan, "jfx-gate", asPerson(), _host.Bus, _host.Plans, _host.Reader)).ShouldBe(200);
+        status(await GateEndpoints.AcceptStale(Plan, "jfx-gate", Person, null, _host.Bus, _host.Plans, _host.Reader, ct)).ShouldBe(200);
 
         var accepted = await gate();
         accepted.Status.ShouldBe("done");
@@ -98,7 +90,7 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
             (await _host.Plans.LoadAsync(ct)).Find(Plan)!.Document!.Nodes, 50, ct);
         timeline.ShouldContain(x => x.Node == "jfx-gate" && x.Summary == "stale pass at abc1234 accepted as it stands" && x.By == Person);
 
-        await GateEndpoints.WithdrawStaleAcceptance(Plan, "jfx-gate", asPerson(), _host.Bus);
+        await GateEndpoints.WithdrawStaleAcceptance(Plan, "jfx-gate", Person, null, _host.Bus, ct);
         (await gate()).Status.ShouldBe("stale");
     }
 
@@ -107,7 +99,7 @@ public class GateStalePassAcceptanceTests : IAsyncLifetime
     {
         await pass(dirty: false);
 
-        status(await GateEndpoints.AcceptStale(Plan, "jfx-gate", asPerson(), _host.Bus, _host.Plans, _host.Reader)).ShouldBe(400);
+        status(await GateEndpoints.AcceptStale(Plan, "jfx-gate", Person, null, _host.Bus, _host.Plans, _host.Reader, ct)).ShouldBe(400);
         (await _host.Plans.LoadAsync(ct)).Find(Plan)!.Document!.StalePassAccepted.ShouldBeEmpty();
 
         // And only a gate's pass is ever accepted as it stands.

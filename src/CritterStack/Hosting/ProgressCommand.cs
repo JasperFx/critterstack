@@ -157,7 +157,7 @@ public static class ProgressCommand
             var text = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
             {
-                await log.WriteLineAsync($"critterstack progress {options.Verb}: not recorded ({(int)response.StatusCode}): {errorOf(text)}");
+                await log.WriteLineAsync($"critterstack progress {options.Verb}: not recorded ({(int)response.StatusCode}): {Coordination.Refusals.ReasonIn(text)}");
                 if (options.Verb == "start") await output.WriteLineAsync(fallbackId);
                 return 0;
             }
@@ -185,15 +185,4 @@ public static class ProgressCommand
         return null;
     }
 
-    private static string errorOf(string body)
-    {
-        try
-        {
-            return JsonNode.Parse(body)?["error"]?.GetValue<string>() ?? body;
-        }
-        catch (JsonException)
-        {
-            return body;
-        }
-    }
 }

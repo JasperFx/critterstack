@@ -136,8 +136,9 @@ public class ModelPlanCommandTests : IDisposable
     [Fact]
     public async Task a_refusal_is_said_and_exits_one()
     {
-        var refused = PlanFromModelResult.Failed("shop", "Shop", "plan 'shop' shares no slice with the model");
-        var (code, output, _) = await run(parse("plan"), new Server(HttpStatusCode.BadRequest, JsonSerializer.Serialize(refused, Web)));
+        // The one error body (critterstack#90): a ProblemDetails, its reasons in `errors`, the plan's slug beside them.
+        var refused = """{"title":"Bad Request","status":400,"detail":"plan 'shop' shares no slice with the model","errors":["plan 'shop' shares no slice with the model"],"slug":"shop","model":"Shop"}""";
+        var (code, output, _) = await run(parse("plan"), new Server(HttpStatusCode.BadRequest, refused));
 
         code.ShouldBe(1);
         output.ShouldContain("nothing imported into plan 'shop'");

@@ -408,7 +408,7 @@ public static class GateExec
                 return true;
             }
 
-            var said = await response.Content.ReadAsStringAsync();
+            var said = Refusals.ReasonIn(await response.Content.ReadAsStringAsync());
             await log.WriteLineAsync(
                 $"critterstack gate exec: critterstack refused the evidence for {gate} ({(int)response.StatusCode}): {said} — the command's result stands, but this gate will not see it");
             return false;

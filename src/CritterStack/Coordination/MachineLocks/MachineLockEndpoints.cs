@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Wolverine.Http;
 
 namespace CritterStack.Coordination.MachineLocks;
@@ -24,19 +24,18 @@ public record MachineLockAnswer(
     string Said,
     MachineLockView MachineLock);
 
-/// <summary>409: the lock is held by someone else (and the caller did not ask to wait), or a release or renewal by someone who is not
-/// its holder.</summary>
-[Microsoft.AspNetCore.Mvc.ProducesResponseType(StatusCodes.Status409Conflict)]
-public record MachineLockConflict(IReadOnlyList<string> Errors, string Outcome, MachineLockView MachineLock);
-
 /// <summary>Whether heavy work may run now for the asker, and if not, why.</summary>
 public record MachineLockAllowed(
     bool Allowed,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BlockedBy,
     MachineLockView MachineLock);
 
-/// <summary>200 with what the command came to, 409 when it is held by someone else or the caller is not its holder, 400 refused.</summary>
-public union MachineLockOutcome(MachineLockAnswer, MachineLockConflict, BadRequestErrors);
+/// <summary>
+/// 200 with what the command came to, or the refusal (critterstack#90): 400 refused, 409 when the lock is held by someone else (and the
+/// caller did not ask to wait) or a release or renewal comes from someone who is not its holder. The 409 carries <c>outcome</c> and
+/// <c>machineLock</c> beside <c>errors</c>.
+/// </summary>
+public union MachineLockOutcome(MachineLockAnswer, ProblemDetails);
 
 /// <summary>
 /// The machine lock over REST (critterstack#94): what <c>critterstack lock</c> calls, and the twins of the MCP tools. An acquire that
@@ -51,10 +50,11 @@ public static class MachineLockEndpoints
     /// <summary>May heavy work run now for <c>?repository=</c>, <c>?tag=</c>, <c>?session=</c> (its declared repository) or
     /// <c>?holder=</c>? What <c>critterstack lock wait</c> polls.</summary>
     [WolverineGet("/api/machine-lock/allowed")]
-    public static async Task<MachineLockAllowed> Allowed(HttpRequest request, MachineLockService locks, IDocumentSessionFactory store, CancellationToken ct)
+    public static async Task<MachineLockAllowed> Allowed(string? repository, string? tag, string? session, string? holder, MachineLockService locks,
+        IDocumentSessionFactory store, CancellationToken ct)
     {
-        string? query(string name) => request.Query[name].FirstOrDefault() is { Length: > 0 } value ? value : null;
-        var ask = await MachineLockTools.AskFor(store, query("repository"), query("tag"), query("session"), query("holder"), ct);
+        static string? given(string? value) => string.IsNullOrEmpty(value) ? null : value;
+        var ask = await MachineLockTools.AskFor(store, given(repository), given(tag), given(session), given(holder), ct);
         var blocked = await locks.BlocksAsync(ask, ct);
         return new MachineLockAllowed(blocked is null, blocked, await locks.StatusAsync(ct));
     }
@@ -94,11 +94,11 @@ public static class MachineLockEndpoints
 
     private static MachineLockOutcome relay(MachineLockResult result, MachineLockService locks)
     {
-        if (!result.Succeeded) return new BadRequestErrors(result.Errors);
+        if (!result.Succeeded) return Refusals.BadRequest(result.Errors);
 
         var view = MachineLockView.For(result.Lock, result.External ?? locks.Mirror.ExternalHolder(result.Lock), DateTimeOffset.UtcNow, locks.Mirror.FilePath);
         var why = Why(result, view);
-        if (result.Refused) return new MachineLockConflict([why], result.Outcome, view);
+        if (result.Refused) return Refusals.Conflict(why).With("outcome", result.Outcome).With("machineLock", view);
         return new MachineLockAnswer(result.Outcome, result.Appended, result.Position, why, view);
     }
 }

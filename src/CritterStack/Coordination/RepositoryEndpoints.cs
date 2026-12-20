@@ -73,26 +73,27 @@ public static class RepositoryEndpoints
     /// MCP only a plan's live lead relays it (<c>set_repository_ci</c>). <c>by</c> and <c>reason</c> as a query string or a JSON body.</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/ci-off")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> CiOff(string owner, string name, HttpRequest request, IMessageBus bus)
-        => ciModeAsync($"{owner}/{name}", true, request, bus);
+    public static async Task<ChangeOutcome> CiOff(string owner, string name, string? by, string? reason, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+    {
+        var said = PersonWord.Of(by, reason, body);
+        return changed(await bus.InvokeAsync<RepositoryCommandResult>(new SetRepositoryCiMode($"{owner}/{name}", true, said.Reason, said.By!), ct));
+    }
 
     /// <summary>And back on: CI is watched again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/ci-off")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> CiOn(string owner, string name, HttpRequest request, IMessageBus bus)
-        => ciModeAsync($"{owner}/{name}", false, request, bus);
-
-    private static async Task<ChangeOutcome> ciModeAsync(string slug, bool off, HttpRequest request, IMessageBus bus)
+    public static async Task<ChangeOutcome> CiOn(string owner, string name, string? by, string? reason, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
     {
-        var said = await PersonWord.ReadAsync(request);
-        return changed(await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetRepositoryCiMode(slug, off, said.Reason, said.By!), request.HttpContext.RequestAborted));
+        var said = PersonWord.Of(by, reason, body);
+        return changed(await bus.InvokeAsync<RepositoryCommandResult>(new SetRepositoryCiMode($"{owner}/{name}", false, said.Reason, said.By!), ct));
     }
 
     private static ChangeOutcome changed(RepositoryCommandResult result)
     {
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : new BadRequestErrors(result.Errors);
+        if (result.NotFound) return Refusals.NotFound(result.Errors);
+        return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : Refusals.BadRequest(result.Errors);
     }
 
     /// <summary>
@@ -103,23 +104,18 @@ public static class RepositoryEndpoints
     /// </summary>
     [WolverinePost("/api/repositories/{owner}/{name}/may-cancel")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> MayCancel(string owner, string name, HttpRequest request, IMessageBus bus)
-        => mayCancelAsync($"{owner}/{name}", true, request, bus);
+    public static async Task<ChangeOutcome> MayCancel(string owner, string name, string? check, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayCancel($"{owner}/{name}", check ?? "", true, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>And back: a cancelled or timed-out run of the check blocks a merge again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/may-cancel")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> MayNotCancel(string owner, string name, HttpRequest request, IMessageBus bus)
-        => mayCancelAsync($"{owner}/{name}", false, request, bus);
-
-    private static async Task<ChangeOutcome> mayCancelAsync(string slug, bool mayCancel, HttpRequest request, IMessageBus bus)
-    {
-        var check = request.Query["check"].FirstOrDefault() ?? "";
-        var result = await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetCheckMayCancel(slug, check, mayCancel, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted);
-        if (result.NotFound) return new NotFoundErrors(result.Errors);
-        return result.Succeeded ? new ChangedView(result.EventsAppended > 0) : new BadRequestErrors(result.Errors);
-    }
+    public static async Task<ChangeOutcome> MayNotCancel(string owner, string name, string? check, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayCancel($"{owner}/{name}", check ?? "", false, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>
     /// A person says a check may FAIL, with any ending, without blocking a merge or turning a branch red (critterstack#88): a
@@ -128,37 +124,34 @@ public static class RepositoryEndpoints
     /// </summary>
     [WolverinePost("/api/repositories/{owner}/{name}/may-fail")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> MayFail(string owner, string name, HttpRequest request, IMessageBus bus)
-        => mayFailAsync($"{owner}/{name}", true, request, bus);
+    public static async Task<ChangeOutcome> MayFail(string owner, string name, string? check, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayFail($"{owner}/{name}", check ?? "", true, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>And back: a failed run of the check blocks a merge, and turns its branch red, again.</summary>
     [WolverineDelete("/api/repositories/{owner}/{name}/may-fail")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> MayNotFail(string owner, string name, HttpRequest request, IMessageBus bus)
-        => mayFailAsync($"{owner}/{name}", false, request, bus);
-
-    private static async Task<ChangeOutcome> mayFailAsync(string slug, bool mayFail, HttpRequest request, IMessageBus bus)
-    {
-        var check = request.Query["check"].FirstOrDefault() ?? "";
-        return changed(await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetCheckMayFail(slug, check, mayFail, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
-    }
+    public static async Task<ChangeOutcome> MayNotFail(string owner, string name, string? check, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetCheckMayFail($"{owner}/{name}", check ?? "", false, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>A person lets a gate stand in for CI. A person's at this machine (critterstack#91); over MCP only a plan's live lead relays it
     /// (<c>set_gate_stand_in</c>).</summary>
     [WolverinePost("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> StandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
-        => standInAsync($"{owner}/{name}", gate, true, request, bus);
+    public static async Task<ChangeOutcome> StandIn(string owner, string name, string gate, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
+        => changed(await bus.InvokeAsync<RepositoryCommandResult>(
+            new SetRepositoryGateStandIn($"{owner}/{name}", gate, true, PersonWord.Of(by, null, body).By!), ct));
 
     [WolverineDelete("/api/repositories/{owner}/{name}/gates/{gate}/stand-in")]
     [Middleware(typeof(PersonAtThisMachine))]
-    public static Task<ChangeOutcome> WithdrawStandIn(string owner, string name, string gate, HttpRequest request, IMessageBus bus)
-        => standInAsync($"{owner}/{name}", gate, false, request, bus);
-
-    private static async Task<ChangeOutcome> standInAsync(string slug, string gate, bool standsIn, HttpRequest request, IMessageBus bus)
+    public static async Task<ChangeOutcome> WithdrawStandIn(string owner, string name, string gate, string? by, PersonWordRequest? body, IMessageBus bus,
+        CancellationToken ct)
         => changed(await bus.InvokeAsync<RepositoryCommandResult>(
-            new SetRepositoryGateStandIn(slug, gate, standsIn, (await PersonWord.ReadAsync(request)).By!), request.HttpContext.RequestAborted));
+            new SetRepositoryGateStandIn($"{owner}/{name}", gate, false, PersonWord.Of(by, null, body).By!), ct));
 
     /// <summary>
     /// Every repository with an icon of its own (a favicon in its tree), slug to the URL to load it from. The SPA reads this
@@ -174,7 +167,7 @@ public static class RepositoryEndpoints
     [WolverineGet("/api/repositories/{owner}/{name}/icon")]
     public static IResult Icon(string owner, string name, RepositoryIconStore icons, HttpResponse response)
     {
-        if (icons.Read($"{owner}/{name}") is not { } icon) return Results.NotFound();
+        if (icons.Read($"{owner}/{name}") is not { } icon) return Results.Problem(Refusals.NotFound($"no icon for {owner}/{name}"));
 
         response.Headers.CacheControl = "public, max-age=86400";
         response.Headers.XContentTypeOptions = "nosniff";

@@ -208,6 +208,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/core-mode/allow-asserted?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
@@ -222,6 +223,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Delete.Url("/api/plans/outbox/nodes/core-mode/allow-asserted?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
@@ -243,12 +245,14 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/ship/allow-asserted?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/nothing/allow-asserted?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });
@@ -262,6 +266,7 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/core-mode/allow-asserted?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
@@ -476,12 +481,14 @@ public class GateEvidenceHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/core-mode/reverify?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/plans/outbox/nodes/ship/reverify?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });

@@ -47,7 +47,7 @@ namespace Internal.Generated.WolverineHandlers
             var planStatusView_response = await CritterStack.Coordination.PlanStatusEndpoint.Status(slug, _planReader, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, planStatusView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, planStatusView_response, "Required PlanStatusView was not found");
         }
     }
 

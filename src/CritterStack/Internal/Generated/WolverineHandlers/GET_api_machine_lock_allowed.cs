@@ -27,12 +27,16 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.MachineLocks.MachineLockEndpoints").SetTag("http.route", "/api/machine-lock/allowed").SetTag("http.request.method", "GET");
+            var repository = httpContext.Request.Query["repository"];
+            var tag = httpContext.Request.Query["tag"];
+            var session = httpContext.Request.Query["session"];
+            var holder = httpContext.Request.Query["holder"];
             
             // The actual HTTP request handler execution
-            var machineLockAllowed_response = await CritterStack.Coordination.MachineLocks.MachineLockEndpoints.Allowed(httpContext.Request, _machineLockService, _documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
+            var machineLockAllowed_response = await CritterStack.Coordination.MachineLocks.MachineLockEndpoints.Allowed(repository, tag, session, holder, _machineLockService, _documentSessionFactory, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, machineLockAllowed_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, machineLockAllowed_response, "Required MachineLockAllowed was not found");
         }
     }
 

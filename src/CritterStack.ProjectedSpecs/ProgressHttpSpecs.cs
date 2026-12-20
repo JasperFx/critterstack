@@ -65,7 +65,9 @@ public class ProgressHttpSpecs(SpecHost spec) : HostedSpec(spec)
     {
         var (missing, body) = await post("/api/progress/no-such-progress/report", """{ "message": "hello" }""");
         missing.ShouldBe(HttpStatusCode.NotFound);
-        body["error"]!.GetValue<string>().ShouldBe("no progress 'no-such-progress'");
+        // The one error body (critterstack#90): its reasons in `errors`, the contract version beside them.
+        body["errors"]!.AsArray().Select(x => x!.GetValue<string>()).ShouldBe(["no progress 'no-such-progress'"]);
+        body["v"]!.GetValue<int>().ShouldBe(1);
 
         var (refused, why) = await post("/api/progress", """{ "name": "", "id": "Not An Id" }""");
         refused.ShouldBe(HttpStatusCode.BadRequest);
@@ -78,7 +80,7 @@ public class ProgressHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var (status, body) = await post("/api/progress", """{ "name": "PushGate", "plan": "no-such-plan", "node": "gate" }""");
 
         status.ShouldBe(HttpStatusCode.BadRequest);
-        body["error"]!.GetValue<string>().ShouldBe("no plan 'no-such-plan'");
+        body["errors"]!.AsArray().Select(x => x!.GetValue<string>()).ShouldBe(["no plan 'no-such-plan'"]);
     }
 
     [Fact]

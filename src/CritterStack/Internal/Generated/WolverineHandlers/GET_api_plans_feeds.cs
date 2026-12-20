@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var stringValueIReadOnlyDictionary_response = CritterStack.Coordination.PlanEndpoints.Feeds(_nuGetFeeds);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, stringValueIReadOnlyDictionary_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, stringValueIReadOnlyDictionary_response, "Required IReadOnlyDictionary<string, string> was not found");
         }
     }
 

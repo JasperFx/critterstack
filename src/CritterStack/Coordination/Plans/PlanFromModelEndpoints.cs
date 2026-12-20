@@ -202,14 +202,18 @@ public static class PlanFromModelRun
 /// </summary>
 public static class PlanFromModelEndpoints
 {
-    /// <summary>200 with what changed (or would), 400 with the same shape when nothing is imported.</summary>
-    public union Outcome(PlanFromModelResult, Microsoft.AspNetCore.Http.HttpResults.BadRequest<PlanFromModelResult>);
+    /// <summary>200 with what changed (or would), or the 400 when nothing is imported: its reasons as <c>errors</c>, with the plan's
+    /// <c>slug</c>, the <c>model</c> and any <c>notes</c> beside them (critterstack#90).</summary>
+    public union Outcome(PlanFromModelResult, Microsoft.AspNetCore.Mvc.ProblemDetails);
 
     [WolverinePost("/api/plans/from-model")]
     public static async Task<Outcome> Post(PlanFromModelRequest request, EventModelStore store, IRepositoryIdentity identity,
         IPlanReader plans, IObservationReader observations, IMessageBus bus, CancellationToken ct)
     {
         var result = await PlanFromModelRun.RunAsync(request, store, identity, plans, observations, bus, request.By ?? "http", fromAgent: false, ct);
-        return result.Succeeded ? result : TypedResults.BadRequest(result);
+        return result.Succeeded
+            ? result
+            : Refusals.BadRequest(result.Errors).With("slug", result.Slug).With("model", result.Model)
+                .With("notes", result.Notes.Count > 0 ? result.Notes : null);
     }
 }

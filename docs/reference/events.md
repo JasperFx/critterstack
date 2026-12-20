@@ -231,8 +231,8 @@ data: {"id":"1843.28.3fa9c2d1","v":1,"type":"activity","kind":"pr-merged",…}
 
 ```
 
-`event` is the type (`activity`, `need`, `snapshot`, `log`). The server sends `retry: 3000` first and a `: keep-alive`
-comment every 15 seconds while nothing happens. A client that reconnects with `Last-Event-ID` resumes as the cursor table says.
+`event` is the type (`activity`, `need`, `snapshot`, `log`). The first frame carries `retry: 3000`, and a `: keep-alive`
+comment goes out whenever 15 seconds pass with nothing to send. A client that reconnects with `Last-Event-ID` resumes as the cursor table says.
 An unreadable cursor is a **400**.
 
 ## Long poll {#long-poll}
@@ -331,7 +331,7 @@ Asserting a contradicted fact again records it again, and the next sweep judges 
 | | `POST /api/observations/asserted` |
 |---|---|
 | **200** | `{ recorded, id, assertion }`: `recorded` is false when nothing new was recorded. |
-| **400** | `{ error, errors }`: an unknown kind, a subject that is not `owner/name#n`, a version that is not a version, no `by`. |
+| **400** | A [refusal](/reference/rest-api#refusals), the reasons in `errors`: an unknown kind, a subject that is not `owner/name#n`, a version that is not a version, no `by`. |
 
 ## See also
 

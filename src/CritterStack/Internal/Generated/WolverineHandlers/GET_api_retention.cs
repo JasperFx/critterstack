@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var retentionPolicy_response = Bobcat.Ui.RunEndpoints.Retention(_monitorRunRegistry);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, retentionPolicy_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, retentionPolicy_response, "Required RetentionPolicy was not found");
         }
     }
 

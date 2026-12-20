@@ -198,9 +198,9 @@ A step's fields are left out when they have no value.
 | | |
 |---|---|
 | **200** | `{ v, id, recorded, progress }`: `recorded` is false when nothing new was recorded. A start also answers `started`, an add `ignored`. |
-| **400** | `{ v, error, errors }`: no name, an id or step id out of shape, an unknown state, `done` above `total`, a `plan` without a `node`, a node the plan does not have, a report naming neither a step nor a message. |
-| **404** | `{ v, error }`: no progress with that id. |
-| **409** | `{ v, error }`: a report to a finished progress, or a start that reuses a finished id or an open one under another name. |
+| **400** | A ProblemDetails with `errors` and `v` (the [one error body](/reference/rest-api#refusals)): no name, an id or step id out of shape, an unknown state, `done` above `total`, a `plan` without a `node`, a node the plan does not have, a report naming neither a step nor a message. |
+| **404** | The same shape: no progress with that id. |
+| **409** | The same shape: a report to a finished progress, or a start that reuses a finished id or an open one under another name. |
 
 The routes take requests with no `Origin` (scripts, the CLI, MCP clients) and from critterstack's own page, like every
 route; see [Who can reach the server](/guide/configuration#who-can-reach-the-server).

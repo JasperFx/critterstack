@@ -24,12 +24,25 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Voice.VoiceEndpoints").SetTag("http.route", "/api/voice/browser/messages").SetTag("http.request.method", "GET");
+            string after_rawValue = httpContext.Request.Query["after"];
+            System.Nullable<long> after = default;
+
+            if (after_rawValue != null && long.TryParse(after_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var after_parsed))
+            {
+                after = after_parsed;
+            }
+            else if (!string.IsNullOrEmpty(after_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "after", after_rawValue, "long").ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
-            var browserVoiceMessages_response = CritterStack.Coordination.Voice.VoiceEndpoints.Messages(httpContext, _browserVoice);
+            var browserVoiceMessages_response = CritterStack.Coordination.Voice.VoiceEndpoints.Messages(after, _browserVoice);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, browserVoiceMessages_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, browserVoiceMessages_response, "Required BrowserVoiceMessages was not found");
         }
     }
 

@@ -243,29 +243,18 @@ public class LeadRelayTests : IAsyncLifetime
 
     // ------------------------------------------------------------------- gotcha 17: one convention for `by`
 
-    private static HttpRequest request(string query, string? json)
-    {
-        var context = new DefaultHttpContext();
-        context.Request.QueryString = new QueryString(query);
-        if (json is not null)
-        {
-            var bytes = Encoding.UTF8.GetBytes(json);
-            context.Request.ContentType = "application/json";
-            context.Request.ContentLength = bytes.Length;
-            context.Request.Body = new MemoryStream(bytes);
-        }
-
-        return context.Request;
-    }
-
+    // Wolverine binds `?by=` and the optional JSON body (critterstack#89); a body that is not JSON is its 400 now, not a word dropped
+    // (PersonWordHttpSpecs pins that on the wire).
     [Theory]
-    [InlineData("?by=jeremy", null, "jeremy")]
-    [InlineData("", """{"by":"Jeremy D. Miller"}""", "Jeremy D. Miller")]
-    [InlineData("?by=jeremy", """{"by":"someone else"}""", "jeremy")]
-    [InlineData("", null, "critterstack-ui")]
-    [InlineData("", "not json", "critterstack-ui")]
-    public async Task a_persons_name_is_read_from_the_query_string_or_a_json_body(string query, string? json, string by)
+    [InlineData("jeremy", null, "jeremy")]
+    [InlineData(null, "Jeremy D. Miller", "Jeremy D. Miller")]
+    [InlineData("jeremy", "someone else", "jeremy")]
+    [InlineData(null, null, "critterstack-ui")]
+    [InlineData("  ", "  ", "critterstack-ui")]
+    public void a_persons_name_is_read_from_the_query_string_or_a_json_body(string? query, string? body, string by)
     {
-        (await PersonWord.ReadAsync(request(query, json))).By.ShouldBe(by);
+        PersonWord.Of(query, null, body is null ? null : new PersonWordRequest(body)).By.ShouldBe(by);
+        PersonWord.Of(null, "a reason", new PersonWordRequest(Reason: "another")).Reason.ShouldBe("a reason");
+        PersonWord.Of(null, null, new PersonWordRequest(Reason: "from the body")).Reason.ShouldBe("from the body");
     }
 }

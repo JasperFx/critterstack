@@ -27,9 +27,14 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.Progress.ProgressEndpoints").SetTag("http.route", "/api/progress").SetTag("http.request.method", "GET");
+            var session = httpContext.Request.Query["session"];
+            var plan = httpContext.Request.Query["plan"];
+            var node = httpContext.Request.Query["node"];
+            var repository = httpContext.Request.Query["repository"];
+            var state = httpContext.Request.Query["state"];
             
             // The actual HTTP request handler execution
-            var progressListOutcome = await CritterStack.Coordination.Progress.ProgressEndpoints.List(httpContext.Request, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
+            var progressListOutcome = await CritterStack.Coordination.Progress.ProgressEndpoints.List(session, plan, node, repository, state, _documentSessionFactory, _observationReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (progressListOutcome.Value)
@@ -40,10 +45,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.Progress.ProgressRefused progressListOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails progressListOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, progressListOutcome_case2, 404);
+                    await WriteProblems(progressListOutcome_case2, httpContext);
                     break;
                 }
 

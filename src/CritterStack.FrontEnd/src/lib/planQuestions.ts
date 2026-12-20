@@ -1,3 +1,4 @@
+import { refusalOf } from '@/lib/refusal'
 import { PERSON_HEADER } from '@/lib/voice'
 /**
  * What an agent asked from inside its run, and the answer. The agent parks in `ask_person` until it is
@@ -64,8 +65,7 @@ export async function clearLead(
       headers: { [PERSON_HEADER]: 'critterstack' },
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }
@@ -88,8 +88,7 @@ export async function answerQuestion(
       body: JSON.stringify({ answer, by }),
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => ({}))) as { errors?: string[] }
-    return { ok: false, reason: refusal.errors?.join(' ') || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

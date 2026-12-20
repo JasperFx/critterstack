@@ -26,7 +26,7 @@ namespace Internal.Generated.WolverineHandlers
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "CritterStack.Coordination.Observations.ObservationHandler");
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "CritterStack.Coordination.Observations.ObservationHandler");
             
-            // Try to load the existing saga document
+            // Try to load the entity document
             var current = await documentSession.LoadAsync<CritterStack.Coordination.Observations.PackagePinState>(((CritterStack.Coordination.Observations.RecordPackagePinObservation)context.Envelope.Message).Id, cancellation).ConfigureAwait(false);
             
             // The actual message execution

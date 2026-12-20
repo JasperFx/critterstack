@@ -1,4 +1,5 @@
 import { ANONYMOUS } from '@/lib/actor'
+import { refusalOf } from '@/lib/refusal'
 /**
  * Hard archive: the archived plans, and purging one. A purge deletes an archived plan,
  * its claims and its baselines after the server writes its YAML out, and cannot be undone except
@@ -31,12 +32,8 @@ export async function purgePlan(slug: string, confirm: string, fetchImpl: typeof
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm, by: ANONYMOUS }),
     })
-    const body = (await response.json().catch(() => ({}))) as {
-      exportPath?: string
-      streamsDeleted?: number
-      errors?: string[]
-    }
-    if (!response.ok) return { ok: false, slug, reason: body.errors?.join(' ') || `HTTP ${response.status}` }
+    if (!response.ok) return { ok: false, slug, reason: await refusalOf(response) }
+    const body = (await response.json().catch(() => ({}))) as { exportPath?: string; streamsDeleted?: number }
     return { ok: true, slug, exportPath: body.exportPath ?? '', streamsDeleted: body.streamsDeleted ?? 0 }
   } catch (e) {
     return { ok: false, slug, reason: e instanceof Error ? e.message : 'request failed' }

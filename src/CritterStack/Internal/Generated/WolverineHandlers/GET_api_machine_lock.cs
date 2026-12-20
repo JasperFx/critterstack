@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var machineLockView_response = await CritterStack.Coordination.MachineLocks.MachineLockEndpoints.Status(_machineLockService, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, machineLockView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, machineLockView_response, "Required MachineLockView was not found");
         }
     }
 

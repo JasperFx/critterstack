@@ -125,6 +125,11 @@ builder.Host.UseWolverine(opts =>
 
 builder.Services.AddWolverineHttp();
 
+// One error body for every refusal (critterstack#90): ProblemDetails, its reasons in `errors`. critterstack's own refusals are built
+// with them (Coordination/HttpOutcomes.cs); this gives Wolverine's own problems (a body or query value it cannot read, a missing
+// resource) the same member, since they are written through IProblemDetailsService.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = CritterStack.Coordination.Refusals.AddErrors);
+
 // The Event Model OVERLAY (jasperfx#687, SDD decision D5): naming, domain grouping and trigger
 // labels only — never a factual role. Roles are DERIVED from the Wolverine chains and DECLARED
 // by the specs in CritterStack.ProjectedSpecs; this contributes exactly what code cannot express. Trigger labels appear only
@@ -346,6 +351,7 @@ builder.Services.AddHostedService<PlanStatusBroadcaster>();
 // is pushed from (critterstack#22) and the monitors' observations. SSE at /api/events/stream, await_events over MCP. It reports; it starts nothing.
 builder.Services.AddSingleton(CritterStack.Coordination.Supervisor.SupervisorRetention.From(builder.Configuration));
 builder.Services.AddSingleton(CritterStack.Coordination.Supervisor.SupervisorWait.From(builder.Configuration));
+builder.Services.AddSingleton(CritterStack.Coordination.EventModel.EventModelStaleness.From(builder.Configuration));
 builder.Services.AddSingleton<CritterStack.Coordination.Supervisor.SupervisorLog>();
 // A progress step's count moving, as the ephemeral progress-tick (critterstack#51).
 builder.Services.AddSingleton<CritterStack.Coordination.Progress.ProgressTicks>();
@@ -451,9 +457,15 @@ app.UseBobcatUiActivity();
 app.UseConsolePages();
 app.UseCritterStackSpa();
 
-// An unparseable query value is a 400, as MVC and minimal APIs answer it and Wolverine 7 will by default. Left false, a
-// '?limit=abc' ran with 0, and Wolverine said so in a warning that was the first line a new operator saw at startup.
-app.MapWolverineEndpoints(opts => opts.RejectUnparseableQueryValues = true);
+// Query values are bound as typed endpoint parameters (critterstack#89), so one that does not parse is Wolverine's 400 (the 7.0
+// default), never a silent default. A missing resource is a 404 with a ProblemDetails body, the one error shape (critterstack#90).
+// A body that is not JSON stays a 400 too: Wolverine 7.2 answers it 422 by default (wolverine GH-6619), and critterstack keeps one
+// status for every request it cannot read, whether the query or the body is what it cannot read.
+app.MapWolverineEndpoints(opts =>
+{
+    opts.MissingResourceBody = MissingResourceBody.ProblemDetails;
+    opts.InvalidRequestBodyStatusCode = StatusCodes.Status400BadRequest;
+});
 app.MapWolverineSignalRHub(BobcatUiHost.HubRoute);
 app.MapMcp("/api/mcp");
 

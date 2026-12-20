@@ -1,6 +1,8 @@
 using System.ComponentModel;
-using System.Text;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using ModelContextProtocol.Server;
 using Wolverine;
 using Wolverine.Http;
@@ -52,22 +54,14 @@ public static class SupervisorFilter
     public const string SessionSource = "sessions";
 }
 
-/// <summary>400: <c>since</c> (or <c>Last-Event-ID</c>) is not a cursor.</summary>
-[Microsoft.AspNetCore.Mvc.ProducesResponseType(StatusCodes.Status400BadRequest)]
-public record CursorRefused(string Error);
-
-/// <summary>The events after the cursor, or 400 for one that is not a cursor.</summary>
-public union EventsReadOutcome(SupervisorPage, CursorRefused);
+/// <summary>The events after the cursor, or the 400 for one that is not a cursor.</summary>
+public union EventsReadOutcome(SupervisorPage, ProblemDetails);
 
 /// <summary>An assertion recorded: whether it was news, the assertion, and its id.</summary>
 public record AssertionAnswer(bool Recorded, AssertedObservationView Assertion, string Id);
 
-/// <summary>400: the assertion was refused, and why.</summary>
-[Microsoft.AspNetCore.Mvc.ProducesResponseType(StatusCodes.Status400BadRequest)]
-public record AssertionRefused(string Error, IReadOnlyList<string> Errors);
-
-/// <summary>200 with the assertion, 400 refused.</summary>
-public union AssertOutcome(AssertionAnswer, AssertionRefused);
+/// <summary>200 with the assertion, or the 400 that refused it.</summary>
+public union AssertOutcome(AssertionAnswer, ProblemDetails);
 
 /// <summary>
 /// The stream for programs (critterstack#8): Server-Sent Events with <c>Last-Event-ID</c>, a JSON long-poll twin of
@@ -76,112 +70,92 @@ public union AssertOutcome(AssertionAnswer, AssertionRefused);
 /// </summary>
 public static class SupervisorEndpoints
 {
-    private static int? number(HttpRequest request, string name)
-        => int.TryParse(request.Query[name].FirstOrDefault(), out var n) ? n : null;
-
-    private static CursorRefused badCursor(string? text)
-        => new($"'{text}' is not a cursor: pass an event's id, a stored number, or nothing for now");
+    internal static ProblemDetails BadCursor(string? text)
+        => Refusals.BadRequest($"'{text}' is not a cursor: pass an event's id, a stored number, or nothing for now");
 
     /// <summary><c>GET /api/events?since=&amp;wait=&amp;max=&amp;plan=&amp;type=</c>: the events after <c>since</c>, waiting up to
-    /// <c>wait</c> seconds (default 0, at most the limit) for one.</summary>
+    /// <c>wait</c> seconds (default 0, at most the limit) for one. A <c>wait</c> or <c>max</c> that is not a whole number is a 400.</summary>
     [WolverineGet("/api/events")]
-    public static async Task<EventsReadOutcome> Read(HttpRequest request, SupervisorLog log, SupervisorWait limit)
+    public static async Task<EventsReadOutcome> Read(string? since, int? wait, int? max, string? plan, string? type, SupervisorLog log,
+        SupervisorWait limit, CancellationToken ct)
     {
-        var since = request.Query["since"].FirstOrDefault();
-        if (!SupervisorCursor.TryParse(since, out var cursor)) return badCursor(since);
+        if (!SupervisorCursor.TryParse(since, out var cursor)) return BadCursor(since);
 
-        var wait = number(request, "wait") is { } seconds ? limit.For(seconds) : TimeSpan.Zero;
-        var page = await log.WaitAsync(cursor, wait, number(request, "max") ?? 100,
-            SupervisorFilter.Of(request.Query["plan"].FirstOrDefault(), request.Query["type"].FirstOrDefault()),
-            request.HttpContext.RequestAborted);
-        return page;
-    }
-
-    /// <summary><c>GET /api/events/stream</c>: Server-Sent Events. Resumes after the <c>Last-Event-ID</c> header, else after
-    /// <c>?since=</c>, else starts now with a snapshot. A comment line every 15 seconds keeps the connection open.</summary>
-    [WolverineGet("/api/events/stream")]
-    public static IResult Stream(HttpRequest request, SupervisorLog log)
-    {
-        var resume = request.Headers["Last-Event-ID"].FirstOrDefault() is { Length: > 0 } header ? header : request.Query["since"].FirstOrDefault();
-        if (!SupervisorCursor.TryParse(resume, out var cursor)) return TypedResults.BadRequest(badCursor(resume));
-
-        return new SupervisorStreamResult(log, cursor,
-            SupervisorFilter.Of(request.Query["plan"].FirstOrDefault(), request.Query["type"].FirstOrDefault()));
+        return await log.WaitAsync(cursor, wait is { } seconds ? limit.For(seconds) : TimeSpan.Zero, max ?? 100, SupervisorFilter.Of(plan, type), ct);
     }
 
     /// <summary><c>POST /api/observations/asserted</c>: the REST twin of <c>assert_observation</c>.</summary>
     [WolverinePost("/api/observations/asserted")]
-    public static async Task<AssertOutcome> Assert(AssertObservation command, IMessageBus bus, HttpContext context)
+    public static async Task<AssertOutcome> Assert(AssertObservation command, IMessageBus bus, CancellationToken ct)
     {
-        var result = await bus.InvokeAsync<AssertionResult>(command, context.RequestAborted);
+        var result = await bus.InvokeAsync<AssertionResult>(command, ct);
         return result.Succeeded
             ? new AssertionAnswer(result.Appended, result.Assertion!.View(), result.Assertion.AssertionId)
-            : new AssertionRefused("refused", result.Errors);
+            : Refusals.BadRequest(result.Errors);
     }
 }
 
-/// <summary>Writes the stream as Server-Sent Events until the client goes: <c>id</c> is the event's cursor, <c>event</c> its type,
-/// <c>data</c> the event as JSON on one line.</summary>
-public sealed class SupervisorStreamResult : IResult
+/// <summary>
+/// <c>GET /api/events/stream</c>: Server-Sent Events (critterstack#8). Resumes after the <c>Last-Event-ID</c> header, else after
+/// <c>?since=</c>, else starts now with a snapshot. Wolverine writes the stream (<c>[StreamResponse]</c>, critterstack#89): each event a
+/// frame whose <c>id</c> is its cursor, <c>event</c> its type and <c>data</c> the event as JSON on one line, the first one carrying
+/// <c>retry: 3000</c>, and a <c>: keep-alive</c> comment after 15 seconds with nothing to send. Its own class, so its
+/// <see cref="Validate"/> runs for this route alone.
+/// </summary>
+public static class SupervisorStreamEndpoint
 {
-    private readonly SupervisorLog _log;
-    private readonly SupervisorCursor? _cursor;
-    private readonly Func<SupervisorEvent, bool>? _keep;
+    /// <summary>How long the stream stays quiet before a keep-alive comment, and how long one read of the log parks.</summary>
+    public const int KeepAliveSeconds = 15;
 
-    public SupervisorStreamResult(SupervisorLog log, SupervisorCursor? cursor, Func<SupervisorEvent, bool>? keep)
+    /// <summary>The reconnection delay the first frame asks of the client.</summary>
+    public static readonly TimeSpan Retry = TimeSpan.FromSeconds(3);
+
+    /// <summary>A cursor that is not one is a 400 refusal before the stream starts.</summary>
+    public static ProblemDetails Validate([FromHeader(Name = "Last-Event-ID")] string? lastEventId, string? since)
     {
-        _log = log;
-        _cursor = cursor;
-        _keep = keep;
+        var resume = ResumeFrom(lastEventId, since);
+        return SupervisorCursor.TryParse(resume, out _) ? WolverineContinue.NoProblems : SupervisorEndpoints.BadCursor(resume);
     }
 
-    public TimeSpan Heartbeat { get; init; } = TimeSpan.FromSeconds(15);
-
-    public async Task ExecuteAsync(HttpContext context)
+    [StreamResponse(KeepAliveSeconds = KeepAliveSeconds)]
+    [WolverineGet("/api/events/stream")]
+    public static IAsyncEnumerable<SseItem<string>> Stream([FromHeader(Name = "Last-Event-ID")] string? lastEventId, string? since, string? plan,
+        string? type, SupervisorLog log, CancellationToken ct)
     {
-        var ct = context.RequestAborted;
-        context.Response.StatusCode = StatusCodes.Status200OK;
-        context.Response.ContentType = "text/event-stream";
-        context.Response.Headers.CacheControl = "no-cache";
-        context.Response.Headers["X-Accel-Buffering"] = "no";
+        SupervisorCursor.TryParse(ResumeFrom(lastEventId, since), out var cursor);
+        return Frames(log, cursor, SupervisorFilter.Of(plan, type), TimeSpan.FromSeconds(KeepAliveSeconds), ct);
+    }
 
-        var body = context.Response.Body;
-        async Task write(string text)
-        {
-            await body.WriteAsync(Encoding.UTF8.GetBytes(text), ct);
-            await body.FlushAsync(ct);
-        }
+    /// <summary>The header wins over <c>?since=</c>.</summary>
+    public static string? ResumeFrom(string? lastEventId, string? since) => lastEventId is { Length: > 0 } header ? header : since;
 
-        var cursor = _cursor;
-        try
+    /// <summary>The events after <paramref name="cursor"/> as they come, until the client goes. Each read of the log parks at most
+    /// <paramref name="wait"/>; an empty one sends nothing, and Wolverine's keep-alive covers the quiet.</summary>
+    public static async IAsyncEnumerable<SseItem<string>> Frames(SupervisorLog log, SupervisorCursor? cursor, Func<SupervisorEvent, bool>? keep,
+        TimeSpan wait, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var first = true;
+        while (!ct.IsCancellationRequested)
         {
-            await write("retry: 3000\n\n");
-            while (!ct.IsCancellationRequested)
+            SupervisorPage page;
+            try
             {
-                var page = await _log.WaitAsync(cursor, Heartbeat, 100, _keep, ct);
-                if (page.Events.Count == 0)
-                {
-                    await write(": keep-alive\n\n");
-                }
-                else
-                {
-                    var frame = new StringBuilder();
-                    foreach (var e in page.Events)
-                    {
-                        frame.Append("id: ").Append(e.Id).Append('\n')
-                            .Append("event: ").Append(e.Type).Append('\n')
-                            .Append("data: ").Append(JsonSerializer.Serialize(e, SupervisorEvent.Json)).Append("\n\n");
-                    }
-
-                    await write(frame.ToString());
-                }
-
-                SupervisorCursor.TryParse(page.Cursor, out cursor);
+                page = await log.WaitAsync(cursor, wait, 100, keep, ct);
             }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // The client went.
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                yield break;
+            }
+
+            foreach (var e in page.Events)
+            {
+                var item = new SseItem<string>(JsonSerializer.Serialize(e, SupervisorEvent.Json), e.Type) { EventId = e.Id };
+                if (first) item = item with { ReconnectionInterval = Retry };
+                first = false;
+                yield return item;
+            }
+
+            SupervisorCursor.TryParse(page.Cursor, out cursor);
         }
     }
 }

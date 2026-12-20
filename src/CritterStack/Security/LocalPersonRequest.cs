@@ -54,6 +54,6 @@ public static class LocalPersonRequest
         return IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
     }
 
-    /// <summary>The 403 a refused request gets.</summary>
-    public static IResult Refused(string reason) => Results.Json(new { errors = new[] { reason } }, statusCode: StatusCodes.Status403Forbidden);
+    /// <summary>The 403 a refused request gets: the one error body (critterstack#90), a ProblemDetails with the reason in <c>errors</c>.</summary>
+    public static IResult Refused(string reason) => Results.Problem(Coordination.Refusals.Forbidden(reason));
 }

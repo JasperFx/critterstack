@@ -89,6 +89,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
@@ -100,6 +101,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(400);
         });
@@ -108,6 +110,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Delete.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=" + Uri.EscapeDataString("ci / test (*)") + "&by=jeremy");
+            NoBody(x);
             x.WithRequestHeader(LocalPersonRequest.Header, "page");
             x.StatusCodeShouldBe(200);
         });
@@ -124,6 +127,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         var refused = await Host.Scenario(x =>
         {
             x.Post.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=CIRabbitMQ&by=agent-a");
+            NoBody(x);
             x.StatusCodeShouldBe(403);
         });
 
@@ -135,6 +139,7 @@ public class RepositoryHttpSpecs(SpecHost spec) : HostedSpec(spec)
         await Host.Scenario(x =>
         {
             x.Delete.Url("/api/repositories/JasperFx/wolverine/may-cancel?check=CIRabbitMQ&by=agent-a");
+            NoBody(x);
             x.StatusCodeShouldBe(403);
         });
     }

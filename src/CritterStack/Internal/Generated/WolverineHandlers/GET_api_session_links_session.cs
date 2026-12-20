@@ -39,7 +39,7 @@ namespace Internal.Generated.WolverineHandlers
             var sessionLinkAnswer_response = await Bobcat.Ui.SessionLinkEndpoints.Get(session, _bobcatUiOptions, httpContext, _loggerOfBobcatUiOptions).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, sessionLinkAnswer_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, sessionLinkAnswer_response, "Required SessionLinkAnswer was not found");
         }
     }
 

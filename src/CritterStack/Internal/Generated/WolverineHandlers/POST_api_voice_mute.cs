@@ -38,9 +38,26 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            string minutes_rawValue = httpContext.Request.Query["minutes"];
+            System.Nullable<int> minutes = default;
+
+            if (minutes_rawValue != null && int.TryParse(minutes_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var minutes_parsed))
+            {
+                minutes = minutes_parsed;
+            }
+            else if (!string.IsNullOrEmpty(minutes_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "minutes", minutes_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
+            var by = httpContext.Request.Query["by"];
+            // Reading the request body via JSON deserialization
+            var (body, jsonContinue) = await ReadJsonAsync<CritterStack.Coordination.PersonWordRequest>(httpContext, true);
+            if (jsonContinue == Wolverine.HandlerContinuation.Stop) return;
             
             // The actual HTTP request handler execution
-            var voiceOutcome = await CritterStack.Coordination.Voice.VoiceEndpoints.Mute(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice).ConfigureAwait(false);
+            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.Mute(minutes, by, body, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (voiceOutcome.Value)
@@ -51,10 +68,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.BadRequestErrors voiceOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails voiceOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, voiceOutcome_case2, 404);
+                    await WriteProblems(voiceOutcome_case2, httpContext);
                     break;
                 }
 

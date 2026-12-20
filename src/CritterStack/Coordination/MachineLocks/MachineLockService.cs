@@ -118,9 +118,29 @@ public sealed class MachineLockService(IWolverineRuntime runtime, IDocumentSessi
 
     private IMessageBus bus() => new MessageBus(runtime);
 
+    /// <summary>
+    /// An append to <c>machine-lock</c> that lost a race is sent again, with the same cooldowns as the gate and claim handlers' error policy
+    /// (<see cref="Gates.StreamConflicts"/>). Retried here, around the whole send, rather than by a policy on the handler, because an acquire
+    /// reads the hand-written LOCK before it sends: each attempt must see the file as it is then.
+    /// </summary>
+    private static async Task<MachineLockResult> retryConflictsAsync(Func<Task<MachineLockResult>> send, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await send();
+            }
+            catch (Exception e) when (attempt < Gates.StreamConflicts.Cooldowns.Length && Gates.StreamConflicts.IsConflict(e))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * Gates.StreamConflicts.Cooldowns[attempt].TotalMilliseconds), ct);
+            }
+        }
+    }
+
     private async Task<MachineLockResult> sendAsync(Func<Task<MachineLockResult>> send, CancellationToken ct, DateTimeOffset? asOf = null)
     {
-        var result = await GateAppendRetry.RunAsync(send, ct);
+        var result = await retryConflictsAsync(send, ct);
         mirror.Sync(result.Lock, asOf ?? DateTimeOffset.UtcNow);
         if (result.Appended) services.GetService<CoordinationChangeSignal>()?.Pulse();
         return result;

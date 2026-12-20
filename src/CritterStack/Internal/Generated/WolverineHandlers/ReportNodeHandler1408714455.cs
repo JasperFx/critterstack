@@ -25,13 +25,22 @@ namespace Internal.Generated.WolverineHandlers
 
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("message.handler", "CritterStack.Coordination.Claims.ClaimHandler");
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("handler.type", "CritterStack.Coordination.Claims.ClaimHandler");
+            var batchedQuery = documentSession.Events.CreateBatchQuery();
+
+            var stream_stream_BatchItem = batchedQuery.Events.FetchForWriting<CritterStack.Coordination.Claims.NodeClaim>(((CritterStack.Coordination.Claims.ReportNode)context.Envelope.Message).NodeClaimId);
+
+            var gate_BatchItem = batchedQuery.Load<CritterStack.Coordination.Gates.GateEvidence>(((CritterStack.Coordination.Claims.ReportNode)context.Envelope.Message).GateEvidenceId);
+
+            await batchedQuery.Execute(cancellation);
+
             // Loading Fisher aggregate as part of the aggregate handler workflow
-            var stream_stream = await documentSession.Events.FetchForWriting<CritterStack.Coordination.Claims.NodeClaim>(((CritterStack.Coordination.Claims.ReportNode)context.Envelope.Message).NodeClaimId, cancellation);
+            var stream_stream = await stream_stream_BatchItem.ConfigureAwait(false);
+
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.id", ((CritterStack.Coordination.Claims.ReportNode)context.Envelope.Message).NodeClaimId);
             Wolverine.Runtime.WolverineTracing.MessageActivity(context.Envelope)?.SetTag("wolverine.stream.type", "CritterStack.Coordination.Claims.NodeClaim");
             
-            // Try to load the existing saga document
-            var gate = await documentSession.LoadAsync<CritterStack.Coordination.Gates.GateEvidence>(((CritterStack.Coordination.Claims.ReportNode)context.Envelope.Message).GateEvidenceId, cancellation).ConfigureAwait(false);
+            // Try to load the entity document, from the batched query
+            var gate = await gate_BatchItem.ConfigureAwait(false);
             
             // The actual message execution
             var outgoing1 = CritterStack.Coordination.Claims.ClaimHandler.Handle(reportNode, stream_stream, gate, now);

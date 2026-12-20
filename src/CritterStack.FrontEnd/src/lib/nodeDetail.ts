@@ -2,6 +2,7 @@ import { PERSON_HEADER } from '@/lib/voice'
 import type { NodeStatus, PlanStatus } from '@/stores/plans-store'
 import type { ClaimQuestion } from '@/lib/planQuestions'
 import type { PersonNote } from '@/lib/planNotes'
+import { refusalOf } from '@/lib/refusal'
 
 /**
  * One node, zoomed in: `GET /api/plans/{slug}/nodes/{id}` (everything critterstack knows, from the store, at once)
@@ -238,8 +239,7 @@ export async function nodeControl(
       body: body ? JSON.stringify(body) : undefined,
     })
     if (response.ok) return { ok: true }
-    const refusal = (await response.json().catch(() => null)) as { errors?: string[]; message?: string } | null
-    return { ok: false, reason: refusal?.errors?.join(' ') || refusal?.message || `HTTP ${response.status}` }
+    return { ok: false, reason: await refusalOf(response) }
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : 'request failed' }
   }

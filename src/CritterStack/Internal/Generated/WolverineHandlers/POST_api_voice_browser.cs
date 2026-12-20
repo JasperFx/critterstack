@@ -38,9 +38,10 @@ namespace Internal.Generated.WolverineHandlers
                 return;
             }
 
+            var tab = httpContext.Request.Query["tab"];
             
             // The actual HTTP request handler execution
-            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.ClaimBrowser(httpContext, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
+            var voiceOutcome = CritterStack.Coordination.Voice.VoiceEndpoints.ClaimBrowser(tab, _voiceSwitch, _voiceQueue, _speechSink, _browserVoice);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (voiceOutcome.Value)
@@ -51,10 +52,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.BadRequestErrors voiceOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails voiceOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, voiceOutcome_case2, 404);
+                    await WriteProblems(voiceOutcome_case2, httpContext);
                     break;
                 }
 

@@ -24,9 +24,38 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.MemoryEndpoints").SetTag("http.route", "/api/memories/search").SetTag("http.request.method", "GET");
+            var q = httpContext.Request.Query["q"];
+            var scope = httpContext.Request.Query["scope"];
+            var tag = httpContext.Request.Query["tag"].ToArray();
+            string limit_rawValue = httpContext.Request.Query["limit"];
+            System.Nullable<int> limit = default;
+
+            if (limit_rawValue != null && int.TryParse(limit_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var limit_parsed))
+            {
+                limit = limit_parsed;
+            }
+            else if (!string.IsNullOrEmpty(limit_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "limit", limit_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
+            string archived_rawValue = httpContext.Request.Query["archived"];
+            System.Nullable<bool> archived = default;
+
+            if (bool.TryParse(archived_rawValue, out var archived_parsed))
+            {
+                archived = archived_parsed;
+            }
+            else if (!string.IsNullOrEmpty(archived_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "archived", archived_rawValue, "bool").ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
-            var memorySearchOutcome = await CritterStack.Coordination.MemoryEndpoints.Search(httpContext.Request, _memorySearch).ConfigureAwait(false);
+            var memorySearchOutcome = await CritterStack.Coordination.MemoryEndpoints.Search(q, scope, tag, limit, archived, _memorySearch, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (memorySearchOutcome.Value)
@@ -37,10 +66,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.BadRequestErrors memorySearchOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails memorySearchOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, memorySearchOutcome_case2, 404);
+                    await WriteProblems(memorySearchOutcome_case2, httpContext);
                     break;
                 }
 

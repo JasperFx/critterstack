@@ -24,9 +24,51 @@ namespace Internal.Generated.WolverineHandlers
         public override async System.Threading.Tasks.Task Handle(Microsoft.AspNetCore.Http.HttpContext httpContext)
         {
             Wolverine.Http.HttpHandler.RequestActivity(httpContext)?.SetTag("handler.type", "CritterStack.Coordination.MemoryEndpoints").SetTag("http.route", "/api/memories").SetTag("http.request.method", "GET");
+            var scope = httpContext.Request.Query["scope"];
+            var kind = httpContext.Request.Query["kind"];
+            var tag = httpContext.Request.Query["tag"].ToArray();
+            string archived_rawValue = httpContext.Request.Query["archived"];
+            System.Nullable<bool> archived = default;
+
+            if (bool.TryParse(archived_rawValue, out var archived_parsed))
+            {
+                archived = archived_parsed;
+            }
+            else if (!string.IsNullOrEmpty(archived_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "archived", archived_rawValue, "bool").ConfigureAwait(false);
+                return;
+            }
+
+            string page_rawValue = httpContext.Request.Query["page"];
+            System.Nullable<int> page = default;
+
+            if (page_rawValue != null && int.TryParse(page_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var page_parsed))
+            {
+                page = page_parsed;
+            }
+            else if (!string.IsNullOrEmpty(page_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "page", page_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
+            string pageSize_rawValue = httpContext.Request.Query["pageSize"];
+            System.Nullable<int> pageSize = default;
+
+            if (pageSize_rawValue != null && int.TryParse(pageSize_rawValue, System.Globalization.CultureInfo.InvariantCulture, out var pageSize_parsed))
+            {
+                pageSize = pageSize_parsed;
+            }
+            else if (!string.IsNullOrEmpty(pageSize_rawValue))
+            {
+                await WriteQueryValueParsingProblem(httpContext, "pageSize", pageSize_rawValue, "int").ConfigureAwait(false);
+                return;
+            }
+
             
             // The actual HTTP request handler execution
-            var memoryListOutcome = await CritterStack.Coordination.MemoryEndpoints.List(httpContext.Request, _memoryReader).ConfigureAwait(false);
+            var memoryListOutcome = await CritterStack.Coordination.MemoryEndpoints.List(scope, kind, tag, archived, page, pageSize, _memoryReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // The response is a union: each case is written as its own kind of HTTP response
             switch (memoryListOutcome.Value)
@@ -37,10 +79,9 @@ namespace Internal.Generated.WolverineHandlers
                     break;
                 }
 
-                case CritterStack.Coordination.BadRequestErrors memoryListOutcome_case2:
+                case Microsoft.AspNetCore.Mvc.ProblemDetails memoryListOutcome_case2:
                 {
-                    httpContext.Response.StatusCode = 400;
-                    await WriteJsonAsync(httpContext, memoryListOutcome_case2, 404);
+                    await WriteProblems(memoryListOutcome_case2, httpContext);
                     break;
                 }
 

@@ -152,7 +152,7 @@ public static class EventsCommand
                 using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (!response.IsSuccessStatusCode)
                 {
-                    await log.WriteLineAsync($"critterstack events: GET /api/events/stream answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(ct)}");
+                    await log.WriteLineAsync($"critterstack events: GET /api/events/stream answered {(int)response.StatusCode}: {Coordination.Refusals.ReasonIn(await response.Content.ReadAsStringAsync(ct))}");
                     return 1;
                 }
 

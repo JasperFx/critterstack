@@ -114,12 +114,7 @@ public class LockCommandTests : IAsyncLifetime
                 _ => throw new InvalidOperationException($"no route {path}")
             };
 
-            var status = answer switch
-            {
-                MachineLockConflict => HttpStatusCode.Conflict,
-                BadRequestErrors => HttpStatusCode.BadRequest,
-                _ => HttpStatusCode.OK
-            };
+            var status = answer is Microsoft.AspNetCore.Mvc.ProblemDetails { Status: { } refused } ? (HttpStatusCode)refused : HttpStatusCode.OK;
             return new HttpResponseMessage(status)
             {
                 Content = new StringContent(JsonSerializer.Serialize(answer, answer.GetType(), json), Encoding.UTF8, "application/json")

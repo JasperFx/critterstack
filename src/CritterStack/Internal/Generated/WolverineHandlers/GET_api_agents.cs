@@ -38,7 +38,7 @@ namespace Internal.Generated.WolverineHandlers
             var agentRosterView_response = await CritterStack.Coordination.Sessions.AgentEndpoints.Roster(_planReader, _observationReader, _monitorRunRegistry, _machineLockService, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, agentRosterView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, agentRosterView_response, "Required AgentRosterView was not found");
         }
     }
 

@@ -48,7 +48,7 @@ namespace Internal.Generated.WolverineHandlers
             var sessionJournalView_response = await CritterStack.Coordination.Sessions.AgentEndpoints.Journal(sessionId, _planReader, _observationReader, _documentSessionFactory, _memoryReader, _monitorRunRegistry, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, sessionJournalView_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, sessionJournalView_response, "Required SessionJournalView was not found");
         }
     }
 

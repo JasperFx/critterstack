@@ -29,7 +29,7 @@ namespace Internal.Generated.WolverineHandlers
             var planSummaryArray_response = await CritterStack.Coordination.PlanEndpoints.All(_planReader, httpContext.RequestAborted).ConfigureAwait(false);
 
             // Writing the response body to JSON because this was the first 'return variable' in the method signature
-            await WriteJsonAsync(httpContext, planSummaryArray_response, 404);
+            await WriteJsonOrMissingProblemAsync(httpContext, planSummaryArray_response, "Required PlanSummary[] was not found");
         }
     }
 

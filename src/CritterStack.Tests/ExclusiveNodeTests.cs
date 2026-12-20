@@ -54,7 +54,7 @@ public class ExclusiveNodeTests : IAsyncLifetime
     }
 
     private Task<ClaimResult> claim(string plan, string node, string agent = "worker")
-        => ClaimSender.SendAsync(_host.Bus, new ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(30)), ct);
+        => _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor(plan, node), plan, node, agent, TimeSpan.FromMinutes(30)), ct);
 
     private Task release(string plan, string node, string agent = "worker")
         => _host.Bus.InvokeAsync<ReleaseResult>(new ReleaseNode(NodeClaim.KeyFor(plan, node), agent), ct);
@@ -224,8 +224,7 @@ public class ExclusiveNodeRaceTests : IAsyncLifetime
         (await _host.Bus.InvokeAsync<PlanCommandResult>(new ImportPlan("stress", ExclusiveNodeTests.Stress, "seed"), ct)).Succeeded.ShouldBeTrue();
 
         _observations.Arm();
-        var result = await ClaimSender.SendAsync(_host.Bus,
-            new ClaimNode(NodeClaim.KeyFor("stress", "stress"), "stress", "stress", "stresser", TimeSpan.FromMinutes(30)), ct);
+        var result = await _host.Bus.InvokeAsync<ClaimResult>(new ClaimNode(NodeClaim.KeyFor("stress", "stress"), "stress", "stress", "stresser", TimeSpan.FromMinutes(30)), ct);
 
         _observations.Interfered.ShouldBe(1);
         result.Succeeded.ShouldBeFalse();

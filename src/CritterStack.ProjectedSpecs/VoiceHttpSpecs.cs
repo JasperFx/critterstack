@@ -29,6 +29,7 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Post.Url("/api/voice/on");
+                NoBody(x);
                 x.StatusCodeShouldBe(403);
             });
             (await status())!.On.ShouldBeFalse();
@@ -37,6 +38,7 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Post.Url("/api/voice/on?by=jeremy");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
                 x.StatusCodeShouldBe(200);
             });
@@ -60,6 +62,7 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Post.Url("/api/voice/mute?minutes=60");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
                 x.StatusCodeShouldBe(200);
             });
@@ -72,11 +75,13 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Delete.Url("/api/voice/mute");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
             });
             await Host.Scenario(x =>
             {
                 x.Post.Url("/api/voice/off");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
             });
         }
@@ -106,6 +111,7 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Post.Url("/api/voice/browser?tab=tab-1");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
                 x.StatusCodeShouldBe(200);
             });
@@ -119,6 +125,7 @@ public class VoiceHttpSpecs(SpecHost spec) : HostedSpec(spec)
             await Host.Scenario(x =>
             {
                 x.Delete.Url("/api/voice/browser?tab=tab-1");
+                NoBody(x);
                 x.WithRequestHeader(LocalPersonRequest.Header, "page");
             });
             await Host.Scenario(x =>
