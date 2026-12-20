@@ -79,9 +79,11 @@ A half is also flagged when it was pushed from **another repository or checkout*
 clone, or a worktree nobody builds any more. That needs the producer to say where it pushed from, with the
 optional `root`, `repository` and `branch` query parameters on the push
 (`PUT /api/event-model/{source}?root=/code/wallets&branch=main`). critterstack works out the repository from the
-checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way. And a
-half is flagged when the checkout it was pushed from is **no longer on this machine**: a temporary folder, a deleted
-worktree.
+checkout's git remote when only `root` is sent. A half whose push names none of them is never judged this way. Two
+Windows roots that differ only in case or in `\` against `/` (`C:\code\shop` and `c:/code/shop`) are one checkout, since
+which spelling a producer sends depends on what started it; any other root is compared exactly, as POSIX paths are
+case-sensitive. And a half is flagged when the checkout it was pushed from is **no longer on this machine**: a
+temporary folder, a deleted worktree.
 
 A half is replaced only by its own producer's next push, and the application's own export is the source `default`. A board
 import pushed with `--url` is its own source, `import` (`--source` renames it), so it sits beside the application's half
