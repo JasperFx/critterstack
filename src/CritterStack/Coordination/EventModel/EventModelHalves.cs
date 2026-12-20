@@ -142,10 +142,26 @@ public static class EventModelHalves
             return $"pushed from {repository}, not {newestRepository} like the newest half";
         }
 
-        return half.Root is { } root && newest.Root is { } newestRoot && !string.Equals(root, newestRoot, StringComparison.Ordinal)
+        return half.Root is { } root && newest.Root is { } newestRoot && !SameRoot(root, newestRoot)
             ? $"pushed from the checkout at {root}, not {newestRoot} like the newest half"
             : null;
     }
+
+    /// <summary>
+    /// Whether two pushes' roots name one checkout (critterstack#87). Two Windows paths are compared as Windows compares them:
+    /// ignoring case and taking <c>/</c> for <c>\</c>, since <c>C:\…</c> and <c>c:\…</c> are one folder and which spelling a producer
+    /// sends depends on what started it (PowerShell or an editor), not on the checkout. Any other root keeps the exact comparison,
+    /// because POSIX paths are case-sensitive: <c>/code/Shop</c> and <c>/code/shop</c> are two checkouts. The server cannot ask the
+    /// producer's file system, so the path's own form decides: a drive letter or a <c>\\</c> share is a Windows path.
+    /// </summary>
+    public static bool SameRoot(string root, string other)
+        => IsWindowsPath(root) && IsWindowsPath(other)
+            ? string.Equals(root.Replace('/', '\\'), other.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase)
+            : string.Equals(root, other, StringComparison.Ordinal);
+
+    /// <summary>A drive-letter path (<c>C:\…</c>, <c>c:/…</c>) or a UNC share (<c>\\server\share\…</c>).</summary>
+    public static bool IsWindowsPath(string path)
+        => (path.Length >= 2 && path[1] == ':' && char.IsAsciiLetter(path[0])) || path.StartsWith(@"\\", StringComparison.Ordinal);
 
     private static string wholeDays(TimeSpan span)
         => span.TotalDays >= 2 ? $"{(int)span.TotalDays} days" : $"{(int)span.TotalHours} hours";

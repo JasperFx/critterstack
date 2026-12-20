@@ -73,6 +73,43 @@ public class EventModelHalvesTests : IDisposable
         host.Stale.ShouldBe("pushed from the checkout at /code/_worktrees/old, not /code/wallets like the newest half");
     }
 
+    // critterstack#87: which spelling of a Windows root a producer sends depends on what started it (PowerShell says C:\, an editor
+    // may say c:\), not on the checkout, so two Windows roots that differ only in case or in the slashes are one checkout.
+    [Theory]
+    [InlineData(@"C:\Private\shop", @"c:\Private\shop")]
+    [InlineData(@"C:\Private\Shop", @"c:\private\shop")]
+    [InlineData(@"C:\Private\shop", "C:/Private/shop")]
+    [InlineData(@"\\server\Share\shop", @"\\SERVER\share\shop")]
+    public void windows_roots_that_differ_only_in_case_or_slashes_are_one_checkout(string older, string newer)
+    {
+        var halves = EventModelHalves.For([model("Shop",
+            half("default", Monday, older),
+            half("Shop-Specs", Monday.AddDays(1), newer))], "Shop", Week);
+
+        halves.ShouldAllBe(x => x.Stale == null);
+    }
+
+    [Fact]
+    public void posix_roots_that_differ_only_in_case_are_still_two_checkouts()
+    {
+        // POSIX paths are case-sensitive: /code/Shop and /code/shop are two folders.
+        var halves = EventModelHalves.For([model("Shop",
+            half("default", Monday, "/code/Shop"),
+            half("Shop-Specs", Monday.AddDays(1), "/code/shop"))], "Shop", Week);
+
+        halves.Single(x => x.Source == "default").Stale.ShouldBe("pushed from the checkout at /code/Shop, not /code/shop like the newest half");
+    }
+
+    [Fact]
+    public void two_different_windows_checkouts_are_still_two()
+    {
+        var halves = EventModelHalves.For([model("Shop",
+            half("default", Monday, @"C:\code\old-shop"),
+            half("Shop-Specs", Monday.AddDays(1), @"c:\code\shop"))], "Shop", Week);
+
+        halves.Single(x => x.Source == "default").Stale.ShouldBe(@"pushed from the checkout at C:\code\old-shop, not c:\code\shop like the newest half");
+    }
+
     [Fact]
     public void a_half_that_names_no_provenance_is_never_judged_by_it()
     {
