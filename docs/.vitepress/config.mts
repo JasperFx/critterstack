@@ -40,7 +40,8 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/', activeMatch: '/guide/' },
       { text: 'Reference', link: '/reference/mcp-tools', activeMatch: '/reference/' },
-      { text: 'Critter Stack', link: 'https://jasperfx.net' }
+      { text: 'Critter Stack', link: 'https://jasperfx.net' },
+      { text: 'Support Plans', link: 'https://jasperfx.net/support-plans/' }
     ],
     sidebar: {
       '/guide/': [
